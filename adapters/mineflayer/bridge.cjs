@@ -1,4 +1,5 @@
 'use strict'
+const {resources} = require('./resources.cjs')
 const {elevation} = require('./elevation.cjs')
 const {navigate} = require('./navigate.cjs')
 const {survey} = require('./survey.cjs')
@@ -69,6 +70,8 @@ function session(request, createBot, send, exit) {
           result = {failure: 'terrain-obstruction', completed: movement.steps,
             state: snapshot(bot), survey: survey(bot)}
         } else result = {movement, state: snapshot(bot)}
+      } else if (action === 'resources') {
+        result = resources(bot)
       } else if (action === 'survey') {
         result = {survey: survey(bot)}
       } else if (action === 'inspect') {
@@ -112,7 +115,7 @@ if (require.main === module) {
   if (!process.argv[2]) process.exit(2)
   const input = fs.readFileSync(0, 'utf8')
   const request = JSON.parse(input)
-  if (request.v !== 1 || !['inspect','survey','walk','navigate','up','down'].includes(request.action)) process.exit(2)
+  if (request.v !== 1 || !['inspect','survey','resources','walk','navigate','up','down'].includes(request.action)) process.exit(2)
   session(request, require('mineflayer').createBot, send, () => process.exit(0))
 }
 module.exports = {snapshot, session}

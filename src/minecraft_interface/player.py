@@ -12,6 +12,7 @@ import tempfile
 
 from .observations import history, observation
 from .status import query
+from .resources import display_resources, valid_scan
 from .survey import display, valid_survey
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -38,6 +39,8 @@ def verify(request, events):
         return False
     if [e["event"] for e in events] != ["login", "ready", "end"]:
         raise ValueError("Incomplete session")
+    if request["action"] == "resources":
+        return bool(events[1].get("dimension")) and valid_scan(result, events[1]["state"]["position"])
     if request["action"] == "survey":
         return bool(events[1].get("dimension")) and valid_survey(
             result.get("survey"), events[1]["state"]["position"])
@@ -118,7 +121,7 @@ def run(args):
 
 
 def command_loop(config, cache):
-    print("Commands: inspect, survey, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
+    print("Commands: inspect, survey, resources, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
     print("Temporary cache is removed on exit or after 15 minutes at the prompt.")
     while True:
         print("adam> ", end="", flush=True)
@@ -147,14 +150,14 @@ def command_loop(config, cache):
             if asyncio.run(navigate(config, cache, plan)):
                 return 1
             continue
-        if words in (["inspect"], ["survey"], ["walk"]):
+        if words in (["inspect"], ["survey"], ["resources"], ["walk"]):
             direction = "auto"
         elif len(words) == 2 and words[0] in ("up", "down") and words[1] in DIRECTIONS:
             direction = words[1]
         elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
             direction = words[1]
         else:
-            print("Use inspect, survey, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
+            print("Use inspect, survey, resources, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
             continue
         if asyncio.run(execute(config, words[0], direction, cache)):
             print("Command failed. Closing session.")
@@ -258,6 +261,9 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
     if passed and action == "survey":
         record["survey"] = last["result"]["survey"]
         display(record["survey"])
+    if passed and action == "resources":
+        record["resources"] = last["result"]
+        display_resources(record["resources"])
     seen, changes = history(path, record["observation"])
     if changes is not None:
         print("Route changes since last scan here:", ", ".join(changes) or "none")
@@ -273,7 +279,7 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["inspect", "survey", "walk", "session"])
+    parser.add_argument("action", choices=["inspect", "survey", "resources", "walk", "session"])
     parser.add_argument("--config", type=Path, default=ROOT / "config/mint.json")
     parser.add_argument("--direction", choices=["auto", *DIRECTIONS], default="auto")
     parser.add_argument("--ui", choices=["auto", "gui", "terminal"])

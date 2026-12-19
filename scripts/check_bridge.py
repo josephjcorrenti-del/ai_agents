@@ -9,7 +9,7 @@ from ai_agent_core.task_core import State
 
 async def check():
     with tempfile.TemporaryDirectory() as cache:
-        for action in ("inspect", "survey", "walk", "navigate"):
+        for action in ("inspect", "survey", "resources", "walk", "navigate"):
             request = dict(v=1, config=dict(username="fixture", auth_ui="terminal"),
                            action=action, direction="north", blocks=5)
             if action == "navigate":
@@ -37,7 +37,7 @@ async def check():
         task = LiveTravel((0, -2), command)
         if await task.execute() != State.SUCCEEDED or task.run.retries != 1:
             raise RuntimeError("Travel task did not verify the detour on re-login")
-    print("PASS: simulated inspect, survey, walk, navigate, detour and travel task")
+    print("PASS: simulated inspect, survey, resources, walk, navigate, detour and travel task")
 
 
 if __name__ == "__main__":

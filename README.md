@@ -166,3 +166,13 @@ Ctrl+C cancels. Failure can leave the player partway along a route.
 The start and final task history are written to ~/.local/state/ai_agents/tasks.jsonl.
 Match task_id in sessions.jsonl for the individual connections. A forced shutdown
 may leave only the start entry. No task resumes automatically.
+
+### Resource scouting
+
+Run `resources` at the interactive prompt. The adapter counts supported surfaces
+in the same 11 by 11 area as a survey. It reports dead bushes at foot height and
+red sand one level above the current floor as initial candidates. The player
+summarizes the shortest level approach to an adjacent block for each type within
+ten steps. These are loaded terrain observations. A candidate can be out of sight,
+unsafe to remove or yield nothing. No movement, digging or collecting is requested.
+Scans are saved under resources in sessions.jsonl. Use survey to refresh navigation.

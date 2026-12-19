@@ -1,0 +1,62 @@
+"""Validate a local resource scan and find level approaches without moving."""
+from .survey import valid_survey
+
+
+def valid_scan(result, position):
+    sample = result.get("survey")
+    if not valid_survey(sample, position):
+        return False
+    counts = result.get("surfaces")
+    targets = result.get("targets")
+    if not isinstance(counts, dict) or not isinstance(targets, list):
+        return False
+    if any(not name.isidentifier() or type(n) is not int or n <= 0 for name, n in counts.items()):
+        return False
+    if sum(counts.values()) != sum(c in ".p+-" for row in sample["rows"] for c in row):
+        return False
+    x, y, z = sample["center"]
+    seen = set()
+    for target in targets:
+        point = target.get("position") if isinstance(target, dict) else None
+        if not isinstance(point, list) or len(point) != 3 or any(type(n) is not int for n in point):
+            return False
+        a, b, c = point
+        if b != y or not 0 < max(abs(a-x), abs(c-z)) <= 5 or (a, c) in seen:
+            return False
+        symbol = sample["rows"][c-z+5][a-x+5]
+        if (target.get("name"), symbol) not in (("dead_bush", "p"), ("red_sand", "+")):
+            return False
+        seen.add((a, c))
+    return True
+
+
+def approaches(result):
+    from .plan import route
+
+    options = []
+    for target in result["targets"]:
+        x, _, z = target["position"]
+        paths = []
+        for adjacent in ((x-1, z), (x+1, z), (x, z-1), (x, z+1)):
+            try:
+                path = route(result["survey"], adjacent)
+            except ValueError:
+                continue
+            if len(path) <= 11:
+                paths.append(path)
+        if paths:
+            best = min(paths, key=len)
+            options.append(dict(target, approach=best[-1], steps=len(best)-1))
+    return sorted(options, key=lambda item: (item["steps"], item["name"], item["position"]))
+
+
+def display_resources(result):
+    print("Surface blocks:", result["surfaces"])
+    options = approaches(result)
+    print(f"{len(result['targets'])} candidates, {len(options)} with a level approach.")
+    for name in ("dead_bush", "red_sand"):
+        nearest = next((item for item in options if item["name"] == name), None)
+        if nearest:
+            print(f"{name} at {nearest['position']}, approach X/Z {nearest['approach']}, "
+                  f"{nearest['steps']} steps")
+    print("Preview only. Reach, safety and drops are unverified.")

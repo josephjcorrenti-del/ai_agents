@@ -65,6 +65,11 @@ Original IDs trace the work to the review. They do not set execution order.
 
 - [ ] Start the configured server on authorized join requests, prevent duplicate instances and verify readiness before connecting.
 
+## Resource gathering experiments
+
+- [x] Verify read-only resource scouting on Mint and compare position and inventory after reconnecting.
+- [ ] Define and test one explicitly requested harvest with live target checks and inventory verification.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.

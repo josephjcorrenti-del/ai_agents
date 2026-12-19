@@ -403,3 +403,23 @@ for (const reason of ['cancelled','health-dropped','route-changed','server-corre
     assert.equal(bot.moving(),false)
   })
 }
+
+const {resources} = require('./resources.cjs')
+test('resource scan distinguishes raised red sand from footing and locates bushes', () => {
+  const bot = beachBot()
+  const start = bot.entity.position.clone()
+  const scan = resources(bot)
+  assert.ok(scan.surfaces.red_sand > 50)
+  assert.ok(scan.targets.some(t => t.name === 'dead_bush' && t.position.join() === '18,63,-4'))
+  assert.ok(scan.targets.some(t => t.name === 'red_sand' && t.position.join() === '14,63,-2'))
+  assert.ok(scan.targets.every(t => t.position[1] === 63))
+  assert.equal(bot.entity.position.distanceTo(start), 0)
+  assert.equal(bot.moving(), false)
+})
+test('unloaded terrain has no candidates', () => {
+  const bot = field()
+  bot.blockAt = () => null
+  const scan = resources(bot)
+  assert.deepEqual(scan.targets, [])
+  assert.deepEqual(scan.surfaces, {})
+})
