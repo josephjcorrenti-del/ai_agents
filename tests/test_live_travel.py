@@ -27,7 +27,7 @@ class LiveTravelTests(unittest.IsolatedAsyncioTestCase):
     async def exchange(self, request, cache):
         action = request["action"]
         self.actions.append(action)
-        state = dict(health=20, position=self.arrival if action == "inspect" else self.start)
+        state = dict(health=20, inventory=[], position=self.arrival if action == "inspect" else self.start)
         if action == "survey":
             result = dict(survey=self.sample)
         elif action == "inspect":
@@ -42,7 +42,7 @@ class LiveTravelTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(path[-1], (20, -2))
             self.assertLessEqual(len(path), 11)
             result = dict(movement=dict(steps=len(path)-1),
-                          state=dict(position=[20.5, 63, -1.5], health=20))
+                          state=dict(position=[20.5, 63, -1.5], health=20, inventory=[]))
         return [dict(event="login"), dict(event="ready", dimension="overworld",
                 state=state, routes={"east": "clear"}),
                 dict(event="end", result=result, peak_rss_kib=1, elapsed_ms=1)]

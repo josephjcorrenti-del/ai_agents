@@ -38,3 +38,11 @@ LiveTravel owns the travel objective and chooses the next action from its curren
 observations. The interactive player command supplies the authenticated action
 callback and records a task ID across the task and connection logs. Only a stopped
 terrain obstruction can request a retry. The session remains operator initiated.
+
+## Inventory planning
+
+The interface records inventory totals scoped by the existing observation context.
+minecraft_knowledge supplies selected vanilla 1.21.1 recipe yields.
+minecraft_agent_core generates named Task prerequisites from inventory without
+executing them. These task names are local to one preview. Planning a capability
+does not grant it to the agent.

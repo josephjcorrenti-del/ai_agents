@@ -187,3 +187,17 @@ support, neighbors, empty hand, sight and reach before digging. Adam waits besid
 the block for pickup. He never retries a dig or chases a missed drop. A separate
 login must confirm air at the target and exactly one extra red sand in inventory.
 Failure after a dig can leave a changed world. Inspect before issuing another task.
+
+### Inventory and crafting prerequisites
+
+Run `python -m minecraft_interface.player inspect` once after installing this change.
+Successful player actions save summed item names and counts in the existing session log.
+A previous red sand delta is insufficient for reconstructing the full inventory.
+
+Run `python -m minecraft_agent_core.supplies crafting_table` offline to generate a
+dependency chain from the latest matching snapshot. Check the printed timestamp.
+Inventory may have changed in another client. The preview recognizes existing tables,
+mixed vanilla planks, basic logs, Nether stems and bamboo blocks. It omits stripped
+wood and other recipe variants. It assumes a suitable tree must be located when
+supported ingredients run short. It does not locate trees, reserve items, move,
+harvest, or craft. No new dependency or sign-in is required for offline previews.

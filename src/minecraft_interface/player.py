@@ -10,6 +10,7 @@ import select
 import sys
 import tempfile
 
+from .inventory import totals
 from .observations import history, observation
 from .status import query
 from .resources import count, display_resources, valid_scan
@@ -267,6 +268,10 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
                   ping_ms=round(status.latency_ms, 2), peak_rss_kib=last["peak_rss_kib"],
                   elapsed_ms=last["elapsed_ms"], movement=last["result"].get("movement"),
                   failure=last["result"].get("failure"))
+    if passed:
+        state = last["result"].get("state", events[1]["state"])
+        counts = totals(state["inventory"])
+        record["inventory"] = [dict(name=name, count=n) for name, n in counts.items()]
     if action in ("harvest", "confirm-harvest") and passed:
         record["red_sand_count"] = count(last["result"].get("state", events[1]["state"]))
     if task_id is not None:

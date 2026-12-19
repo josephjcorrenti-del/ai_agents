@@ -72,6 +72,12 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Simulate a single red sand harvest and reconnect to verify the result.
 - [x] Define and test one explicitly requested harvest with live target checks and inventory verification.
 
+## Inventory and prerequisites
+
+- [x] Test crafting table prerequisite generation with empty and partially stocked inventories.
+- [x] Verify inventory capture and offline crafting table planning on Mint.
+- [ ] Verify resource availability before executing a generated prerequisite.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.
