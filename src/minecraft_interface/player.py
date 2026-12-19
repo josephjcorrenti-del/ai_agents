@@ -10,6 +10,7 @@ import select
 import sys
 import tempfile
 
+from .mint_server import ensure_ready
 from .inventory import totals
 from .observations import history, observation
 from .status import query
@@ -251,13 +252,18 @@ async def assignment_session(config, cache, goal):
 
 
 async def execute(config, action, direction, cache, plan=None, captured=None, *, task_id=None):
-    status = await query(config["host"], config["port"])
+    status = await ensure_ready(config, query, cache)
     if (status.version, status.protocol) != (config["version"], 767):
         raise ValueError("Server version mismatch. Stopped before sign-in.")
     request = dict(v=1, config=config, action=action, direction=direction, blocks=5)
     if plan is not None:
         request["plan"] = plan
+    if action == "ready":
+        print(f"Ready: Minecraft {status.version}, protocol {status.protocol}. No login.")
+        return 0
     print(f"Server ready. Signing in for {action} on {config['world']}.", flush=True)
+    if Path(cache).is_dir():
+        (Path(cache) / "joined").touch()
     events = await exchange(request, cache)
     if captured is not None:
         captured.extend(events)
@@ -308,7 +314,7 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["inspect", "survey", "resources", "walk", "session"])
+    parser.add_argument("action", choices=["ready", "inspect", "survey", "resources", "walk", "session"])
     parser.add_argument("--config", type=Path, default=ROOT / "config/mint.json")
     parser.add_argument("--direction", choices=["auto", *DIRECTIONS], default="auto")
     parser.add_argument("--ui", choices=["auto", "gui", "terminal"])

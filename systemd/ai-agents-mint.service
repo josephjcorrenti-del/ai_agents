@@ -1,0 +1,12 @@
+[Unit]
+Description=AI Agents vanilla 1.21.1 experiment_002
+
+[Service]
+Type=exec
+WorkingDirectory=%h/minecraft/servers/vanilla-1.21.1
+ExecStartPre=/usr/bin/python3 %h/ai_agents/src/minecraft_interface/mint_server.py --preflight
+ExecStart=/usr/bin/python3 %h/ai_agents/scripts/mint_console.py
+KillMode=mixed
+Restart=no
+TimeoutStopSec=120
+UMask=0077

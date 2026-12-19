@@ -63,7 +63,8 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Simulate a travel task across separate connections with a detour and verified arrival.
 - [x] Connect travel tasks to live observations and authorized actions, then independently verify arrival.
 
-- [ ] Start the configured server on authorized join requests, prevent duplicate instances and verify readiness before connecting.
+- [x] Start the configured server on authorized join requests, prevent duplicate instances and verify readiness before connecting.
+- [x] Verify on-demand startup, unchanged PID on repeated readiness checks and clean manual stop on Mint.
 
 ## Resource gathering experiments
 

@@ -201,3 +201,30 @@ mixed vanilla planks, basic logs, Nether stems and bamboo blocks. It omits strip
 wood and other recipe variants. It assumes a suitable tree must be located when
 supported ingredients run short. It does not locate trees, reserve items, move,
 harvest, or craft. No new dependency or sign-in is required for offline previews.
+
+### Mint server on demand
+
+Use the Mint desktop login as Joe. Stop any manually started vanilla 1.21.1
+server cleanly before installing. Leave the other server alone.
+Run `bash scripts/install_mint_service.sh` from ~/ai_agents. This installs a
+user service without enabling it at boot or changing linger, credentials,
+firewall or server settings. Requires the existing server, saved world, shell
+launcher and matching server.properties. The unit uses the checkout at ~/ai_agents.
+Review changes there before installation or starting the server.
+
+Run `python -m minecraft_interface.player ready` twice and compare MainPID.
+The first connection refusal for the configured Mint player can trigger systemd.
+Startup is bounded to 120 seconds. Each action checks version and protocol before
+sign-in. The ready command never signs in. Direct game clients and the read-only
+status CLI do not trigger startup. A manually stopped server stays stopped until
+a new request. The server stays up between commands and terminals while the user
+manager runs. With linger off it can stop at logout. Check logs after stopping
+before taking snapshots. There is no interactive server console under this unit.
+
+- Start with `systemctl --user start ai-agents-mint.service`.
+- Stop with `systemctl --user stop ai-agents-mint.service`.
+  The service supervisor (MainPID) sends `save-all flush` and `stop` through the server console and waits for Java to exit. Check the journal for save confirmation.
+- Inspect with `systemctl --user show ai-agents-mint.service -p ActiveState -p MainPID`.
+- Follow logs with `journalctl --user -fu ai-agents-mint.service`.
+- To uninstall, stop the unit, remove ~/.config/systemd/user/ai-agents-mint.service
+  and run `systemctl --user daemon-reload`.
