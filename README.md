@@ -228,3 +228,12 @@ before taking snapshots. There is no interactive server console under this unit.
 - Follow logs with `journalctl --user -fu ai-agents-mint.service`.
 - To uninstall, stop the unit, remove ~/.config/systemd/user/ai-agents-mint.service
   and run `systemctl --user daemon-reload`.
+
+### Check crafting table supplies
+
+In a player session run `check crafting_table`. One fresh resource scan supplies
+both inventory and terrain. Adam reports a held table, sufficient ingredients,
+a possible log with a level approach, or a local shortage. The scan considers
+unstripped recipe logs at foot height within the 11×11 survey. It cannot tell
+whether a log belongs to a tree or a building. No movement, digging or crafting
+is authorized by this check.

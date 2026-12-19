@@ -7,17 +7,23 @@ function resources(bot) {
   const center = bot.entity.position.floored()
   const counts = new Map()
   const targets = []
+  const logs = []
   for (const [j, row] of map.rows.entries()) {
     for (const [i, symbol] of [...row].entries()) {
-      if (!'.p+-'.includes(symbol)) continue
       const dx = i - 5
       const dz = j - 5
+      const pos = center.offset(dx, 0, dz)
+      // Trunks can occupy blocked columns that have no walkable surface.
+      if ((dx || dz) && '#?+'.includes(symbol)) {
+        const name = bot.blockAt(pos, false)?.name
+        if (name?.endsWith('_log')) logs.push({name, position: [pos.x, pos.y, pos.z]})
+      }
+      if (!'.p+-'.includes(symbol)) continue
       const dy = symbol === '+' ? 0 : symbol === '-' ? -2 : -1
       const floor = bot.blockAt(center.offset(dx, dy, dz), false)
       if (!floor) continue
       counts.set(floor.name, (counts.get(floor.name) || 0) + 1)
       if (dx === 0 && dz === 0) continue
-      const pos = center.offset(dx, 0, dz)
       if (symbol === '+' && floor.name === 'red_sand') {
         targets.push({name: floor.name, position: [pos.x, pos.y, pos.z]})
       } else if (symbol === 'p' && bot.blockAt(pos, false)?.name === 'dead_bush') {
@@ -25,6 +31,6 @@ function resources(bot) {
       }
     }
   }
-  return {survey: map, surfaces: Object.fromEntries(counts), targets}
+  return {survey: map, surfaces: Object.fromEntries(counts), targets, logs}
 }
 module.exports = {resources}

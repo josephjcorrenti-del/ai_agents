@@ -480,3 +480,16 @@ test('missing pickup never retries the dig',async () => {
   await assert.rejects(harvest(bot,digPlan,new AbortController().signal), /pickup-unconfirmed/)
   assert.equal(bot.digs,1)
 })
+
+test('scout a blocked trunk column without moving or including buried logs', () => {
+  const bot = beachBot()
+  const center = bot.entity.position.floored()
+  const trunk = center.offset(2, 0, 0)
+  const read = bot.blockAt.bind(bot)
+  bot.blockAt = p => (p.x === trunk.x && p.z === trunk.z) || p.equals(center.offset(-1, -1, 0))
+    ? {...read(p), name: 'oak_log', boundingBox: 'block', shapes: [[0,0,0,1,1,1]]}
+    : read(p)
+  const scan = resources(bot)
+  assert.deepEqual(scan.logs, [{name:'oak_log', position:[trunk.x, trunk.y, trunk.z]}])
+  assert.equal(bot.moving(), false)
+})

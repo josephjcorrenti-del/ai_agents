@@ -77,6 +77,7 @@ Original IDs trace the work to the review. They do not set execution order.
 
 - [x] Test crafting table prerequisite generation with empty and partially stocked inventories.
 - [x] Verify inventory capture and offline crafting table planning on Mint.
+- [x] Verify the read-only crafting table supply check on Mint against a fresh inventory and local scan.
 - [ ] Verify resource availability before executing a generated prerequisite.
 
 ## First playable milestone

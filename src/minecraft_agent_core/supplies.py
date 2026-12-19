@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 
 from ai_agent_core.task_core import Task
-from minecraft_interface.inventory import latest
+from minecraft_interface.inventory import latest, totals
+from minecraft_interface.resources import approaches
 from minecraft_interface.player import ROOT, validate
 from minecraft_knowledge.vanilla_1_21_1 import PLANK_RECIPES, TABLE_PLANKS
 
@@ -36,6 +37,54 @@ def table_plan(stock):
     tasks["verify"] = Task("Confirm crafting_table in inventory", frozenset({"inspect"}),
                            1, prerequisites=frozenset({"table"}))
     return tasks
+
+
+def table_readiness(stock, scan):
+    tasks = table_plan(stock)
+    if not tasks:
+        return "Already held: crafting_table."
+    if "locate" not in tasks:
+        return "Inventory sufficient. Next: " + next(iter(tasks.values())).objective
+
+    logs = scan.get("logs")
+    if not isinstance(logs, list):
+        raise ValueError("Missing live log observations")
+    survey = scan["survey"]
+    x, y, z = survey["center"]
+    candidates = []
+    for item in logs:
+        point = item.get("position") if isinstance(item, dict) else None
+        if (not isinstance(point, list) or len(point) != 3
+                or any(type(n) is not int for n in point)):
+            raise ValueError("Invalid log position")
+        a, b, c = point
+        if (b != y or not 0 < max(abs(a-x), abs(c-z)) <= 5
+                or survey["rows"][c-z+5][a-x+5] not in "#?+"):
+            raise ValueError("Inconsistent log position")
+        name = item.get("name")
+        if isinstance(name, str) and name.endswith("_log") and name in PLANK_RECIPES:
+            candidates.append(item)
+    if not candidates:
+        return "Blocked: no supported log observed at foot height in this 11x11 scan."
+    options = approaches(dict(survey=survey, targets=candidates))
+    if not options:
+        return "Blocked: log observed but no level approach within ten steps."
+    best = options[0]
+    return (f"Candidate: {best['name']} at {best['position']} via {best['approach']} "
+            f"({best['steps']} steps). Reach and harvest safety unverified.")
+
+
+async def check_table(config, cache, execute):
+    """Use inventory and terrain from a single fresh read-only connection."""
+    events = []
+    if await execute(config, "resources", "auto", cache, captured=events):
+        return 1
+    if events[1]["dimension"] != "overworld" or config["version"] != "1.21.1":
+        raise ValueError("Table check requires the 1.21.1 overworld")
+    stock = totals(events[1]["state"]["inventory"])
+    print(table_readiness(stock, events[-1]["result"]))
+    print("Read-only check. No prerequisite executed.")
+    return 0
 
 
 def main():
