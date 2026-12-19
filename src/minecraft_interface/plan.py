@@ -37,6 +37,13 @@ def route(sample, goal):
     start = (x, z)
     terrain = {(x + col - 5, z + row - 5): cell
                for row, line in enumerate(sample["rows"]) for col, cell in enumerate(line)}
+    return grid_route(terrain, start, goal)
+
+
+def grid_route(terrain, start, goal):
+    """Find a level route through known cells in a sparse X/Z map."""
+    if start not in terrain:
+        raise ValueError("Start outside surveyed terrain")
     if goal not in terrain:
         raise ValueError("Target outside the saved survey")
     for label, point in (("Start", start), ("Target", goal)):

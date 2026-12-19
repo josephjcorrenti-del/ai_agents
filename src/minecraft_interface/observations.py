@@ -1,5 +1,15 @@
 """Compare route reports from the same starting point. Never authorize movement."""
 import json
+from math import floor
+
+
+def block(position):
+    if not isinstance(position, list) or len(position) != 3:
+        return None
+    try:
+        return tuple(floor(n) for n in position)
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 def observation(config, events):
@@ -11,9 +21,13 @@ def observation(config, events):
     return {"scope": scope, "routes": ready["routes"]}
 
 
-def compare(path, current):
+def history(path, current):
     if not current or not path.exists():
-        return None
+        return False, None
+    scope = current["scope"]
+    location = block(scope.get("position"))
+    identity = {k: v for k, v in scope.items() if k != "position"}
+    seen = False
     previous = None
     with path.open(encoding="utf-8") as log:
         for line in log:
@@ -22,10 +36,19 @@ def compare(path, current):
             except json.JSONDecodeError:
                 continue
             old = record.get("observation") if isinstance(record, dict) else None
-            if isinstance(old, dict) and old.get("scope") == current["scope"]:
+            prior = old.get("scope") if isinstance(old, dict) else None
+            if not isinstance(prior, dict) or any(prior.get(k) != v for k, v in identity.items()):
+                continue
+            if location is not None and block(prior.get("position")) == location:
+                seen = True
+            if prior == scope:
                 if isinstance(old.get("routes"), dict):
                     previous = old["routes"]
     if previous is None:
-        return None
+        return seen, None
     routes = current["routes"]
-    return sorted(d for d in previous.keys() | routes.keys() if previous.get(d) != routes.get(d))
+    return seen, sorted(d for d in previous.keys() | routes.keys() if previous.get(d) != routes.get(d))
+
+
+def compare(path, current):
+    return history(path, current)[1]

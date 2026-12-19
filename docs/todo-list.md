@@ -51,6 +51,8 @@ Original IDs trace the work to the review. They do not set execution order.
 
 - [x] Verify navigation after adding one bounded detour and confirm arrival on Mint.
 
+- [x] Verify offline block recall, overlapping surveys and cross-survey planning on Mint.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.

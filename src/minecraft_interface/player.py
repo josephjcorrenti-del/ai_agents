@@ -10,7 +10,7 @@ import select
 import sys
 import tempfile
 
-from .observations import compare, observation
+from .observations import history, observation
 from .status import query
 from .survey import display, valid_survey
 
@@ -190,9 +190,10 @@ async def execute(config, action, direction, cache, plan=None, captured=None):
                   ping_ms=round(status.latency_ms, 2), peak_rss_kib=last["peak_rss_kib"],
                   elapsed_ms=last["elapsed_ms"], movement=last["result"].get("movement"),
                   failure=last["result"].get("failure"))
+    if action in ("navigate", "walk"):
+        record["arrival"] = last["result"].get("state", {}).get("position")
     if plan is not None:
         record["plan"] = plan
-        record["arrival"] = last["result"].get("state", {}).get("position")
         if record["failure"] == "terrain-obstruction":
             record["completed"] = last["result"]["completed"]
             record["obstruction_survey"] = last["result"]["survey"]
@@ -203,9 +204,11 @@ async def execute(config, action, direction, cache, plan=None, captured=None):
     if passed and action == "survey":
         record["survey"] = last["result"]["survey"]
         display(record["survey"])
-    changes = compare(path, record["observation"])
+    seen, changes = history(path, record["observation"])
     if changes is not None:
         print("Route changes since last scan here:", ", ".join(changes) or "none")
+    elif seen:
+        print("Known block. First scan from this exact position.")
     elif record["observation"]:
         print("First route scan at this position.")
     with path.open("a", encoding="utf-8") as log:

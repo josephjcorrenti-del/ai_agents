@@ -114,3 +114,18 @@ the current block, health and route again. Both attempts are logged separately.
 A second obstruction, unchanged path, unavailable path, mid-step interruption,
 damage, cancellation or server correction ends the command. A simulated obstruction
 in scripts/check_bridge.py tests the detour without changing the live world.
+
+### Block memory and offline map
+
+Run `python -m minecraft_interface.world_map --plan 22 -10` to preview from the last
+recorded block. Add `--from-block 13 0` for a hypothetical starting point.
+Both pairs are absolute X/Z coordinates at the last recorded Y level.
+The map rebuilds from successful surveys in sessions.jsonl in append order, scoped
+by host, port, username, world label, version, dimension and survey height.
+New samples supersede overlapping cells, including unknowns. A transition from unknown
+to known counts as a discovery. Only transitions between different known classifications
+count as changes. These are observations, not proof of a physical change.
+
+Block recognition rounds down on every axis. Route comparisons still require an exact
+position because different footprints can yield different results. Map previews may
+exceed ten steps. Live navigation remains limited to a local survey and ten total steps.
