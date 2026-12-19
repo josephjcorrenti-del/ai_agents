@@ -7,8 +7,8 @@ const {classify} = require('./terrain.cjs')
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 
 // Inspect the entire swept player footprint, including braking space.
-function firstBlocker(bot, start, dx, dz, blocks, plants = new Set()) {
-  const end = start.offset(dx * (blocks + 0.5), 0, dz * (blocks + 0.5))
+function firstBlocker(bot, start, dx, dz, blocks, plants = new Set(), padding = 0.5) {
+  const end = start.offset(dx * (blocks + padding), 0, dz * (blocks + padding))
   const low = axis => Math.floor(Math.min(start[axis], end[axis]) - 0.34)
   const high = axis => Math.floor(Math.max(start[axis], end[axis]) + 0.34)
   // Scan from the player outward, including on negative axes.
@@ -61,14 +61,24 @@ async function walk(bot, direction, blocks, signal) {
   const routes = routeReport(bot, blocks)
   const selected = candidates.find(d => routes[d] === 'clear') ??
     candidates.find(d => routes[d]?.trial)
-  const initialHealth = bot.health
   if (!selected) throw Error('no-clear-route')
   const [dx, dz] = directions[selected]
   const goal = start.offset(dx * blocks, 0, dz * blocks)
+  const check = () => firstBlocker(bot, start, dx, dz, blocks)
+  return move(bot, goal, signal, check, selected, routes[selected].trial ?? [])
+}
+
+async function move(bot, goal, signal, check, selected, plants = []) {
+  const start = bot.entity.position.clone()
+  const initialHealth = bot.health
+  const blocks = distance(start, goal)
+  const dx = (goal.x - start.x) / blocks
+  const dz = (goal.z - start.z) / blocks
   await bot.look(Math.atan2(-dx, -dz), 0, true)
   signal.throwIfAborted()
+  if (bot.health < initialHealth || check()) throw Error('route-changed')
   return new Promise((resolve, reject) => {
-    const plants = routes[selected].trial ?? []
+
     let checkpoint = plants.length ? 1 : blocks
     let trialDistance = null
     let best = 0
@@ -101,7 +111,7 @@ async function walk(bot, direction, blocks, signal) {
       const side = (p.x - start.x) * dz - (p.z - start.z) * dx
       if (!Number.isFinite(forward) || !bot.entity.onGround || p.y !== start.y || Math.abs(side) > 0.2 ||
           forward < -0.1 || forward > blocks + 0.25 ||
-          firstBlocker(bot, start, dx, dz, blocks)) return fail('route-changed')
+          check()) return fail('route-changed')
       if (!braking) {
         if (forward >= best + 0.03) {
           best = forward
@@ -136,4 +146,4 @@ async function walk(bot, direction, blocks, signal) {
     bot.setControlState('forward', true)
   })
 }
-module.exports = {walk, routeReport}
+module.exports = {walk, routeReport, move, firstBlocker}

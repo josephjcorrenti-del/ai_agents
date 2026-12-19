@@ -46,3 +46,15 @@ class PlayerTests(unittest.TestCase):
         for change in ({"center": [1, 64, 0]}, {"rows": []}, {"rows": ["x" * 11] * 11}):
             self.events[-1]["result"]["survey"] = sample | change
             self.assertFalse(verify(request, self.events))
+
+    def test_verify_navigation(self):
+        request = dict(action="navigate", plan=dict(path=[(0, 0), (0, -1)], y=64))
+        self.events[1]["dimension"] = "overworld"
+        self.result["movement"] = {"steps": 1}
+        self.result["state"]["position"] = [.5, 64, -.51]
+        self.assertTrue(verify(request, self.events))
+        self.result["state"]["position"] = [.5, 64, -.8]
+        self.assertFalse(verify(request, self.events))
+        self.result["state"]["position"] = [.5, 64, -.51]
+        self.events[1]["dimension"] = "nether"
+        self.assertFalse(verify(request, self.events))

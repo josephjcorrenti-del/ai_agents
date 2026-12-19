@@ -46,6 +46,9 @@ Original IDs trace the work to the review. They do not set execution order.
 
 - [x] Verify offline route previews on Mint for level ground and a water target.
 
+- [x] Verify controlled navigation and independently inspect arrival on Mint.
+- [ ] Evaluate OS credential storage for sign-in reuse across sessions.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.

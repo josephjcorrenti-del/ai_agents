@@ -275,3 +275,54 @@ test('survey preserves position and orients east and north at negative Z', () =>
   assert.equal(map.rows[5], '..........~')
   assert.equal(position.z, -1.47)
 })
+
+const {navigate} = require('./navigate.cjs')
+const beachPlan = {y: 63, path: [[18,-2],[18,-3],[19,-3],[19,-4],[20,-4],[21,-4],[22,-4],[22,-5],[22,-6]]}
+function beachBot() {
+  const bot = field('red_sand')
+  bot.game = {dimension:'overworld'}
+  bot.entity.position.set(18.32041349035407,63,-1.4767221453663506)
+  const rows = ['###+#++....','###+++..p.p','##++++..p..','+++++p.....','+#+#.......',
+    '++.........','...........','...p.......','.p.........','...........','....p.....~']
+  const flat = bot.blockAt
+  bot.blockAt = p => {
+    const cell = p.floored()
+    const symbol = rows[cell.z+7]?.[cell.x-13]
+    if (cell.y !== 63 || !['+','#','p'].includes(symbol)) return flat(p)
+    const block = defaultBlock(symbol === 'p' ? 'dead_bush' : 'red_sand')
+    block.position = cell
+    return block
+  }
+  return bot
+}
+test('beach physics reaches 22 -6 and releases controls', async () => {
+  const bot = beachBot()
+  const promise = navigate(bot, beachPlan, new AbortController().signal)
+  for (let i=0; i<240; i++) { await Promise.resolve(); bot.tick() }
+  const result = await promise
+  assert.equal(result.steps, 8)
+  assert.ok(bot.entity.position.distanceTo(new Vec3(22.5,63,-5.5)) <= 0.25)
+  assert.equal(bot.moving(), false)
+})
+for (const failure of ['start-mismatch','route-changed','cancelled','health-dropped','server-correction']) {
+  test('navigation stops for ' + failure, async () => {
+    const bot = beachBot()
+    const control = new AbortController()
+    if (failure === 'start-mismatch') bot.entity.position.x++
+    const promise = navigate(bot, beachPlan, control.signal)
+    await Promise.resolve()
+    if (failure === 'route-changed') { bot.blockAt = () => null; bot.emit('physicsTick') }
+    if (failure === 'cancelled') control.abort()
+    if (failure === 'health-dropped') { bot.health--; bot.emit('health') }
+    if (failure === 'server-correction') bot.emit('forcedMove')
+    await assert.rejects(promise, new RegExp(failure))
+    assert.equal(bot.moving(), false)
+  })
+}
+test('navigation preflights the final cell before taking the first step', async () => {
+  const bot = beachBot()
+  const read = bot.blockAt
+  bot.blockAt = p => p.x === 22 && p.z === -6 ? null : read(p)
+  await assert.rejects(navigate(bot, beachPlan, new AbortController().signal), /route-changed/)
+  assert.equal(bot.moving(), false)
+})

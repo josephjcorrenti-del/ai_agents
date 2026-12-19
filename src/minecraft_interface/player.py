@@ -41,6 +41,15 @@ def verify(request, events):
     if request["action"] == "survey":
         return bool(events[1].get("dimension")) and valid_survey(
             result.get("survey"), events[1]["state"]["position"])
+    if request["action"] == "navigate":
+        plan = request["plan"]
+        x, z = plan["path"][-1]
+        start = events[1]["state"]["position"]
+        return (events[1].get("dimension") == "overworld"
+                and [math.floor(start[0]), math.floor(start[2])] == list(plan["path"][0])
+                and start[1] == plan["y"]
+                and result["movement"]["steps"] == len(plan["path"]) - 1
+                and math.dist(result["state"]["position"], (x + .5, plan["y"], z + .5)) <= .25)
     if request["action"] == "inspect":
         return result.get("inspected") is True
     direction = result["movement"]["direction"]
@@ -100,7 +109,7 @@ def run(args):
 
 
 def command_loop(config, cache):
-    print("Commands: inspect, survey, walk [north|east|south|west|auto], exit")
+    print("Commands: inspect, survey, navigate X Z, walk [north|east|south|west|auto], exit")
     print("Temporary cache is removed on exit or after 15 minutes at the prompt.")
     while True:
         print("adam> ", end="", flush=True)
@@ -111,23 +120,48 @@ def command_loop(config, cache):
         words = line.lower().split()
         if not line or words in (["exit"], ["quit"]):
             return 0
+        if len(words) == 3 and words[0] == "navigate":
+            try:
+                plan = prepare_navigation(config, int(words[1]), int(words[2]))
+            except (ValueError, OSError) as exc:
+                print("No movement.", exc)
+                continue
+            if asyncio.run(execute(config, "navigate", "auto", cache, plan)):
+                return 1
+            continue
         if words in (["inspect"], ["survey"], ["walk"]):
             direction = "auto"
         elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
             direction = words[1]
         else:
-            print("Use inspect, survey, walk [direction], or exit.")
+            print("Use inspect, survey, navigate X Z, walk [direction], or exit.")
             continue
         if asyncio.run(execute(config, words[0], direction, cache)):
             print("Command failed. Closing session.")
             return 1
 
 
-async def execute(config, action, direction, cache):
+def prepare_navigation(config, x, z):
+    from .plan import latest_survey, route
+
+    log = Path.home() / ".local/state/ai_agents/sessions.jsonl"
+    stamp, sample = latest_survey(log, config, "overworld")
+    path = route(sample, (x, z))
+    if len(path) == 1:
+        raise ValueError("Target is the survey center.")
+    if len(path) > 11:
+        raise ValueError("Route exceeds ten steps.")
+    print(f"Checking {len(path)-1} steps from survey {stamp} against live terrain.")
+    return {"path": path, "y": sample["center"][1], "survey_time": stamp}
+
+
+async def execute(config, action, direction, cache, plan=None):
     status = await query(config["host"], config["port"])
     if (status.version, status.protocol) != (config["version"], 767):
         raise ValueError("Server version mismatch. Stopped before sign-in.")
     request = dict(v=1, config=config, action=action, direction=direction, blocks=5)
+    if plan is not None:
+        request["plan"] = plan
     print(f"Server ready. Signing in for {action} on {config['world']}.", flush=True)
     events = await exchange(request, cache)
     passed = verify(request, events)
@@ -137,6 +171,9 @@ async def execute(config, action, direction, cache):
                   ping_ms=round(status.latency_ms, 2), peak_rss_kib=last["peak_rss_kib"],
                   elapsed_ms=last["elapsed_ms"], movement=last["result"].get("movement"),
                   failure=last["result"].get("failure"))
+    if plan is not None:
+        record["plan"] = plan
+        record["arrival"] = last["result"].get("state", {}).get("position")
     folder = Path.home() / ".local/state/ai_agents"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / "sessions.jsonl"

@@ -93,3 +93,14 @@ A* searches four directions at the surveyed height, using only level cells.
 Steps connect block centers. They are not walk commands. The preview cannot verify
 live clearance, the player's current offset, braking space or the full footprint.
 It never signs in, moves, or changes the history. Run a fresh survey to update it.
+
+### Controlled navigation
+
+At the interactive session prompt run `survey`, then `navigate 22 -6` only if that is
+your intended absolute X/Z target. This command moves the configured player in survival.
+It plans from the latest matching overworld survey, checks the starting block and
+preflights every leg. It allows at most ten level steps with no plant trials.
+Each waypoint aims for a block center. The adapter checks terrain during movement,
+stops between steps and cancels on detected damage or a server correction.
+Use Ctrl+C to cancel. A failure can leave the player partway along the route.
+Inspect and survey again before retrying. There is no automatic retry or rollback.

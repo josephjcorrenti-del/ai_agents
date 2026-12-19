@@ -19,7 +19,7 @@ function createBot(options) {
     look: async () => {},
     setControlState() {
       for (let i = 0; i < 40; i++) {
-        if (i < 25) bot.entity.position.z -= 0.2
+        if (i < (request.action === "navigate" ? 5 : 25)) bot.entity.position.z -= 0.2
         bot.emit('physicsTick')
       }
     }
