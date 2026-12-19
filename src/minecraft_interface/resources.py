@@ -60,3 +60,7 @@ def display_resources(result):
             print(f"{name} at {nearest['position']}, approach X/Z {nearest['approach']}, "
                   f"{nearest['steps']} steps")
     print("Preview only. Reach, safety and drops are unverified.")
+
+
+def count(state):
+    return sum(i["count"] for i in state["inventory"] if i["name"] == "red_sand")

@@ -12,7 +12,7 @@ import tempfile
 
 from .observations import history, observation
 from .status import query
-from .resources import display_resources, valid_scan
+from .resources import count, display_resources, valid_scan
 from .survey import display, valid_survey
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,6 +39,16 @@ def verify(request, events):
         return False
     if [e["event"] for e in events] != ["login", "ready", "end"]:
         raise ValueError("Incomplete session")
+    if request["action"] in ("harvest", "confirm-harvest"):
+        plan = request["plan"]
+        state = events[1]["state"]
+        if events[1]["dimension"] != "overworld" or state["health"] < plan["minimumHealth"]:
+            return False
+        if request["action"] == "confirm-harvest":
+            return result.get("removed") is True and count(state) == plan["before"] + 1
+        return (result["target"] == plan["target"] and count(state) == plan["before"]
+                and count(result["state"]) == plan["before"] + 1
+                and result["state"]["health"] >= state["health"])
     if request["action"] == "resources":
         return bool(events[1].get("dimension")) and valid_scan(result, events[1]["state"]["position"])
     if request["action"] == "survey":
@@ -121,7 +131,7 @@ def run(args):
 
 
 def command_loop(config, cache):
-    print("Commands: inspect, survey, resources, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
+    print("Commands: inspect, survey, resources, gather red_sand 1, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
     print("Temporary cache is removed on exit or after 15 minutes at the prompt.")
     while True:
         print("adam> ", end="", flush=True)
@@ -132,6 +142,13 @@ def command_loop(config, cache):
         words = line.lower().split()
         if not line or words in (["exit"], ["quit"]):
             return 0
+        if words == ["gather", "red_sand", "1"]:
+            if (config["host"], config["port"], config["world"]) != ("192.0.2.10", 25566, "experiment_002"):
+                print("Harvest trial restricted to experiment_002 on port 25566.")
+                continue
+            if asyncio.run(assignment_session(config, cache, "gather red_sand 1")):
+                return 1
+            continue
         if len(words) == 3 and words[0] == "travel":
             try:
                 goal = int(words[1]), int(words[2])
@@ -157,7 +174,7 @@ def command_loop(config, cache):
         elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
             direction = words[1]
         else:
-            print("Use inspect, survey, resources, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
+            print("Use inspect, survey, resources, gather red_sand 1, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
             continue
         if asyncio.run(execute(config, words[0], direction, cache)):
             print("Command failed. Closing session.")
@@ -196,7 +213,12 @@ async def navigate(config, cache, plan):
 
 
 async def travel(config, cache, goal):
+    return await assignment_session(config, cache, goal)
+
+
+async def assignment_session(config, cache, goal):
     from dataclasses import asdict
+    from minecraft_agent_core.gather import Gather
     from ai_agent_core.task_core import State
     from minecraft_agent_core.live_travel import LiveTravel
 
@@ -205,9 +227,9 @@ async def travel(config, cache, goal):
         code = await execute(config, action, "auto", cache, plan, events, task_id=run.id)
         return code == 0, events
 
-    assignment = LiveTravel(goal, command)
+    assignment = Gather(command) if goal == "gather red_sand 1" else LiveTravel(goal, command)
     run = assignment.run
-    print(f"Travel task {run.id} to {goal}")
+    print(f"Task {run.id}: {run.task.objective}")
     folder = Path.home() / ".local/state/ai_agents"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (folder / "tasks.jsonl").open("a", encoding="utf-8") as log:
@@ -217,7 +239,7 @@ async def travel(config, cache, goal):
         try:
             await assignment.execute()
         except (RuntimeError, ValueError) as exc:
-            print("Travel stopped.", exc)
+            print("Task stopped.", exc)
             record["reason"] = type(exc).__name__
         finally:
             record.update(state=run.state, history=[asdict(event) for event in run.history])
@@ -245,6 +267,8 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
                   ping_ms=round(status.latency_ms, 2), peak_rss_kib=last["peak_rss_kib"],
                   elapsed_ms=last["elapsed_ms"], movement=last["result"].get("movement"),
                   failure=last["result"].get("failure"))
+    if action in ("harvest", "confirm-harvest") and passed:
+        record["red_sand_count"] = count(last["result"].get("state", events[1]["state"]))
     if task_id is not None:
         record["task_id"] = task_id
     if action in ("navigate", "walk", "up", "down"):

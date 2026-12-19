@@ -68,7 +68,9 @@ Original IDs trace the work to the review. They do not set execution order.
 ## Resource gathering experiments
 
 - [x] Verify read-only resource scouting on Mint and compare position and inventory after reconnecting.
-- [ ] Define and test one explicitly requested harvest with live target checks and inventory verification.
+- [x] Verify the stopped experiment_002 baseline against an isolated restore.
+- [x] Simulate a single red sand harvest and reconnect to verify the result.
+- [x] Define and test one explicitly requested harvest with live target checks and inventory verification.
 
 ## First playable milestone
 

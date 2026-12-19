@@ -176,3 +176,14 @@ summarizes the shortest level approach to an adjacent block for each type within
 ten steps. These are loaded terrain observations. A candidate can be out of sight,
 unsafe to remove or yield nothing. No movement, digging or collecting is requested.
 Scans are saved under resources in sessions.jsonl. Use survey to refresh navigation.
+
+### First red sand trial
+
+The interactive command `gather red_sand 1` authorizes one dig on the Mint
+experiment_002 configuration. Confirm the server is running the intended save.
+The configured world label is not a server-side check. A fresh scan picks the
+nearest raised red sand with a level approach. The adapter checks the approach,
+support, neighbors, empty hand, sight and reach before digging. Adam waits beside
+the block for pickup. He never retries a dig or chases a missed drop. A separate
+login must confirm air at the target and exactly one extra red sand in inventory.
+Failure after a dig can leave a changed world. Inspect before issuing another task.

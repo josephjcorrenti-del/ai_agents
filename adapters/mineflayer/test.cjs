@@ -423,3 +423,60 @@ test('unloaded terrain has no candidates', () => {
   assert.deepEqual(scan.targets, [])
   assert.deepEqual(scan.surfaces, {})
 })
+
+const {harvest} = require('./harvest.cjs')
+const digPlan = {target:[14,63,-2], approach:[15,-2], minimumHealth:20, before:0}
+function digBot() {
+  const bot = ledge(-1,0,true)
+  bot.game.gameMode = 'survival'
+  bot.inventory.emptySlotCount = () => 36
+  bot.canDigBlock = () => true
+  bot.lookAt = async () => {}
+  const target = new Vec3(...digPlan.target)
+  bot.blockAtCursor = () => bot.blockAt(target)
+  bot.digs = 0
+  bot.waitForTicks = async () => {}
+  bot.dig = async block => {
+    assert.ok(target.equals(block.position))
+    bot.digs++
+    const read = bot.blockAt
+    bot.blockAt = p => p.equals(target) ? defaultBlock('air') : read(p)
+    bot.inventory.items = () => [{name:'red_sand', count:1}]
+  }
+  return bot
+}
+test('single adjacent red sand dig with pickup',async () => {
+  const bot = digBot()
+  await harvest(bot,digPlan,new AbortController().signal)
+  assert.equal(bot.digs,1)
+  assert.equal(bot.moving(),false)
+})
+test('do not dig with invalid approach, tool, blocked view, water, overhead load or changed target',async () => {
+  for (const change of [
+    bot => { bot.heldItem = {name:'stick'} },
+    bot => { bot.entity.position.x++ },
+    bot => { bot.blockAtCursor = () => null },
+    bot => { bot.inventory.emptySlotCount = () => 0 },
+    bot => { bot.game.gameMode = 'creative' },
+    bot => { bot.lookAt = async () => { bot.blockAt = () => null } },
+    bot => { bot.lookAt = async () => { bot.health-- } },
+    bot => { bot.blockAt = override(bot, [14,64,-2], 'sand') },
+    bot => { bot.blockAt = override(bot, [14,63,-3], 'water') }
+  ]) {
+    const bot = digBot()
+    change(bot)
+    await assert.rejects(harvest(bot,digPlan,new AbortController().signal))
+    assert.equal(bot.digs,0)
+  }
+  function override(bot,coords,name) {
+    const read = bot.blockAt
+    return p => p.equals(new Vec3(...coords)) ? defaultBlock(name) : read(p)
+  }
+})
+test('missing pickup never retries the dig',async () => {
+  const bot = digBot()
+  const dig = bot.dig
+  bot.dig = async block => { await dig(block); bot.inventory.items = () => [] }
+  await assert.rejects(harvest(bot,digPlan,new AbortController().signal), /pickup-unconfirmed/)
+  assert.equal(bot.digs,1)
+})

@@ -29,6 +29,23 @@ function createBot(options) {
       }
     }
   })
+  if (request.sandTrial) {
+    const collected = saved + '.sand'
+    const target = new Vec3(3,64,0)
+    const read = bot.blockAt
+    bot.game.gameMode = 'survival'
+    bot.inventory.emptySlotCount = () => 35
+    bot.inventory.items = () => fs.existsSync(collected) ? [{name:'red_sand',count:1}] : []
+    bot.blockAt = p => p.equals(target) && !fs.existsSync(collected)
+      ? {...read(target.offset(0,-1,0)), name:'red_sand', position:target} : read(p)
+    bot.lookAt = async () => {}
+    bot.blockAtCursor = () => bot.blockAt(target)
+    bot.canDigBlock = () => true
+    bot.dig = async block => {
+      if (!block.position.equals(target)) throw Error('Unexpected dig')
+      fs.writeFileSync(collected,'1',{flag:'wx'})
+    }
+  }
   if (request.keepPosition && fs.existsSync(saved)) {
     bot.entity.position = new Vec3(...JSON.parse(fs.readFileSync(saved, 'utf8')))
   }

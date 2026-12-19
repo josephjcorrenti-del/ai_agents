@@ -4,6 +4,7 @@ import tempfile
 from minecraft_interface.player import BRIDGE, exchange, verify
 from minecraft_interface.plan import detour
 from minecraft_agent_core.live_travel import LiveTravel
+from minecraft_agent_core.gather import Gather
 from ai_agent_core.task_core import State
 
 
@@ -37,7 +38,18 @@ async def check():
         task = LiveTravel((0, -2), command)
         if await task.execute() != State.SUCCEEDED or task.run.retries != 1:
             raise RuntimeError("Travel task did not verify the detour on re-login")
-    print("PASS: simulated inspect, survey, resources, walk, navigate, detour and travel task")
+
+    with tempfile.TemporaryDirectory() as sandbox:
+        async def gather_command(action, plan):
+            request = dict(v=1, config=dict(username="fixture", auth_ui="terminal"), action=action,
+                           plan=plan, sandTrial=True, keepPosition=True)
+            events = await exchange(request, sandbox, simulation)
+            return verify(request, events), events
+
+        gather = Gather(gather_command)
+        if await gather.execute() != State.SUCCEEDED or gather.run.steps != 4:
+            raise RuntimeError("Gather did not verify the pickup after reconnecting")
+    print("PASS: simulated movement, detour, travel and one-block harvest")
 
 
 if __name__ == "__main__":
