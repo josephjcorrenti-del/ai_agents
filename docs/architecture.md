@@ -23,3 +23,13 @@ The adapter reports the speaker and message. Validate authority, resolve the tar
 Python starts a local Node process for one explicit inspect or walk command. It sends one JSON request on stdin then closes stdin. The v1 response stream carries login, ready and end events as JSON lines. Failures may terminate before ready. The Node module owns Minecraft packets, UI, inventory reads, physics and releasing controls. Python checks the target displacement again using the two observations. Positions are client observations, not independent server measurements.
 
 The current adapter supports one authenticated player using the configured account. It is a development probe, with no agent scheduler or grant of authority to operate unattended. The world field labels the metrics and cannot verify a server's save directory.
+
+## Task execution
+
+Decision 086 puts Task and TaskRun in ai_agent_core.task_core. The caller supplies
+capabilities, completed prerequisites, one action callback and a success check.
+A missing prerequisite blocks work. Only an explicit Retryable consumes a retry,
+and every attempted action counts against the total. Cancellation propagates to
+the caller. Runs have unique IDs and in-memory event histories. They do not
+survive process exit. Capability matching does not grant authority.
+Minecraft-specific objectives and simulations live in minecraft_agent_core.

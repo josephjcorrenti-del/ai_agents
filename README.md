@@ -143,3 +143,12 @@ After surveying, `python -m minecraft_interface.plan 14 -2 --elevation`
 previews possible single-block elevation changes from the latest survey.
 These waypoints require live clearance checks. The normal planner and
 automatic navigation remain level-only.
+
+### Offline task exercise
+
+Run `python -m minecraft_agent_core.travel 20 -2` after the west ledge return.
+Repeat with `--obstacle 18 -2` to place a surprise obstruction in a private copy
+of the merged map. The exercise starts at the last recorded overworld block.
+It attempts at most ten actions including one possible retry, checks the simulated
+position after each step and prints the run history. It cannot issue live commands,
+sign in, change saved observations or simulate player physics.

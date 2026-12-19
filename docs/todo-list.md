@@ -56,6 +56,12 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Verify one-block climb and descent on Mint with independent arrival checks.
 - [x] Verify offline elevation preview after a fresh survey.
 
+## Task execution
+
+- [x] Implement bounded task execution and test capability gates, prerequisites, cancellation and retries.
+- [x] Verify offline travel from the recorded block on Mint with and without an unexpected obstacle.
+- [ ] Connect travel tasks to live observations and authorized actions, then independently verify arrival.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.

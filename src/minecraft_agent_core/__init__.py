@@ -1,0 +1,1 @@
+"""Shared Minecraft agent behavior."""
