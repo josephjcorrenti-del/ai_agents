@@ -1,0 +1,33 @@
+# AI agents · Roadmap
+
+Original IDs trace the work to the review. They do not set execution order.
+
+- [ ] 015 Introduce specialization and delegation in vanilla.
+- [ ] 016 Introduce RedstoneEngineer first among technical specialists (Edison).
+- [ ] 017 Introduce Magician in modded Minecraft (Merlin).
+- [ ] 018 Target current vanilla first, then vanilla 1.21.1.
+- [ ] 019 Verify version independence before adding mods.
+- [ ] 038 Introduce Warrior (Beowulf).
+- [ ] 039 Introduce LogisticsSpecialist (Hermione).
+- [ ] 052 Set up Mint as primary development host.
+- [ ] 053 Host a private dedicated Minecraft server on Mint.
+- [ ] 054 Use Nobara as the primary GPU inference host.
+- [ ] 057 Implement SJ, SP, NT and NF temperaments first.
+- [ ] 060 Defer interaction styles and cognitive functions to later phases.
+
+## Phase 0 execution order
+
+- [x] Consolidate governance records and check original ID coverage.
+- [x] Package the Python core and add local and CI tests.
+- [ ] Finish 052 by running scripts/setup.sh on Mint and checking the host report.
+- [ ] Verify Java 25 separately for 018. Preserve Java 21 for 1.21.1.
+- [ ] Confirm a compatible external adapter and authentication plan for two concurrent players.
+- [ ] Complete 053 with authenticated LAN access, a Nobara join test and a tested backup restore.
+- [ ] Measure idle and active server load before scaling.
+- [ ] Review local_ai before implementing the inference interface or 054.
+
+## First playable milestone
+
+- [ ] Connect Adam and Joe to the same unmodified test world.
+- [ ] Accept “Adam, come here” from Joe, walk within two blocks and stop. Test a blocked route and cancellation. No teleporting or operator privileges.
+- [ ] Record arrival, failure or cancellation before adding more agents.

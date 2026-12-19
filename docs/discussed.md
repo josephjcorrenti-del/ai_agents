@@ -1,0 +1,52 @@
+# AI agents · Phase 0 discussion log
+
+Use the latest approved wording as the starting point and retain compatible earlier details. These interpretations remain open for review. A later proposal does not override an approved decision.
+
+## Potential conflicts
+
+| IDs | Tension | Proposed interpretation |
+|---|---|---|
+| 005, 013, 020–022 | Retained skill vs current qualification | Keep learned procedures. Reassess eligibility for qualified work when mechanics change. |
+| 034, 046–048, 102, 106 | World isolation vs personal continuity | Carry memories, relationships and techniques forward. Keep coordinates and inventory tied to their source world and dimension. |
+| 042–045, 071–073 | Creating a profession vs extending authority | A new profession may combine existing skills. Grant permissions separately through owner policy. |
+| 057, 060, 104–105 | Temperament rollout vs full type model | Sample attributes from the active model. Initial experiments need only the four temperaments and neutral control. |
+| 106, 109–110 | Stable personality vs development | Preserve the original baseline. Record changes to current attributes separately. |
+| 112–115 | Random newcomers vs qualified staffing | Filter eligible recruitment paths before applying weights. Exclude novices when the role requires qualifications and record the effective probabilities. |
+| 074, 119 | Immediate stop vs recovery | Stop first. Recover recorded state without resuming revoked or suspended work. |
+| 085, 088 | Independent services vs shared inference | Knowledge and environment queries work with the model offline. Route optional model calls through the common interface. |
+
+## Consolidation index
+
+Each earlier ID points to its surviving decision. Preserve order until the list stabilizes.
+
+- 001 → 091 Domain-independent agent core
+- 004 → 011 Generalist starting class
+- 005 → 013 Retain foundational skills
+- 012 → 079 Identity independent of profession
+- 024 → 111 Persistent workforce pool
+- 046 → 106 Cross-world experience
+- 059 → 079 Profession independent of personality
+- 065 → 091 Common core across domains
+- 083 → 090 Common access interfaces and metadata
+
+063 covers research reproducibility and 117 specifies random seeds. 071 defines delegated authority and 080 reserves ultimate authority to the owner. Both pairs remain separate.
+
+## Roadmap transfers
+
+See todo-list.md for 015–019, 038–039, 052–054, 057 and 060.
+
+## Pending proposals
+
+- 121 Version persistent schemas and support migrations.
+- 122 Separate configuration and credentials from application source.
+- 123 Preserve historical IDs after consolidation or supersession.
+
+## Technology follow-up
+
+124, 125, 128 and 129 reflect Joe’s explicit choices. Remaining proposals stay open.
+
+- 126–127 Start with asyncio and measure before introducing another concurrency runtime.
+- 130–132 Separate identity, reasoning and presence. Prioritize Steve initially, then visible work near Joe and active projects.
+- 133–135 Scale with hardware load, protect gameplay responsiveness and preserve physical continuity.
+
+Joe needs no display while offline. Whether the settlement keeps working remains open. The first test uses an external bot. A server mod would violate 129. Test authentication with a distinct entitled profile before assuming any population size. Do not buy accounts or disable authentication during setup.

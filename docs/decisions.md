@@ -1,0 +1,114 @@
+# AI agents · Phase 0 decisions
+
+Original order retained. Gaps refer to todo-list.md or the consolidation index in discussed.md. Modules 086–089 initially live in ai_agent_core.
+
+| ID | Decision |
+|---|---|
+| 002 | Separate Minecraft interactions from behavior. |
+| 003 | Separate knowledge from executable behavior. |
+| 006 | Develop vanilla support before mods. |
+| 007 | Support version-specific knowledge and overrides. |
+| 008 | Default to ordinary survival rules. |
+| 009 | Allow concurrent agents to share AI resources. |
+| 010 | Maintain tests, architecture documentation, decisions and TODOs. |
+| 011 | Every Minecraft agent starts as a Generalist. |
+| 013 | Retain memories and all acquired skills including Generalist abilities through specialization. |
+| 014 | Allow multiple individuals per class. |
+| 020 | Require demonstrated competence for specialization. Allow multiple qualifications and one primary profession. |
+| 021 | Experience alone cannot qualify an agent. |
+| 022 | Track individual competency and performance histories. Reassess qualifications after relevant mechanics or software changes. |
+| 023 | Evaluate software readiness separately from individual readiness. |
+| 025 | Authorized project managers may deploy and recall agents. |
+| 026 | Enforce computing limits independently of project managers. |
+| 027 | Preserve individual visual identity. |
+| 028 | Allow appearance to reflect changing occupations. |
+| 029 | Support apprenticeships and knowledge transfer. |
+| 030 | Match task tags against capabilities. |
+| 031 | Support task dependencies and generated prerequisites. |
+| 032 | Allow requests for assistance and resources. |
+| 033 | Share persistent knowledge within a world. |
+| 034 | Scope environmental facts to their world and dimension. |
+| 035 | Track provenance, confidence and freshness. Preserve superseded observations. |
+| 036 | Distinguish observations, deductions and confirmed facts. |
+| 037 | Support material reservations and inventory reconciliation. |
+| 040 | Support multi-agent tasks. |
+| 041 | Agents may identify unmet organizational needs. |
+| 042 | Agents may propose professions and qualifications. |
+| 043 | Require evidence and expected benefits for proposals. |
+| 044 | Allow trials, evaluation and retirement of professions. |
+| 045 | Separate defining professions from developing software capabilities. |
+| 047 | Never apply one world’s local facts as facts about another. |
+| 048 | Record where learned knowledge applies. |
+| 049 | Make exploration versus reuse configurable. |
+| 050 | Keep alternatives, evaluations, failures and failure conditions for reconsideration. |
+| 051 | Support controlled comparisons of learning strategies. |
+| 055 | Decouple inference services from agent execution. |
+| 056 | Use configurable, versioned personality models. |
+| 058 | Maintain a neutral personality control. |
+| 061 | Keep agent_research an independent data engineering project. |
+| 062 | Use data_engineering_core where applicable. |
+| 063 | Preserve experimental provenance and reproducibility. Version datasets and experiment configurations independently of application releases. |
+| 064 | Separate operational data from analytical processing. |
+| 066 | Represent operating environments generically. |
+| 067 | Support embodied and non-embodied agents. |
+| 068 | Support finite, recurring, continuous and conditional objectives. |
+| 069 | Support optimization and monitoring objectives. |
+| 070 | Prioritize competing objectives and resources. |
+| 071 | Delegate authority explicitly through configuration. Deny unspecified consequential actions. |
+| 072 | Enforce policy outside AI reasoning. |
+| 073 | Agents cannot extend their own authority. |
+| 074 | Support revocation, suspension and immediate stops. |
+| 075 | Audit consequential actions and their authorization. |
+| 076 | Support observation-only and dry-run modes. |
+| 077 | Scope administrative policy by environment. |
+| 078 | Support cross-platform implementations. |
+| 079 | Model identity, personality, interests, qualifications and profession independently. |
+| 080 | The human owner retains ultimate authority. |
+| 081 | Keep knowledge_core domain-independent. |
+| 082 | Keep environment_core domain-independent. |
+| 084 | Allow domain extensions without changing shared cores. |
+| 085 | Knowledge and environment services work independently without inference. |
+| 086 | Keep domain-independent task management in ai_agent_core/task_core.py. |
+| 087 | Enforce policy independently of domain and reasoning in policy_core.py. |
+| 088 | Use a provider-independent inference interface in inference_core.py. |
+| 089 | Use common event formats for operations and audits in telemetry_core.py. |
+| 090 | Version explicit shared contracts, including common knowledge and environment access interfaces and metadata. |
+| 091 | Share ai_agent_core across domains. No shared core depends on a domain implementation. |
+| 092 | Logical boundaries do not require separate repositories. |
+| 093 | Implement incrementally according to approved TODOs. |
+| 094 | Relationships belong to ai_agent_core. |
+| 095 | Relationships are directional and may be asymmetric. |
+| 096 | Relationships can deteriorate, recover and change through experience. |
+| 097 | Personality influences perception without fixing compatibility. |
+| 098 | Perceptions may be incomplete or inaccurate and can be revised. |
+| 099 | No automatic access to another agent’s private opinions. |
+| 100 | Relationships may influence communication, cooperation and voluntary choices. |
+| 101 | Relationships cannot override permissions or obligations. |
+| 102 | Persist relationships across environments for continuing identities. |
+| 103 | Record supporting events and provenance for relationship changes. |
+| 104 | Personality types define configurable attribute distributions. |
+| 105 | Allow individual variation within a type. |
+| 106 | Preserve identity, baseline personality and personal experience across worlds. |
+| 107 | Generate populations independently of worlds. |
+| 108 | Support persistent, fresh, mixed and experimental populations. |
+| 109 | Allow current personality attributes to evolve through experience. |
+| 110 | Retain baseline and change history for research. |
+| 111 | Maintain a persistent workforce population independent of deployment. |
+| 112 | Use configurable recruitment weights. Record probabilities, eligible candidates and outcome. |
+| 113 | Allow configurable probability of recruiting a new individual. |
+| 114 | New recruits generated from scratch begin as inexperienced Generalists. |
+| 115 | Respect qualification requirements and delegated authority in recruitment. |
+| 116 | Give persistent entities unique IDs independent of names. |
+| 117 | Support configurable random seeds. |
+| 118 | Save, restore and branch experimental state without altering originals. |
+| 119 | Recover gracefully from interrupted tasks, outages and restarts. |
+| 120 | Isolate experiments from operational environments. |
+
+## Technology choices confirmed in discussion
+
+| ID | Decision |
+|---|---|
+| 124 | Use Python for the shared cores and agent behavior. Prioritize readability and reuse. |
+| 125 | Confine Java to Minecraft integration where needed. |
+| 128 | Support interchangeable Minecraft adapters. |
+| 129 | Vanilla requires an unmodified client and server. |
