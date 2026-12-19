@@ -31,24 +31,25 @@ def latest_survey(path, config, dimension):
     return latest
 
 
-def route(sample, goal):
+def route(sample, goal, *, elevation=False):
     """A* on cardinal neighbors. Return world X/Z pairs including both endpoints."""
     x, _, z = sample["center"]
     start = (x, z)
     terrain = {(x + col - 5, z + row - 5): cell
                for row, line in enumerate(sample["rows"]) for col, cell in enumerate(line)}
-    return grid_route(terrain, start, goal)
+    return grid_route(terrain, start, goal, elevation=elevation)
 
 
-def grid_route(terrain, start, goal):
+def grid_route(terrain, start, goal, *, elevation=False):
     """Find a level route through known cells in a sparse X/Z map."""
     if start not in terrain:
         raise ValueError("Start outside surveyed terrain")
     if goal not in terrain:
         raise ValueError("Target outside the saved survey")
+    heights = {".": 0, "+": 1, "-": -1} if elevation else {".": 0}
     for label, point in (("Start", start), ("Target", goal)):
-        if terrain[point] != ".":
-            raise ValueError(f"{label} excluded by level-only policy ({terrain[point]})")
+        if terrain[point] not in heights:
+            raise ValueError(f"{label} excluded by terrain policy ({terrain[point]})")
 
     def distance(point):
         return abs(goal[0] - point[0]) + abs(goal[1] - point[1])
@@ -67,7 +68,11 @@ def grid_route(terrain, start, goal):
             return path[::-1]
         for dx, dz in DIRECTIONS.values():
             neighbor = point[0] + dx, point[1] + dz
-            if terrain.get(neighbor) != "." or steps + 1 >= cost.get(neighbor, float("inf")):
+            if terrain.get(neighbor) not in heights:
+                continue
+            if abs(heights[terrain[neighbor]] - heights[terrain[point]]) > 1:
+                continue
+            if steps + 1 >= cost.get(neighbor, float("inf")):
                 continue
             parent[neighbor] = point
             cost[neighbor] = steps + 1
@@ -85,6 +90,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("x", type=int)
     parser.add_argument("z", type=int)
+    parser.add_argument("--elevation", action="store_true", help="Preview one-block height changes")
     parser.add_argument("--dimension", default="overworld")
     parser.add_argument("--config", type=Path, default=ROOT / "config/mint.json")
     args = parser.parse_args()
@@ -95,7 +101,13 @@ def main():
         stamp, sample = latest_survey(log, config, args.dimension)
         print(f"Offline preview for {config['world']} / {args.dimension} from {stamp}")
         print(f"Survey center {sample['center']}, target X/Z ({args.x}, {args.z})")
-        path = route(sample, (args.x, args.z))
+        path = route(sample, (args.x, args.z), elevation=args.elevation)
+        if args.elevation:
+            x, y, z = sample["center"]
+            print("Candidate waypoints. Headroom requires live checks.")
+            for a, b in path[1:]:
+                cell = sample["rows"][b-z+5][a-x+5]
+                print((a, y + {".": 0, "+": 1, "-": -1}[cell], b))
         print(f"{len(path)-1} steps. {directions(path) or 'Already at target block.'}")
         print("No movement. Live clearance and player footprint remain unchecked.")
     except (OSError, ValueError) as exc:

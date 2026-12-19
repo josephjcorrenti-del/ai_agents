@@ -58,3 +58,11 @@ class PlayerTests(unittest.TestCase):
         self.result["state"]["position"] = [.5, 64, -.51]
         self.events[1]["dimension"] = "nether"
         self.assertFalse(verify(request, self.events))
+
+    def test_vertical_arrival(self):
+        request = dict(action="up", direction="west")
+        self.events[1]["state"].update(position=[15.5, 63, -1.5], health=20)
+        self.result.update(movement={"change": 1}, state=dict(position=[14.5, 64, -1.5], health=20))
+        self.assertTrue(verify(request, self.events))
+        self.result["state"]["position"][1] = 63
+        self.assertFalse(verify(request, self.events))

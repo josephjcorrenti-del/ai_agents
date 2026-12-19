@@ -45,3 +45,11 @@ class Planning(unittest.TestCase):
             self.assertEqual(latest_survey(path, config, "overworld"), ("last", BEACH))
             with self.assertRaises(ValueError):
                 latest_survey(path, config, "nether")
+
+    def test_optional_elevation(self):
+        self.assertEqual(route(BEACH, (14, -2), elevation=True),
+                         [(18,-2), (17,-2), (16,-2), (15,-2), (14,-2)])
+        rows = ["#" * 11] * 11
+        rows[5] = "#####.+-###"
+        with self.assertRaises(ValueError):
+            route(dict(BEACH, rows=rows), (20, -2), elevation=True)

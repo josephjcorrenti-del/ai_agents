@@ -41,6 +41,15 @@ def verify(request, events):
     if request["action"] == "survey":
         return bool(events[1].get("dimension")) and valid_survey(
             result.get("survey"), events[1]["state"]["position"])
+    if request["action"] in ("up", "down"):
+        dx, dz = DIRECTIONS[request["direction"]]
+        dy = 1 if request["action"] == "up" else -1
+        x, y, z = events[1]["state"]["position"]
+        goal = (math.floor(x) + dx + .5, y + dy, math.floor(z) + dz + .5)
+        state = result["state"]
+        return (result["movement"]["change"] == dy and state["position"][1] == y + dy
+                and state["health"] >= events[1]["state"]["health"]
+                and math.dist(state["position"], goal) <= .18)
     if request["action"] == "navigate":
         plan = request["plan"]
         x, z = plan["path"][-1]
@@ -109,7 +118,7 @@ def run(args):
 
 
 def command_loop(config, cache):
-    print("Commands: inspect, survey, navigate X Z, walk [north|east|south|west|auto], exit")
+    print("Commands: inspect, survey, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
     print("Temporary cache is removed on exit or after 15 minutes at the prompt.")
     while True:
         print("adam> ", end="", flush=True)
@@ -131,10 +140,12 @@ def command_loop(config, cache):
             continue
         if words in (["inspect"], ["survey"], ["walk"]):
             direction = "auto"
+        elif len(words) == 2 and words[0] in ("up", "down") and words[1] in DIRECTIONS:
+            direction = words[1]
         elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
             direction = words[1]
         else:
-            print("Use inspect, survey, navigate X Z, walk [direction], or exit.")
+            print("Use inspect, survey, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
             continue
         if asyncio.run(execute(config, words[0], direction, cache)):
             print("Command failed. Closing session.")
@@ -190,7 +201,7 @@ async def execute(config, action, direction, cache, plan=None, captured=None):
                   ping_ms=round(status.latency_ms, 2), peak_rss_kib=last["peak_rss_kib"],
                   elapsed_ms=last["elapsed_ms"], movement=last["result"].get("movement"),
                   failure=last["result"].get("failure"))
-    if action in ("navigate", "walk"):
+    if action in ("navigate", "walk", "up", "down"):
         record["arrival"] = last["result"].get("state", {}).get("position")
     if plan is not None:
         record["plan"] = plan

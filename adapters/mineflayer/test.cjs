@@ -29,9 +29,9 @@ function field(floor = 'stone', plant = 'air') {
   const physics = Physics(data, {getBlock: bot.blockAt})
   const controls = {forward: false, back:false, left:false, right:false, sprint:false, sneak:false, jump:false}
   bot.look = async yaw => { bot.entity.yaw = yaw }
-  bot.clearControlStates = () => { controls.forward = false }
+  bot.clearControlStates = () => { controls.forward = controls.jump = false }
   bot.setControlState = (key, value) => { controls[key] = value }
-  bot.moving = () => controls.forward
+  bot.moving = () => controls.forward || controls.jump
   bot.tick = () => {
     physics.simulatePlayer(new PlayerState(bot, controls), {getBlock: bot.blockAt}).apply(bot)
     bot.emit('physicsTick')
@@ -335,3 +335,71 @@ test('detour cannot start after health loss between connections', async () => {
     new AbortController().signal), /health-dropped/)
   assert.equal(bot.moving(), false)
 })
+
+const {elevation} = require('./elevation.cjs')
+function ledge(dx,dz,up,offset=0) {
+  const bot = field()
+  bot.jumpTicks = 0
+  bot.game = {dimension:"overworld"}
+  bot.entity.position.set(15.5+dx*offset,63,-1.5+dz*offset)
+  bot.blockAt = p => {
+    const cell = p.floored()
+    const beyond = (cell.x-15)*dx + (cell.z+2)*dz >= 1
+    const height = beyond ? (up ? 64 : 62) : 63
+    const b = defaultBlock(cell.y < height ? 'red_sand' : 'air')
+    b.position = cell
+    return b
+  }
+  return bot
+}
+async function stepTest(bot,action,direction) {
+  const promise = elevation(bot,action,direction,new AbortController().signal)
+  await Promise.resolve()
+  for (let i=0;i<70;i++) bot.tick()
+  try { return await promise } catch (e) { throw Error(e.message+' '+bot.entity.position) }
+}
+for (const [d,x,z] of [['west',-1,0],['north',0,-1],['south',0,1],['east',1,0]]) {
+  for (const action of ['up','down']) {
+    test(action+' '+d+' over one block',async () => {
+      for (const offset of [0,-0.1,0.1,-0.14,0.14]) {
+        const bot = ledge(x,z,action==='up',offset)
+        await stepTest(bot,action,d)
+        assert.equal(bot.moving(),false)
+      }
+    })
+  }
+}
+test('Mint approach, climb west, then descend east', async () => {
+  const bot = ledge(-1,0,true)
+  bot.entity.position.set(18.50142403180813,63,-1.4307412989820718)
+  const approaching = navigate(bot,{path:[[18,-2],[17,-2],[16,-2],[15,-2]],y:63},new AbortController().signal)
+  for (let i=0; i<85; i++) { await Promise.resolve(); bot.tick() }
+  await approaching
+  await stepTest(bot,'up','west')
+  assert.equal(bot.entity.position.y,64)
+  await stepTest(bot,'down','east')
+  assert.equal(bot.entity.position.y,63)
+})
+test('reject low ceilings, missing landing and excessive drops', async () => {
+  for (const action of ['up','down']) {
+    const bot = ledge(-1,0,action==='up')
+    const read = bot.blockAt
+    bot.blockAt = p => p.y === (action==='up' ? 66 : 61) ? null : read(p)
+    await assert.rejects(stepTest(bot,action,'west'),/unsafe-ledge/)
+    assert.equal(bot.moving(),false)
+  }
+})
+for (const reason of ['cancelled','health-dropped','route-changed','server-correction']) {
+  test('climb releases controls on '+reason, async () => {
+    const bot = ledge(-1,0,true)
+    const controller = new AbortController()
+    const attempt = elevation(bot,'up','west',controller.signal)
+    await Promise.resolve()
+    if (reason === 'cancelled') controller.abort()
+    if (reason === 'health-dropped') { bot.health--; bot.emit('health') }
+    if (reason === 'route-changed') { bot.blockAt = () => null; bot.emit('physicsTick') }
+    if (reason === 'server-correction') bot.emit('forcedMove')
+    await assert.rejects(attempt,new RegExp(reason))
+    assert.equal(bot.moving(),false)
+  })
+}

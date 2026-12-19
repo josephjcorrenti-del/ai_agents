@@ -129,3 +129,17 @@ count as changes. These are observations, not proof of a physical change.
 Block recognition rounds down on every axis. Route comparisons still require an exact
 position because different footprints can yield different results. Map previews may
 exceed ten steps. Live navigation remains limited to a local survey and ten total steps.
+
+### One-block elevation trials
+
+In a session, `up west` jumps onto an adjacent full block and `down east`
+steps onto an adjacent surface one block lower. Use a cardinal direction.
+Start on level ground within 0.15 block of the center. The adapter checks
+both columns, headroom and landing support. It releases controls on cancellation,
+damage, changed terrain or a server correction. Gravity and momentum still apply.
+Inspect after landing. A new survey is needed before planning from that position.
+
+After surveying, `python -m minecraft_interface.plan 14 -2 --elevation`
+previews possible single-block elevation changes from the latest survey.
+These waypoints require live clearance checks. The normal planner and
+automatic navigation remain level-only.

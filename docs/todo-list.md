@@ -53,6 +53,9 @@ Original IDs trace the work to the review. They do not set execution order.
 
 - [x] Verify offline block recall, overlapping surveys and cross-survey planning on Mint.
 
+- [x] Verify one-block climb and descent on Mint with independent arrival checks.
+- [x] Verify offline elevation preview after a fresh survey.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.

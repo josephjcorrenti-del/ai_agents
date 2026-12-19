@@ -1,4 +1,5 @@
 'use strict'
+const {elevation} = require('./elevation.cjs')
 const {navigate} = require('./navigate.cjs')
 const {survey} = require('./survey.cjs')
 const fs = require('node:fs')
@@ -56,7 +57,11 @@ function session(request, createBot, send, exit) {
       await bot.waitForTicks(10)
       if (closing) return
       send({event: 'ready', dimension: bot.game?.dimension, state: snapshot(bot), routes: routeReport(bot)})
-      if (action === 'navigate') {
+      if (action === 'up' || action === 'down') {
+        const movement = await elevation(bot, action, direction, controller.signal)
+        if (closing) return
+        result = {movement, state: snapshot(bot)}
+      } else if (action === 'navigate') {
         const movement = await navigate(bot, request.plan, controller.signal)
         if (closing) return
         if (movement.obstructed) {
@@ -76,7 +81,7 @@ function session(request, createBot, send, exit) {
       stop()
     } catch (error) {
       const known = ['health-dropped', 'stalled', 'trial-failed', 'unstable-start','no-clear-route','route-changed','outside-tolerance',
-        'walk-timeout','server-correction','missing-state','start-mismatch','invalid-command']
+        'walk-timeout','server-correction','missing-state','start-mismatch','unsafe-ledge','invalid-command']
       if (!closing) fail(known.includes(error.message) ? error.message : 'world-error')
     }
   }
@@ -107,7 +112,7 @@ if (require.main === module) {
   if (!process.argv[2]) process.exit(2)
   const input = fs.readFileSync(0, 'utf8')
   const request = JSON.parse(input)
-  if (request.v !== 1 || !['inspect','survey','walk','navigate'].includes(request.action)) process.exit(2)
+  if (request.v !== 1 || !['inspect','survey','walk','navigate','up','down'].includes(request.action)) process.exit(2)
   session(request, require('mineflayer').createBot, send, () => process.exit(0))
 }
 module.exports = {snapshot, session}
