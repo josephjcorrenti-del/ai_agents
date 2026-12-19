@@ -9,7 +9,7 @@ Original IDs trace the work to the review. They do not set execution order.
 - [ ] 019 Verify version independence before adding mods.
 - [ ] 038 Introduce Warrior (Beowulf).
 - [ ] 039 Introduce LogisticsSpecialist (Hermione).
-- [ ] 052 Set up Mint as primary development host.
+- [x] 052 Set up Mint as primary development host.
 - [ ] 053 Host a private dedicated Minecraft server on Mint.
 - [ ] 054 Use Nobara as the primary GPU inference host.
 - [ ] 057 Implement SJ, SP, NT and NF temperaments first.
