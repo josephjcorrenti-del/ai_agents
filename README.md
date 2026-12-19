@@ -68,3 +68,16 @@ Use `walk east` for a bounded walk or `exit` to finish. Each command checks the 
 joins, validates the profile and disconnects. Keep the same profile disconnected in Prism.
 The private cache is removed on exit, Ctrl+C, command failure or 15 minutes idle
 at the prompt. A forced kill can leave temporary files. Standalone actions still start fresh.
+
+### Survey nearby terrain
+
+Run `python -m minecraft_interface.player survey` or enter `survey` at the session prompt.
+The 11 by 11 map samples loaded columns within five blocks of the player's block.
+North is up. East is right. The center marker hides one cell only on screen.
+Rows and center coordinates are saved in the session log alongside the scoped observation.
+
+Each cell is relative to the starting feet level. A plus or minus means a candidate
+surface one block higher or lower. A gap means two air blocks below that level.
+Unknown includes missing data and unsupported shapes. Hazard markers cover known
+examples only. The survey does not check the entire player footprint or plan a path.
+It sends no movement commands. Existing walk checks still apply.

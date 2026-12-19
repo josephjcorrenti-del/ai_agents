@@ -1,4 +1,5 @@
 'use strict'
+const {survey} = require('./survey.cjs')
 const fs = require('node:fs')
 const {prompt} = require('./prompt.cjs')
 const {walk, routeReport} = require('./walk.cjs')
@@ -54,7 +55,9 @@ function session(request, createBot, send, exit) {
       await bot.waitForTicks(10)
       if (closing) return
       send({event: 'ready', dimension: bot.game?.dimension, state: snapshot(bot), routes: routeReport(bot)})
-      if (action === 'inspect') {
+      if (action === 'survey') {
+        result = {survey: survey(bot)}
+      } else if (action === 'inspect') {
         result = {inspected: true}
       } else if (action === 'walk') {
         const movement = await walk(bot, direction, blocks, controller.signal)
@@ -95,7 +98,7 @@ if (require.main === module) {
   if (!process.argv[2]) process.exit(2)
   const input = fs.readFileSync(0, 'utf8')
   const request = JSON.parse(input)
-  if (request.v !== 1 || !['inspect','walk'].includes(request.action)) process.exit(2)
+  if (request.v !== 1 || !['inspect','survey','walk'].includes(request.action)) process.exit(2)
   session(request, require('mineflayer').createBot, send, () => process.exit(0))
 }
 module.exports = {snapshot, session}

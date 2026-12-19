@@ -42,6 +42,8 @@ Original IDs trace the work to the review. They do not set execution order.
 
 - [x] Verify two session inspections on Mint with one Microsoft prompt.
 
+- [x] Verify a read-only survey on Mint against visible terrain and confirm position on reinspection.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.

@@ -36,3 +36,13 @@ class PlayerTests(unittest.TestCase):
     def test_inspect(self):
         self.events[-1]["result"] = {"inspected": True}
         self.assertTrue(verify({"action": "inspect"}, self.events))
+
+    def test_survey_requires_location_and_complete_grid(self):
+        self.events[1]["dimension"] = "overworld"
+        sample = {"center": [0, 64, 0], "rows": ["." * 11] * 11}
+        self.events[-1]["result"] = {"survey": sample}
+        request = {"action": "survey"}
+        self.assertTrue(verify(request, self.events))
+        for change in ({"center": [1, 64, 0]}, {"rows": []}, {"rows": ["x" * 11] * 11}):
+            self.events[-1]["result"]["survey"] = sample | change
+            self.assertFalse(verify(request, self.events))

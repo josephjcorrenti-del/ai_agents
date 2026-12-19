@@ -12,6 +12,7 @@ import tempfile
 
 from .observations import compare, observation
 from .status import query
+from .survey import display, valid_survey
 
 ROOT = Path(__file__).resolve().parents[2]
 BRIDGE = ROOT / "adapters/mineflayer/bridge.cjs"
@@ -37,6 +38,9 @@ def verify(request, events):
         return False
     if [e["event"] for e in events] != ["login", "ready", "end"]:
         raise ValueError("Incomplete session")
+    if request["action"] == "survey":
+        return bool(events[1].get("dimension")) and valid_survey(
+            result.get("survey"), events[1]["state"]["position"])
     if request["action"] == "inspect":
         return result.get("inspected") is True
     direction = result["movement"]["direction"]
@@ -96,7 +100,7 @@ def run(args):
 
 
 def command_loop(config, cache):
-    print("Commands: inspect, walk [north|east|south|west|auto], exit")
+    print("Commands: inspect, survey, walk [north|east|south|west|auto], exit")
     print("Temporary cache is removed on exit or after 15 minutes at the prompt.")
     while True:
         print("adam> ", end="", flush=True)
@@ -107,12 +111,12 @@ def command_loop(config, cache):
         words = line.lower().split()
         if not line or words in (["exit"], ["quit"]):
             return 0
-        if words == ["inspect"] or words == ["walk"]:
+        if words in (["inspect"], ["survey"], ["walk"]):
             direction = "auto"
         elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
             direction = words[1]
         else:
-            print("Use inspect, walk [direction], or exit.")
+            print("Use inspect, survey, walk [direction], or exit.")
             continue
         if asyncio.run(execute(config, words[0], direction, cache)):
             print("Command failed. Closing session.")
@@ -137,6 +141,9 @@ async def execute(config, action, direction, cache):
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / "sessions.jsonl"
     record["observation"] = observation(config, events)
+    if passed and action == "survey":
+        record["survey"] = last["result"]["survey"]
+        display(record["survey"])
     changes = compare(path, record["observation"])
     if changes is not None:
         print("Route changes since last scan here:", ", ".join(changes) or "none")
@@ -150,7 +157,7 @@ async def execute(config, action, direction, cache):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["inspect", "walk", "session"])
+    parser.add_argument("action", choices=["inspect", "survey", "walk", "session"])
     parser.add_argument("--config", type=Path, default=ROOT / "config/mint.json")
     parser.add_argument("--direction", choices=["auto", *DIRECTIONS], default="auto")
     parser.add_argument("--ui", choices=["auto", "gui", "terminal"])
