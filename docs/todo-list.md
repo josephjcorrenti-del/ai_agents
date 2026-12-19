@@ -44,6 +44,8 @@ Original IDs trace the work to the review. They do not set execution order.
 
 - [x] Verify a read-only survey on Mint against visible terrain and confirm position on reinspection.
 
+- [x] Verify offline route previews on Mint for level ground and a water target.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.

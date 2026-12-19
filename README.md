@@ -81,3 +81,15 @@ surface one block higher or lower. A gap means two air blocks below that level.
 Unknown includes missing data and unsupported shapes. Hazard markers cover known
 examples only. The survey does not check the entire player footprint or plan a path.
 It sends no movement commands. Existing walk checks still apply.
+
+### Preview a route offline
+
+Run `python -m minecraft_interface.plan 22 -6` with absolute block X and Z.
+The command selects the most recent valid successful survey in log order for the
+configured host, port, world, version, username and dimension (default overworld).
+Check the printed timestamp and center. The player may have moved since that scan.
+
+A* searches four directions at the surveyed height, using only level cells.
+Steps connect block centers. They are not walk commands. The preview cannot verify
+live clearance, the player's current offset, braking space or the full footprint.
+It never signs in, moves, or changes the history. Run a fresh survey to update it.
