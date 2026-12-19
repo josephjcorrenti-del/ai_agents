@@ -23,6 +23,7 @@ async function navigate(bot, plan, signal) {
       !Number.isInteger(y) || start.y !== y || Math.floor(start.x) !== x || Math.floor(start.z) !== z) {
     throw Error('start-mismatch')
   }
+  if (plan.minimumHealth !== undefined && health < plan.minimumHealth) throw Error('health-dropped')
   const goals = []
   let from = start
   for (let i = 1; i < path.length; i++) {
@@ -33,7 +34,7 @@ async function navigate(bot, plan, signal) {
     }
     const goal = start.clone()
     goal.set(a + 0.5, y, b + 0.5)
-    if (blocked(bot, from, goal)) throw Error('route-changed')
+    if (blocked(bot, from, goal)) return {obstructed: true, steps: 0}
     goals.push(goal)
     from = goal
   }
@@ -43,7 +44,9 @@ async function navigate(bot, plan, signal) {
     const origin = bot.entity.position.clone()
     const check = () => !bot.entity.onGround || bot.entity.position.y !== y ||
       bot.health < health || blocked(bot, origin, goal) || blocked(bot, bot.entity.position, goal)
-    if (check()) throw Error('route-changed')
+    if (bot.health < health) throw Error('health-dropped')
+    if (!bot.entity.onGround || origin.y !== y) throw Error('unstable-start')
+    if (blocked(bot, origin, goal)) return {obstructed: true, steps: steps.length}
     const step = await move(bot, goal, signal, check, 'waypoint')
     steps.push(step.error)
   }

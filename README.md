@@ -103,4 +103,14 @@ preflights every leg. It allows at most ten level steps with no plant trials.
 Each waypoint aims for a block center. The adapter checks terrain during movement,
 stops between steps and cancels on detected damage or a server correction.
 Use Ctrl+C to cancel. A failure can leave the player partway along the route.
-Inspect and survey again before retrying. There is no automatic retry or rollback.
+Inspect and survey again before retrying. There is no rollback.
+
+### One alternate route
+
+If terrain blocks the initial check or the next step while stationary, Adam takes a
+fresh survey and disconnects. Python may try one different level route to the same
+destination, sharing the ten-step budget across attempts. The new connection checks
+the current block, health and route again. Both attempts are logged separately.
+A second obstruction, unchanged path, unavailable path, mid-step interruption,
+damage, cancellation or server correction ends the command. A simulated obstruction
+in scripts/check_bridge.py tests the detour without changing the live world.

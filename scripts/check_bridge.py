@@ -2,6 +2,7 @@
 import asyncio
 import tempfile
 from minecraft_interface.player import BRIDGE, exchange, verify
+from minecraft_interface.plan import detour
 
 
 async def check():
@@ -14,7 +15,17 @@ async def check():
             events = await exchange(request, cache, BRIDGE.with_name("simulate.cjs"))
             if not verify(request, events):
                 raise RuntimeError(f"Simulation failed for {action}")
-    print("PASS: simulated inspect, survey, walk and navigate")
+        request["obstacle"] = True
+        request["plan"]["survey_time"] = "original"
+        simulation = BRIDGE.with_name("simulate.cjs")
+        stopped = await exchange(request, cache, simulation)
+        alternate = detour(request["plan"], stopped, "new")
+        if not alternate or len(alternate["path"]) != 5:
+            raise RuntimeError("Expected a four-step detour")
+        request["plan"] = alternate
+        if not verify(request, await exchange(request, cache, simulation)):
+            raise RuntimeError("Detour failed")
+    print("PASS: simulated inspect, survey, walk, navigate and detour")
 
 
 if __name__ == "__main__":

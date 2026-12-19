@@ -97,3 +97,34 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def detour(plan, events, stamp):
+    """Only a stopped adapter at a verified waypoint may request one alternate."""
+
+    if "retry_of" in plan or [e["event"] for e in events] != ["login", "ready", "end"]:
+        return None
+    ready, result = events[1], events[2]["result"]
+    if result.get("failure") != "terrain-obstruction" or ready.get("dimension") != "overworld":
+        return None
+    completed = result.get("completed")
+    original = plan["path"]
+    if type(completed) is not int or not 0 <= completed < len(original) - 1:
+        return None
+    state = result["state"]
+    sample = result["survey"]
+    if (state["health"] < ready["state"]["health"] or state["health"] <= 0
+            or not valid_survey(sample, state["position"])):
+        return None
+    x, y, z = sample["center"]
+    if (x, z) != tuple(original[completed]) or y != plan["y"] or state["position"][1] != y:
+        return None
+    try:
+        alternate = route(sample, tuple(original[-1]))
+    except ValueError:
+        return None
+    remaining = [tuple(p) for p in original[completed:]]
+    if alternate == remaining or completed + len(alternate) - 1 > 10:
+        return None
+    return dict(path=alternate, y=y, survey_time=stamp, retry_of=plan["survey_time"],
+                minimumHealth=state["health"], prior_steps=completed)

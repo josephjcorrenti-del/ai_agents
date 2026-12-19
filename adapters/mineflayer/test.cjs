@@ -323,6 +323,15 @@ test('navigation preflights the final cell before taking the first step', async 
   const bot = beachBot()
   const read = bot.blockAt
   bot.blockAt = p => p.x === 22 && p.z === -6 ? null : read(p)
-  await assert.rejects(navigate(bot, beachPlan, new AbortController().signal), /route-changed/)
+  assert.deepEqual(await navigate(bot, beachPlan, new AbortController().signal),
+    {obstructed: true, steps: 0})
+  assert.equal(bot.moving(), false)
+})
+
+test('detour cannot start after health loss between connections', async () => {
+  const bot = beachBot()
+  bot.health--
+  await assert.rejects(navigate(bot, {...beachPlan, minimumHealth:20},
+    new AbortController().signal), /health-dropped/)
   assert.equal(bot.moving(), false)
 })

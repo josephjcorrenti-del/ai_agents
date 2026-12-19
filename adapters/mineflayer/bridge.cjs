@@ -59,7 +59,11 @@ function session(request, createBot, send, exit) {
       if (action === 'navigate') {
         const movement = await navigate(bot, request.plan, controller.signal)
         if (closing) return
-        result = {movement, state: snapshot(bot)}
+        if (movement.obstructed) {
+          bot.clearControlStates()
+          result = {failure: 'terrain-obstruction', completed: movement.steps,
+            state: snapshot(bot), survey: survey(bot)}
+        } else result = {movement, state: snapshot(bot)}
       } else if (action === 'survey') {
         result = {survey: survey(bot)}
       } else if (action === 'inspect') {

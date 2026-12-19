@@ -126,7 +126,7 @@ def command_loop(config, cache):
             except (ValueError, OSError) as exc:
                 print("No movement.", exc)
                 continue
-            if asyncio.run(execute(config, "navigate", "auto", cache, plan)):
+            if asyncio.run(navigate(config, cache, plan)):
                 return 1
             continue
         if words in (["inspect"], ["survey"], ["walk"]):
@@ -155,7 +155,24 @@ def prepare_navigation(config, x, z):
     return {"path": path, "y": sample["center"][1], "survey_time": stamp}
 
 
-async def execute(config, action, direction, cache, plan=None):
+async def navigate(config, cache, plan):
+    from .plan import detour
+
+    for attempt in range(2):
+        events = []
+        code = await execute(config, "navigate", "auto", cache, plan, events)
+        if not code or attempt:
+            return code
+        alternate = detour(plan, events, datetime.now(timezone.utc).isoformat())
+        if alternate is None:
+            if events[-1]["result"].get("failure") == "terrain-obstruction":
+                print("Stopped. No different route within the remaining step budget.")
+            return code
+        plan = alternate
+        print("Terrain blocked. Checking one alternative:", plan["path"])
+
+
+async def execute(config, action, direction, cache, plan=None, captured=None):
     status = await query(config["host"], config["port"])
     if (status.version, status.protocol) != (config["version"], 767):
         raise ValueError("Server version mismatch. Stopped before sign-in.")
@@ -164,6 +181,8 @@ async def execute(config, action, direction, cache, plan=None):
         request["plan"] = plan
     print(f"Server ready. Signing in for {action} on {config['world']}.", flush=True)
     events = await exchange(request, cache)
+    if captured is not None:
+        captured.extend(events)
     passed = verify(request, events)
     last = events[-1]
     record = dict(timestamp=datetime.now(timezone.utc).isoformat(), world=config["world"],
@@ -174,6 +193,9 @@ async def execute(config, action, direction, cache, plan=None):
     if plan is not None:
         record["plan"] = plan
         record["arrival"] = last["result"].get("state", {}).get("position")
+        if record["failure"] == "terrain-obstruction":
+            record["completed"] = last["result"]["completed"]
+            record["obstruction_survey"] = last["result"]["survey"]
     folder = Path.home() / ".local/state/ai_agents"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / "sessions.jsonl"

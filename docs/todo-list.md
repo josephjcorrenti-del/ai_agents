@@ -49,6 +49,8 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Verify controlled navigation and independently inspect arrival on Mint.
 - [ ] Evaluate OS credential storage for sign-in reuse across sessions.
 
+- [x] Verify navigation after adding one bounded detour and confirm arrival on Mint.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.

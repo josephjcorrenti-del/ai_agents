@@ -12,14 +12,17 @@ function createBot(options) {
     inventory: {items: () => []},
     waitForTicks: async () => {}, waitForChunksToLoad: async () => {},
     quit: () => bot.emit('end'), clearControlStates: () => {},
-    blockAt: p => p.y < 64 ? {
+    blockAt: p => p.y < 64 || (request.obstacle && p.x === 0 && p.z === -1 && p.y === 64) ? {
       name: 'stone', material: 'mineable/pickaxe', transparent: false,
       shapes: [[0,0,0,1,1,1]], boundingBox: 'block', getProperties: () => ({})
     } : {name: 'air'},
-    look: async () => {},
+    look: async yaw => { bot.entity.yaw = yaw },
     setControlState() {
       for (let i = 0; i < 40; i++) {
-        if (i < (request.action === "navigate" ? 5 : 25)) bot.entity.position.z -= 0.2
+        if (i < (request.action === 'navigate' ? 5 : 25)) {
+          bot.entity.position.x -= Math.sin(bot.entity.yaw) * 0.2
+          bot.entity.position.z -= Math.cos(bot.entity.yaw) * 0.2
+        }
         bot.emit('physicsTick')
       }
     }
