@@ -43,8 +43,18 @@ bash scripts/check_player.sh
 
 Each command signs in once. Walk already reports the initial state, so inspect is optional. Disconnect the graphical player first. This controls Joe's existing survival character in experiment_002 and can change its saved position. Choose a safe daylight location with seven clear blocks ahead on flat stone or grass blocks. Stay away from mobs, drops, fluids and other players. The route check covers terrain only. Do not use the baseline world.
 
-Check config/mint.json before connecting. Use --config PATH for a local alternative. Only the configured host and port identify the server. The preflight expects 1.21.1 and protocol 767. Auto mode tries Zenity on a graphical desktop and uses the terminal otherwise. Use --ui terminal if the display is unavailable. Never share device codes or record the sign-in screen. The private /dev/shm cache is removed on normal exit or handled interruption. A forced kill can leave temporary data. Only non-secret session metrics are appended to ~/.local/state/ai_agents/sessions.jsonl.
+Check config/mint.json before connecting. Use --config PATH for a local alternative. Only the configured host and port identify the server. The preflight expects 1.21.1 and protocol 767. Auto mode tries Zenity on a graphical desktop and uses the terminal otherwise. Use --ui terminal if the display is unavailable. Never share device codes or record the sign-in screen. The private /dev/shm cache is removed on normal exit or handled interruption. A forced kill can leave temporary data. Session metrics and route observations are appended to ~/.local/state/ai_agents/sessions.jsonl.
 
 The default route selects the first clear direction in north, east, south, west order. Specify --direction east to restrict travel. The bot checks level footing, clearance and braking room. It releases forward before the target and verifies eight settled physics ticks. Ctrl+C cancels. A blocked route or server correction fails the run. No retry, digging, jumping or teleporting. For no-clear-route, reposition manually and disconnect before retrying.
 
 For an independent check, run the Minecraft server console command `list` before the test. After the probe disconnects, reconnect through Prism and compare the saved position in F3 to the final state. Alternatively check the server's next login coordinates. A change in position after an interrupted run can persist.
+
+### Route observations
+
+The 1.21.1 adapter checks floor collision shape, material, state and known hazards.
+A clear floor does not guarantee a clear route. The adapter still checks feet and head clearance.
+
+Each scan with a known dimension records the starting coordinates and route reports locally.
+Repeat inspect at the exact same position to compare directions for that server, configured
+world label, version, dimension and username. Change the label when replacing a world.
+Older sessions without scans are skipped. History never overrides a live check.

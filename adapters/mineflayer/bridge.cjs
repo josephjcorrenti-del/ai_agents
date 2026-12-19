@@ -53,7 +53,7 @@ function session(request, createBot, send, exit) {
       await bot.waitForChunksToLoad()
       await bot.waitForTicks(10)
       if (closing) return
-      send({event: 'ready', state: snapshot(bot), routes: routeReport(bot)})
+      send({event: 'ready', dimension: bot.game?.dimension, state: snapshot(bot), routes: routeReport(bot)})
       if (action === 'inspect') {
         result = {inspected: true}
       } else if (action === 'walk') {

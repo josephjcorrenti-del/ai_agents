@@ -37,6 +37,9 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Verify the integrated adapter on Mint. Inspect state, walk five blocks on level ground and settle within 0.25 block.
 - [x] Verify the stop independently on the next login and record measured memory.
 
+- [x] Test terrain classification and local route comparisons in isolation.
+- [x] Verify two scans at the same position on Mint and review terracotta routes.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.

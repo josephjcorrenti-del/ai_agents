@@ -207,3 +207,43 @@ test('a plant cannot substitute for a floor, or override waterlogged state or a 
     assert.equal(routeReport(b).west.block, 'poppy')
   }
 })
+
+const {classify} = require('./terrain.cjs')
+const defaultBlock = name => Block.fromStateId(data.blocksByName[name].defaultState, 0)
+
+test('all 16 dyed terracotta floors have ordinary full support', () => {
+  const colors = data.blocksArray.filter(b => /_terracotta$/.test(b.name) && !b.name.includes('glazed'))
+  assert.equal(colors.length, 16)
+  for (const {name} of colors) assert.equal(classify(defaultBlock(name), 'floor'), 'clear', name)
+})
+
+test('the original floor set and other plain surfaces remain walkable', () => {
+  for (const name of ['stone','dirt','grass_block','sand','red_sand','gravel','cobblestone',
+    'andesite','granite','diorite','sandstone','oak_planks','deepslate','clay','smooth_stone',
+    'tuff','calcite','blue_concrete','spruce_planks']) {
+    assert.equal(classify(defaultBlock(name), 'floor'), 'clear', name)
+  }
+})
+
+test('unloaded, partial, hazardous and special surfaces stay blocked', () => {
+  for (const name of ['water','air','lava','cactus','magma_block','campfire','powder_snow',
+    'slime_block','honey_block','ice','packed_ice','blue_ice','oak_slab','soul_sand',
+    'redstone_ore','piston','tnt','suspicious_sand']) {
+    assert.equal(classify(defaultBlock(name), 'floor'), 'blocked', name)
+  }
+  assert.equal(classify(null, 'floor'), 'blocked')
+  assert.equal(classify({name:'stone'}, 'floor'), 'blocked')
+})
+
+test('experiment_002: report a gap beyond yellow terracotta, then walk on level terracotta', async () => {
+  const bot = field('yellow_terracotta')
+  bot.entity.position.set(18.32041349035407,63,-1.4767221453663506)
+  const terrain = bot.blockAt
+  bot.blockAt = p => p.z === -6 && p.y === 62 ? {name:'air'} : terrain(p)
+  assert.equal(routeReport(bot).north.block, 'air')
+  bot.blockAt = terrain
+  const result = walk(bot,'north',5,new AbortController().signal)
+  await Promise.resolve()
+  for (let i = 0; i < 60; i++) bot.tick()
+  assert.ok((await result).error < 0.25)
+})

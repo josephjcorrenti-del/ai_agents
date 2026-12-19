@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import tempfile
 
+from .observations import compare, observation
 from .status import query
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -100,7 +101,14 @@ async def run(args):
                   failure=last["result"].get("failure"))
     folder = Path.home() / ".local/state/ai_agents"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with (folder / "sessions.jsonl").open("a") as log:
+    path = folder / "sessions.jsonl"
+    record["observation"] = observation(config, events)
+    changes = compare(path, record["observation"])
+    if changes is not None:
+        print("Route changes since last scan here:", ", ".join(changes) or "none")
+    elif record["observation"]:
+        print("First route scan at this position.")
+    with path.open("a", encoding="utf-8") as log:
         print(json.dumps(record), file=log)
     print("PASS" if passed else "FAIL", args.action, f"Peak Node RSS {record['peak_rss_kib']/1024:.1f} MiB")
     return 0 if passed else 1

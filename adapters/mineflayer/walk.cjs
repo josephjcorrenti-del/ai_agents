@@ -3,19 +3,7 @@
 const directions = {
   north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0]
 }
-const floors = new Set(['stone', 'dirt', 'grass_block', 'sand', 'red_sand', 'gravel', 'cobblestone',
-  'andesite', 'granite', 'diorite', 'sandstone', 'oak_planks', 'deepslate'])
-const clear = new Set(['air', 'cave_air'])
-// This rule is scoped to the pinned vanilla 1.21.1 block registry.
-const hazardousPlants = new Set(['sweet_berry_bush', 'wither_rose'])
-
-function canProbe(block) {
-  return block?.material?.split(';').includes('plant') &&
-    !hazardousPlants.has(block.name) &&
-    block.boundingBox === 'empty' && block.shapes?.length === 0 &&
-    String(block.getProperties?.().waterlogged) !== 'true'
-}
-
+const {classify} = require('./terrain.cjs')
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 
 // Inspect the entire swept player footprint, including braking space.
@@ -30,13 +18,14 @@ function firstBlocker(bot, start, dx, dz, blocks, plants = new Set()) {
     for (let j = 0; j <= high('z') - low('z'); j++) {
       const x = firstX + (dx < 0 ? -i : i)
       const z = firstZ + (dz < 0 ? -j : j)
-      for (const [height, layer, allowed] of layers) {
+      for (const [height, layer] of layers) {
         const y = start.y + height
         const point = start.clone()
         point.set(x, y, z)
         const block = bot.blockAt(point, false)
-        if (allowed.has(block?.name)) continue
-        if (height >= 0 && canProbe(block)) {
+        const decision = classify(block, layer)
+        if (decision === 'clear') continue
+        if (decision === 'trial') {
           plants.add(block.name)
           continue
         }
@@ -47,7 +36,7 @@ function firstBlocker(bot, start, dx, dz, blocks, plants = new Set()) {
   return null
 }
 
-const layers = [[-1, 'floor', floors], [0, 'feet', clear], [1, 'head', clear]]
+const layers = [[-1, 'floor'], [0, 'feet'], [1, 'head']]
 
 function routeReport(bot, blocks = 5) {
   const start = bot.entity.position.clone()

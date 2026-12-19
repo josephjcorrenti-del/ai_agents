@@ -7,12 +7,15 @@ const request = JSON.parse(fs.readFileSync(0,'utf8'))
 function createBot(options) {
   const bot = new EventEmitter()
   Object.assign(bot, {
-    username: options.username, health: 20, food: 19,
+    game: {dimension:'overworld'}, username: options.username, health: 20, food: 19,
     entity: {position: new Vec3(0.5, 64, 0.5), onGround: true},
     inventory: {items: () => []},
     waitForTicks: async () => {}, waitForChunksToLoad: async () => {},
     quit: () => bot.emit('end'), clearControlStates: () => {},
-    blockAt: p => ({name: p.y < 64 ? 'stone' : 'air'}),
+    blockAt: p => p.y < 64 ? {
+      name: 'stone', material: 'mineable/pickaxe', transparent: false,
+      shapes: [[0,0,0,1,1,1]], boundingBox: 'block', getProperties: () => ({})
+    } : {name: 'air'},
     look: async () => {},
     setControlState() {
       for (let i = 0; i < 40; i++) {
