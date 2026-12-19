@@ -30,3 +30,21 @@ With the server running, use the bound LAN address from Mint.
 ```
 
 The optional --port defaults to 25565. This sends one Java Edition status request and an echo ping with a five-second overall timeout. The reported latency covers the echo only. A successful query confirms status connectivity. Login, movement, authentication and two simultaneous players require separate tests. The loopback unit test uses a simulated endpoint.
+
+## One-player test on Mint
+
+Use Node 24 and the editable Python installation. From the repository root run:
+
+```bash
+bash scripts/check_player.sh
+.venv/bin/python -m minecraft_interface.player inspect
+.venv/bin/python -m minecraft_interface.player walk
+```
+
+Each command signs in once. Walk already reports the initial state, so inspect is optional. Disconnect the graphical player first. This controls Joe's existing survival character in experiment_002 and can change its saved position. Choose a safe daylight location with seven clear blocks ahead on flat stone or grass blocks. Stay away from mobs, drops, fluids and other players. The route check covers terrain only. Do not use the baseline world.
+
+Check config/mint.json before connecting. Use --config PATH for a local alternative. Only the configured host and port identify the server. The preflight expects 1.21.1 and protocol 767. Auto mode tries Zenity on a graphical desktop and uses the terminal otherwise. Use --ui terminal if the display is unavailable. Never share device codes or record the sign-in screen. The private /dev/shm cache is removed on normal exit or handled interruption. A forced kill can leave temporary data. Only non-secret session metrics are appended to ~/.local/state/ai_agents/sessions.jsonl.
+
+The default route selects the first clear direction in north, east, south, west order. Specify --direction east to restrict travel. The bot checks level footing, clearance and braking room. It releases forward before the target and verifies eight settled physics ticks. Ctrl+C cancels. A blocked route or server correction fails the run. No retry, digging, jumping or teleporting. For no-clear-route, reposition manually and disconnect before retrying.
+
+For an independent check, run the Minecraft server console command `list` before the test. After the probe disconnects, reconnect through Prism and compare the saved position in F3 to the final state. Alternatively check the server's next login coordinates. A change in position after an interrupted run can persist.

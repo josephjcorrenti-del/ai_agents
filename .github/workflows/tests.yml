@@ -1,4 +1,4 @@
-name: Phase 0
+name: Agent tests
 on: [push, pull_request]
 permissions:
   contents: read
@@ -11,3 +11,11 @@ jobs:
         with:
           python-version: '3.12'
       - run: bash scripts/setup.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-fund
+        working-directory: adapters/mineflayer
+      - run: npm test
+        working-directory: adapters/mineflayer
+      - run: .venv/bin/python scripts/check_bridge.py

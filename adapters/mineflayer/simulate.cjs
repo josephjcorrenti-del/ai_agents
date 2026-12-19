@@ -1,0 +1,27 @@
+// Exercise the actual bridge without invoking Microsoft or contacting a server.
+const fs = require('node:fs')
+const {EventEmitter} = require('node:events')
+const {Vec3} = require('vec3')
+const {session} = require('./bridge.cjs')
+const request = JSON.parse(fs.readFileSync(0,'utf8'))
+function createBot(options) {
+  const bot = new EventEmitter()
+  Object.assign(bot, {
+    username: options.username, health: 20, food: 19,
+    entity: {position: new Vec3(0.5, 64, 0.5), onGround: true},
+    inventory: {items: () => []},
+    waitForTicks: async () => {}, waitForChunksToLoad: async () => {},
+    quit: () => bot.emit('end'), clearControlStates: () => {},
+    blockAt: p => ({name: p.y < 64 ? 'stone' : 'air'}),
+    look: async () => {},
+    setControlState() {
+      for (let i = 0; i < 40; i++) {
+        if (i < 25) bot.entity.position.z -= 0.2
+        bot.emit('physicsTick')
+      }
+    }
+  })
+  setImmediate(() => { bot.emit('login'); bot.emit('spawn') })
+  return bot
+}
+session(request, createBot, event => console.log(JSON.stringify({v: 1, ...event})), () => {})

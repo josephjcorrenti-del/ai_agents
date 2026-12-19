@@ -50,3 +50,11 @@ See todo-list.md for 015–019, 038–039, 052–054, 057 and 060.
 - 133–135 Scale with hardware load, protect gameplay responsiveness and preserve physical continuity.
 
 Joe needs no display while offline. Whether the settlement keeps working remains open. The first test uses an external bot. A server mod would violate 129. Test authentication with a distinct entitled profile before assuming any population size. Do not buy accounts or disable authentication during setup.
+
+## Adapter selection · 141
+
+Mint verified status on both 26.4.1 (779) and 1.21.1 (767). The MCProtocolLib d9aedd58 lab client verified the account but repeatedly disconnected before world entry on 779. The server reported signature mismatch. Root cause remains open. Retain experiment_001 and revisit with a compatible release.
+
+On 767 the original Mineflayer 4.39.1 lab probe spawned, remained for 60 seconds and closed at 214.6 MiB peak Node RSS. The tested account was Joe's. This measures one idle process. It does not validate movement, simultaneous identities or capacity. Both worlds reported seed -9190498017197142049.
+
+The adapter uses temporary authentication state, with no persistent credentials in configuration. This does not settle the persistent secrets proposals. IDs 127 and 130–140 retain proposal status, as does 126 for broader orchestration.

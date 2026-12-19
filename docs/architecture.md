@@ -1,8 +1,8 @@
 # Boundaries
 
-One repository keeps the first integration changes testable together. Only the Python package and host checks exist today.
+One repository keeps the first integration changes testable together. The Python status client and Mineflayer player adapter are the first integrations.
 
-| Planned owner | Responsibility |
+| Owner | Responsibility |
 |---|---|
 | ai_agent_core | Identity, goals and relationships. Separate task, policy, inference and telemetry modules per 086–089. |
 | knowledge_core | Reusable procedures and their applicability |
@@ -17,3 +17,9 @@ The Minecraft layer may import shared components. Shared modules must remain usa
 ## First interaction
 
 The adapter reports the speaker and message. Validate authority, resolve the target in the current world, request movement and verify arrival from observed positions. Stop on cancellation, disconnect or loss of the target. This first deterministic test needs no inference host.
+
+## Player contract v1
+
+Python starts a local Node process for one explicit inspect or walk command. It sends one JSON request on stdin then closes stdin. The v1 response stream carries login, ready and end events as JSON lines. Failures may terminate before ready. The Node module owns Minecraft packets, UI, inventory reads, physics and releasing controls. Python checks the target displacement again using the two observations. Positions are client observations, not independent server measurements.
+
+The current adapter supports one authenticated player using the configured account. It is a development probe, with no agent scheduler or grant of authority to operate unattended. The world field labels the metrics and cannot verify a server's save directory.

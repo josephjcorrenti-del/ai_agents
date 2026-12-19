@@ -1,0 +1,38 @@
+import json
+import unittest
+from minecraft_interface.player import ROOT, validate, verify
+
+
+class PlayerTests(unittest.TestCase):
+    def setUp(self):
+        self.config = json.loads((ROOT / "config/mint.json").read_text())
+        self.request = dict(action="walk", direction="auto", blocks=5)
+        self.result = dict(movement={"direction": "north"}, state={"position": [0, 64, -4.96]})
+        self.events = [{"event": "login"}, {"event": "ready", "state": {"position": [0, 64, 0]}},
+                       {"event": "end", "result": self.result}]
+
+    def test_config(self):
+        validate(self.config)
+        for change in ({"password": "x"}, {"version": "26.4.1"}, {"port": 0}):
+            with self.assertRaises(ValueError):
+                validate(self.config | change)
+
+    def test_movement(self):
+        self.assertTrue(verify(self.request, self.events))
+        self.assertFalse(verify(self.request | {"direction": "east"}, self.events))
+
+    def test_wrong_position(self):
+        self.result["state"]["position"] = [2, 64, -5]
+        self.assertFalse(verify(self.request, self.events))
+
+    def test_missing_login(self):
+        with self.assertRaises(ValueError):
+            verify(self.request, self.events[1:])
+
+    def test_blocked(self):
+        self.result["failure"] = "no-clear-route"
+        self.assertFalse(verify(self.request, self.events))
+
+    def test_inspect(self):
+        self.events[-1]["result"] = {"inspected": True}
+        self.assertTrue(verify({"action": "inspect"}, self.events))

@@ -1,0 +1,26 @@
+{
+  "name": "ai-agents-mineflayer",
+  "private": true,
+  "version": "0.1.0",
+  "dependencies": {
+    "minecraft-protocol": "1.68.0",
+    "mineflayer": "4.39.1"
+  },
+  "overrides": {
+    "@azure/msal-node": {
+      "uuid": "11.1.1"
+    },
+    "yggdrasil": {
+      "uuid": "11.1.1"
+    }
+  },
+  "scripts": {
+    "test": "node --test test.cjs"
+  },
+  "devDependencies": {
+    "minecraft-data": "3.120.0",
+    "prismarine-block": "1.23.0",
+    "prismarine-physics": "1.11.1",
+    "vec3": "0.1.10"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "host": "192.0.2.10",
+  "port": 25566,
+  "version": "1.21.1",
+  "username": "example_player",
+  "world": "experiment_002",
+  "auth_ui": "auto"
+}

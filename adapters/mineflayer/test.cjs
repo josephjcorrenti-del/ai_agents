@@ -1,0 +1,209 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const {EventEmitter} = require('node:events')
+const {Vec3} = require('vec3')
+const {Physics, PlayerState} = require('prismarine-physics')
+const data = require('minecraft-data')('1.21.1')
+const Block = require('prismarine-block')('1.21.1')
+const {walk} = require('./walk.cjs')
+const {promptText} = require('./prompt.cjs')
+const {snapshot} = require('./bridge.cjs')
+
+function field(floor = 'stone', plant = 'air') {
+  const bot = new EventEmitter()
+  bot.version = '1.21.1'
+  bot.health = 20
+  bot.food = 19
+  bot.entity = {position: new Vec3(18.320426936553694, 63, 3.4777379303001243), velocity: new Vec3(0,-0.0784,0),
+    onGround: true, yaw: 0, pitch: 0, effects: {}, attributes: {}}
+  bot.inventory = {slots: [], items: () => [{name: 'wheat', count: 2, nbt: 'ignored'}]}
+  bot.blockAt = p => {
+    const cell = p.floored()
+    const vegetation = cell.x === 17 && cell.y === 63 && cell.z === 3
+    const name = vegetation ? plant : cell.y < 63 ? floor : 'air'
+    const block = Block.fromStateId(data.blocksByName[name].defaultState, 0)
+    block.position = p.floored()
+    return block
+  }
+  const physics = Physics(data, {getBlock: bot.blockAt})
+  const controls = {forward: false, back:false, left:false, right:false, sprint:false, sneak:false, jump:false}
+  bot.look = async yaw => { bot.entity.yaw = yaw }
+  bot.clearControlStates = () => { controls.forward = false }
+  bot.setControlState = (key, value) => { controls[key] = value }
+  bot.moving = () => controls.forward
+  bot.tick = () => {
+    physics.simulatePlayer(new PlayerState(bot, controls), {getBlock: bot.blockAt}).apply(bot)
+    bot.emit('physicsTick')
+  }
+  return bot
+}
+
+for (const direction of ['north', 'south', 'east', 'west','auto']) {
+  test('walk and settle on stone ' + direction, async () => {
+    const bot = field()
+    const result = walk(bot, direction, 5, new AbortController().signal)
+    await Promise.resolve()
+    for (let i = 0; i < 60; i++) bot.tick()
+    const moved = await result
+    assert.ok(moved.error <= 0.25)
+    assert.equal(bot.moving(), false)
+    assert.equal(bot.listenerCount('physicsTick'), 0)
+  })
+}
+for (const reason of ['cancelled', 'server-correction', 'route-changed']) {
+  test(reason, async () => {
+    const bot = field()
+    const control = new AbortController()
+    const result = walk(bot, 'auto', 5, control.signal)
+    await Promise.resolve()
+    assert.equal(bot.moving(), true)
+    if (reason === 'cancelled') control.abort()
+    if (reason === 'server-correction') bot.emit('forcedMove')
+    if (reason === 'route-changed') { bot.blockAt = () => null; bot.emit('physicsTick') }
+    await assert.rejects(result, new RegExp(reason))
+    assert.equal(bot.moving(), false)
+  })
+}
+test('missing ground and solid wall both prevent movement', async () => {
+  for (const name of ['stone','air']) {
+    const bot = field()
+    bot.blockAt = () => ({name})
+    await assert.rejects(walk(bot,'auto',5,new AbortController().signal), /no-clear-route/)
+    assert.equal(bot.moving(), false)
+  }
+})
+test('private prompt excludes extra fields', () => {
+  assert.doesNotMatch(promptText({user_code:'DEMO-ONLY', token:'DO-NOT-PRINT'}), /DO-NOT-PRINT/)
+  assert.throws(() => promptText({}))
+})
+test('inventory only exposes item names and counts', () => {
+  assert.deepEqual(snapshot(field()).inventory, [{name:'wheat',count:2}])
+})
+
+test('load the pinned client and check 1.21.1 registration', () => {
+  assert.ok(require('mineflayer').testedVersions.includes('1.21.1'))
+  assert.equal(data.version.version, 767)
+})
+test('auto selects east when north has a gap', async () => {
+  const bot = field()
+  const getBlock = bot.blockAt
+  bot.blockAt = point => point.z <= 0 ? null : getBlock(point)
+  const result = walk(bot, 'auto', 5, new AbortController().signal)
+  await Promise.resolve()
+  for (let i = 0; i < 60; i++) bot.tick()
+  assert.equal((await result).direction, 'east')
+})
+
+const {routeReport} = require('./walk.cjs')
+test('reports the closest obstacle on negative axes and distinguishes floor and head', () => {
+  const bot = field()
+  const terrain = bot.blockAt
+  bot.blockAt = p => {
+    if (p.z <= 1 && p.y === 64) return {name: 'oak_leaves'}
+    if (p.x <= 16 && p.y === 62) return {name: 'water'}
+    if (p.x >= 20) return null
+    return terrain(p)
+  }
+  const report = routeReport(bot)
+  assert.deepEqual(report.north, {layer:'head', block:'oak_leaves', position:[17,64,1]})
+  assert.deepEqual(report.west, {layer:'floor', block:'water', position:[16,62,3]})
+  assert.equal(report.east.block, 'unloaded')
+  assert.equal(report.south, 'clear')
+})
+test('same adjacent floor can reject all routes near a block edge', () => {
+  const bot = field()
+  const terrain = bot.blockAt
+  bot.blockAt = p => p.x === 17 && p.z === 3 && p.y === 62 ? {name:'air'} : terrain(p)
+  const report = routeReport(bot)
+  for (const route of Object.values(report)) assert.deepEqual(route.position,[17,62,3])
+  bot.entity.position.x = 18.5
+  assert.equal(routeReport(bot).north, 'clear')
+})
+
+test('experiment_002: walk and stop on level red sand near a block edge', async () => {
+  const bot = field('red_sand')
+  assert.deepEqual(Object.values(routeReport(bot)), Array(4).fill('clear'))
+  const result = walk(bot, 'auto', 5, new AbortController().signal)
+  await Promise.resolve()
+  for (let tick = 0; tick < 60; tick++) bot.tick()
+  const moved = await result
+  assert.ok(moved.error <= 0.25)
+  assert.equal(bot.moving(), false)
+})
+
+for (const obstacle of ['gap', 'wall']) {
+  test('red sand still blocks movement at a ' + obstacle, async () => {
+    const bot = field('red_sand')
+    const terrain = bot.blockAt
+    bot.blockAt = p => p.z === 1 ? {name: obstacle === 'gap' ? 'air' : 'stone'} : terrain(p)
+    await assert.rejects(walk(bot, 'north', 5, new AbortController().signal), /no-clear-route/)
+    assert.equal(bot.moving(), false)
+  })
+}
+
+test('experiment_002: dead bush at 17 63 3 allows all routes on flat red sand', async () => {
+  const bot = field('red_sand', 'dead_bush')
+  assert.deepEqual(bot.blockAt(new Vec3(17, 63, 3)).shapes, [])
+  for (const route of Object.values(routeReport(bot))) assert.deepEqual(route.trial, ['dead_bush'])
+  const result = walk(bot, 'west', 5, new AbortController().signal)
+  await Promise.resolve()
+  for (let tick = 0; tick < 60; tick++) bot.tick()
+  const moved = await result
+  assert.ok(Math.abs(moved.trialDistance - 1) <= 0.25)
+  assert.ok(moved.error <= 0.25)
+  assert.equal(bot.moving(), false)
+})
+
+test('hazards still block the same starting footprint', () => {
+  for (const name of ['cactus', 'water', 'lava', 'fire', 'sweet_berry_bush', 'wither_rose', 'powder_snow']) {
+    const routes = routeReport(field('red_sand', name))
+    for (const route of Object.values(routes)) assert.equal(route.block, name)
+  }
+})
+
+test('ordinary plants share the trial rule with no per-species approval', async () => {
+  for (const plant of ['poppy','dandelion','oak_sapling','blue_orchid']) {
+    const bot = field('red_sand', plant)
+    const result = walk(bot, 'west', 5, new AbortController().signal)
+    await Promise.resolve()
+    const transitions = []
+    for (let i = 0; i < 80; i++) {
+      if (bot.moving() !== transitions.at(-1)) transitions.push(bot.moving())
+      bot.tick()
+    }
+    assert.deepEqual(transitions, [true, false, true, false])
+    assert.deepEqual((await result).plants, [plant])
+  }
+})
+
+for (const reason of ['stalled', 'health-dropped']) {
+  test('trial stops on ' + reason, async () => {
+    const bot = field('stone', 'poppy')
+    const result = walk(bot, 'west', 5, new AbortController().signal)
+    await Promise.resolve()
+    if (reason === 'stalled') {
+      for (let i = 0; i < 10; i++) bot.emit('physicsTick')
+    } else {
+      bot.health--
+      bot.emit('health')
+    }
+    await assert.rejects(result, new RegExp(reason))
+    assert.equal(bot.moving(), false)
+    assert.equal(bot.listenerCount('health'), 0)
+  })
+}
+
+test('a plant cannot substitute for a floor, or override waterlogged state or a collision', () => {
+  const bot = field('dead_bush')
+  assert.equal(routeReport(bot).west.layer, 'floor')
+  for (const props of [{shapes: [[0,0,0,1,1,1]]}, {getProperties: () => ({waterlogged:true})}]) {
+    const b = field('stone','poppy')
+    const original = b.blockAt
+    b.blockAt = p => {
+      const block = original(p)
+      return block.name === 'poppy' ? Object.assign(block, props) : block
+    }
+    assert.equal(routeReport(b).west.block, 'poppy')
+  }
+})

@@ -22,11 +22,20 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Finish 052 by running scripts/setup.sh on Mint and checking the host report.
 - [x] Verify Java 25 separately for 018. Preserve Java 21 for 1.21.1.
 - [x] Verify the read-only status query against the running Mint server.
-- [ ] Confirm a compatible external adapter and authentication plan for two concurrent players.
+- [x] Confirm one authenticated external player on vanilla 1.21.1 in the lab.
+- [ ] Confirm distinct authenticated profiles for concurrent players.
 - [x] Verify authenticated LAN access from Nobara for 053.
 - [x] Restore the 053 baseline independently and verify its contents on Mint.
 - [ ] Measure idle and active server load before scaling.
 - [ ] Review local_ai before implementing the inference interface or 054.
+
+## Controlled movement
+
+- [x] Integrate the Mineflayer adapter with a Python command interface, configuration, ephemeral sign-in, player state and session metrics.
+- [x] Add Node and cross-language tests to the CI workflow.
+- [x] Verify stopping, cancellation and blocked routes in simulation.
+- [x] Verify the integrated adapter on Mint. Inspect state, walk five blocks on level ground and settle within 0.25 block.
+- [x] Verify the stop independently on the next login and record measured memory.
 
 ## First playable milestone
 

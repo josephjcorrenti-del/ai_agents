@@ -112,3 +112,9 @@ Original order retained. Gaps refer to todo-list.md or the consolidation index i
 | 125 | Confine Java to Minecraft integration where needed. |
 | 128 | Support interchangeable Minecraft adapters. |
 | 129 | Vanilla requires an unmodified client and server. |
+
+## First playable adapter
+
+| ID | Decision |
+|---|---|
+| 141 | Use a Node.js Mineflayer adapter for the initial Java Edition 1.21.1 player. Python owns commands and evaluates results through an explicit versioned interface. |
