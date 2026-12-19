@@ -10,7 +10,7 @@ Original IDs trace the work to the review. They do not set execution order.
 - [ ] 038 Introduce Warrior (Beowulf).
 - [ ] 039 Introduce LogisticsSpecialist (Hermione).
 - [x] 052 Set up Mint as primary development host.
-- [ ] 053 Host a private dedicated Minecraft server on Mint.
+- [x] 053 Host a private dedicated Minecraft server on Mint.
 - [ ] 054 Use Nobara as the primary GPU inference host.
 - [ ] 057 Implement SJ, SP, NT and NF temperaments first.
 - [ ] 060 Defer interaction styles and cognitive functions to later phases.
@@ -19,10 +19,11 @@ Original IDs trace the work to the review. They do not set execution order.
 
 - [x] Consolidate governance records and check original ID coverage.
 - [x] Package the Python core and add local and CI tests.
-- [ ] Finish 052 by running scripts/setup.sh on Mint and checking the host report.
-- [ ] Verify Java 25 separately for 018. Preserve Java 21 for 1.21.1.
+- [x] Finish 052 by running scripts/setup.sh on Mint and checking the host report.
+- [x] Verify Java 25 separately for 018. Preserve Java 21 for 1.21.1.
 - [ ] Confirm a compatible external adapter and authentication plan for two concurrent players.
-- [ ] Complete 053 with authenticated LAN access, a Nobara join test and a tested backup restore.
+- [x] Verify authenticated LAN access from Nobara for 053.
+- [x] Restore the 053 baseline independently and verify its contents on Mint.
 - [ ] Measure idle and active server load before scaling.
 - [ ] Review local_ai before implementing the inference interface or 054.
 
