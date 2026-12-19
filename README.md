@@ -20,3 +20,13 @@ For later snapshots use a fresh destination with an existing parent.
 ```
 
 Never launch an unverified copy. Interrupted operations may leave partial directories. Inspect them and use fresh target names. A file comparison does not test loading the world in Minecraft.
+
+## Minecraft server status
+
+With the server running, use the bound LAN address from Mint.
+
+```bash
+.venv/bin/python -m minecraft_interface.status 192.0.2.10
+```
+
+The optional --port defaults to 25565. This sends one Java Edition status request and an echo ping with a five-second overall timeout. The reported latency covers the echo only. A successful query confirms status connectivity. Login, movement, authentication and two simultaneous players require separate tests. The loopback unit test uses a simulated endpoint.

@@ -21,6 +21,7 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Package the Python core and add local and CI tests.
 - [x] Finish 052 by running scripts/setup.sh on Mint and checking the host report.
 - [x] Verify Java 25 separately for 018. Preserve Java 21 for 1.21.1.
+- [x] Verify the read-only status query against the running Mint server.
 - [ ] Confirm a compatible external adapter and authentication plan for two concurrent players.
 - [x] Verify authenticated LAN access from Nobara for 053.
 - [x] Restore the 053 baseline independently and verify its contents on Mint.
