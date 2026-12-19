@@ -3,6 +3,8 @@ import asyncio
 import tempfile
 from minecraft_interface.player import BRIDGE, exchange, verify
 from minecraft_interface.plan import detour
+from minecraft_agent_core.live_travel import LiveTravel
+from ai_agent_core.task_core import State
 
 
 async def check():
@@ -25,7 +27,17 @@ async def check():
         request["plan"] = alternate
         if not verify(request, await exchange(request, cache, simulation)):
             raise RuntimeError("Detour failed")
-    print("PASS: simulated inspect, survey, walk, navigate and detour")
+
+        async def command(action, plan):
+            task_request = dict(v=1, config=request["config"], action=action, plan=plan,
+                                obstacle=action != "survey", keepPosition=True)
+            events = await exchange(task_request, cache, simulation)
+            return verify(task_request, events), events
+
+        task = LiveTravel((0, -2), command)
+        if await task.execute() != State.SUCCEEDED or task.run.retries != 1:
+            raise RuntimeError("Travel task did not verify the detour on re-login")
+    print("PASS: simulated inspect, survey, walk, navigate, detour and travel task")
 
 
 if __name__ == "__main__":

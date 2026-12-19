@@ -60,7 +60,10 @@ Original IDs trace the work to the review. They do not set execution order.
 
 - [x] Implement bounded task execution and test capability gates, prerequisites, cancellation and retries.
 - [x] Verify offline travel from the recorded block on Mint with and without an unexpected obstacle.
-- [ ] Connect travel tasks to live observations and authorized actions, then independently verify arrival.
+- [x] Simulate a travel task across separate connections with a detour and verified arrival.
+- [x] Connect travel tasks to live observations and authorized actions, then independently verify arrival.
+
+- [ ] Start the configured server on authorized join requests, prevent duplicate instances and verify readiness before connecting.
 
 ## First playable milestone
 

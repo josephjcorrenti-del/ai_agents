@@ -33,3 +33,8 @@ and every attempted action counts against the total. Cancellation propagates to
 the caller. Runs have unique IDs and in-memory event histories. They do not
 survive process exit. Capability matching does not grant authority.
 Minecraft-specific objectives and simulations live in minecraft_agent_core.
+
+LiveTravel owns the travel objective and chooses the next action from its current
+observations. The interactive player command supplies the authenticated action
+callback and records a task ID across the task and connection logs. Only a stopped
+terrain obstruction can request a retry. The session remains operator initiated.

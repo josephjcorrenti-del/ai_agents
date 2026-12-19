@@ -118,7 +118,7 @@ def run(args):
 
 
 def command_loop(config, cache):
-    print("Commands: inspect, survey, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
+    print("Commands: inspect, survey, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
     print("Temporary cache is removed on exit or after 15 minutes at the prompt.")
     while True:
         print("adam> ", end="", flush=True)
@@ -129,6 +129,15 @@ def command_loop(config, cache):
         words = line.lower().split()
         if not line or words in (["exit"], ["quit"]):
             return 0
+        if len(words) == 3 and words[0] == "travel":
+            try:
+                goal = int(words[1]), int(words[2])
+            except ValueError:
+                print("Use travel X Z with integer block coordinates.")
+                continue
+            if asyncio.run(travel(config, cache, goal)):
+                return 1
+            continue
         if len(words) == 3 and words[0] == "navigate":
             try:
                 plan = prepare_navigation(config, int(words[1]), int(words[2]))
@@ -145,7 +154,7 @@ def command_loop(config, cache):
         elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
             direction = words[1]
         else:
-            print("Use inspect, survey, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
+            print("Use inspect, survey, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
             continue
         if asyncio.run(execute(config, words[0], direction, cache)):
             print("Command failed. Closing session.")
@@ -183,7 +192,39 @@ async def navigate(config, cache, plan):
         print("Terrain blocked. Checking one alternative:", plan["path"])
 
 
-async def execute(config, action, direction, cache, plan=None, captured=None):
+async def travel(config, cache, goal):
+    from dataclasses import asdict
+    from ai_agent_core.task_core import State
+    from minecraft_agent_core.live_travel import LiveTravel
+
+    async def command(action, plan):
+        events = []
+        code = await execute(config, action, "auto", cache, plan, events, task_id=run.id)
+        return code == 0, events
+
+    assignment = LiveTravel(goal, command)
+    run = assignment.run
+    print(f"Travel task {run.id} to {goal}")
+    folder = Path.home() / ".local/state/ai_agents"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (folder / "tasks.jsonl").open("a", encoding="utf-8") as log:
+        record = dict(task_id=run.id, world=config["world"], goal=goal, source="session")
+        print(json.dumps(dict(record, state=run.state, timestamp=run.history[0].timestamp)),
+              file=log, flush=True)
+        try:
+            await assignment.execute()
+        except (RuntimeError, ValueError) as exc:
+            print("Travel stopped.", exc)
+            record["reason"] = type(exc).__name__
+        finally:
+            record.update(state=run.state, history=[asdict(event) for event in run.history])
+            print(json.dumps(record), file=log)
+            for event in run.history:
+                print(event.state.value, event.detail)
+    return 0 if run.state == State.SUCCEEDED else 1
+
+
+async def execute(config, action, direction, cache, plan=None, captured=None, *, task_id=None):
     status = await query(config["host"], config["port"])
     if (status.version, status.protocol) != (config["version"], 767):
         raise ValueError("Server version mismatch. Stopped before sign-in.")
@@ -201,6 +242,8 @@ async def execute(config, action, direction, cache, plan=None, captured=None):
                   ping_ms=round(status.latency_ms, 2), peak_rss_kib=last["peak_rss_kib"],
                   elapsed_ms=last["elapsed_ms"], movement=last["result"].get("movement"),
                   failure=last["result"].get("failure"))
+    if task_id is not None:
+        record["task_id"] = task_id
     if action in ("navigate", "walk", "up", "down"):
         record["arrival"] = last["result"].get("state", {}).get("position")
     if plan is not None:

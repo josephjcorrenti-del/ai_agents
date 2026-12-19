@@ -4,6 +4,8 @@ const {EventEmitter} = require('node:events')
 const {Vec3} = require('vec3')
 const {session} = require('./bridge.cjs')
 const request = JSON.parse(fs.readFileSync(0,'utf8'))
+// Task tests share a fixture position across separate simulated connections.
+const saved = require('node:path').join(process.argv[2], 'simulated-position.json')
 function createBot(options) {
   const bot = new EventEmitter()
   Object.assign(bot, {
@@ -26,6 +28,13 @@ function createBot(options) {
         bot.emit('physicsTick')
       }
     }
+  })
+  if (request.keepPosition && fs.existsSync(saved)) {
+    bot.entity.position = new Vec3(...JSON.parse(fs.readFileSync(saved, 'utf8')))
+  }
+  if (request.keepPosition) bot.once('end', () => {
+    const {x,y,z} = bot.entity.position
+    fs.writeFileSync(saved, JSON.stringify([x,y,z]))
   })
   setImmediate(() => { bot.emit('login'); bot.emit('spawn') })
   return bot

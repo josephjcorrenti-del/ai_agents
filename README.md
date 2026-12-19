@@ -152,3 +152,17 @@ of the merged map. The exercise starts at the last recorded overworld block.
 It attempts at most ten actions including one possible retry, checks the simulated
 position after each step and prints the run history. It cannot issue live commands,
 sign in, change saved observations or simulate player physics.
+
+### Live travel task
+
+Inside `python -m minecraft_interface.player session`, enter `travel 20 -2` to request
+movement to absolute overworld block X=20, Z=-2. This moves your configured player.
+The task surveys afresh, plans on level ground within that survey, executes at most
+ten steps across up to two routes, then reconnects to inspect arrival. A new login
+must confirm the destination within 0.25 block of center after movement. Starting
+in the requested block skips movement. An unsafe or unreachable target stops the task.
+Ctrl+C cancels. Failure can leave the player partway along a route.
+
+The start and final task history are written to ~/.local/state/ai_agents/tasks.jsonl.
+Match task_id in sessions.jsonl for the individual connections. A forced shutdown
+may leave only the start entry. No task resumes automatically.
