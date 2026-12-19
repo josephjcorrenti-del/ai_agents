@@ -40,6 +40,8 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Test terrain classification and local route comparisons in isolation.
 - [x] Verify two scans at the same position on Mint and review terracotta routes.
 
+- [x] Verify two session inspections on Mint with one Microsoft prompt.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.

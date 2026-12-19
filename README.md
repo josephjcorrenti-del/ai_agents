@@ -58,3 +58,13 @@ Each scan with a known dimension records the starting coordinates and route repo
 Repeat inspect at the exact same position to compare directions for that server, configured
 world label, version, dimension and username. Change the label when replacing a world.
 Older sessions without scans are skipped. History never overrides a live check.
+
+### Reuse sign-in during a test session
+
+Run `python -m minecraft_interface.player session` in an interactive terminal.
+Enter `inspect` twice, one command per prompt. The first command starts Microsoft login.
+The second can reuse the temporary profile cache. Microsoft may require another sign-in.
+Use `walk east` for a bounded walk or `exit` to finish. Each command checks the server,
+joins, validates the profile and disconnects. Keep the same profile disconnected in Prism.
+The private cache is removed on exit, Ctrl+C, command failure or 15 minutes idle
+at the prompt. A forced kill can leave temporary files. Standalone actions still start fresh.

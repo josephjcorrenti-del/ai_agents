@@ -1,4 +1,4 @@
-"""Mint player probe. One bounded action per authenticated session."""
+"""Mint player probe. One bounded action per connection, optional temporary sign-in reuse."""
 import argparse
 import asyncio
 from datetime import datetime, timezone
@@ -6,6 +6,8 @@ import json
 import math
 import os
 from pathlib import Path
+import select
+import sys
 import tempfile
 
 from .observations import compare, observation
@@ -80,22 +82,54 @@ async def exchange(request, cache, bridge=BRIDGE):
     return events
 
 
-async def run(args):
+def run(args):
     config = json.loads(args.config.read_text())
     if args.ui:
         config["auth_ui"] = args.ui
     validate(config)
+    with tempfile.TemporaryDirectory(prefix="adam-", dir="/dev/shm") as cache:
+        if args.action != "session":
+            return asyncio.run(execute(config, args.action, args.direction, cache))
+        if not sys.stdin.isatty():
+            raise ValueError("Session mode requires an interactive terminal")
+        return command_loop(config, cache)
+
+
+def command_loop(config, cache):
+    print("Commands: inspect, walk [north|east|south|west|auto], exit")
+    print("Temporary cache is removed on exit or after 15 minutes at the prompt.")
+    while True:
+        print("adam> ", end="", flush=True)
+        if not select.select([sys.stdin], [], [], 900)[0]:
+            print("Idle timeout.")
+            return 0
+        line = sys.stdin.readline()
+        words = line.lower().split()
+        if not line or words in (["exit"], ["quit"]):
+            return 0
+        if words == ["inspect"] or words == ["walk"]:
+            direction = "auto"
+        elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
+            direction = words[1]
+        else:
+            print("Use inspect, walk [direction], or exit.")
+            continue
+        if asyncio.run(execute(config, words[0], direction, cache)):
+            print("Command failed. Closing session.")
+            return 1
+
+
+async def execute(config, action, direction, cache):
     status = await query(config["host"], config["port"])
     if (status.version, status.protocol) != (config["version"], 767):
         raise ValueError("Server version mismatch. Stopped before sign-in.")
-    request = dict(v=1, config=config, action=args.action, direction=args.direction, blocks=5)
-    print(f"Server ready. Signing in for {args.action} on {config['world']}.", flush=True)
-    with tempfile.TemporaryDirectory(prefix="adam-", dir="/dev/shm") as cache:
-        events = await exchange(request, cache)
+    request = dict(v=1, config=config, action=action, direction=direction, blocks=5)
+    print(f"Server ready. Signing in for {action} on {config['world']}.", flush=True)
+    events = await exchange(request, cache)
     passed = verify(request, events)
     last = events[-1]
     record = dict(timestamp=datetime.now(timezone.utc).isoformat(), world=config["world"],
-                  action=args.action, passed=passed, protocol=status.protocol,
+                  action=action, passed=passed, protocol=status.protocol,
                   ping_ms=round(status.latency_ms, 2), peak_rss_kib=last["peak_rss_kib"],
                   elapsed_ms=last["elapsed_ms"], movement=last["result"].get("movement"),
                   failure=last["result"].get("failure"))
@@ -110,18 +144,18 @@ async def run(args):
         print("First route scan at this position.")
     with path.open("a", encoding="utf-8") as log:
         print(json.dumps(record), file=log)
-    print("PASS" if passed else "FAIL", args.action, f"Peak Node RSS {record['peak_rss_kib']/1024:.1f} MiB")
+    print("PASS" if passed else "FAIL", action, f"Peak Node RSS {record['peak_rss_kib']/1024:.1f} MiB")
     return 0 if passed else 1
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["inspect", "walk"])
+    parser.add_argument("action", choices=["inspect", "walk", "session"])
     parser.add_argument("--config", type=Path, default=ROOT / "config/mint.json")
     parser.add_argument("--direction", choices=["auto", *DIRECTIONS], default="auto")
     parser.add_argument("--ui", choices=["auto", "gui", "terminal"])
     try:
-        return asyncio.run(run(parser.parse_args()))
+        return run(parser.parse_args())
     except KeyboardInterrupt:
         print("Cancelled")
         return 130
