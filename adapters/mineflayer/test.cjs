@@ -538,3 +538,37 @@ test('forward log at foot height and leaf-covered trunk remain distinct', () => 
   assert.ok(view.hits.some(h => h.name === 'oak_log'))
   assert.ok(view.hits.some(h => h.name === 'azalea_leaves'))
 })
+
+const {checkApproach} = require('./approach.cjs')
+test('Mint oak approach follows a ledge and stops beside the trunk', async () => {
+  const bot = ledge(-1,0,false)
+  bot.entity.position.set(-214.501,64,159.559)
+  bot.time = {isDay:true}
+  bot.blockAt = p => {
+    const c = p.floored()
+    const trunk = c.x === -219 && c.z === 163 && c.y >= 63
+    const floor = c.x <= -217 || (c.x === -216 && c.z > 159) ? 63 : 64
+    const b = defaultBlock(trunk ? 'oak_log' : c.y < floor ? 'sand' : 'air')
+    b.position = c
+    return b
+  }
+  async function leg(path,y) {
+    const travel = navigate(bot,{path,y},new AbortController().signal)
+    for (let i=0;i<180;i++) { await Promise.resolve(); bot.tick() }
+    assert.equal((await travel).steps,path.length-1)
+  }
+  await leg([[-215,159],[-216,159]],64)
+  await stepTest(bot,'down','west')
+  await leg([[-217,159],[-217,160],[-217,161],[-217,162],[-218,162],[-219,162]],63)
+  assert.equal(bot.moving(),false)
+  const plan = {logPosition:[-219,64,163],logName:'oak_log',stand:[-219,63,162]}
+  bot.lookAt = async () => {}
+  bot.blockAtCursor = () => bot.blockAt(new Vec3(...plan.logPosition))
+  await checkApproach(bot,plan)
+  bot.blockAtCursor = () => null
+  await assert.rejects(checkApproach(bot,plan),/no-sight/)
+  await assert.rejects(checkApproach(bot,{...plan,logName:'birch_log'}),/log-changed/)
+  await assert.rejects(checkApproach(bot,{...plan,start:[0,63,0]}),/start-mismatch/)
+  bot.time.isDay = false
+  await assert.rejects(checkApproach(bot,{...plan,daylightOnly:true}),/daylight-required/)
+})

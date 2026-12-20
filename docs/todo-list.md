@@ -88,6 +88,8 @@ Original IDs trace the work to the review. They do not set execution order.
 
 - [x] Verify offline log recall and live re-identification from the remembered viewing block on Mint.
 
+- [x] Verify approach log with an elevation change, independent position and sight confirmation, and no harvest on Mint.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.

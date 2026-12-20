@@ -288,3 +288,12 @@ block and can move up to five steps in daylight. Adam stays there. After travel
 a new connection must see the same block type and coordinates in both scans.
 Turning away cannot erase memory. An unconfirmed sighting stops the task.
 No harvesting, automatic return or assumption of reach is involved.
+
+### Approach a remembered log
+
+In the Mint session use `approach log` with a remembered foot-level log visible
+in the local survey and forward view. Adam chooses an adjacent standing block
+within ten steps and at most one climb or descent. Each movement requires daylight,
+the expected starting block, the original target and live clearance. A fresh
+connection checks the final position and aims at the exact log to confirm sight.
+Adam stays there without digging. If interrupted, inspect before moving again.

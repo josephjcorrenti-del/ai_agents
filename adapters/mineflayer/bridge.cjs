@@ -1,4 +1,5 @@
 'use strict'
+const {checkApproach} = require('./approach.cjs')
 const {harvest} = require('./harvest.cjs')
 const {resources} = require('./resources.cjs')
 const {elevation} = require('./elevation.cjs')
@@ -59,6 +60,10 @@ function session(request, createBot, send, exit) {
       await bot.waitForTicks(10)
       if (closing) return
       send({event: 'ready', dimension: bot.game?.dimension, state: snapshot(bot), routes: routeReport(bot)})
+      if (request.plan?.logPosition) {
+        await checkApproach(bot, request.plan)
+        if (closing) return
+      }
       if (action === 'harvest') {
         await harvest(bot, request.plan, controller.signal)
         if (closing) return
@@ -82,6 +87,7 @@ function session(request, createBot, send, exit) {
         } else result = {movement, state: snapshot(bot)}
       } else if (action === 'resources') {
         result = resources(bot)
+        if (request.plan?.stand) result.confirmedLog = true
       } else if (action === 'survey') {
         result = {survey: survey(bot)}
       } else if (action === 'inspect') {
@@ -93,7 +99,7 @@ function session(request, createBot, send, exit) {
       } else return fail('invalid-command')
       stop()
     } catch (error) {
-      const known = ['harvest-precondition','unsafe-target','unsafe-neighbor','no-sight',
+      const known = ['daylight-required','log-changed','harvest-precondition','unsafe-target','unsafe-neighbor','no-sight',
         'pickup-unconfirmed','harvest-interrupted','block-not-removed','health-dropped', 'stalled', 'trial-failed', 'unstable-start','no-clear-route','route-changed','outside-tolerance',
         'walk-timeout','server-correction','missing-state','start-mismatch','unsafe-ledge','invalid-command']
       if (!closing) fail(known.includes(error.message) ? error.message : 'world-error')
