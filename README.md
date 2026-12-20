@@ -237,3 +237,14 @@ a possible log with a level approach, or a local shortage. The scan considers
 unstripped recipe logs at foot height within the 11×11 survey. It cannot tell
 whether a log belongs to a tree or a building. No movement, digging or crafting
 is authorized by this check.
+
+### Bounded exploration on Mint
+
+In a player session, `explore logs` moves the signed-in player in experiment_002.
+It scans first, then takes at most two level routes of up to five steps each,
+rescanning after each leg. It leaves the player at the last stop. It never digs.
+Each destination maximizes new 11×11 survey coverage using the player's stored
+terrain at this height. Only the current scan supplies routes for live validation.
+A successful report can include zero sightings. A sighting is a supported log at
+foot height, with no claim about whether it belongs to a tree or a building.
+Run `check crafting_table` there to assess a possible approach.

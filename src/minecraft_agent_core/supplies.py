@@ -46,6 +46,18 @@ def table_readiness(stock, scan):
     if "locate" not in tasks:
         return "Inventory sufficient. Next: " + next(iter(tasks.values())).objective
 
+    candidates = supported_logs(scan)
+    if not candidates:
+        return "Blocked: no supported log observed at foot height in this 11x11 scan."
+    options = approaches(dict(survey=scan["survey"], targets=candidates))
+    if not options:
+        return "Blocked: log observed but no level approach within ten steps."
+    best = options[0]
+    return (f"Candidate: {best['name']} at {best['position']} via {best['approach']} "
+            f"({best['steps']} steps). Reach and harvest safety unverified.")
+
+
+def supported_logs(scan):
     logs = scan.get("logs")
     if not isinstance(logs, list):
         raise ValueError("Missing live log observations")
@@ -64,14 +76,7 @@ def table_readiness(stock, scan):
         name = item.get("name")
         if isinstance(name, str) and name.endswith("_log") and name in PLANK_RECIPES:
             candidates.append(item)
-    if not candidates:
-        return "Blocked: no supported log observed at foot height in this 11x11 scan."
-    options = approaches(dict(survey=survey, targets=candidates))
-    if not options:
-        return "Blocked: log observed but no level approach within ten steps."
-    best = options[0]
-    return (f"Candidate: {best['name']} at {best['position']} via {best['approach']} "
-            f"({best['steps']} steps). Reach and harvest safety unverified.")
+    return candidates
 
 
 async def check_table(config, cache, execute):

@@ -133,7 +133,7 @@ def run(args):
 
 
 def command_loop(config, cache):
-    print("Commands: inspect, survey, resources, check crafting_table, gather red_sand 1, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
+    print("Commands: inspect, survey, resources, explore logs, check crafting_table, gather red_sand 1, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
     print("Temporary cache is removed on exit or after 15 minutes at the prompt.")
     while True:
         print("adam> ", end="", flush=True)
@@ -144,6 +144,13 @@ def command_loop(config, cache):
         words = line.lower().split()
         if not line or words in (["exit"], ["quit"]):
             return 0
+        if words == ["explore", "logs"]:
+            if (config["host"], config["port"], config["world"]) != ("192.0.2.10", 25566, "experiment_002"):
+                print("Exploration trial restricted to experiment_002 on Mint.")
+                continue
+            if asyncio.run(assignment_session(config, cache, "explore logs")):
+                return 1
+            continue
         if words == ["check", "crafting_table"]:
             from minecraft_agent_core.supplies import check_table
             if asyncio.run(check_table(config, cache, execute)):
@@ -181,7 +188,7 @@ def command_loop(config, cache):
         elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
             direction = words[1]
         else:
-            print("Use inspect, survey, resources, check crafting_table, gather red_sand 1, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
+            print("Use inspect, survey, resources, explore logs, check crafting_table, gather red_sand 1, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
             continue
         if asyncio.run(execute(config, words[0], direction, cache)):
             print("Command failed. Closing session.")
@@ -234,7 +241,13 @@ async def assignment_session(config, cache, goal):
         code = await execute(config, action, "auto", cache, plan, events, task_id=run.id)
         return code == 0, events
 
-    assignment = Gather(command) if goal == "gather red_sand 1" else LiveTravel(goal, command)
+    if goal == "explore logs":
+        from minecraft_agent_core.explore import Explore, remembered_cells
+        assignment = Explore(command, lambda: remembered_cells(config))
+    elif goal == "gather red_sand 1":
+        assignment = Gather(command)
+    else:
+        assignment = LiveTravel(goal, command)
     run = assignment.run
     print(f"Task {run.id}: {run.task.objective}")
     folder = Path.home() / ".local/state/ai_agents"

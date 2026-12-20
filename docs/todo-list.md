@@ -80,6 +80,8 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Verify the read-only crafting table supply check on Mint against a fresh inventory and local scan.
 - [ ] Verify resource availability before executing a generated prerequisite.
 
+- [x] Verify bounded log exploration on Mint and confirm the final position and inventory after reconnecting.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.

@@ -56,8 +56,9 @@ def rebuild(log, config, dimension):
                 if moving:
                     last = None
                 continue
-            if record["action"] == "survey":
-                sample = record["survey"]
+            if record["action"] in ("survey", "resources"):
+                source = record["resources"] if record["action"] == "resources" else record
+                sample = source["survey"]
                 if not valid_survey(sample, position):
                     continue
                 levels.setdefault(location[1], Level()).merge(sample, stamp)
