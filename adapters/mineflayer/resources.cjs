@@ -8,11 +8,23 @@ function resources(bot) {
   const counts = new Map()
   const targets = []
   const logs = []
+  const clues = []
   for (const [j, row] of map.rows.entries()) {
     for (const [i, symbol] of [...row].entries()) {
       const dx = i - 5
       const dz = j - 5
       const pos = center.offset(dx, 0, dz)
+      // One canopy clue per column. Elevated wood takes priority over leaves.
+      let clue
+      for (let height = 1; height <= 6; height++) {
+        const at = pos.offset(0, height, 0)
+        const name = bot.blockAt(at, false)?.name
+        if (name?.endsWith('_log') || name?.endsWith('_leaves')) {
+          clue = {name, position: [at.x, at.y, at.z]}
+          if (name.endsWith('_log')) break
+        }
+      }
+      if (clue) clues.push(clue)
       // Trunks can occupy blocked columns that have no walkable surface.
       if ((dx || dz) && '#?+'.includes(symbol)) {
         const name = bot.blockAt(pos, false)?.name
@@ -31,6 +43,6 @@ function resources(bot) {
       }
     }
   }
-  return {survey: map, surfaces: Object.fromEntries(counts), targets, logs}
+  return {survey: map, surfaces: Object.fromEntries(counts), targets, logs, clues}
 }
 module.exports = {resources}

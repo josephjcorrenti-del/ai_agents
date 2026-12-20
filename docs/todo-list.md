@@ -82,6 +82,9 @@ Original IDs trace the work to the review. They do not set execution order.
 
 - [x] Verify bounded log exploration on Mint and confirm the final position and inventory after reconnecting.
 
+- [x] Verify independent return to the starting block from two locations.
+- [ ] Verify resource-directed navigation using live canopy clues.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.

@@ -243,8 +243,22 @@ is authorized by this check.
 In a player session, `explore logs` moves the signed-in player in experiment_002.
 It scans first, then takes at most two level routes of up to five steps each,
 rescanning after each leg. It leaves the player at the last stop. It never digs.
-Each destination maximizes new 11×11 survey coverage using the player's stored
+Each destination seeks new 11×11 survey coverage using the player’s stored
 terrain at this height. Only the current scan supplies routes for live validation.
 A successful report can include zero sightings. A sighting is a supported log at
 foot height, with no claim about whether it belongs to a tree or a building.
 Run `check crafting_table` there to assess a possible approach.
+
+### Round-trip scouting
+
+Use `scout logs` in the Mint player session to return to the block where this
+search started. Both search commands rank paths to new terrain by progress toward
+leaves or logs one to six blocks above foot height, then coverage and distance.
+Elevated wood gets twice the weight of foliage. Clues do not count as sightings.
+
+The round trip adds up to ten return steps. Adam reverses completed outbound
+legs, checks each against live terrain and rescans after each arrival. A blocked
+return or changed position stops the task wherever Adam is. Use `inspect` to
+check his position. The final task record includes the start, planned reverse
+paths in X/Z order and the search report. These are historical observations,
+not authorization to resume interrupted travel.

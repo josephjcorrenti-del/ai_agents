@@ -22,8 +22,24 @@ def footprint(x, z):
     return {(x + dx, z + dz) for dx in range(-5, 6) for dz in range(-5, 6)}
 
 
-def next_route(sample, seen):
-    """Maximize new survey coverage, breaking ties by path length then X/Z."""
+def clue_score(sample, clues, goal):
+    """Reward getting closer to nearby elevated wood, then foliage."""
+    x, y, z = sample["center"]
+    best = 0
+    for clue in clues:
+        name = clue["name"]
+        a, b, c = clue["position"]
+        if (any(type(n) is not int for n in (a, b, c)) or
+                not 1 <= b-y <= 6 or max(abs(a-x), abs(c-z)) > 5):
+            continue
+        weight = 2 if name.endswith("_log") else 1 if name.endswith("_leaves") else 0
+        closer = abs(a-x) + abs(c-z) - abs(a-goal[0]) - abs(c-goal[1])
+        best = max(best, weight * closer)
+    return best
+
+
+def next_route(sample, seen, clues=()):
+    """Prefer canopy clues among routes that reveal new terrain."""
     x, _, z = sample["center"]
     known = seen | footprint(x, z)
     options = []
@@ -38,12 +54,12 @@ def next_route(sample, seen):
         except ValueError:
             continue
         if len(path) <= LEG_STEPS + 1:
-            options.append((-gain, len(path), goal, path))
+            options.append((-clue_score(sample, clues, goal), -gain, len(path), goal, path))
     return min(options)[-1] if options else None
 
 
 class Explore:
-    def __init__(self, command, memory, detect=supported_logs):
+    def __init__(self, command, memory, detect=supported_logs, *, round_trip=False):
         self.command = command
         self.memory = memory
         self.detect = detect
@@ -51,12 +67,21 @@ class Explore:
         self.expected = None
         self.health = None
         self.legs = 0
+        self.home = None
+        self.return_paths = []
+        self.round_trip = round_trip
+        self.return_index = 0
+        self.finished = False
         self.report = None
-        self.run = TaskRun(Task("Report local log sightings within two travel legs",
-                                frozenset({"resources", "navigate"}), 2 * MAX_LEGS + 1))
+        objective = "Report local log sightings"
+        budget = 2 * MAX_LEGS + 1
+        if round_trip:
+            objective += " and return to the starting block"
+            budget += 2 * MAX_LEGS
+        self.run = TaskRun(Task(objective, frozenset({"resources", "navigate"}), budget))
 
     async def execute(self):
-        return await self.run.execute(self.step, lambda: self.report is not None,
+        return await self.run.execute(self.step, lambda: self.finished,
                                       capabilities={"resources", "navigate"})
 
     async def step(self):
@@ -76,6 +101,11 @@ class Explore:
                 raise RuntimeError("Health dropped during travel")
             x, z = self.plan["path"][-1]
             self.expected = (x, self.plan["y"], z)
+            if self.report is not None:
+                self.plan = None
+                self.return_index += 1
+                return "Return leg finished. Checking arrival on reconnect"
+            self.return_paths.insert(0, self.plan["path"][::-1])
             self.legs += 1
             self.plan = None
             return f"Travel leg {self.legs} finished. Checking arrival on reconnect"
@@ -84,6 +114,10 @@ class Explore:
         center = tuple(sample["center"])
         if self.expected and center != self.expected:
             raise RuntimeError("Arrival mismatch")
+        if self.home is None:
+            self.home = center
+        if self.report is not None:
+            return self.prepare_return(center)
         hits = self.detect(result)
         if hits:
             self.report = f"Observed {hits[0]['name']} at {hits[0]['position']}. Origin and reach unverified"
@@ -93,9 +127,27 @@ class Explore:
             origin, seen = self.memory()
             if origin != center:
                 raise RuntimeError("Memory and live position disagree")
-            path = next_route(sample, seen)
+            clues = result.get("clues", [])
+            path = next_route(sample, seen, clues)
             if path:
                 self.plan = dict(path=path, y=center[1], minimumHealth=health)
-                return f"Scanned {center}. Selected {path[-1]} in {len(path)-1} steps"
+                reason = "canopy clue" if clue_score(sample, clues, path[-1]) else "new coverage"
+                return f"Scanned {center}. Selected {path[-1]} in {len(path)-1} steps for {reason}"
             self.report = "No supported log observed. No level route to new coverage"
+        if self.round_trip:
+            return self.report + ". " + self.prepare_return(center)
+        self.finished = True
         return self.report
+
+    def prepare_return(self, center):
+        """Replay only completed legs. The adapter preflights each reversed path."""
+        if self.return_index == len(self.return_paths):
+            if center != self.home:
+                raise RuntimeError("Return ended away from home")
+            self.finished = True
+            return f"Confirmed starting block {center}"
+        path = self.return_paths[self.return_index]
+        if center != (path[0][0], self.home[1], path[0][1]):
+            raise RuntimeError("Return start mismatch")
+        self.plan = dict(path=path, y=center[1], minimumHealth=self.health)
+        return f"Checking return path to {path[-1]}"

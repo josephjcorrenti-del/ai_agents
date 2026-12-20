@@ -493,3 +493,19 @@ test('scout a blocked trunk column without moving or including buried logs', () 
   assert.deepEqual(scan.logs, [{name:'oak_log', position:[trunk.x, trunk.y, trunk.z]}])
   assert.equal(bot.moving(), false)
 })
+
+test('elevated wood outranks foliage in its column and stays separate from targets', () => {
+  const bot = field()
+  const read = bot.blockAt
+  bot.blockAt = p => {
+    if (p.z === 3 && p.x === 19 && p.y === 68) return {name: 'oak_log'}
+    if (p.z === 3 && [19,20].includes(p.x) && p.y === 67) return {name: 'oak_leaves'}
+    if (p.y === 70) return {name: 'oak_log'}
+    return read(p)
+  }
+  const scan = resources(bot)
+  assert.deepEqual(scan.clues, [
+    {name:'oak_log', position:[19,68,3]}, {name:'oak_leaves', position:[20,67,3]}
+  ])
+  assert.deepEqual(scan.logs, [])
+})

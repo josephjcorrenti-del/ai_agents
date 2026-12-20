@@ -93,3 +93,53 @@ class ExploreTests(unittest.IsolatedAsyncioTestCase):
         await self.task.execute()
         self.assertEqual(self.calls, ["resources"])
         self.assertIn("No level route", self.task.report)
+
+    def test_clue_guides_coverage_without_overriding_water(self):
+        sample = flat()
+        clues = [dict(name="oak_leaves", position=[5, 67, 0])]
+        self.assertEqual(next_route(sample, set(), clues)[-1], (5, 0))
+        sample["rows"] = ["......~...."] * 11
+        self.assertTrue(all(x <= 0 for x, _ in next_route(sample, set(), clues)))
+
+    async def test_round_trip_exact_reverse(self):
+        paths = []
+
+        async def record(action, plan):
+            if plan:
+                paths.append(plan["path"])
+            return await self.command(action, plan)
+
+        task = Explore(record, self.task.memory, round_trip=True)
+        self.assertEqual(await task.execute(), State.SUCCEEDED)
+        self.assertEqual(paths[2:], [paths[1][::-1], paths[0][::-1]])
+        self.assertEqual(task.return_paths, paths[2:])
+        self.assertEqual(self.location, (0, 63, 0))
+        self.assertEqual(self.calls[-1], "resources")
+        self.assertEqual(task.run.steps, 9)
+        self.assertIn("No supported log", task.report)
+
+    async def test_sighting_then_return(self):
+        async def sight(action, plan):
+            if action == "resources" and self.calls:
+                x, y, z = self.location
+                self.hits = [dict(name="oak_log", position=[x+1, y, z])]
+            return await self.command(action, plan)
+
+        task = Explore(sight, self.task.memory, round_trip=True)
+        await task.execute()
+        self.assertEqual(task.legs, 1)
+        self.assertEqual(self.location, task.home)
+        self.assertIn("oak_log", task.report)
+
+    async def test_blocked_return(self):
+        async def obstruction(action, plan):
+            if action == "navigate" and self.calls.count(action) == 2:
+                return False, []
+            return await self.command(action, plan)
+
+        task = Explore(obstruction, self.task.memory, round_trip=True)
+        with self.assertRaisesRegex(RuntimeError, "navigate failed"):
+            await task.execute()
+        self.assertEqual(task.run.state, State.FAILED)
+        self.assertFalse(task.finished)
+        self.assertEqual(task.return_index, 0)

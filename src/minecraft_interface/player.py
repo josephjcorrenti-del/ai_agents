@@ -133,7 +133,7 @@ def run(args):
 
 
 def command_loop(config, cache):
-    print("Commands: inspect, survey, resources, explore logs, check crafting_table, gather red_sand 1, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
+    print("Commands: inspect, survey, resources, explore logs, scout logs, check crafting_table, gather red_sand 1, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
     print("Temporary cache is removed on exit or after 15 minutes at the prompt.")
     while True:
         print("adam> ", end="", flush=True)
@@ -144,11 +144,11 @@ def command_loop(config, cache):
         words = line.lower().split()
         if not line or words in (["exit"], ["quit"]):
             return 0
-        if words == ["explore", "logs"]:
+        if words in (["explore", "logs"], ["scout", "logs"]):
             if (config["host"], config["port"], config["world"]) != ("192.0.2.10", 25566, "experiment_002"):
                 print("Exploration trial restricted to experiment_002 on Mint.")
                 continue
-            if asyncio.run(assignment_session(config, cache, "explore logs")):
+            if asyncio.run(assignment_session(config, cache, " ".join(words))):
                 return 1
             continue
         if words == ["check", "crafting_table"]:
@@ -188,7 +188,7 @@ def command_loop(config, cache):
         elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
             direction = words[1]
         else:
-            print("Use inspect, survey, resources, explore logs, check crafting_table, gather red_sand 1, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
+            print("Use inspect, survey, resources, explore logs, scout logs, check crafting_table, gather red_sand 1, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
             continue
         if asyncio.run(execute(config, words[0], direction, cache)):
             print("Command failed. Closing session.")
@@ -241,9 +241,10 @@ async def assignment_session(config, cache, goal):
         code = await execute(config, action, "auto", cache, plan, events, task_id=run.id)
         return code == 0, events
 
-    if goal == "explore logs":
+    if goal in ("explore logs", "scout logs"):
         from minecraft_agent_core.explore import Explore, remembered_cells
-        assignment = Explore(command, lambda: remembered_cells(config))
+        assignment = Explore(command, lambda: remembered_cells(config),
+                             round_trip=goal == "scout logs")
     elif goal == "gather red_sand 1":
         assignment = Gather(command)
     else:
@@ -262,6 +263,9 @@ async def assignment_session(config, cache, goal):
             print("Task stopped.", exc)
             record["reason"] = type(exc).__name__
         finally:
+            if goal in ("explore logs", "scout logs"):
+                record.update(home=assignment.home, return_paths=assignment.return_paths,
+                              search_report=assignment.report)
             record.update(state=run.state, history=[asdict(event) for event in run.history])
             print(json.dumps(record), file=log)
             for event in run.history:
