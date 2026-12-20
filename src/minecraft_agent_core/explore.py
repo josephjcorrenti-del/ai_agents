@@ -30,7 +30,7 @@ def clue_score(sample, clues, goal):
         name = clue["name"]
         a, b, c = clue["position"]
         if (any(type(n) is not int for n in (a, b, c)) or
-                not 1 <= b-y <= 6 or max(abs(a-x), abs(c-z)) > 5):
+                not -14 <= b-y <= 16 or max(abs(a-x), abs(c-z)) > 25):
             continue
         weight = 2 if name.endswith("_log") else 1 if name.endswith("_leaves") else 0
         closer = abs(a-x) + abs(c-z) - abs(a-goal[0]) - abs(c-goal[1])
@@ -118,6 +118,14 @@ class Explore:
             self.home = center
         if self.report is not None:
             return self.prepare_return(center)
+        view = result.get("vision")
+        if not view:
+            raise RuntimeError("Missing camera heading")
+        if view:
+            # Local block data verifies a visible target, never reveals one behind us.
+            visible = {(h["name"], tuple(h["position"])) for h in view["hits"]}
+            result = dict(result, logs=[h for h in result["logs"]
+                          if (h["name"], tuple(h["position"])) in visible])
         hits = self.detect(result)
         if hits:
             self.report = f"Observed {hits[0]['name']} at {hits[0]['position']}. Origin and reach unverified"
@@ -127,10 +135,12 @@ class Explore:
             origin, seen = self.memory()
             if origin != center:
                 raise RuntimeError("Memory and live position disagree")
-            clues = result.get("clues", [])
+            clues = view["hits"]
             path = next_route(sample, seen, clues)
             if path:
-                self.plan = dict(path=path, y=center[1], minimumHealth=health)
+                if result.get("daylight") is not True:
+                    raise RuntimeError("Daylight unconfirmed. No outbound movement")
+                self.plan = dict(path=path, y=center[1], minimumHealth=health, daylightOnly=True)
                 reason = "canopy clue" if clue_score(sample, clues, path[-1]) else "new coverage"
                 return f"Scanned {center}. Selected {path[-1]} in {len(path)-1} steps for {reason}"
             self.report = "No supported log observed. No level route to new coverage"

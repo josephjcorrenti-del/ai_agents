@@ -1,4 +1,5 @@
 'use strict'
+const {vision} = require('./vision.cjs')
 const {survey} = require('./survey.cjs')
 
 // Describe the surface already classified by the terrain survey. No digging or movement.
@@ -43,6 +44,6 @@ function resources(bot) {
       }
     }
   }
-  return {survey: map, surfaces: Object.fromEntries(counts), targets, logs, clues}
+  return {survey: map, surfaces: Object.fromEntries(counts), targets, logs, clues, vision: vision(bot), daylight: bot.time?.isDay ?? null}
 }
 module.exports = {resources}

@@ -28,7 +28,7 @@ class ExploreTests(unittest.IsolatedAsyncioTestCase):
             sample = flat(x, z)
             if self.hits:
                 sample["rows"][5] = "......#...."
-            result = dict(survey=sample, logs=self.hits)
+            result = dict(survey=sample, logs=self.hits, daylight=True, vision=dict(hits=self.hits))
         else:
             self.assertEqual(action, "navigate")
             self.assertEqual(plan["minimumHealth"], 20)
@@ -143,3 +143,27 @@ class ExploreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(task.run.state, State.FAILED)
         self.assertFalse(task.finished)
         self.assertEqual(task.return_index, 0)
+
+    async def test_night_or_unknown_blocks_departure(self):
+        for daylight in (False, None):
+            async def night(action, plan):
+                passed, events = await self.command(action, plan)
+                events[-1]["result"]["daylight"] = daylight
+                return passed, events
+            task = Explore(night, self.task.memory)
+            with self.assertRaisesRegex(RuntimeError, "Daylight"):
+                await task.execute()
+            self.assertIsNone(task.plan)
+
+    async def test_distant_vision_guides_without_revealing_rear_log(self):
+        self.hits = [dict(name="oak_log", position=[-1, 63, 0])]
+        async def look(action, plan):
+            passed, events = await self.command(action, plan)
+            scan = events[-1]["result"]
+            scan["survey"]["rows"][5] = "....#......"
+            scan["vision"] = dict(hits=[dict(name="oak_leaves", position=[15, 68, 0])])
+            return passed, events
+        task = Explore(look, self.task.memory)
+        await task.step()
+        self.assertEqual(task.plan["path"][-1], (5, 0))
+        self.assertTrue(task.plan["daylightOnly"])

@@ -51,6 +51,9 @@ def rebuild(log, config, dimension):
             location = block(position)
             if location is None or not isinstance(stamp, str):
                 continue
+            if record.get("failure") == "death":
+                last = None
+                continue
             moving = record["action"] in ("navigate", "walk", "up", "down")
             if record["passed"] is not True:
                 if moving:

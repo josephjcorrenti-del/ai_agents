@@ -262,3 +262,19 @@ return or changed position stops the task wherever Adam is. Use `inspect` to
 check his position. The final task record includes the start, planned reverse
 paths in X/Z order and the search report. These are historical observations,
 not authorization to resume interrupted travel.
+
+### Forward vision
+
+Run `resources` to check the current position, inventory, daylight and forward
+view without walking. Bearing is clockwise from north. Each resource scan samples
+a level 90° horizontal fan out to 24 blocks, 30° above and below the horizon.
+It follows yaw, ignores pitch and stops rays at unloaded cells, collision shapes
+and foliage. Sampling can miss small targets. Up to eight log and eight leaf
+blocks are reported, nearest first in each group.
+
+Exploration uses visible clues for direction and confirms local foot-level logs
+against the view. The 11×11 square remains available for terrain and supply checks.
+New outbound exploration legs require confirmed daytime at planning and departure.
+This does not detect mobs or guarantee a safe return. A death recorded with a
+scoped observation invalidates stored position and inventory. After manual play
+or respawn run a fresh resources scan before relying on offline memory.

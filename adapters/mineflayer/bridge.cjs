@@ -72,6 +72,7 @@ function session(request, createBot, send, exit) {
         if (closing) return
         result = {movement, state: snapshot(bot)}
       } else if (action === 'navigate') {
+        if (request.plan.daylightOnly && bot.time?.isDay !== true) return fail('daylight-required')
         const movement = await navigate(bot, request.plan, controller.signal)
         if (closing) return
         if (movement.obstructed) {

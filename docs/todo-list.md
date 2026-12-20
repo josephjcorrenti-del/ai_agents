@@ -83,7 +83,8 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Verify bounded log exploration on Mint and confirm the final position and inventory after reconnecting.
 
 - [x] Verify independent return to the starting block from two locations.
-- [ ] Verify resource-directed navigation using live canopy clues.
+- [x] Verify resource-directed navigation using live canopy clues.
+- [x] Compare the forward view with the local square and verify position and inventory after manual respawn.
 
 ## First playable milestone
 

@@ -509,3 +509,32 @@ test('elevated wood outranks foliage in its column and stays separate from targe
   ])
   assert.deepEqual(scan.logs, [])
 })
+
+const {vision} = require('./vision.cjs')
+function eyes(yaw, read) {
+  return vision({entity: {position: new Vec3(-214.727, 64, 154.434), yaw},
+    blockAt: p => read(p) ?? {name: 'air'}})
+}
+test('west-facing view detects distant azalea foliage but excludes rear and beyond range', () => {
+  const view = eyes(Math.PI/2, p => {
+    if (p.x === -230 && p.y === 68 && p.z === 154) return {name:'flowering_azalea_leaves'}
+    if (p.x > -210 || p.x < -240 || p.z > 160 && p.x > -217) return {name:'oak_log'}
+  })
+  assert.equal(view.bearing, 270)
+  assert.deepEqual(view.hits, [{name:'flowering_azalea_leaves',position:[-230,68,154]}])
+})
+test('wall and unloaded columns interrupt sight lines', () => {
+  for (const wall of [{name:'sand', boundingBox:'block'}, false]) {
+    const view = eyes(0, p => p.z === 150 ? wall : p.z === 145 ? {name:'oak_log'} : undefined)
+    assert.deepEqual(view.hits, [])
+    assert.equal(view.incomplete, !wall)
+  }
+})
+test('forward log at foot height and leaf-covered trunk remain distinct', () => {
+  const view = eyes(0, p => {
+    if (p.z === 151 && p.y === 64) return {name:'oak_log'}
+    if (p.z === 151 && p.y === 65) return {name:'azalea_leaves'}
+  })
+  assert.ok(view.hits.some(h => h.name === 'oak_log'))
+  assert.ok(view.hits.some(h => h.name === 'azalea_leaves'))
+})

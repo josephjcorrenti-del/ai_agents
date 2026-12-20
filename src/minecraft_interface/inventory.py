@@ -27,6 +27,9 @@ def latest(log, config, dimension):
             scope = record["observation"]["scope"]
             if any(scope[k] != value for k, value in expected.items()):
                 continue
+            if record.get("failure") == "death":
+                found = None
+                continue
             if record["action"] == "harvest":
                 found = None
             if record["passed"] is True and "inventory" in record:

@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "dependencies": {
     "minecraft-protocol": "1.68.0",
-    "mineflayer": "4.39.1"
+    "mineflayer": "4.39.1",
+    "prismarine-world": "3.7.0"
   },
   "overrides": {
     "@azure/msal-node": {

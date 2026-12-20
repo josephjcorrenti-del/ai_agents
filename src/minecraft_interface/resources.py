@@ -51,6 +51,20 @@ def approaches(result):
 
 
 def display_resources(result):
+    view = result.get("vision")
+    if view:
+        print(f"Forward view: {view['bearing']} degrees clockwise from north, "
+              f"range {view['range']}, daylight {result.get('daylight')}")
+        if view["incomplete"]:
+            print("Some sight lines reached unloaded terrain.")
+        for suffix in ("_log", "_leaves"):
+            nearest = next((h for h in view["hits"] if h["name"].endswith(suffix)), None)
+            if nearest:
+                print(f"Visible {nearest['name']} at {nearest['position']}")
+        if not view["hits"]:
+            print("No wood or leaves detected in the sampled view.")
+        print(f"Local square: {len(result['logs'])} foot-level logs, "
+              f"{len(result['clues'])} canopy columns")
     print("Surface blocks:", result["surfaces"])
     options = approaches(result)
     print(f"{len(result['targets'])} candidates, {len(options)} with a level approach.")

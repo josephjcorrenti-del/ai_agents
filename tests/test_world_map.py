@@ -64,3 +64,15 @@ class WorldMapTests(unittest.TestCase):
         path = grid_route(level.terrain, (13, 0), (22, -10))
         self.assertEqual(len(path), 20)
         self.assertTrue(all(level.terrain[cell] == "." for cell in path))
+
+    def test_death_invalidates_position_and_stock_until_fresh_read(self):
+        from minecraft_interface.inventory import latest
+        start = json.loads(row(BEACH))
+        start["inventory"] = [{"name": "red_sand", "count": 1}]
+        logs = [json.dumps(start), json.dumps(dict(start, passed=False, failure="death"))]
+        for read in (latest, rebuild):
+            with self.assertRaises(ValueError):
+                read(logs, CONFIG, "overworld")
+        logs.append(json.dumps(dict(start, inventory=[], action="inspect")))
+        self.assertEqual(latest(logs, CONFIG, "overworld")[1], {})
+        self.assertEqual(rebuild(logs, CONFIG, "overworld")[1], tuple(BEACH["center"]))
