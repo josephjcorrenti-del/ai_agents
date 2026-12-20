@@ -98,7 +98,10 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Verify automatic pickup from a one-block cut and return to the starting block on Mint.
 - [x] Verify a ground cut, retained footing, visible depression and inventory after reconnect.
 - [x] Verify gather sand 1 on ordinary sand, keeping red sand distinct. Test unsupported requests, quantity limits and interrupted collection without duplicate digs.
-- [ ] Craft four oak planks and a crafting table from the verified log. Confirm each inventory change before continuing.
+- [ ] Verify craft crafting_table 1 from a live oak search through confirmed inventory.
+- [x] Verify the first table from four existing oak planks and a repeat with the table held.
+- [x] Verify craft crafting_table 2 with one table and one oak log, then repeat without consuming more supplies.
+- [x] Craft four oak planks and a crafting table from the verified log. Confirm each inventory change before continuing.
 - [ ] Compare hand gathering, equipping a suitable tool and crafting one. Account for valid drops, durability, travel, crafting time and the remaining workload.
 - [ ] Test first-log gathering by hand, a wooden pickaxe for stone when needed, and a stone axe for a larger wood order. Reuse available tools and recalculate after inventory changes.
 

@@ -30,7 +30,12 @@ function resources(bot) {
       // Trunks can occupy blocked columns that have no walkable surface.
       if ((dx || dz) && '#?+'.includes(symbol)) {
         const name = bot.blockAt(pos, false)?.name
-        if (name?.endsWith('_log')) logs.push({name, position: [pos.x, pos.y, pos.z]})
+        if (name?.endsWith('_log')) {
+          const log = {name, position: [pos.x, pos.y, pos.z]}
+          if (name === 'oak_log' && bot.blockAt(pos.offset(0,1,0),false)?.name === 'air' &&
+              bot.blockAt(pos.offset(0,2,0),false)?.name === name) log.gap = true
+          logs.push(log)
+        }
       }
       if (!'.p+-'.includes(symbol)) continue
       const dy = symbol === '+' ? 0 : symbol === '-' ? -2 : -1

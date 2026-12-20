@@ -5,6 +5,7 @@ from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
 from minecraft_interface.plan import route
 from minecraft_interface.world_map import rebuild
 from .supplies import supported_logs
+from .recall import visible_trunk
 
 MAX_LEGS = 2
 LEG_STEPS = 5
@@ -127,7 +128,7 @@ class Explore:
             # Local block data verifies a visible target, never reveals one behind us.
             visible = {(h["name"], tuple(h["position"])) for h in view["hits"]}
             result = dict(result, logs=[h for h in result["logs"]
-                          if (h["name"], tuple(h["position"])) in visible])
+                          if visible_trunk(h, visible)])
         hits = self.detect(result)
         if hits:
             self.report = f"Observed {hits[0]['name']} at {hits[0]['position']}. Origin and reach unverified"

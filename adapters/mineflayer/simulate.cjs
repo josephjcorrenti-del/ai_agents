@@ -29,6 +29,17 @@ function createBot(options) {
       }
     }
   })
+  if (request.craftTrial) {
+    const file = saved + '.stock'
+    const stock = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : {oak_log:1,sand:1,crafting_table:1}
+    bot.registry = require('minecraft-data')('1.21.1')
+    bot.game.gameMode = 'survival'
+    bot.time = {isDay:true}
+    require('./craft-fixture.cjs').installGrid(bot,stock, items => {
+      fs.writeFileSync(file,JSON.stringify(items))
+    })
+    require('mineflayer/lib/plugins/craft')(bot)
+  }
   if (request.sandTrial) {
     const item = request.sandTrial
     bot.time = {isDay:true}

@@ -758,3 +758,121 @@ test('no cut when jump back would hit the ceiling',async () => {
   await assert.rejects(runPickup(bot),/harvest-precondition/)
   assert.equal(bot.digs,0)
 })
+
+const {craft: craftInventory} = require('./craft.cjs')
+const plankPlan = {ingredient:'oak_log', used:1, product:'oak_planks', made:4,
+  before:{oak_log:1}, after:{oak_planks:4}, minimumHealth:20}
+function craftingBot() {
+  const bot = digBot()
+  bot.registry = data
+  bot.time = {isDay:true}
+  require('./craft-fixture.cjs').installGrid(bot,{oak_log:1})
+  require('mineflayer/lib/plugins/craft')(bot)
+  bot.rejectResult = true
+  return bot
+}
+
+test('crafting rejects night, inventory drift, occupied cursor and unavailable recipes',async () => {
+  for (const change of [
+    b => { b.time.isDay = false },
+    b => { b.inventory.items = () => [] },
+    b => { b.inventory.selectedItem = {name:'sand'} },
+    b => { b.inventory.emptySlotCount = () => 0 },
+    b => { b.recipesFor = () => [] }
+  ]) {
+    const bot = craftingBot()
+    change(bot)
+    await assert.rejects(craftInventory(bot,plankPlan,new AbortController().signal),
+      /craft-blocked|daylight-required|recipe-unavailable/)
+    assert.equal(bot.crafts,0)
+  }
+})
+test('missing inventory update stops after a single craft',async () => {
+  const bot = craftingBot()
+  await assert.rejects(craftInventory(bot,plankPlan,new AbortController().signal),/craft-unconfirmed/)
+  assert.equal(bot.crafts,1)
+})
+test('recipe must consume the selected ingredient',async () => {
+  const bot = craftingBot()
+  await assert.rejects(craftInventory(bot,{...plankPlan,ingredient:'birch_log'},
+    new AbortController().signal),/recipe-unavailable/)
+  assert.equal(bot.crafts,0)
+})
+
+test('Mint gap at Y64 permits only the visible Y65 cut with retained base',async () => {
+  const plan = {...oakPlan, upper:true, target:[-219,65,163],approach:[-220,163]}
+  const target = new Vec3(...plan.target)
+  for (const hazard of ['water','sand','missing','closed','aim',null]) {
+    const bot = oakBot()
+    bot.entity.position.set(-219.495289,63,163.45425)
+    const read = bot.blockAt
+    bot.blockAt = p => {
+      if (p.equals(target) && bot.digs) return defaultBlock('air')
+      if (p.equals(target.offset(0,-1,0))) return defaultBlock(hazard==='closed'?'oak_log':'air')
+      if (p.equals(target.offset(0,-2,0)) && hazard==='missing') return defaultBlock('air')
+      if (p.equals(target.offset(0,1,0)) && hazard==='sand') return defaultBlock('sand')
+      if (p.equals(target.offset(-1,0,0))) return defaultBlock(hazard==='water'?'water':'azalea_leaves')
+      return read(p)
+    }
+    bot.blockAtCursor = () => hazard==='aim' ? null : bot.blockAt(target)
+    bot.dig = async b => {
+      assert.ok(b.position.equals(target))
+      bot.digs++
+      bot.inventory.items = () => [{name:'oak_log',count:1}]
+    }
+    const attempt = harvest(bot,plan,new AbortController().signal)
+    if (hazard) await assert.rejects(attempt)
+    else await attempt
+    assert.equal(bot.digs,hazard ? 0 : 1)
+  }
+})
+
+test('Mint canopy blocks center aim but permits one verified underside dig',async () => {
+  const WorldSync = require('prismarine-world/src/worldsync')
+  const bot = oakBot()
+  const target = new Vec3(-219,65,163)
+  const plan = {...oakPlan, upper:true, target:[-219,65,163],approach:[-220,163]}
+  bot.entity.position.set(-219.49528918427757,63,163.4542536760578)
+  Object.assign(bot.entity,{height:1.8,eyeHeight:1.62})
+  const read = bot.blockAt
+  bot.blockAt = p => {
+    let b = read(p)
+    if (p.equals(target.offset(-1,0,0))) b = defaultBlock('azalea_leaves')
+    if (p.equals(target.offset(0,-1,0)) || (bot.digs && p.equals(target))) b = defaultBlock('air')
+    b.position = p
+    return b
+  }
+  bot.world = {getBlock:bot.blockAt,raycast:WorldSync.prototype.raycast}
+  require('mineflayer/lib/plugins/ray_trace')(bot)
+  bot.lookAt = async point => {
+    const d = point.minus(bot.entity.position.offset(0,bot.entity.eyeHeight,0))
+    bot.entity.yaw = Math.atan2(-d.x,-d.z)
+    bot.entity.pitch = Math.atan2(d.y,Math.hypot(d.x,d.z))
+  }
+  await bot.lookAt(target.offset(.5,.5,.5))
+  assert.equal(bot.blockAtCursor(4).name,'azalea_leaves')
+  bot.dig = async b => {
+    assert.ok(b.position.equals(target))
+    assert.equal(bot.blockAtCursor(4).name,'oak_log')
+    bot.digs++
+    bot.inventory.items = () => [{name:'oak_log',count:1}]
+  }
+  await harvest(bot,plan,new AbortController().signal)
+  assert.equal(bot.digs,1)
+})
+
+test('no predicted craft when server output is absent',async () => {
+  const bot = craftingBot()
+  bot.noOutput = true
+  await assert.rejects(craftInventory(bot,plankPlan,new AbortController().signal),/craft-output-mismatch/)
+  assert.equal(bot.crafts,0)
+})
+test('craft one batch and return spare logs before taking the server result',async () => {
+  const bot = craftingBot()
+  bot.rejectResult = false
+  require('./craft-fixture.cjs').installGrid(bot,{oak_log:3})
+  await craftInventory(bot,{...plankPlan,before:{oak_log:3},after:{oak_log:2,oak_planks:4}},
+    new AbortController().signal)
+  assert.equal(bot.crafts,1)
+  assert.equal(bot.inventory.selectedItem,null)
+})

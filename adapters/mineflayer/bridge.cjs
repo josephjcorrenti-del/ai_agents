@@ -1,5 +1,6 @@
 'use strict'
 const {checkApproach} = require('./approach.cjs')
+const {craft} = require('./craft.cjs')
 const {harvest} = require('./harvest.cjs')
 const {resources} = require('./resources.cjs')
 const {elevation} = require('./elevation.cjs')
@@ -65,7 +66,11 @@ function session(request, createBot, send, exit) {
         await checkApproach(bot, request.plan)
         if (closing) return
       }
-      if (action === 'harvest') {
+      if (action === 'craft') {
+        await craft(bot, request.plan, controller.signal)
+        if (closing) return
+        result = {state: snapshot(bot)}
+      } else if (action === 'harvest') {
         const pickup = await harvest(bot, request.plan, controller.signal)
         if (closing) return
         result = {pickup, target: request.plan.target, state: snapshot(bot)}
@@ -104,7 +109,7 @@ function session(request, createBot, send, exit) {
       } else return fail('invalid-command')
       stop()
     } catch (error) {
-      const known = ['daylight-required','log-changed','harvest-precondition','unsafe-target','unsafe-neighbor','no-sight',
+      const known = ['craft-input-mismatch','craft-output-mismatch','recipe-unavailable','craft-blocked','craft-unconfirmed','daylight-required','log-changed','harvest-precondition','unsafe-target','unsafe-neighbor','no-sight',
         'pickup-unconfirmed','harvest-interrupted','block-not-removed','health-dropped', 'stalled', 'trial-failed', 'unstable-start','no-clear-route','route-changed','outside-tolerance',
         'walk-timeout','server-correction','missing-state','start-mismatch','unsafe-ledge','invalid-command']
       if (!closing) fail(known.includes(error.message) ? error.message : 'world-error')
@@ -137,7 +142,7 @@ if (require.main === module) {
   if (!process.argv[2]) process.exit(2)
   const input = fs.readFileSync(0, 'utf8')
   const request = JSON.parse(input)
-  if (request.v !== 1 || !['harvest','confirm-harvest','inspect','survey','resources','walk','navigate','up','down'].includes(request.action)) process.exit(2)
+  if (request.v !== 1 || !['craft','harvest','confirm-harvest','inspect','survey','resources','walk','navigate','up','down'].includes(request.action)) process.exit(2)
   session(request, require('mineflayer').createBot, send, () => process.exit(0))
 }
 module.exports = {snapshot, session}

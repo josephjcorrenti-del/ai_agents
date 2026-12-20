@@ -301,8 +301,10 @@ Adam stays there without digging. If interrupted, inspect before moving again.
 ### First oak harvest
 
 In experiment_002, `gather oak_log 1` authorizes one bare-hand dig at the
-unique adjacent oak trunk with two visible upper logs. It removes the log
-one block above foot height, leaving the base and upper trunk. Use only at
+unique adjacent oak trunk. It normally removes the log one above the base.
+With an observed air gap there, Adam can take the visible log two above
+the base after rechecking the gap, vertical logs and overhead cover. The
+base remains intact. Use only at
 the intended tree. Geometry cannot distinguish a tree from a build. Adam
 stays put, checks daylight, vertical trunk, footing, neighbors and aim,
 then verifies air and exactly one more oak log after reconnecting. If pickup
@@ -328,3 +330,22 @@ The agent may walk up to ten steps per pickup. It can select an empty hotbar
 slot. Every dig requires daylight and a new scan, then an independent pickup
 check. A partial order keeps confirmed items. Request only the remainder after
 inspecting the inventory. A new order does not resume an interrupted one.
+
+### Crafting table inventory targets
+
+Use `craft crafting_table N` with a total inventory target of 1 to 4.
+With one table in inventory, `craft crafting_table 2` makes one more.
+Repeating the same target stops after inspection once the target is met.
+One order still permits only one wood search and at most one log harvest.
+It uses an existing table, four matching planks, or a supported wood input
+before searching for oak. The installed recipe list uses a single plank type
+per table recipe. A mixed-only stack can pass the read-only vanilla prerequisite
+check but block this command.
+
+With insufficient wood, the command can travel up to two five-step scouting
+legs and a ten-step approach with one elevation change. It can harvest one
+upper oak log from a confirmed trunk. It leaves Adam near the tree. Use
+`check crafting_table` for a read-only check. Crafting requires daylight,
+a free slot, survival mode and an exact inventory match. After each recipe
+Adam reconnects to verify all inventory counts. Inspect after an interruption.
+No automatic retries, table placement or long-distance travel.

@@ -42,6 +42,14 @@ def verify(request, events):
         return False
     if [e["event"] for e in events] != ["login", "ready", "end"]:
         raise ValueError("Incomplete session")
+    if request["action"] == "craft":
+        plan = request["plan"]
+        before = events[1]["state"]
+        after = result["state"]
+        return (events[1]["dimension"] == "overworld"
+                and after["health"] >= before["health"] >= plan["minimumHealth"]
+                and totals(before["inventory"]) == plan["before"]
+                and totals(after["inventory"]) == plan["after"])
     if request["action"] in ("harvest", "confirm-harvest"):
         plan = request["plan"]
         state = events[1]["state"]
@@ -146,7 +154,7 @@ def run(args):
 
 
 def command_loop(config, cache):
-    print("Commands: inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
+    print("Commands: inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, craft crafting_table <1-4>, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
     print("Temporary cache is removed on exit or after 15 minutes at the prompt.")
     while True:
         print("adam> ", end="", flush=True)
@@ -157,7 +165,11 @@ def command_loop(config, cache):
         words = line.lower().split()
         if not line or words in (["exit"], ["quit"]):
             return 0
-        if words in (["explore", "logs"], ["scout", "logs"], ["revisit", "log"], ["approach", "log"]):
+        crafting = words[:1] == ["craft"]
+        if crafting and (len(words) != 3 or words[1] != "crafting_table" or words[2] not in {"1","2","3","4"}):
+            print("Use craft crafting_table N with a total inventory target of 1 to 4.")
+            continue
+        if crafting or words in (["explore", "logs"], ["scout", "logs"], ["revisit", "log"], ["approach", "log"]):
             if (config["host"], config["port"], config["world"]) != ("192.0.2.10", 25566, "experiment_002"):
                 print("Exploration trial restricted to experiment_002 on Mint.")
                 continue
@@ -207,7 +219,7 @@ def command_loop(config, cache):
         elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
             direction = words[1]
         else:
-            print("Use inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
+            print("Use inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, craft crafting_table <1-4>, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
             continue
         if asyncio.run(execute(config, words[0], direction, cache)):
             print("Command failed. Closing session.")
@@ -261,7 +273,12 @@ async def assignment_session(config, cache, goal):
         code = await execute(config, action, direction, cache, plan, events, task_id=run.id)
         return code == 0, events
 
-    if goal in ("explore logs", "scout logs"):
+    crafting = isinstance(goal, str) and goal.startswith("craft crafting_table ")
+    if crafting:
+        from minecraft_agent_core.crafting import CraftTable
+        from minecraft_agent_core.explore import remembered_cells
+        assignment = CraftTable(command, lambda: remembered_cells(config), int(goal.split()[2]))
+    elif goal in ("explore logs", "scout logs"):
         from minecraft_agent_core.explore import Explore, remembered_cells
         assignment = Explore(command, lambda: remembered_cells(config),
                              round_trip=goal == "scout logs")
@@ -297,7 +314,7 @@ async def assignment_session(config, cache, goal):
             print(json.dumps(record), file=log)
             for event in run.history:
                 print(event.state.value, event.detail)
-    if run.state == State.BLOCKED and (isinstance(assignment, Gather) or goal in (
+    if run.state == State.BLOCKED and (crafting or isinstance(assignment, Gather) or goal in (
             "scout logs", "explore logs", "revisit log", "approach log")):
         print("Session still open. Retry manually when ready.")
         return 0

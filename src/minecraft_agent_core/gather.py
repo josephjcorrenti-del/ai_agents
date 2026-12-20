@@ -17,17 +17,20 @@ def parse_order(words):
 
 
 def oak_target(scan):
-    """Require an unambiguous adjacent trunk and two visible upper blocks."""
+    """Select one visible cut on an adjacent intact or previously cut oak."""
     x, y, z = scan["survey"]["center"]
     wood = {tuple(h["position"]) for h in scan["vision"]["hits"] if h["name"] == "oak_log"}
     options = []
     for log in scan["logs"]:
         a, b, c = log["position"]
         if (log["name"] == "oak_log" and b == y and abs(a-x) + abs(c-z) == 1
-                and {(a, y+1, c), (a, y+2, c)} <= wood):
-            options.append([a, y+1, c])
+                and (a, y+2, c) in wood):
+            if log.get("gap") is True:
+                options.append([a, y+2, c])
+            elif (a, y+1, c) in wood:
+                options.append([a, y+1, c])
     if len(options) != 1:
-        raise TaskBlocked("Need exactly one adjacent oak trunk with two visible upper logs")
+        raise TaskBlocked("Need exactly one adjacent oak trunk with a visible harvestable log")
     return options[0]
 
 
@@ -85,6 +88,8 @@ class Gather:
             raise TaskBlocked("Unsupported selection rule")
         self.target = dict(target=target, item=self.item, approach=approach,
                            minimumHealth=self.health, before=before, daylightOnly=True)
+        if self.item == "oak_log" and target[1] == scan["survey"]["center"][1]+2:
+            self.target["upper"] = True
         if ground:
             self.target["ground"] = True
         if path:

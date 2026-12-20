@@ -1,4 +1,5 @@
 'use strict'
+const {matches} = require('./craft.cjs')
 const {classify} = require('./terrain.cjs')
 const {safeGround} = require('./ground.cjs')
 const {elevation} = require('./elevation.cjs')
@@ -9,18 +10,24 @@ function count(bot, name = 'red_sand') {
     .reduce((total, item) => total + item.count, 0)
 }
 
+function dryLeaves(block) {
+  return block?.name?.endsWith('_leaves') && String(block.getProperties?.().waterlogged) === 'false'
+}
+
 function validate(bot, plan) {
+  if (plan.expectedStock && !matches(bot,plan.expectedStock)) throw Error('harvest-precondition')
   const ground = plan.ground === true
   if (ground && (!['sand','red_sand'].includes(plan.item) || !plan.daylightOnly)) throw Error('invalid-command')
   const oak = plan.item === 'oak_log'
   if (plan.item && !oak && !['red_sand', 'sand'].includes(plan.item)) throw Error('invalid-command')
   if ((oak || plan.daylightOnly) && bot.time?.isDay !== true) throw Error('daylight-required')
+  const upper = oak && plan.upper === true
   const target = new Vec3(...plan.target)
   const base = bot.entity.position.floored()
   const distance = Math.abs(target.x-base.x) + Math.abs(target.z-base.z)
   if (plan.target.length !== 3 || !plan.target.every(Number.isSafeInteger) ||
       bot.game.dimension !== 'overworld' || bot.game.gameMode !== 'survival' ||
-      !bot.entity.onGround || bot.entity.position.y !== target.y - Number(oak) + Number(ground) || distance !== 1 ||
+      !bot.entity.onGround || bot.entity.position.y !== target.y - Number(oak) - Number(upper) + Number(ground) || distance !== 1 ||
       base.x !== plan.approach[0] || base.z !== plan.approach[1] ||
       (ground ? !safeGround(bot, target) : bot.entity.position.distanceTo(base.offset(.5,0,.5)) > .25) ||
       bot.health < plan.minimumHealth || bot.heldItem || count(bot, plan.item) !== plan.before ||
@@ -33,16 +40,18 @@ function validate(bot, plan) {
   const below = read(target.offset(0,-1,0))
   const above = read(target.offset(0,1,0))
   if (oak) {
-    if ([below, block, above].some(b => b?.name !== 'oak_log' || b.getProperties().axis !== 'y')) {
-      throw Error('unsafe-target')
-    }
+    const vertical = b => b?.name === 'oak_log' && b.getProperties?.().axis === 'y'
+    if (upper) {
+      if (!vertical(read(target.offset(0,-2,0))) || below?.name !== 'air' || !vertical(block) ||
+          !(vertical(above) || dryLeaves(above))) throw Error('unsafe-target')
+    } else if (![below, block, above].every(vertical)) throw Error('unsafe-target')
   } else if (classify(below, 'floor') !== 'clear' || above?.name !== 'air') {
     throw Error('unsafe-target')
   }
   for (const [x,z] of [[1,0],[-1,0],[0,1],[0,-1]]) {
     const side = read(target.offset(x,0,z))
     if (oak) {
-      if (classify(side, 'feet') !== 'clear') throw Error('unsafe-neighbor')
+      if (classify(side, 'feet') !== 'clear' && !(upper && dryLeaves(side))) throw Error('unsafe-neighbor')
       continue
     }
     if (!['air','dead_bush','red_sand','sand','terracotta'].includes(side?.name) &&
@@ -106,11 +115,30 @@ async function harvest(bot, plan, signal) {
   bot.on('physicsTick', monitor)
   bot.on('forcedMove', stop)
   try {
-    await bot.lookAt(block.position.offset(.5,plan.ground ? .99 : .5,.5), true)
-    monitor()
-    if (interrupted) throw Error('harvest-interrupted')
-    const current = validate(bot, plan)
-    if (!bot.blockAtCursor(4)?.position.equals(current.position)) throw Error('no-sight')
+    // Under a low canopy the center ray can clip leaves above the player.
+    // Try low points through the gap without moving or starting a dig.
+    const upper = plan.item === 'oak_log' && plan.upper === true
+    const heights = upper ? [.01, .08, .5] : [plan.ground ? .99 : .5]
+    let current
+    for (const height of heights) {
+      await bot.lookAt(block.position.offset(.5,height,.5), true)
+      signal.throwIfAborted()
+      monitor()
+      if (interrupted) throw Error('harvest-interrupted')
+      const candidate = validate(bot, plan)
+      if (!bot.blockAtCursor(4)?.position.equals(candidate.position)) continue
+      if (upper && bot.world?.raycast) {
+        // Mineflayer's cursor starts at entity.height, lookAt uses eyeHeight.
+        const {position,eyeHeight,yaw,pitch} = bot.entity
+        const eye = position.offset(0,eyeHeight,0)
+        const dir = new Vec3(-Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch),
+          -Math.cos(yaw)*Math.cos(pitch))
+        if (!bot.world.raycast(eye,dir,4)?.position.equals(candidate.position)) continue
+      }
+      current = candidate
+      break
+    }
+    if (!current) throw Error('no-sight')
     // One attempt only. A local air update alone cannot confirm collection.
     const prior = new Set(Object.values(bot.entities ?? {}).map(e => e.id))
     await bot.dig(current, 'ignore')

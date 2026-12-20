@@ -17,10 +17,17 @@ class Sighting:
     timestamp: str
 
 
+def visible_trunk(item, visible):
+    name = item["name"]
+    x, y, z = item["position"]
+    return ((name, (x, y, z)) in visible or
+            (name == "oak_log" and item.get("gap") is True and (name, (x, y+2, z)) in visible))
+
+
 def visible_logs(scan):
     visible = {(item["name"], tuple(item["position"])) for item in scan["vision"]["hits"]}
     return {(item["name"], tuple(item["position"])) for item in supported_logs(scan)
-            if (item["name"], tuple(item["position"])) in visible}
+            if visible_trunk(item, visible)}
 
 
 def recall(lines, config):

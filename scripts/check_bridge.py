@@ -5,6 +5,7 @@ from minecraft_interface.player import BRIDGE, exchange, verify
 from minecraft_interface.plan import detour
 from minecraft_agent_core.live_travel import LiveTravel
 from minecraft_agent_core.gather import Gather
+from minecraft_agent_core.crafting import CraftTable
 from ai_agent_core.task_core import State
 
 
@@ -44,7 +45,22 @@ async def check():
             await check_gather(item, sandbox, simulation)
         with tempfile.TemporaryDirectory() as sandbox:
             await check_gather(item, sandbox, simulation, ground=True)
-    print("PASS: simulated movement, detour, travel and both sand types")
+    with tempfile.TemporaryDirectory() as sandbox:
+        async def craft_command(action, plan):
+            request = dict(v=1, config=dict(username="fixture", auth_ui="terminal"),
+                           action=action, plan=plan, craftTrial=True)
+            events = await exchange(request, sandbox, simulation)
+            return verify(request, events), events
+
+        table = CraftTable(craft_command, None, 2)
+        if await table.execute() != State.SUCCEEDED or table.run.steps != 5:
+            raise RuntimeError("Crafting did not verify both inventory changes")
+        if table.stock != {"sand": 1, "crafting_table": 2}:
+            raise RuntimeError("Unexpected final table count")
+        repeat = CraftTable(craft_command, None, 2)
+        if await repeat.execute() != State.SUCCEEDED or repeat.run.steps != 1:
+            raise RuntimeError("Repeated command did not stop after inspection")
+    print("PASS: simulated movement, detour, travel, both sand types and crafting")
 
 
 async def check_gather(item, sandbox, simulation, ground=False):
