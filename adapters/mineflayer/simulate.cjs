@@ -30,14 +30,20 @@ function createBot(options) {
     }
   })
   if (request.sandTrial) {
+    const item = request.sandTrial
+    bot.time = {isDay:true}
     const collected = saved + '.sand'
-    const target = new Vec3(3,64,0)
+    const target = request.groundTrial ? new Vec3(0,63,1) : new Vec3(3,64,0)
+    if (request.groundTrial) bot.entity.position.z = .98
     const read = bot.blockAt
     bot.game.gameMode = 'survival'
     bot.inventory.emptySlotCount = () => 35
-    bot.inventory.items = () => fs.existsSync(collected) ? [{name:'red_sand',count:1}] : []
-    bot.blockAt = p => p.equals(target) && !fs.existsSync(collected)
-      ? {...read(target.offset(0,-1,0)), name:'red_sand', position:target} : read(p)
+    bot.inventory.items = () => fs.existsSync(collected) ? [{name:item,count:1}] : []
+    bot.blockAt = p => {
+      if (!p.equals(target)) return read(p)
+      if (fs.existsSync(collected)) return {name:'air'}
+      return {...read(target.offset(0,-1,0)), name:item, position:target}
+    }
     bot.lookAt = async () => {}
     bot.blockAtCursor = () => bot.blockAt(target)
     bot.canDigBlock = () => true

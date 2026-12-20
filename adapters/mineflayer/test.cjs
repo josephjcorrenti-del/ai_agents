@@ -618,3 +618,143 @@ test('reject night, missing trunk, wrong aim and side water before oak dig', asy
     assert.equal(bot.digs,0)
   }
 })
+
+test('empty hand selection preserves held log and never substitutes red sand', async () => {
+  const bot = digBot()
+  bot.time = {isDay:true}
+  bot.QUICK_BAR_START = 36
+  bot.inventory.slots = Array(45).fill(null)
+  bot.inventory.slots[36] = bot.heldItem = {name:'oak_log'}
+  bot.setQuickBarSlot = slot => {bot.heldItem = bot.inventory.slots[36+slot]}
+  await assert.rejects(harvest(bot,{...digPlan,item:'sand',daylightOnly:true},
+    new AbortController().signal),/unsafe-target/)
+  assert.equal(bot.inventory.slots[36].name,'oak_log')
+  assert.equal(bot.heldItem,null)
+  assert.equal(bot.digs,0)
+})
+
+const {groundOptions} = require('./ground.cjs')
+const groundPlan = {...digPlan, item:'sand', ground:true, daylightOnly:true,
+  target:[-211,63,140], approach:[-211,139]}
+function shore() {
+  const bot = digBot()
+  bot.entity.position = new Vec3(-210.52591203203346,64,139.98047361786962)
+  bot.time = {isDay:true}
+  const cut = new Vec3(...groundPlan.target)
+  bot.blockAt = p => {
+    const block = defaultBlock(p.y >= 64 || (bot.digs && p.equals(cut)) ? 'air' : 'sand')
+    block.position = p
+    return block
+  }
+  bot.blockAtCursor = () => bot.blockAt(cut)
+  bot.dig = async () => { bot.digs++ }
+  return bot
+}
+test('Mint edge position preserves support and permits retreat only away from cut', async () => {
+  const bot = shore()
+  const report = require('./walk.cjs').routeReport
+  assert.deepEqual(groundOptions(bot), [{name:'sand',position:groundPlan.target}])
+  bot.inventory.items = () => bot.digs ? [{name:'sand',count:1}] : []
+  await harvest(bot,groundPlan,new AbortController().signal)
+  assert.equal(bot.digs,1)
+  assert.equal(report(bot).north,'clear')
+  for (const dir of ['south','east','west']) assert.equal(report(bot)[dir].block,'air')
+})
+test('reject missing support, flooded sides, overhead load and blocked exit', async () => {
+  for (const [coords,name] of [
+    [[-211,62,140],'air'],[[-212,63,140],'water'],[[-211,63,141],'lava'],
+    [[-211,64,140],'sand'],[[-211,65,138],'stone'],[[-211,62,139],'air'],
+    [[-211,63,138],null]
+  ]) {
+    const bot = shore()
+    const read = bot.blockAt
+    bot.blockAt = p => p.equals(new Vec3(...coords)) ? (name && defaultBlock(name)) : read(p)
+    assert.deepEqual(groundOptions(bot),[])
+    await assert.rejects(harvest(bot,groundPlan,new AbortController().signal))
+    assert.equal(bot.digs,0)
+  }
+})
+test('ground orders reject center, night and terrain changes during aim', async () => {
+  for (const change of [
+    (b,p) => { p.target = [-211,63,139] },
+    b => { b.time.isDay = false },
+    b => { b.lookAt = async () => { b.entity.position.z += .03 } }
+  ]) {
+    const bot = shore()
+    const plan = {...groundPlan}
+    change(bot,plan)
+    await assert.rejects(harvest(bot,plan,new AbortController().signal))
+    assert.equal(bot.digs,0)
+  }
+})
+test('ground cut without pickup stops after one dig', async () => {
+  const bot = shore()
+  await assert.rejects(harvest(bot,groundPlan,new AbortController().signal),/pickup-unconfirmed/)
+  assert.equal(bot.digs,1)
+})
+
+function droppedSand(offset, name='sand') {
+  const bot = shore()
+  bot.entity.position.z = 139.5 + offset
+  bot.entities = {}
+  const cut = new Vec3(...groundPlan.target)
+  bot.blockAt = p => {
+    const cell = p.floored()
+    const b = defaultBlock(cell.y >= 64 || (bot.digs && cell.equals(cut)) ? 'air' : 'sand')
+    b.position = cell
+    return b
+  }
+  bot.dig = async () => {
+    bot.digs++
+    bot.entities[7] = {id:7,position:cut.offset(.5,.1,.5),getDroppedItem:()=>({name,count:1})}
+  }
+  bot.inventory.items = () => bot.picked ? [{name:'sand',count:1}] : []
+  bot.on('physicsTick', () => {
+    if (bot.entity.position.y === 63 && !bot.miss) bot.picked = true
+  })
+  return bot
+}
+
+async function runPickup(bot) {
+  const timer = setInterval(() => bot.tick(),1)
+  try { await harvest(bot,groundPlan,new AbortController().signal) }
+  finally { clearInterval(timer) }
+}
+test('new mined drop in a single-cell pit is collected and Adam climbs back',async () => {
+  for (const offset of [.48047361786962,0,-.14,.14,.25,.35]) {
+    const bot = droppedSand(offset)
+    await runPickup(bot)
+    assert.equal(bot.picked,true)
+    assert.equal(bot.digs,1)
+    assert.equal(bot.moving(),false)
+    assert.deepEqual(bot.entity.position.floored(),new Vec3(-211,64,139))
+  }
+})
+test('missed pickup still exits the pit without digging again',async () => {
+  const bot = droppedSand(0)
+  bot.miss = true
+  await assert.rejects(runPickup(bot),/pickup-unconfirmed/)
+  assert.equal(bot.entity.position.y,64)
+  assert.equal(bot.digs,1)
+})
+test('old, unrelated or distant items never trigger descent',async () => {
+  for (const kind of ['old','wrong','distant']) {
+    const bot = droppedSand(0,kind === 'wrong' ? 'stick' : 'sand')
+    if (kind === 'old') bot.entities[7] = {id:7}
+    if (kind === 'distant') {
+      const dig = bot.dig
+      bot.dig = async () => { await dig(); bot.entities[7].position.x++ }
+    }
+    await assert.rejects(runPickup(bot),/pickup-unconfirmed/)
+    assert.equal(bot.picked,undefined)
+    assert.equal(bot.entity.position.y,64)
+    assert.equal(bot.digs,1)
+  }
+})
+test('no cut when jump back would hit the ceiling',async () => {
+  const bot = droppedSand(0)
+  const read = bot.blockAt
+  bot.blockAt = p => p.y === 66 ? defaultBlock('stone') : read(p)
+  await assert.rejects(runPickup(bot),/harvest-precondition/)
+  assert.equal(bot.digs,0)
+})

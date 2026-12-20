@@ -10,6 +10,7 @@ import select
 import sys
 import tempfile
 
+from minecraft_knowledge.vanilla_1_21_1 import GATHER_RULES
 from .mint_server import ensure_ready
 from .inventory import totals
 from .observations import history, observation
@@ -47,9 +48,18 @@ def verify(request, events):
         if events[1]["dimension"] != "overworld" or state["health"] < plan["minimumHealth"]:
             return False
         item = plan.get("item", "red_sand")
-        if item not in ("red_sand", "oak_log"):
+        if item not in GATHER_RULES:
             return False
         if request["action"] == "confirm-harvest":
+            if plan.get("ground"):
+                sample = result.get("survey")
+                if result.get("safe") is not True or not valid_survey(sample, state["position"]):
+                    return False
+                x, y, z = sample["center"]
+                a, b, c = plan["target"]
+                if ([x,z] != plan["approach"] or y != b+1 or abs(a-x)+abs(c-z) != 1
+                        or sample["rows"][5+c-z][5+a-x] != "-"):
+                    return False
             return result.get("removed") is True and count(state, item) == plan["before"] + 1
         return (result["target"] == plan["target"] and count(state, item) == plan["before"]
                 and count(result["state"], item) == plan["before"] + 1
@@ -136,7 +146,7 @@ def run(args):
 
 
 def command_loop(config, cache):
-    print("Commands: inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, gather red_sand 1, gather oak_log 1, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
+    print("Commands: inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
     print("Temporary cache is removed on exit or after 15 minutes at the prompt.")
     while True:
         print("adam> ", end="", flush=True)
@@ -159,7 +169,13 @@ def command_loop(config, cache):
             if asyncio.run(check_table(config, cache, execute)):
                 return 1
             continue
-        if words in (["gather", "red_sand", "1"], ["gather", "oak_log", "1"]):
+        if words[:1] == ["gather"]:
+            from minecraft_agent_core.gather import parse_order
+            try:
+                parse_order(words)
+            except ValueError as exc:
+                print(exc)
+                continue
             if (config["host"], config["port"], config["world"]) != ("192.0.2.10", 25566, "experiment_002"):
                 print("Harvest trial restricted to experiment_002 on port 25566.")
                 continue
@@ -191,7 +207,7 @@ def command_loop(config, cache):
         elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
             direction = words[1]
         else:
-            print("Use inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, gather red_sand 1, gather oak_log 1, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
+            print("Use inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
             continue
         if asyncio.run(execute(config, words[0], direction, cache)):
             print("Command failed. Closing session.")
@@ -235,7 +251,7 @@ async def travel(config, cache, goal):
 
 async def assignment_session(config, cache, goal):
     from dataclasses import asdict
-    from minecraft_agent_core.gather import Gather
+    from minecraft_agent_core.gather import Gather, parse_order
     from ai_agent_core.task_core import State
     from minecraft_agent_core.live_travel import LiveTravel
 
@@ -256,11 +272,8 @@ async def assignment_session(config, cache, goal):
     elif goal == "revisit log":
         from minecraft_agent_core.recall import Revisit, saved_log
         assignment = Revisit(command, lambda: saved_log(config))
-    elif goal == "gather oak_log 1":
-        from minecraft_agent_core.gather import GatherOak
-        assignment = GatherOak(command)
-    elif goal == "gather red_sand 1":
-        assignment = Gather(command)
+    elif isinstance(goal, str) and goal.startswith("gather "):
+        assignment = Gather(command, *parse_order(goal.split()))
     else:
         assignment = LiveTravel(goal, command)
     run = assignment.run
@@ -284,7 +297,8 @@ async def assignment_session(config, cache, goal):
             print(json.dumps(record), file=log)
             for event in run.history:
                 print(event.state.value, event.detail)
-    if run.state == State.BLOCKED and goal in ("scout logs", "explore logs", "revisit log", "approach log", "gather oak_log 1"):
+    if run.state == State.BLOCKED and (isinstance(assignment, Gather) or goal in (
+            "scout logs", "explore logs", "revisit log", "approach log")):
         print("Session still open. Retry manually when ready.")
         return 0
     return 0 if run.state == State.SUCCEEDED else 1
@@ -333,7 +347,7 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / "sessions.jsonl"
     record["observation"] = observation(config, events)
-    if passed and action == "survey":
+    if passed and (action == "survey" or (action == "confirm-harvest" and plan.get("ground"))):
         record["survey"] = last["result"]["survey"]
         display(record["survey"])
     if passed and action == "resources":

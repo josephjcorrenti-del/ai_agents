@@ -4,6 +4,7 @@ const {harvest} = require('./harvest.cjs')
 const {resources} = require('./resources.cjs')
 const {elevation} = require('./elevation.cjs')
 const {navigate} = require('./navigate.cjs')
+const {safeGround} = require('./ground.cjs')
 const {survey} = require('./survey.cjs')
 const fs = require('node:fs')
 const {prompt} = require('./prompt.cjs')
@@ -65,13 +66,17 @@ function session(request, createBot, send, exit) {
         if (closing) return
       }
       if (action === 'harvest') {
-        await harvest(bot, request.plan, controller.signal)
+        const pickup = await harvest(bot, request.plan, controller.signal)
         if (closing) return
-        result = {target: request.plan.target, state: snapshot(bot)}
+        result = {pickup, target: request.plan.target, state: snapshot(bot)}
       } else if (action === 'confirm-harvest') {
         const target = bot.entity.position.clone()
         target.set(...request.plan.target)
         result = {removed: bot.blockAt(target, false)?.name === 'air'}
+        if (request.plan.ground) {
+          result.safe = safeGround(bot, target, true)
+          result.survey = survey(bot)
+        }
       } else if (action === 'up' || action === 'down') {
         const movement = await elevation(bot, action, direction, controller.signal)
         if (closing) return

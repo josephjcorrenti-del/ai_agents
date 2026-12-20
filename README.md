@@ -182,7 +182,7 @@ Scans are saved under resources in sessions.jsonl. Use survey to refresh navigat
 The interactive command `gather red_sand 1` authorizes one dig on the Mint
 experiment_002 configuration. Confirm the server is running the intended save.
 The configured world label is not a server-side check. A fresh scan picks the
-nearest raised red sand with a level approach. The adapter checks the approach,
+nearest reachable raised red sand or an eligible adjacent floor block. The adapter checks the approach,
 support, neighbors, empty hand, sight and reach before digging. Adam waits beside
 the block for pickup. He never retries a dig or chases a missed drop. A separate
 login must confirm air at the target and exactly one extra red sand in inventory.
@@ -308,3 +308,23 @@ stays put, checks daylight, vertical trunk, footing, neighbors and aim,
 then verifies air and exactly one more oak log after reconnecting. If pickup
 is uncertain, inspect the inventory and site before any further action.
 No automatic retry, crafting or movement.
+
+### Gathering orders
+
+Use `gather <resource> <quantity>` in the Mint session. Quantities are additional
+items. Vanilla 1.21.1 supports 1–4 sand or red_sand and one oak_log per order.
+Sand and red sand prefer a raised block with a level approach. As a fallback,
+Adam can cut one adjacent surface block from stable footing. He checks
+the retained footing, a clear step back, the sides and bottom of the cut,
+and the block under his cursor. He keeps the center support. If direct pickup
+fails and a new matching single item is inside the cut, Adam can step down
+once and climb back to the starting block, even if the drop disappears.
+He checks jump clearance before digging and again during descent. The harvest
+reports `direct` or `recovered`. Neither path retries the dig. A successful ground pickup also requires
+a fresh survey showing the one-block depression on reconnect. If the player
+overlaps the cut, the route checker can allow retreat directly away from it.
+After a missed pickup, inspect inventory and run resources before any new order.
+The agent may walk up to ten steps per pickup. It can select an empty hotbar
+slot. Every dig requires daylight and a new scan, then an independent pickup
+check. A partial order keeps confirmed items. Request only the remainder after
+inspecting the inventory. A new order does not resume an interrupted one.

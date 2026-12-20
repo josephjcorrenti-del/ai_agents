@@ -4,6 +4,7 @@ const directions = {
   north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0]
 }
 const {classify} = require('./terrain.cjs')
+const {safeGround} = require('./ground.cjs')
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 
 // Inspect the entire swept player footprint, including braking space.
@@ -25,6 +26,11 @@ function firstBlocker(bot, start, dx, dz, blocks, plants = new Set(), padding = 
         const block = bot.blockAt(point, false)
         const decision = classify(block, layer)
         if (decision === 'clear') continue
+        // Allow a step directly away from a shallow cut overlapping the starting footprint.
+        if (layer === 'floor' && block?.name === 'air' &&
+            Math.abs(start.x-x-.5) < .8 && Math.abs(start.z-z-.5) < .8 &&
+            (x-Math.floor(start.x))*dx + (z-Math.floor(start.z))*dz < -.97 &&
+            safeGround(bot, point, true, start)) continue
         if (decision === 'trial') {
           plants.add(block.name)
           continue

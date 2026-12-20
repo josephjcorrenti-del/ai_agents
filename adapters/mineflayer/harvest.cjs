@@ -1,5 +1,7 @@
 'use strict'
 const {classify} = require('./terrain.cjs')
+const {safeGround} = require('./ground.cjs')
+const {elevation} = require('./elevation.cjs')
 const {Vec3} = require('vec3')
 
 function count(bot, name = 'red_sand') {
@@ -8,23 +10,26 @@ function count(bot, name = 'red_sand') {
 }
 
 function validate(bot, plan) {
+  const ground = plan.ground === true
+  if (ground && (!['sand','red_sand'].includes(plan.item) || !plan.daylightOnly)) throw Error('invalid-command')
   const oak = plan.item === 'oak_log'
-  if (plan.item && !oak && plan.item !== 'red_sand') throw Error('invalid-command')
-  if (oak && bot.time?.isDay !== true) throw Error('daylight-required')
+  if (plan.item && !oak && !['red_sand', 'sand'].includes(plan.item)) throw Error('invalid-command')
+  if ((oak || plan.daylightOnly) && bot.time?.isDay !== true) throw Error('daylight-required')
   const target = new Vec3(...plan.target)
   const base = bot.entity.position.floored()
   const distance = Math.abs(target.x-base.x) + Math.abs(target.z-base.z)
   if (plan.target.length !== 3 || !plan.target.every(Number.isSafeInteger) ||
       bot.game.dimension !== 'overworld' || bot.game.gameMode !== 'survival' ||
-      !bot.entity.onGround || bot.entity.position.y !== target.y - Number(oak) || distance !== 1 ||
+      !bot.entity.onGround || bot.entity.position.y !== target.y - Number(oak) + Number(ground) || distance !== 1 ||
       base.x !== plan.approach[0] || base.z !== plan.approach[1] ||
-      bot.entity.position.distanceTo(base.offset(.5,0,.5)) > .25 ||
+      (ground ? !safeGround(bot, target) : bot.entity.position.distanceTo(base.offset(.5,0,.5)) > .25) ||
       bot.health < plan.minimumHealth || bot.heldItem || count(bot, plan.item) !== plan.before ||
       bot.inventory.emptySlotCount() < 1) throw Error('harvest-precondition')
   const read = pos => bot.blockAt(pos, false)
   const block = read(target)
   if (block?.name !== (plan.item ?? 'red_sand') || !bot.canDigBlock(block) ||
       classify(read(base.offset(0,-1,0)), 'floor') !== 'clear') throw Error('unsafe-target')
+  if (ground) return block
   const below = read(target.offset(0,-1,0))
   const above = read(target.offset(0,1,0))
   if (oak) {
@@ -46,8 +51,45 @@ function validate(bot, plan) {
   return block
 }
 
+// Ignore older drops and wait for item metadata before committing to movement.
+function newDrop(bot, prior, target, name) {
+  return Object.values(bot.entities ?? {}).some(entity => {
+    if (prior.has(entity.id) || !entity.position?.floored().equals(target)) return false
+    try {
+      const stack = entity.getDroppedItem?.()
+      return stack?.name === name && stack.count === 1
+    } catch { return false }
+  })
+}
+
+async function collectBelow(bot, start, target, signal) {
+  const base = start.floored()
+  const direction = target.x > base.x ? 'east' : target.x < base.x ? 'west'
+    : target.z > base.z ? 'south' : 'north'
+  const back = {east:'west',west:'east',north:'south',south:'north'}
+  const health = bot.health
+  if (bot.time?.isDay !== true ||
+      !safeGround(bot,target,true)) throw Error('unsafe-ledge')
+  await elevation(bot,'down',direction,signal,true)
+  // Return even if the drop disappeared. Never mine a second block.
+  await bot.waitForTicks(8)
+  signal.throwIfAborted()
+  if (bot.health < health || !bot.entity.position.floored().equals(target)) throw Error('harvest-interrupted')
+  await elevation(bot,'up',back[direction],signal,true)
+  if (!safeGround(bot,target,true) || !bot.entity.position.floored().equals(base)) throw Error('harvest-interrupted')
+}
+
 async function harvest(bot, plan, signal) {
   signal.throwIfAborted()
+  // Select an empty hotbar slot without dropping or moving inventory.
+  if (plan.daylightOnly && bot.heldItem) {
+    const slot = bot.inventory.slots.slice(bot.QUICK_BAR_START, bot.QUICK_BAR_START + 9)
+      .findIndex(item => item == null)
+    if (slot < 0) throw Error('harvest-precondition')
+    bot.setQuickBarSlot(slot)
+    await bot.waitForTicks(1)
+    signal.throwIfAborted()
+  }
   const block = validate(bot, plan)
   const start = bot.entity.position.clone()
   const health = bot.health
@@ -64,18 +106,30 @@ async function harvest(bot, plan, signal) {
   bot.on('physicsTick', monitor)
   bot.on('forcedMove', stop)
   try {
-    await bot.lookAt(block.position.offset(.5,.5,.5), true)
+    await bot.lookAt(block.position.offset(.5,plan.ground ? .99 : .5,.5), true)
     monitor()
     if (interrupted) throw Error('harvest-interrupted')
     const current = validate(bot, plan)
     if (!bot.blockAtCursor(4)?.position.equals(current.position)) throw Error('no-sight')
     // One attempt only. A local air update alone cannot confirm collection.
+    const prior = new Set(Object.values(bot.entities ?? {}).map(e => e.id))
     await bot.dig(current, 'ignore')
     for (let tick = 0; tick < 60; tick++) {
       await bot.waitForTicks(1)
       if (interrupted) throw Error('harvest-interrupted')
       if (bot.blockAt(current.position, false)?.name !== 'air') throw Error('block-not-removed')
-      if (count(bot, plan.item) === plan.before + 1) return
+      if (plan.ground && !safeGround(bot, current.position, true)) throw Error('harvest-interrupted')
+      const amount = count(bot, plan.item)
+      if (amount === plan.before + 1) return 'direct'
+      if (amount !== plan.before) throw Error('pickup-unconfirmed')
+      if (plan.ground && tick >= 19 && newDrop(bot,prior,current.position,plan.item)) {
+        bot.off('physicsTick', monitor)
+        bot.off('health', monitor)
+        await collectBelow(bot,start,current.position,signal)
+        if (interrupted || bot.health < health) throw Error('harvest-interrupted')
+        if (count(bot, plan.item) === plan.before + 1) return 'recovered'
+        break
+      }
     }
     throw Error('pickup-unconfirmed')
   } finally {

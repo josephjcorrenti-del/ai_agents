@@ -14,7 +14,7 @@ function clear(bot, start, end, up) {
   return true
 }
 
-async function elevation(bot, action, direction, signal) {
+async function elevation(bot, action, direction, signal, pickup = false) {
   if (!Object.hasOwn(axes, direction) || !['up','down'].includes(action)) throw Error('invalid-command')
   signal.throwIfAborted()
   const [dx,dz] = axes[direction]
@@ -23,14 +23,16 @@ async function elevation(bot, action, direction, signal) {
   const start = initial.floored()
   const end = start.offset(dx, up ? 1 : -1, dz)
   const goal = end.offset(0.5,0,0.5)
+  // Pickup descent must remain climbable in reverse.
+  const routeClear = () => pickup && !up ? clear(bot,end,start,true) : clear(bot,start,end,up)
   const health = bot.health
   if (!bot.entity.onGround || initial.y !== start.y || health <= 0 ||
-      initial.distanceTo(start.offset(0.5,0,0.5)) > 0.15) throw Error('unstable-start')
-  if (!clear(bot,start,end,up)) throw Error('unsafe-ledge')
+      initial.distanceTo(start.offset(0.5,0,0.5)) > (pickup ? (up ? .25 : .53) : .15)) throw Error('unstable-start')
+  if (!routeClear()) throw Error('unsafe-ledge')
   await bot.look(Math.atan2(-dx,-dz),0,true)
   signal.throwIfAborted()
   if (!bot.entity.onGround || initial.distanceTo(bot.entity.position) > 0.01 ||
-      bot.health < health || !clear(bot,start,end,up)) throw Error('route-changed')
+      bot.health < health || !routeClear()) throw Error('route-changed')
   return new Promise((resolve,reject) => {
     let ticks = 0
     let stable = 0
@@ -57,7 +59,7 @@ async function elevation(bot, action, direction, signal) {
       ticks++
       if (bot.health < health) return finish('health-dropped')
       if (ticks > 65) return finish('stalled')
-      if (!clear(bot,start,end,up) || Math.abs(side) > 0.18 || remaining < -0.18 ||
+      if (!routeClear() || Math.abs(side) > 0.18 || remaining < -0.18 ||
           remaining > 1.18 || p.y < Math.min(start.y,end.y) || p.y > start.y + 1.3) {
         return finish('route-changed')
       }

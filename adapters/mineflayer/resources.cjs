@@ -1,4 +1,5 @@
 'use strict'
+const {groundOptions} = require('./ground.cjs')
 const {vision} = require('./vision.cjs')
 const {survey} = require('./survey.cjs')
 
@@ -37,13 +38,13 @@ function resources(bot) {
       if (!floor) continue
       counts.set(floor.name, (counts.get(floor.name) || 0) + 1)
       if (dx === 0 && dz === 0) continue
-      if (symbol === '+' && floor.name === 'red_sand') {
+      if (symbol === '+' && ['sand', 'red_sand'].includes(floor.name)) {
         targets.push({name: floor.name, position: [pos.x, pos.y, pos.z]})
       } else if (symbol === 'p' && bot.blockAt(pos, false)?.name === 'dead_bush') {
         targets.push({name: 'dead_bush', position: [pos.x, pos.y, pos.z]})
       }
     }
   }
-  return {survey: map, surfaces: Object.fromEntries(counts), targets, logs, clues, vision: vision(bot), daylight: bot.time?.isDay ?? null}
+  return {ground: groundOptions(bot), survey: map, surfaces: Object.fromEntries(counts), targets, logs, clues, vision: vision(bot), daylight: bot.time?.isDay ?? null}
 }
 module.exports = {resources}

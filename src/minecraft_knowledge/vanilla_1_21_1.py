@@ -15,3 +15,10 @@ PLANK_RECIPES = {
     "warped_stem": ("warped_planks", 4),
     "bamboo_block": ("bamboo_planks", 2),
 }
+
+# Resource -> (target selection rule, maximum additional items per order).
+GATHER_RULES = {
+    "sand": ("raised", 4),
+    "red_sand": ("raised", 4),
+    "oak_log": ("adjacent_trunk", 1),
+}

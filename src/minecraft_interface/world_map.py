@@ -59,7 +59,8 @@ def rebuild(log, config, dimension):
                 if moving:
                     last = None
                 continue
-            if record["action"] in ("survey", "resources"):
+            if record["action"] in ("survey", "resources") or (
+                    record["action"] == "confirm-harvest" and "survey" in record):
                 source = record["resources"] if record["action"] == "resources" else record
                 sample = source["survey"]
                 if not valid_survey(sample, position):

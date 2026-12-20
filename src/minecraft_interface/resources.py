@@ -15,7 +15,21 @@ def valid_scan(result, position):
     if sum(counts.values()) != sum(c in ".p+-" for row in sample["rows"] for c in row):
         return False
     x, y, z = sample["center"]
+    ground = result.get("ground", [])
+    if not isinstance(ground, list) or len(ground) > 4:
+        return False
     seen = set()
+    for entry in ground:
+        if not isinstance(entry, dict) or entry.get("name") not in ("sand", "red_sand"):
+            return False
+        point = entry.get("position")
+        if not isinstance(point, list) or len(point) != 3 or any(type(n) is not int for n in point):
+            return False
+        a, b, c = point
+        if (b != y-1 or abs(a-x)+abs(c-z) != 1 or (a,c) in seen
+                or sample["rows"][5+c-z][5+a-x] != "."):
+            return False
+        seen.add((a,c))
     for target in targets:
         point = target.get("position") if isinstance(target, dict) else None
         if not isinstance(point, list) or len(point) != 3 or any(type(n) is not int for n in point):
@@ -24,7 +38,7 @@ def valid_scan(result, position):
         if b != y or not 0 < max(abs(a-x), abs(c-z)) <= 5 or (a, c) in seen:
             return False
         symbol = sample["rows"][c-z+5][a-x+5]
-        if (target.get("name"), symbol) not in (("dead_bush", "p"), ("red_sand", "+")):
+        if (target.get("name"), symbol) not in (("dead_bush", "p"), ("red_sand", "+"), ("sand", "+")):
             return False
         seen.add((a, c))
     return True
@@ -66,9 +80,11 @@ def display_resources(result):
         print(f"Local square: {len(result['logs'])} foot-level logs, "
               f"{len(result['clues'])} canopy columns")
     print("Surface blocks:", result["surfaces"])
+    for entry in result.get("ground", []):
+        print(f"Adjacent ground {entry['name']} at {entry['position']}")
     options = approaches(result)
     print(f"{len(result['targets'])} candidates, {len(options)} with a level approach.")
-    for name in ("dead_bush", "red_sand"):
+    for name in ("dead_bush", "red_sand", "sand"):
         nearest = next((item for item in options if item["name"] == name), None)
         if nearest:
             print(f"{name} at {nearest['position']}, approach X/Z {nearest['approach']}, "

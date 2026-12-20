@@ -39,17 +39,24 @@ async def check():
         if await task.execute() != State.SUCCEEDED or task.run.retries != 1:
             raise RuntimeError("Travel task did not verify the detour on re-login")
 
-    with tempfile.TemporaryDirectory() as sandbox:
-        async def gather_command(action, plan):
-            request = dict(v=1, config=dict(username="fixture", auth_ui="terminal"), action=action,
-                           plan=plan, sandTrial=True, keepPosition=True)
-            events = await exchange(request, sandbox, simulation)
-            return verify(request, events), events
+    for item in ("red_sand", "sand"):
+        with tempfile.TemporaryDirectory() as sandbox:
+            await check_gather(item, sandbox, simulation)
+        with tempfile.TemporaryDirectory() as sandbox:
+            await check_gather(item, sandbox, simulation, ground=True)
+    print("PASS: simulated movement, detour, travel and both sand types")
 
-        gather = Gather(gather_command)
-        if await gather.execute() != State.SUCCEEDED or gather.run.steps != 4:
-            raise RuntimeError("Gather did not verify the pickup after reconnecting")
-    print("PASS: simulated movement, detour, travel and one-block harvest")
+
+async def check_gather(item, sandbox, simulation, ground=False):
+    async def gather_command(action, plan):
+        request = dict(v=1, config=dict(username="fixture", auth_ui="terminal"), action=action,
+                       plan=plan, sandTrial=item, groundTrial=ground, keepPosition=True)
+        events = await exchange(request, sandbox, simulation)
+        return verify(request, events), events
+
+    gather = Gather(gather_command, item, 1)
+    if await gather.execute() != State.SUCCEEDED or gather.run.steps != (3 if ground else 4):
+        raise RuntimeError("Gather did not verify the pickup after reconnecting")
 
 
 if __name__ == "__main__":
