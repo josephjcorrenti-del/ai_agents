@@ -297,3 +297,14 @@ within ten steps and at most one climb or descent. Each movement requires daylig
 the expected starting block, the original target and live clearance. A fresh
 connection checks the final position and aims at the exact log to confirm sight.
 Adam stays there without digging. If interrupted, inspect before moving again.
+
+### First oak harvest
+
+In experiment_002, `gather oak_log 1` authorizes one bare-hand dig at the
+unique adjacent oak trunk with two visible upper logs. It removes the log
+one block above foot height, leaving the base and upper trunk. Use only at
+the intended tree. Geometry cannot distinguish a tree from a build. Adam
+stays put, checks daylight, vertical trunk, footing, neighbors and aim,
+then verifies air and exactly one more oak log after reconnecting. If pickup
+is uncertain, inspect the inventory and site before any further action.
+No automatic retry, crafting or movement.

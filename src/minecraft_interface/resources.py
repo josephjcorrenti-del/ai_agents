@@ -76,5 +76,5 @@ def display_resources(result):
     print("Preview only. Reach, safety and drops are unverified.")
 
 
-def count(state):
-    return sum(i["count"] for i in state["inventory"] if i["name"] == "red_sand")
+def count(state, name="red_sand"):
+    return sum(i["count"] for i in state["inventory"] if i["name"] == name)

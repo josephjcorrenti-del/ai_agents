@@ -30,10 +30,15 @@ def recall(lines, config):
     for line in lines:
         try:
             record = json.loads(line)
-            if record["action"] != "resources" or record["passed"] is not True:
+            if record["passed"] is not True:
                 continue
             identity = record["observation"]["scope"]
             if any(identity[k] != v for k, v in scope.items()):
+                continue
+            if record["action"] == "confirm-harvest":
+                known.pop(tuple(record["plan"]["target"]), None)
+                continue
+            if record["action"] != "resources":
                 continue
             scan = record["resources"]
             if not valid_scan(scan, identity["position"]):

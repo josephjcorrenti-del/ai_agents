@@ -90,8 +90,25 @@ Original IDs trace the work to the review. They do not set execution order.
 
 - [x] Verify approach log with an elevation change, independent position and sight confirmation, and no harvest on Mint.
 
+- [x] Verify one adjacent oak log harvest, pickup after reconnect and updated crafting prerequisites on Mint.
+
+## Gathering and tool selection
+
+- [ ] Parse one gather <resource> <quantity> command and generate the plan from version-specific knowledge, current inventory and world observations. Keep resource-specific checks in reusable rules.
+- [ ] Verify gather sand 1 on ordinary sand, keeping red sand distinct. Test unsupported requests, quantity limits and interrupted collection without duplicate digs.
+- [ ] Craft four oak planks and a crafting table from the verified log. Confirm each inventory change before continuing.
+- [ ] Compare hand gathering, equipping a suitable tool and crafting one. Account for valid drops, durability, travel, crafting time and the remaining workload.
+- [ ] Test first-log gathering by hand, a wooden pickaxe for stone when needed, and a stone axe for a larger wood order. Reuse available tools and recalculate after inventory changes.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.
 - [ ] Accept “Adam, come here” from Joe, walk within two blocks and stop. Test a blocked route and cancellation. No teleporting or operator privileges.
 - [ ] Record arrival, failure or cancellation before adding more agents.
+
+## Presence and home bases
+
+- [ ] Test a headless planner requesting a survey through an available agent, then releasing the assignment without losing either identity.
+- [ ] Store named sites in world knowledge with dimension, purpose, observed facilities and a verified arrival point. Support assigning and moving home by site ID.
+- [ ] Test an ocean spawn, a separate farm site, a relocated base and a scouting trip from an outpost. Preserve the trip origin across home changes. Report an unset home without silently choosing spawn.
+- [ ] Compare proposed farm sites against the required active area and the configured world's chunk-loading rules.

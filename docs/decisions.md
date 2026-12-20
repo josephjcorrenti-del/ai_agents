@@ -118,3 +118,12 @@ Original order retained. Gaps refer to todo-list.md or the consolidation index i
 | ID | Decision |
 |---|---|
 | 141 | Use a Node.js Mineflayer adapter for the initial Java Edition 1.21.1 player. Python owns commands and evaluates results through an explicit versioned interface. |
+
+## Presence and home bases
+
+| ID | Decision |
+|---|---|
+| 142 | Refine 067. Identity persists independently of a body. Roles define capabilities and tasks determine whether physical presence is needed. Project managers, architects and researchers default to headless work. |
+| 143 | Headless agents use authorized observations, communications and knowledge. They can request scouting for missing information. Temporary embodiment depends on authorization and availability. The AI core manages assignments and the Minecraft interface manages game connections. |
+| 144 | Home base is a named site in a particular world and dimension. World spawn, personal respawn, home base and a task's return point have separate meanings even when coordinates coincide. Home may be unset. Changing one does not change the others. |
+| 145 | Evaluate farm and base sites independently. Apply the world's version, settings and loading requirements when planning infrastructure. |

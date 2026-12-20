@@ -468,11 +468,11 @@ test('do not dig with invalid approach, tool, blocked view, water, overhead load
     await assert.rejects(harvest(bot,digPlan,new AbortController().signal))
     assert.equal(bot.digs,0)
   }
-  function override(bot,coords,name) {
-    const read = bot.blockAt
-    return p => p.equals(new Vec3(...coords)) ? defaultBlock(name) : read(p)
-  }
 })
+function override(bot,coords,name) {
+  const read = bot.blockAt
+  return p => p.equals(new Vec3(...coords)) ? defaultBlock(name) : read(p)
+}
 test('missing pickup never retries the dig',async () => {
   const bot = digBot()
   const dig = bot.dig
@@ -571,4 +571,50 @@ test('Mint oak approach follows a ledge and stops beside the trunk', async () =>
   await assert.rejects(checkApproach(bot,{...plan,start:[0,63,0]}),/start-mismatch/)
   bot.time.isDay = false
   await assert.rejects(checkApproach(bot,{...plan,daylightOnly:true}),/daylight-required/)
+})
+
+const oakPlan = {item:'oak_log',target:[-219,64,163],approach:[-219,162],minimumHealth:20,before:0}
+function oakBot() {
+  const bot = digBot()
+  bot.time = {isDay:true}
+  bot.entity.position.set(-218.43384,63,162.5007)
+  bot.inventory.items = () => []
+  const target = new Vec3(...oakPlan.target)
+  bot.blockAt = p => {
+    const trunk = p.x === -219 && p.z === 163
+    const b = defaultBlock(p.y < 63 ? 'sand' : trunk ? 'oak_log' : 'air')
+    b.position = p
+    return b
+  }
+  bot.blockAtCursor = () => bot.blockAt(target)
+  bot.dig = async b => {
+    assert.ok(b.position.equals(target))
+    bot.digs++
+    const read = bot.blockAt
+    bot.blockAt = p => p.equals(target) ? defaultBlock('air') : read(p)
+    bot.inventory.items = () => [{name:'oak_log',count:1}]
+  }
+  return bot
+}
+test('one oak dig preserves base and upper trunk', async () => {
+  const bot = oakBot()
+  await harvest(bot,oakPlan,new AbortController().signal)
+  assert.equal(bot.digs,1)
+  for (const y of [63,65]) assert.equal(bot.blockAt(new Vec3(-219,y,163)).name,'oak_log')
+  await assert.rejects(harvest(bot,oakPlan,new AbortController().signal))
+  assert.equal(bot.digs,1)
+})
+test('reject night, missing trunk, wrong aim and side water before oak dig', async () => {
+  for (const change of [
+    b => {b.time.isDay=false},
+    b => {b.blockAtCursor=()=>null},
+    b => {b.blockAt=override(b,[-219,65,163],'air')},
+    b => {b.blockAt=override(b,[-219,63,163],'air')},
+    b => {b.blockAt=override(b,[-218,64,163],'water')}
+  ]) {
+    const bot = oakBot()
+    change(bot)
+    await assert.rejects(harvest(bot,oakPlan,new AbortController().signal))
+    assert.equal(bot.digs,0)
+  }
 })
