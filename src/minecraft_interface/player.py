@@ -133,7 +133,7 @@ def run(args):
 
 
 def command_loop(config, cache):
-    print("Commands: inspect, survey, resources, explore logs, scout logs, check crafting_table, gather red_sand 1, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
+    print("Commands: inspect, survey, resources, explore logs, scout logs, revisit log, check crafting_table, gather red_sand 1, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
     print("Temporary cache is removed on exit or after 15 minutes at the prompt.")
     while True:
         print("adam> ", end="", flush=True)
@@ -144,7 +144,7 @@ def command_loop(config, cache):
         words = line.lower().split()
         if not line or words in (["exit"], ["quit"]):
             return 0
-        if words in (["explore", "logs"], ["scout", "logs"]):
+        if words in (["explore", "logs"], ["scout", "logs"], ["revisit", "log"]):
             if (config["host"], config["port"], config["world"]) != ("192.0.2.10", 25566, "experiment_002"):
                 print("Exploration trial restricted to experiment_002 on Mint.")
                 continue
@@ -188,7 +188,7 @@ def command_loop(config, cache):
         elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
             direction = words[1]
         else:
-            print("Use inspect, survey, resources, explore logs, scout logs, check crafting_table, gather red_sand 1, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
+            print("Use inspect, survey, resources, explore logs, scout logs, revisit log, check crafting_table, gather red_sand 1, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
             continue
         if asyncio.run(execute(config, words[0], direction, cache)):
             print("Command failed. Closing session.")
@@ -245,6 +245,9 @@ async def assignment_session(config, cache, goal):
         from minecraft_agent_core.explore import Explore, remembered_cells
         assignment = Explore(command, lambda: remembered_cells(config),
                              round_trip=goal == "scout logs")
+    elif goal == "revisit log":
+        from minecraft_agent_core.recall import Revisit, saved_log
+        assignment = Revisit(command, lambda: saved_log(config))
     elif goal == "gather red_sand 1":
         assignment = Gather(command)
     else:
@@ -270,6 +273,9 @@ async def assignment_session(config, cache, goal):
             print(json.dumps(record), file=log)
             for event in run.history:
                 print(event.state.value, event.detail)
+    if run.state == State.BLOCKED and goal in ("scout logs", "explore logs", "revisit log"):
+        print("Session still open. Retry manually when ready.")
+        return 0
     return 0 if run.state == State.SUCCEEDED else 1
 
 

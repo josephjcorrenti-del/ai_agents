@@ -47,3 +47,24 @@ class SignInSession(unittest.TestCase):
     def test_idle_and_eof(self):
         self.assertEqual(self.session("walk\n", None, ready=False), 0)
         self.assertEqual(self.session("", None), 0)
+
+    def test_night_keeps_session_without_automatic_retry(self):
+        from tempfile import TemporaryDirectory
+        from minecraft_agent_core.recall import Sighting
+        calls = []
+
+        async def execute(config, action, direction, cache, plan=None, captured=None, **kwargs):
+            calls.append((action, cache))
+            if captured is not None:
+                captured.extend([{}, dict(dimension="overworld", state=dict(health=20)),
+                                 dict(result=dict(daylight=False, survey=dict(center=[-215, 64, 154])))])
+            return 0
+
+        sight = Sighting("oak_log", (-219, 64, 163), (-215, 64, 159), "today")
+        with TemporaryDirectory() as home, patch.object(Path, "home", return_value=Path(home)), \
+                patch("minecraft_agent_core.recall.saved_log", return_value=sight):
+            self.assertEqual(self.session("revisit log\ninspect\nexit\n", execute), 0)
+            self.assertEqual([a for a, _ in calls], ["resources", "inspect"])
+            self.assertEqual(calls[0][1], calls[1][1])
+            history = (Path(home) / ".local/state/ai_agents/tasks.jsonl").read_text()
+            self.assertIn('"state": "blocked"', history)

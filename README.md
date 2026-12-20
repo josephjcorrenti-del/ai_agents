@@ -278,3 +278,13 @@ New outbound exploration legs require confirmed daytime at planning and departur
 This does not detect mobs or guarantee a safe return. A death recorded with a
 scoped observation invalidates stored position and inventory. After manual play
 or respawn run a fresh resources scan before relying on offline memory.
+
+### Revisit a log
+
+Run `python -m minecraft_agent_core.recall` for the latest supported log seen
+both locally and in forward vision for the configured player and overworld.
+In a Mint session, `revisit log` checks a fresh level route to the saved viewing
+block and can move up to five steps in daylight. Adam stays there. After travel
+a new connection must see the same block type and coordinates in both scans.
+Turning away cannot erase memory. An unconfirmed sighting stops the task.
+No harvesting, automatic return or assumption of reach is involved.

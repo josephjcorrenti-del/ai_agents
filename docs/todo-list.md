@@ -86,6 +86,8 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Verify resource-directed navigation using live canopy clues.
 - [x] Compare the forward view with the local square and verify position and inventory after manual respawn.
 
+- [x] Verify offline log recall and live re-identification from the remembered viewing block on Mint.
+
 ## First playable milestone
 
 - [ ] Connect Adam and Joe to the same unmodified test world.

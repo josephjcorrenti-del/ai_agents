@@ -1,7 +1,7 @@
 """Bounded scouting. Memory ranks destinations, live terrain authorizes travel."""
 from pathlib import Path
 
-from ai_agent_core.task_core import Task, TaskRun
+from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
 from minecraft_interface.plan import route
 from minecraft_interface.world_map import rebuild
 from .supplies import supported_logs
@@ -87,6 +87,8 @@ class Explore:
     async def step(self):
         action = "navigate" if self.plan else "resources"
         passed, events = await self.command(action, self.plan)
+        if not passed and events and events[-1].get("result", {}).get("failure") == "daylight-required":
+            raise TaskBlocked("Daylight changed before departure. No movement started")
         if not passed:
             raise RuntimeError(f"{action} failed. No further travel")
         ready, result = events[1], events[-1]["result"]
@@ -139,7 +141,7 @@ class Explore:
             path = next_route(sample, seen, clues)
             if path:
                 if result.get("daylight") is not True:
-                    raise RuntimeError("Daylight unconfirmed. No outbound movement")
+                    raise TaskBlocked("Daylight unconfirmed. No outbound movement")
                 self.plan = dict(path=path, y=center[1], minimumHealth=health, daylightOnly=True)
                 reason = "canopy clue" if clue_score(sample, clues, path[-1]) else "new coverage"
                 return f"Scanned {center}. Selected {path[-1]} in {len(path)-1} steps for {reason}"

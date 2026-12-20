@@ -151,8 +151,7 @@ class ExploreTests(unittest.IsolatedAsyncioTestCase):
                 events[-1]["result"]["daylight"] = daylight
                 return passed, events
             task = Explore(night, self.task.memory)
-            with self.assertRaisesRegex(RuntimeError, "Daylight"):
-                await task.execute()
+            self.assertEqual(await task.execute(), State.BLOCKED)
             self.assertIsNone(task.plan)
 
     async def test_distant_vision_guides_without_revealing_rear_log(self):

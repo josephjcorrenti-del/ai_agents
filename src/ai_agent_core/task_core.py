@@ -40,6 +40,10 @@ class Event:
     detail: str
 
 
+class TaskBlocked(Exception):
+    """A known prerequisite is missing. Do not retry automatically."""
+
+
 class Retryable(Exception):
     """Only raise when another attempt is explicitly safe."""
 
@@ -92,6 +96,8 @@ class TaskRun:
                     continue
                 self._record(State.RUNNING, detail)
             return self._record(State.SUCCEEDED, "Objective verified")
+        except TaskBlocked as reason:
+            return self._record(State.BLOCKED, str(reason))
         except asyncio.CancelledError:
             self._record(State.CANCELLED, "Cancelled by caller")
             raise
