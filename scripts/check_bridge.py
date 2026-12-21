@@ -60,7 +60,52 @@ async def check():
         repeat = CraftTable(craft_command, None, 2)
         if await repeat.execute() != State.SUCCEEDED or repeat.run.steps != 1:
             raise RuntimeError("Repeated command did not stop after inspection")
-    print("PASS: simulated movement, detour, travel, both sand types and crafting")
+    with tempfile.TemporaryDirectory() as sandbox:
+        from minecraft_agent_core.crafting import CraftOrder
+        actions = []
+
+        async def pick_command(action, plan):
+            actions.append(action)
+            req = dict(v=1, config=dict(username="fixture", auth_ui="terminal"),
+                       action=action, plan=plan, pickTrial=True)
+            events = await exchange(req, sandbox, simulation)
+            return verify(req, events), events
+
+        repeat_pick = False
+        for n in (1, 1, 2):
+            actions.clear()
+            order = CraftOrder(pick_command, None, n, "wooden_pickaxe")
+            if await order.execute() != State.SUCCEEDED or order.stock["wooden_pickaxe"] != n:
+                raise RuntimeError("Pickaxe order failed")
+            if order.stock["crafting_table"] != 1 or order.stock["sand"] != 1:
+                raise RuntimeError("Incorrect station consumption")
+            if n == 2 and actions != ["inspect", "craft", "inspect"]:
+                raise RuntimeError("Expected table reuse")
+            if n == 1 and actions.count("place") != (0 if repeat_pick else 1):
+                raise RuntimeError("Unexpected placement")
+            if n == 1 and repeat_pick and actions != ["inspect"]:
+                raise RuntimeError("Repeated order spent supplies")
+            repeat_pick = True
+    from minecraft_interface.scout_link import ScoutLink
+    with tempfile.TemporaryDirectory() as sandbox:
+        link = ScoutLink(simulation, sandbox)
+        try:
+            pid = None
+            for i in range(11):
+                z = -(i//2)
+                action = "navigate" if i%2 else "resources"
+                plan = dict(path=[[0,z],[0,z-1]],y=64,daylightOnly=True,minimumHealth=20) if i%2 else dict(sweep=True)
+                req = dict(v=1, config=dict(username="fixture",auth_ui="terminal"),action=action,plan=plan)
+                events = await link.exchange(req)
+                if not verify(req,events) or (pid and link.process.pid != pid):
+                    raise RuntimeError("Scout connection changed or action unverified")
+                pid = link.process.pid
+                if not i%2 and events[-1]["result"]["survey"]["center"] != [0,64,z]:
+                    raise RuntimeError("Stale scout position")
+        finally:
+            await link.close()
+    print("PASS: eleven scout actions on one connection")
+    print("PASS: simulated movement, detour, travel, both sand types, crafting, placement and reuse")
 
 
 async def check_gather(item, sandbox, simulation, ground=False):

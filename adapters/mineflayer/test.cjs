@@ -876,3 +876,227 @@ test('craft one batch and return spare logs before taking the server result',asy
   assert.equal(bot.crafts,1)
   assert.equal(bot.inventory.selectedItem,null)
 })
+
+const facilities = require('./station.cjs')
+function stationField() {
+  const bot = field()
+  bot.entity.position = new Vec3(.5,64,.5)
+  bot.blockAt = p => Object.assign(defaultBlock(p.y < 64 ? 'sand' : 'air'),{position:p})
+  return bot
+}
+test('placement avoids player overlap, gaps and other entities', () => {
+  const bot = stationField()
+  const east = new Vec3(1,64,0)
+  assert.equal(facilities.site(bot,east),true)
+  bot.entity.position.x = .95
+  assert.equal(facilities.site(bot,east),false)
+  bot.entity.position.x = .5
+  bot.entities = {1:{position:east}}
+  assert.equal(facilities.site(bot,east),false)
+  bot.entities = {}
+  const read = bot.blockAt
+  bot.blockAt = p => p.equals(new Vec3(2,63,0)) ? null : read(p)
+  assert.equal(facilities.site(bot,east),false)
+})
+test('remembered stations require live confirmation and an unobstructed view', () => {
+  const bot = stationField()
+  const hints = [{position:[1,64,0],site_id:'home'}]
+  assert.equal(facilities.stations(bot,hints).stations[0].present,false)
+  const read = bot.blockAt
+  const block = {name:'crafting_table',position:new Vec3(1,64,0)}
+  bot.blockAt = p => block.position.equals(p) ? block : read(p)
+  bot.world = {raycast:()=>null}
+  const blocked = facilities.stations(bot,hints)
+  assert.equal(blocked.table.reachable,false)
+  assert.equal(blocked.spot,null)
+  bot.world.raycast = () => block
+  assert.deepEqual(facilities.stations(bot,hints).table,{...hints[0],present:true,reachable:true})
+})
+test('night stops table placement before equip', async () => {
+  const bot = stationField()
+  bot.time = {isDay:false}
+  await assert.rejects(facilities.place(bot,{position:[1,64,0]},new AbortController().signal),
+    /daylight-required/)
+})
+
+test('long sweep keeps a distant jungle beyond nearby foliage and stops at unloaded terrain', () => {
+  const bot = {entity:{position:new Vec3(.5,63,.5),yaw:0}}
+  for (const loaded of [true,false]) {
+    bot.blockAt = p => {
+      if (!loaded && p.z < -32) return null
+      if (p.x < -1 && p.z === -4) return {name:'oak_leaves'}
+      if (p.z === -49 && p.y >= 65) return {name:'jungle_leaves'}
+      if (p.z === -69) return {name:'oak_log'}
+      return {name:'air'}
+    }
+    const view = vision(bot,64)
+    assert.equal(view.hits.some(h=>h.name==='jungle_leaves'),loaded)
+    assert.equal(view.hits.some(h=>h.name==='oak_log'),false)
+    assert.equal(view.incomplete,!loaded)
+  }
+})
+test('overhead cut requires a clear drop, safe footing, foliage and live aim', async () => {
+  for (const hazard of ['gap','leaf','gravel','wall','night',null]) {
+    const bot = oakBot()
+    const target = new Vec3(-219,67,162)
+    const plan = {...oakPlan,target:[-219,67,162],overhead:true,daylightOnly:true}
+    bot.time.isDay = hazard !== 'night'
+    bot.blockAt = p => {
+      const name = p.equals(target) && !bot.digs ? 'oak_log' :
+        p.equals(target.offset(0,1,0)) ? (hazard==='gravel'?'gravel':'oak_leaves') :
+        hazard==='leaf' && p.y===65 ? 'oak_leaves' :
+        p.y===62 && hazard!=='gap' ? 'sand' : 'air'
+      return Object.assign(defaultBlock(name),{position:p})
+    }
+    bot.world = {raycast:()=>hazard==='wall'?null:bot.blockAt(target)}
+    bot.blockAtCursor = () => bot.blockAt(target)
+    bot.dig = async () => { bot.digs++; bot.inventory.items=()=>[{name:'oak_log',count:1}] }
+    const result = harvest(bot,plan,new AbortController().signal)
+    if (hazard) await assert.rejects(result,/unsafe-target|daylight-required/)
+    else assert.equal(await result,'direct')
+    assert.equal(bot.digs,hazard?0:1)
+  }
+})
+test('a single jungle trunk uses species-specific inventory confirmation', async () => {
+  const bot=oakBot()
+  const read=bot.blockAt
+  bot.blockAt=p=>{
+    const b=read(p)
+    if (b.name==='oak_log') b.name='jungle_log'
+    return b
+  }
+  const dig=bot.dig
+  bot.dig=async b=>{await dig(b);bot.inventory.items=()=>[{name:'jungle_log',count:1}]}
+  assert.equal(await harvest(bot,{...oakPlan,item:'jungle_log'},new AbortController().signal),'direct')
+})
+
+test('connection diagnostics exclude tokens, URLs, messages and unknown codes', () => {
+  const {clientFault} = require('./bridge.cjs')
+  const e = {code:'private',message:'private',response:{data:'private'}}
+  assert.deepEqual(clientFault(e,'action'),{failure:'client-error',stage:'action',kind:'unknown'})
+  e.cause = {code:'ECONNRESET'}
+  assert.equal(clientFault(e,'before-login').kind,'ECONNRESET')
+  e.response.status = 429
+  assert.equal(clientFault(e,'before-login').kind,'http-429')
+})
+
+const {landscape} = require('./scouting.cjs')
+test('biomes use loaded samples only and report reversible ledges', () => {
+  const bot=ledge(1,0,true)
+  const read=bot.blockAt
+  bot.blockAt=p=>{
+    if (p.z>10) return null
+    const b=read(p)
+    b.biome={name:p.x<0?'jungle':'desert'}
+    return b
+  }
+  const result=landscape(bot)
+  assert.equal(result.biome,'desert')
+  assert.ok(result.samples.some(s=>s.name==='jungle'))
+  assert.ok(result.samples.every(s=>s.z<=10))
+  assert.deepEqual(result.ledges,[[16,64,-2]])
+  const before=bot.blockAt
+  bot.blockAt=p=>p.y===66 ? defaultBlock('stone') : before(p)
+  assert.deepEqual(landscape(bot).ledges,[])
+})
+
+function remnantBot() {
+  const bot=oakBot()
+  const base=new Vec3(-219,63,163)
+  const top=base.offset(0,4,0)
+  const removed=[]
+  bot.entity.yaw=Math.PI
+  bot.blockAt=p=>{
+    const name = p.y<63 ? 'rooted_dirt' :
+      (p.equals(base)||p.equals(top)) && !removed.some(q=>q.equals(p)) ? 'oak_log' :
+      p.equals(top.offset(1,0,0)) ? 'azalea_leaves' : 'air'
+    return Object.assign(defaultBlock(name),{position:p})
+  }
+  bot.world={raycast:()=>bot.blockAt(top)}
+  bot.blockAtCursor=()=>bot.blockAt(removed.length ? top : base)
+  bot.dig=async b=>{
+    assert.equal(b.name,'oak_log')
+    removed.push(b.position)
+    bot.inventory.items=()=>[{name:'oak_log',count:removed.length}]
+    bot.digs++
+  }
+  return {bot,base,top}
+}
+
+test('Mint stump and crown require two independent cuts and two pickups',async ()=>{
+  const {bot,base,top}=remnantBot()
+  const signal=new AbortController().signal
+  const scan=resources(bot,true)
+  assert.equal(scan.logs[0].remnant,true)
+  assert.deepEqual(scan.overhead,[])
+  const plan={...oakPlan,daylightOnly:true,expectedStock:{},target:[-219,63,163],remnant:true}
+  assert.equal(await harvest(bot,plan,signal),'direct')
+  assert.equal(bot.inventory.items()[0].count,1)
+  assert.equal(bot.blockAt(top).name,'oak_log')
+  bot.entity.position=base.offset(.5,0,.5)
+  const next=resources(bot,true)
+  assert.deepEqual(next.overhead,[{name:'oak_log',position:[-219,67,163]}])
+  const branch={...oakPlan,daylightOnly:true,expectedStock:{oak_log:1},target:[-219,67,163],
+    before:1,overhead:true,approach:[-219,163]}
+  assert.equal(await harvest(bot,branch,signal),'direct')
+  assert.equal(bot.digs,2)
+  assert.equal(bot.inventory.items()[0].count,2)
+})
+
+test('unconfirmed support, missing crown and unsafe clearance stop a stump cut',async ()=>{
+  for (const [dx,dy,name] of [[0,-1,'air'],[0,4,'air'],[0,1,'sand'],[1,0,'water'],[1,4,'air']]) {
+    const {bot,base}=remnantBot()
+    const read=bot.blockAt
+    bot.blockAt=p=>p.equals(base.offset(dx,dy,0)) ? defaultBlock(name) : read(p)
+    const plan={...oakPlan,daylightOnly:true,expectedStock:{},target:[-219,63,163],remnant:true}
+    await assert.rejects(harvest(bot,plan,new AbortController().signal),/unsafe-target/)
+    assert.equal(bot.digs,0)
+  }
+})
+
+test('a blocked angled ray permits inspection only, never a blind cut',()=>{
+  const {bot,base,top}=remnantBot()
+  const read=bot.blockAt
+  bot.blockAt=p=>p.equals(base) ? defaultBlock('air') : read(p)
+  bot.world.raycast=()=>null
+  const side=resources(bot,true)
+  assert.deepEqual(side.columns,[{name:'oak_log',position:[-219,67,163]}])
+  assert.deepEqual(side.overhead,[])
+  bot.entity.position=base.offset(.5,0,.5)
+  const blocked=resources(bot,true)
+  assert.deepEqual(blocked.columns,[])
+  assert.deepEqual(blocked.overhead,[])
+  bot.world.raycast=()=>read(top)
+  assert.deepEqual(resources(bot,true).overhead,side.columns)
+})
+
+test('live biome registry order resolves unnamed blocks and skips unloaded chunks',()=>{
+  const {bot}=remnantBot()
+  const {trackBiomes,landscape}=require('./scouting.cjs')
+  bot._client=new (require('node:events').EventEmitter)()
+  trackBiomes(bot)
+  bot._client.emit('registry_data',{id:'minecraft:worldgen/biome',
+    entries:[{key:'minecraft:jungle'},{key:'minecraft:desert'}]})
+  bot.world.getBiome=p=>p.x< -220 ? 0 : 1
+  const read=bot.blockAt
+  bot.blockAt=p=>p.x< -240 ? null : read(p)
+  const info=landscape(bot)
+  assert.equal(info.biome,'desert')
+  assert.ok(info.samples.some(p=>p.name==='jungle'))
+  assert.ok(info.samples.every(p=>p.x>= -240))
+})
+
+test('real world ray reaches the four-block crown from the Mint floor',()=>{
+  const {bot,base,top}=remnantBot()
+  const read=bot.blockAt
+  bot.entity.position=base.offset(.5,0,.5)
+  bot.blockAt=p=>p.equals(base) ? defaultBlock('air') : read(p)
+  const World=require('prismarine-world')('1.21.1')
+  const world=new World(null).sync
+  world.getBlock=p=>{
+    const position=p.floored()
+    return {position,shapes:position.equals(top)?[[0,0,0,1,1,1]]:[]}
+  }
+  bot.world=world
+  assert.ok(require('./wood.cjs').overhead(bot,top,'oak_log'))
+})

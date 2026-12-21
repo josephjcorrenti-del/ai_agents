@@ -16,26 +16,27 @@ def parse_order(words):
     return item, int(number)
 
 
-def oak_target(scan):
+def oak_target(scan, item="oak_log", expected=None):
     """Select one visible cut on an adjacent intact or previously cut oak."""
     x, y, z = scan["survey"]["center"]
-    wood = {tuple(h["position"]) for h in scan["vision"]["hits"] if h["name"] == "oak_log"}
+    wood = {tuple(h["position"]) for h in scan["vision"]["hits"] if h["name"] == item}
     options = []
     for log in scan["logs"]:
         a, b, c = log["position"]
-        if (log["name"] == "oak_log" and b == y and abs(a-x) + abs(c-z) == 1
+        if (log["name"] == item and (expected is None or (a,b,c) == expected) and b == y and abs(a-x) + abs(c-z) == 1
                 and (a, y+2, c) in wood):
             if log.get("gap") is True:
                 options.append([a, y+2, c])
             elif (a, y+1, c) in wood:
                 options.append([a, y+1, c])
     if len(options) != 1:
-        raise TaskBlocked("Need exactly one adjacent oak trunk with a visible harvestable log")
+        raise TaskBlocked("Need exactly one adjacent matching trunk with a visible harvestable log")
     return options[0]
 
 
 class Gather:
-    def __init__(self, command, item, quantity):
+    def __init__(self, command, item, quantity, expected=None):
+        self.expected = expected
         self.command = command
         self.item, self.quantity = parse_order(["gather", item, str(quantity)])
         self.rule = GATHER_RULES[item][0]
@@ -63,8 +64,21 @@ class Gather:
         ground = False
         path = None
         if self.rule == "adjacent_trunk":
-            target = oak_target(scan)
-            x, _, z = scan["survey"]["center"]
+            x, y, z = scan["survey"]["center"]
+            remnant = self.expected and any(h.get("remnant") and h["name"]==self.item
+                and tuple(h["position"])==self.expected for h in scan["logs"])
+            if remnant:
+                target = list(self.expected)
+                if target[1]!=y or abs(target[0]-x)+abs(target[2]-z)!=1:
+                    raise TaskBlocked("Stump no longer adjacent")
+            elif self.expected and self.expected[1] > y:
+                target = list(self.expected)
+                if (target[0::2] != [x,z] or not any(
+                        h["name"] == self.item and h["position"] == target
+                        for h in scan.get("overhead", []))):
+                    raise TaskBlocked("Overhead pickup column unavailable")
+            else:
+                target = oak_target(scan, self.item, self.expected)
             approach = [x, z]
         elif self.rule == "raised":
             choice = next((c for c in approaches(scan) if c["name"] == self.item
@@ -88,7 +102,11 @@ class Gather:
             raise TaskBlocked("Unsupported selection rule")
         self.target = dict(target=target, item=self.item, approach=approach,
                            minimumHealth=self.health, before=before, daylightOnly=True)
-        if self.item == "oak_log" and target[1] == scan["survey"]["center"][1]+2:
+        if self.rule == "adjacent_trunk" and remnant:
+            self.target["remnant"] = True
+        elif self.rule == "adjacent_trunk" and target[1] >= scan["survey"]["center"][1]+3:
+            self.target["overhead"] = True
+        elif self.rule == "adjacent_trunk" and target[1] == scan["survey"]["center"][1]+2:
             self.target["upper"] = True
         if ground:
             self.target["ground"] = True

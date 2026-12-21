@@ -21,7 +21,7 @@ def visible_trunk(item, visible):
     name = item["name"]
     x, y, z = item["position"]
     return ((name, (x, y, z)) in visible or
-            (name == "oak_log" and item.get("gap") is True and (name, (x, y+2, z)) in visible))
+            (name.endswith("_log") and item.get("gap") is True and (name, (x, y+2, z)) in visible))
 
 
 def visible_logs(scan):

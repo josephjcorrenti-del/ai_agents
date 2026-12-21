@@ -4,7 +4,10 @@ const {vision} = require('./vision.cjs')
 const {survey} = require('./survey.cjs')
 
 // Describe the surface already classified by the terrain survey. No digging or movement.
-function resources(bot) {
+function resources(bot, sweep=false) {
+  const {treeLog, pickupColumn, overhead, obstructed, remnant} = require("./wood.cjs")
+  const columns = []
+  const branches = []
   const map = survey(bot)
   const center = bot.entity.position.floored()
   const counts = new Map()
@@ -27,13 +30,24 @@ function resources(bot) {
         }
       }
       if (clue) clues.push(clue)
+      if (sweep && symbol === '.' && treeLog(clue?.name)) {
+        const p = pos.clone().set(...clue.position)
+        if (overhead(bot,p,clue.name)) branches.push(clue)
+        else if ((dx || dz) && pickupColumn(bot,p,clue.name)) columns.push(clue)
+      }
       // Trunks can occupy blocked columns that have no walkable surface.
       if ((dx || dz) && '#?+'.includes(symbol)) {
         const name = bot.blockAt(pos, false)?.name
         if (name?.endsWith('_log')) {
           const log = {name, position: [pos.x, pos.y, pos.z]}
-          if (name === 'oak_log' && bot.blockAt(pos.offset(0,1,0),false)?.name === 'air' &&
+          if (treeLog(name) && bot.blockAt(pos.offset(0,1,0),false)?.name === 'air' &&
               bot.blockAt(pos.offset(0,2,0),false)?.name === name) log.gap = true
+          if (treeLog(name) && bot.blockAt(pos.offset(0,2,0),false)?.name !== name) log.depleted = true
+          if (sweep && treeLog(name) && !log.depleted && obstructed(bot,pos,name,log.gap)) log.obstructed=true
+          if (sweep && log.depleted && remnant(bot,pos,name)) {
+            delete log.depleted
+            log.remnant = true
+          }
           logs.push(log)
         }
       }
@@ -50,6 +64,7 @@ function resources(bot) {
       }
     }
   }
-  return {ground: groundOptions(bot), survey: map, surfaces: Object.fromEntries(counts), targets, logs, clues, vision: vision(bot), daylight: bot.time?.isDay ?? null}
+  const landscape = sweep ? require('./scouting.cjs').landscape(bot) : undefined
+  return {landscape, ground: groundOptions(bot), survey: map, surfaces: Object.fromEntries(counts), targets, logs, clues, columns, overhead: branches, vision: vision(bot,sweep ? 64 : 24), daylight: bot.time?.isDay ?? null}
 }
 module.exports = {resources}

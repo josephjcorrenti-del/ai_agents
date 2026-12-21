@@ -2,7 +2,9 @@
 from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
 from minecraft_interface.inventory import totals
 from minecraft_knowledge.vanilla_1_21_1 import PLANK_RECIPES, TABLE_PLANKS
-from .approach import Approach
+from .approach import Approach, approach_path
+from .production import production
+from .wood_search import WoodSearch
 from .explore import Explore
 from .gather import Gather
 from .recall import Sighting
@@ -23,38 +25,38 @@ def next_recipe(stock, quantity=1):
     return "oak_log", 1, "oak_planks", 4
 
 
-def change(stock, recipe):
-    raw, used, product, made = recipe
-    result = stock.copy()
-    result[raw] -= used
-    if not result[raw]:
-        del result[raw]
-    result[product] = result.get(product, 0) + made
-    return result
-
-
-class CraftTable:
-    def __init__(self, command, memory, quantity=1):
+class CraftOrder:
+    def __init__(self, command, memory, quantity=1, product="crafting_table", facilities=list, search=None):
+        self.search = search or WoodSearch()
+        self.alternatives = 0
         if type(quantity) is not int or not 1 <= quantity <= 4:
-            raise ValueError("Table target must be 1 to 4")
+            raise ValueError("Craft target must be 1 to 4")
+        if product not in ("crafting_table", "wooden_pickaxe", "stick"):
+            raise ValueError("Unsupported craft")
+        self.product, self.facilities = product, facilities
+        self.station = None
+        self.searches = 0
         self.quantity = quantity
         self.command, self.memory = command, memory
         self.phase = "inspect"
         self.stock = self.expected = self.health = self.target = None
-        self.searched = self.done = False
-        self.actions = frozenset({"inspect", "craft", "resources", "navigate", "up",
+        self.done = False
+        self.actions = frozenset({"inspect", "craft", "place", "resources", "navigate", "up",
                                   "down", "harvest", "confirm-harvest"})
-        self.run = TaskRun(Task(f"Have at least {quantity} crafting_table in inventory",
-                                self.actions, 24 + 6 * (quantity - 1)))
+        self.run = TaskRun(Task(f"Have at least {quantity} {product} in inventory",
+                                self.actions, 60 + 24 * quantity))
 
     async def execute(self):
         return await self.run.execute(self.step, lambda: self.done, capabilities=self.actions)
 
     async def checked(self, action, plan):
+        if action == "resources":
+            plan = dict(plan or {}, sweep=True)
         passed, events = await self.command(action, plan)
         if not passed:
             reason = events[-1]["result"].get("failure") if events else None
-            if reason in ("daylight-required", "recipe-unavailable", "craft-blocked"):
+            if reason in ("daylight-required", "recipe-unavailable", "craft-blocked",
+                          "placement-blocked", "station-changed"):
                 raise TaskBlocked(reason)
             raise RuntimeError(f"{action} unconfirmed ({reason}). Inspect before retrying")
         ready = events[1]
@@ -69,56 +71,123 @@ class CraftTable:
 
     def detect(self, scan):
         center = tuple(scan["survey"]["center"])
-        logs = [entry for entry in scan["logs"] if entry["name"] == "oak_log"]
-        if logs:
-            self.target = Sighting("oak_log", tuple(logs[0]["position"]), center, "live")
-        return logs
+        options = self.search.candidates(scan, self.stock)
+        if not options:
+            return []
+        _, position, log, self.branch_path = options[0]
+        self.target = Sighting(log["name"], position, center, "live")
+        return [log]
+
+    def start_search(self):
+        self.target = None
+        self.phase = "search"
+        self.child = Explore(self.checked, self.memory, detect=self.detect, search=self.search, limit=12)
+
+    def gather(self):
+        self.phase = "gather"
+        self.child = Gather(self.checked, self.target.name, 1, self.target.position)
 
     async def step(self):
         if self.phase == "inspect":
-            _, events = await self.checked("inspect", None)
+            pick = self.product == "wooden_pickaxe"
+            _, events = await self.checked("inspect", dict(facilities=self.facilities()) if pick else None)
+            result = events[-1]["result"]
             self.stock = totals(events[1]["state"]["inventory"])
             if self.expected is not None and self.stock != self.expected:
                 raise RuntimeError("Inventory changed on reconnect. No further crafting")
-            held = self.stock.get("crafting_table", 0)
-            recipe = next_recipe(self.stock, self.quantity)
-            if recipe is None:
+            held = self.stock.get(self.product, 0)
+            if held >= self.quantity:
                 self.done = True
-                return f"Verified {held}/{self.quantity} crafting_table in inventory"
-            raw, used, product, made = recipe
-            if self.stock.get(raw, 0) < used:
-                if self.searched:
-                    raise TaskBlocked(f"Verified {held}/{self.quantity} tables. Wood search budget reached")
-                self.searched = True
-                self.phase = "search"
-                self.child = Explore(self.checked, self.memory, detect=self.detect)
-                return "Need one oak log. Starting bounded search"
-            self.phase = "craft"
-            self.expected = change(self.stock, recipe)
-            self.plan = dict(before=self.stock, after=self.expected, ingredient=raw,
-                             used=used, product=product, made=made, minimumHealth=self.health)
-            return f"Have {held}/{self.quantity} tables. Plan {used} {raw} into {made} {product}"
+                return f"Verified {held}/{self.quantity} {self.product} in inventory"
+            table = result.get("table")
+            if self.station and (not table or table["position"] != self.station or not table["reachable"]):
+                raise TaskBlocked("Expected table unavailable. No replacement placed")
+            if pick and result.get("daylight") is not True:
+                raise TaskBlocked("Daylight required for tool production")
+            if self.product == "crafting_table":
+                next_recipe(self.stock, self.quantity)  # Preserve mixed-stack guard.
+            step = production(self.stock, self.product, self.quantity, bool(table))[0]
+            if step.action == "gather":
+                if self.searches >= (self.quantity + 2 if pick else 1):
+                    raise TaskBlocked("Wood search budget reached")
+                self.searches += 1
+                self.start_search()
+                return "Need a log. Comparing accessible wood and search routes"
+            if step.station and table and not table["reachable"]:
+                points = approach_path(result["survey"], table["position"])
+                if len(points) < 2 or len({p[1] for p in points}) != 1:
+                    raise TaskBlocked("No level approach to existing table")
+                self.station = table["position"]
+                self.expected = self.stock
+                self.phase = "navigate"
+                self.plan = dict(path=[(x,z) for x,_,z in points], start=points[0],
+                                 y=points[0][1], daylightOnly=True, minimumHealth=self.health)
+                return f"Approach existing table at {self.station}"
+            self.expected = step.apply(self.stock)
+            self.plan = dict(before=self.stock, after=self.expected, minimumHealth=self.health)
+            self.phase = step.action
+            if step.action == "place":
+                if not result.get("spot"):
+                    raise TaskBlocked("No open level site for a table")
+                self.station = self.plan["position"] = result["spot"]
+                return f"Place one crafting table at {self.station}"
+            raw, used = step.inputs[0]
+            self.plan.update(ingredient=raw, used=used, product=step.product, made=step.made)
+            if step.station:
+                self.plan["station"] = table["position"]
+            return f"Plan {step.inputs} into {step.made} {step.product}"
+        if self.phase in ("place", "navigate"):
+            await self.checked(self.phase, self.plan)
+            self.phase = "inspect"
+            return "Reconnecting to verify table and inventory"
         if self.phase == "craft":
             await self.checked("craft", self.plan)
             self.phase = "inspect"
             return "Craft completed. Reconnecting to verify inventory"
 
-        detail = await self.child.step()
+        if self.phase == "branch":
+            await self.checked("navigate", self.plan)
+            self.gather()
+            return "Reached pickup column. Rechecking overhead log"
+        try:
+            detail = await self.child.step()
+        except TaskBlocked as exc:
+            if (self.phase != "gather" or self.child.phase != "resources" or
+                    self.alternatives >= 2 or str(exc) not in (
+                        "Overhead pickup column unavailable",
+                        "Need exactly one adjacent matching trunk with a visible harvestable log")):
+                raise
+            self.alternatives += 1
+            self.search.rejected.add(self.target.position)
+            self.start_search()
+            return f"{exc}. Reconsidering other sources before any cut"
         if self.phase == "search" and self.child.finished:
             if not self.target:
                 raise TaskBlocked(self.child.report)
+            if self.branch_path:
+                if len(self.branch_path) == 1:
+                    self.gather()
+                else:
+                    self.phase = "branch"
+                    self.plan = dict(path=self.branch_path, y=self.target.viewpoint[1],
+                                     daylightOnly=True, minimumHealth=self.health)
+                return f"Check overhead {self.target.name} at {self.target.position}"
             self.phase = "approach"
             self.child = Approach(self.checked, lambda: self.target)
         elif self.phase == "approach" and self.child.done:
-            self.phase = "gather"
-            self.child = Gather(self.checked, "oak_log", 1)
+            self.gather()
         elif self.phase == "gather":
             if self.child.phase == "harvest":
                 self.child.target["expectedStock"] = self.stock
                 x, y, z = self.target.position
-                if self.child.target["target"] != [x, y + (2 if self.child.target.get("upper") else 1), z]:
-                    raise TaskBlocked("Oak target changed before harvest")
+                offset = 0 if self.branch_path or self.child.target.get("remnant") else 2 if self.child.target.get("upper") else 1
+                if self.child.target["target"] != [x, y + offset, z]:
+                    raise TaskBlocked("Wood target changed before harvest")
             if self.child.collected:
-                self.expected = dict(self.stock, oak_log=1)
+                self.expected = self.stock.copy()
+                self.expected[self.target.name] = self.stock.get(self.target.name, 0) + 1
                 self.phase = "inspect"
         return detail
+
+
+CraftTable = CraftOrder  # Existing table-order callers.

@@ -22,3 +22,6 @@ GATHER_RULES = {
     "red_sand": ("raised", 4),
     "oak_log": ("adjacent_trunk", 1),
 }
+
+TREE_LOGS = frozenset(name for name in PLANK_RECIPES if name.endswith("_log"))
+GATHER_RULES.update({name: ("adjacent_trunk", 1) for name in TREE_LOGS})

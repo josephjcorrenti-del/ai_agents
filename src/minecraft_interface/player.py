@@ -42,7 +42,11 @@ def verify(request, events):
         return False
     if [e["event"] for e in events] != ["login", "ready", "end"]:
         raise ValueError("Incomplete session")
-    if request["action"] == "craft":
+    if request["action"] in ("craft", "place"):
+        if request["action"] == "place":
+            table = result.get("table") or {}
+            if not table.get("reachable") or table.get("position") != request["plan"]["position"]:
+                return False
         plan = request["plan"]
         before = events[1]["state"]
         after = result["state"]
@@ -154,7 +158,7 @@ def run(args):
 
 
 def command_loop(config, cache):
-    print("Commands: inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, craft crafting_table <1-4>, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
+    print("Commands: inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, craft <crafting_table|stick|wooden_pickaxe> <1-4>, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
     print("Temporary cache is removed on exit or after 15 minutes at the prompt.")
     while True:
         print("adam> ", end="", flush=True)
@@ -166,8 +170,8 @@ def command_loop(config, cache):
         if not line or words in (["exit"], ["quit"]):
             return 0
         crafting = words[:1] == ["craft"]
-        if crafting and (len(words) != 3 or words[1] != "crafting_table" or words[2] not in {"1","2","3","4"}):
-            print("Use craft crafting_table N with a total inventory target of 1 to 4.")
+        if crafting and (len(words) != 3 or words[1] not in {"crafting_table", "stick", "wooden_pickaxe"} or words[2] not in {"1","2","3","4"}):
+            print("Use craft <crafting_table|stick|wooden_pickaxe> N with a total inventory target of 1 to 4.")
             continue
         if crafting or words in (["explore", "logs"], ["scout", "logs"], ["revisit", "log"], ["approach", "log"]):
             if (config["host"], config["port"], config["world"]) != ("192.0.2.10", 25566, "experiment_002"):
@@ -219,7 +223,7 @@ def command_loop(config, cache):
         elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
             direction = words[1]
         else:
-            print("Use inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, craft crafting_table <1-4>, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
+            print("Use inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, craft <crafting_table|stick|wooden_pickaxe> <1-4>, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
             continue
         if asyncio.run(execute(config, words[0], direction, cache)):
             print("Command failed. Closing session.")
@@ -267,20 +271,33 @@ async def assignment_session(config, cache, goal):
     from ai_agent_core.task_core import State
     from minecraft_agent_core.live_travel import LiveTravel
 
+    from .scout_link import ScoutLink
+    link = ScoutLink(BRIDGE, cache)
+
     async def command(action, plan):
         events = []
         direction = (plan or {}).get("direction", "auto")
-        code = await execute(config, action, direction, cache, plan, events, task_id=run.id)
+        kwargs = {}
+        if crafting and assignment.phase == "search":
+            kwargs["link"] = link
+        elif link.process:
+            await link.close()
+        code = await execute(config, action, direction, cache, plan, events, task_id=run.id, **kwargs)
         return code == 0, events
 
-    crafting = isinstance(goal, str) and goal.startswith("craft crafting_table ")
+    crafting = isinstance(goal, str) and goal.startswith("craft ")
     if crafting:
-        from minecraft_agent_core.crafting import CraftTable
+        from minecraft_agent_core.crafting import CraftOrder
+        from .stations import nearby_memory
+        from minecraft_agent_core.wood_search import history as wood_history
         from minecraft_agent_core.explore import remembered_cells
-        assignment = CraftTable(command, lambda: remembered_cells(config), int(goal.split()[2]))
+        _, product, quantity = goal.split()
+        assignment = CraftOrder(command, lambda: remembered_cells(config), int(quantity),
+                                product, lambda: nearby_memory(config), wood_history(config))
     elif goal in ("explore logs", "scout logs"):
         from minecraft_agent_core.explore import Explore, remembered_cells
-        assignment = Explore(command, lambda: remembered_cells(config),
+        from minecraft_agent_core.wood_search import history as wood_history
+        assignment = Explore(command, lambda: remembered_cells(config), search=wood_history(config),
                              round_trip=goal == "scout logs")
     elif goal == "approach log":
         from minecraft_agent_core.approach import Approach
@@ -303,10 +320,14 @@ async def assignment_session(config, cache, goal):
               file=log, flush=True)
         try:
             await assignment.execute()
-        except (RuntimeError, ValueError) as exc:
+        except (RuntimeError, ValueError, OSError) as exc:
             print("Task stopped.", exc)
             record["reason"] = type(exc).__name__
         finally:
+            try:
+                await link.close()
+            except (RuntimeError, ValueError, OSError):
+                print("Scouting connection closed without confirmation.")
             if goal in ("explore logs", "scout logs"):
                 record.update(home=assignment.home, return_paths=assignment.return_paths,
                               search_report=assignment.report)
@@ -321,7 +342,25 @@ async def assignment_session(config, cache, goal):
     return 0 if run.state == State.SUCCEEDED else 1
 
 
-async def execute(config, action, direction, cache, plan=None, captured=None, *, task_id=None):
+async def connect_once_more(request, cache, events, link=None):
+    """Only a failed connection with no login or spawn can be repeated."""
+    if len(events) != 1 or events[0].get("event") != "end":
+        return events
+    result = events[0].get("result", {})
+    if (result.get("failure") != "client-error" or result.get("stage") != "before-login"
+            or result.get("kind") not in {"ECONNRESET", "ETIMEDOUT", "EAI_AGAIN", "EPIPE",
+                                         "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET",
+                                         "http-502", "http-503", "http-504"}):
+        return events
+    print("Temporary failure before login. Retrying the connection once in five seconds.", flush=True)
+    await asyncio.sleep(5)
+    status = await ensure_ready(request["config"], query, cache)
+    if (status.version, status.protocol) != (request["config"]["version"], 767):
+        raise ValueError("Server version mismatch. Stopped before retry")
+    return await link.exchange(request) if link else await exchange(request, cache)
+
+
+async def execute(config, action, direction, cache, plan=None, captured=None, *, task_id=None, link=None):
     status = await ensure_ready(config, query, cache)
     if (status.version, status.protocol) != (config["version"], 767):
         raise ValueError("Server version mismatch. Stopped before sign-in.")
@@ -331,10 +370,18 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
     if action == "ready":
         print(f"Ready: Minecraft {status.version}, protocol {status.protocol}. No login.")
         return 0
-    print(f"Server ready. Signing in for {action} on {config['world']}.", flush=True)
+    if link and link.process:
+        print(f"Continuing live scout session for {action}.", flush=True)
+    else:
+        print(f"Server ready. Signing in for {action} on {config['world']}.", flush=True)
     if Path(cache).is_dir():
         (Path(cache) / "joined").touch()
-    events = await exchange(request, cache)
+    if link:
+        first = await link.exchange(request)
+        events = await connect_once_more(request, cache, first, link)
+    else:
+        first = await exchange(request, cache)
+        events = await connect_once_more(request, cache, first)
     if captured is not None:
         captured.extend(events)
     passed = verify(request, events)
@@ -344,6 +391,13 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
                   ping_ms=round(status.latency_ms, 2), peak_rss_kib=last["peak_rss_kib"],
                   elapsed_ms=last["elapsed_ms"], movement=last["result"].get("movement"),
                   failure=last["result"].get("failure"))
+    if "rss_kib" in last:
+        record.update(rss_kib=last["rss_kib"],heap_kib=last["heap_kib"])
+    if first is not events:
+        record["retry_reason"] = first[0]["result"]["kind"]
+    if record["failure"] == "client-error":
+        record["connection_stage"] = last["result"].get("stage")
+        record["connection_error"] = last["result"].get("kind")
     if passed:
         state = last["result"].get("state", events[1]["state"])
         counts = totals(state["inventory"])
@@ -356,7 +410,7 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
     if action in ("navigate", "walk", "up", "down"):
         record["arrival"] = last["result"].get("state", {}).get("position")
     if plan is not None:
-        record["plan"] = plan
+        record["plan"] = {k: v for k, v in plan.items() if k != "facilities"}
         if record["failure"] == "terrain-obstruction":
             record["completed"] = last["result"]["completed"]
             record["obstruction_survey"] = last["result"]["survey"]
@@ -364,6 +418,8 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / "sessions.jsonl"
     record["observation"] = observation(config, events)
+    if passed and "stations" in last["result"]:
+        record["stations"] = last["result"]["stations"]
     if passed and (action == "survey" or (action == "confirm-harvest" and plan.get("ground"))):
         record["survey"] = last["result"]["survey"]
         display(record["survey"])

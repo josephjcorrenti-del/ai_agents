@@ -82,4 +82,4 @@ async function elevation(bot, action, direction, signal, pickup = false) {
     bot.setControlState('forward',true)
   })
 }
-module.exports = {elevation}
+module.exports = {elevation, clear, scoutTolerance: 0.16}

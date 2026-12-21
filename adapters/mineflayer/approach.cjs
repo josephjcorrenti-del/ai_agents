@@ -13,7 +13,7 @@ async function checkApproach(bot, plan) {
   if (!plan.stand) return
   if (Math.abs(target.x-here.x) + Math.abs(target.z-here.z) !== 1 ||
       Math.abs(target.y-here.y) > 1) throw Error('start-mismatch')
-  await bot.lookAt(target.offset(0.5, 0.5, 0.5), true)
+  await bot.lookAt(target.offset(0.51, 0.5, 0.5), true)
   const hit = bot.blockAtCursor(4)
   if (hit?.name !== plan.logName || !hit.position.equals(target)) throw Error('no-sight')
 }

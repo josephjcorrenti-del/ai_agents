@@ -1,6 +1,7 @@
 'use strict'
 const {checkApproach} = require('./approach.cjs')
-const {craft} = require('./craft.cjs')
+const {stations,place} = require('./station.cjs')
+const {craft,matches} = require('./craft.cjs')
 const {harvest} = require('./harvest.cjs')
 const {resources} = require('./resources.cjs')
 const {elevation} = require('./elevation.cjs')
@@ -18,11 +19,22 @@ function snapshot(bot) {
     inventory: bot.inventory.items().map(({name, count}) => ({name, count}))}
 }
 
-function session(request, createBot, send, exit) {
-  const {config, action, direction, blocks} = request
+// Never forward raw errors, authentication URLs or response bodies.
+function clientFault(error,stage) {
+  const codes = ['ECONNRESET','ECONNREFUSED','ETIMEDOUT','EAI_AGAIN','ENOTFOUND',
+    'EHOSTUNREACH','ENETUNREACH','EPIPE','UND_ERR_CONNECT_TIMEOUT','UND_ERR_SOCKET']
+  const code = [error?.code,error?.cause?.code].find(c=>codes.includes(c))
+  const status = error?.response?.status ?? error?.statusCode ?? error?.status
+  const http = [400,401,403,404,408,409,429,500,502,503,504].includes(status)
+  return {failure:'client-error',stage,kind:http ? 'http-'+status : code || 'unknown'}
+}
+
+function session(request, createBot, send, exit, nextScout) {
+  const {config} = request
   const controller = new AbortController()
   const ui = prompt(config.auth_ui, fail)
   let verified = false
+  let stage = "before-login"
   let closing = false
   let result
   let bot
@@ -55,18 +67,24 @@ function session(request, createBot, send, exit) {
     stop()
   }
   async function spawned() {
+    const {action,direction,blocks} = request
+    stage = "spawn"
     if (!verified) return fail('unverified')
     arm(30000, 'world-timeout')
     try {
       await bot.waitForChunksToLoad()
       await bot.waitForTicks(10)
       if (closing) return
+      stage = 'action'
       send({event: 'ready', dimension: bot.game?.dimension, state: snapshot(bot), routes: routeReport(bot)})
       if (request.plan?.logPosition) {
         await checkApproach(bot, request.plan)
         if (closing) return
       }
-      if (action === 'craft') {
+      if (action === 'place') {
+        await place(bot,request.plan,controller.signal,matches)
+        result = {state:snapshot(bot), ...stations(bot)}
+      } else if (action === 'craft') {
         await craft(bot, request.plan, controller.signal)
         if (closing) return
         result = {state: snapshot(bot)}
@@ -83,7 +101,14 @@ function session(request, createBot, send, exit) {
           result.survey = survey(bot)
         }
       } else if (action === 'up' || action === 'down') {
-        const movement = await elevation(bot, action, direction, controller.signal)
+        if (request.plan?.daylightOnly && bot.time?.isDay !== true) return fail('daylight-required')
+        if (nextScout) {
+          const start = bot.entity.position.floored()
+          if (bot.game.dimension !== 'overworld' || !start.equals(start.clone().set(...request.plan.start))) return fail('start-mismatch')
+          if (bot.entity.position.distanceTo(start.offset(.5,0,.5)) > require('./elevation.cjs').scoutTolerance) return fail('unstable-start')
+          if (bot.health < request.plan.minimumHealth) return fail('health-dropped')
+        }
+        const movement = await elevation(bot, action, direction, controller.signal, !!nextScout)
         if (closing) return
         result = {movement, state: snapshot(bot)}
       } else if (action === 'navigate') {
@@ -96,20 +121,54 @@ function session(request, createBot, send, exit) {
             state: snapshot(bot), survey: survey(bot)}
         } else result = {movement, state: snapshot(bot)}
       } else if (action === 'resources') {
-        result = resources(bot)
+        result = resources(bot,request.plan?.sweep)
+        if (request.plan?.sweep) {
+          const initial = bot.entity.yaw
+          if (!result.vision) throw Error("missing-state")
+          const hits = new Map()
+          for (let turn=0; turn<4; turn++) {
+            controller.signal.throwIfAborted()
+            if (turn) await bot.look(initial + turn*Math.PI/2,0,true)
+            const view = turn ? require('./vision.cjs').vision(bot,64) : result.vision
+            for (const hit of view.hits) hits.set(hit.position.join(),hit)
+            if (view.incomplete) result.vision.incomplete = true
+          }
+          await bot.look(initial,0,true)
+          result.vision.hits = [...hits.values()]
+          result.vision.sweep = true
+        }
         if (request.plan?.stand) result.confirmedLog = true
       } else if (action === 'survey') {
         result = {survey: survey(bot)}
       } else if (action === 'inspect') {
         result = {inspected: true}
+        if (request.plan?.facilities) {
+          Object.assign(result,stations(bot,request.plan.facilities),{daylight:bot.time?.isDay === true})
+          if (result.table && !result.table.reachable) result.survey = survey(bot)
+        }
       } else if (action === 'walk') {
         const movement = await walk(bot, direction, blocks, controller.signal)
         if (closing) return
         result = {movement, state: snapshot(bot)}
       } else return fail('invalid-command')
+      if (closing) return
+      if (nextScout && !result.failure) {
+        bot.clearControlStates()
+        arm(10000, 'planner-timeout')
+        const {rss,heapUsed} = process.memoryUsage()
+        send({event:'step',result,rss_kib:Math.round(rss/1024),heap_kib:Math.round(heapUsed/1024),peak_rss_kib:process.resourceUsage().maxRSS,
+          elapsed_ms:Math.round(process.uptime()*1000)})
+        result = {closed:true}
+        const next = await nextScout()
+        if (closing) return
+        if (next) {
+          request = next
+          return spawned()
+        }
+      }
       stop()
     } catch (error) {
-      const known = ['craft-input-mismatch','craft-output-mismatch','recipe-unavailable','craft-blocked','craft-unconfirmed','daylight-required','log-changed','harvest-precondition','unsafe-target','unsafe-neighbor','no-sight',
+      const known = ['station-changed','placement-blocked','placement-unconfirmed','wrong-window','craft-input-mismatch','craft-output-mismatch','recipe-unavailable','craft-blocked','craft-unconfirmed','daylight-required','log-changed','harvest-precondition','unsafe-target','unsafe-neighbor','no-sight',
         'pickup-unconfirmed','harvest-interrupted','block-not-removed','health-dropped', 'stalled', 'trial-failed', 'unstable-start','no-clear-route','route-changed','outside-tolerance',
         'walk-timeout','server-correction','missing-state','start-mismatch','unsafe-ledge','invalid-command']
       if (!closing) fail(known.includes(error.message) ? error.message : 'world-error')
@@ -121,18 +180,46 @@ function session(request, createBot, send, exit) {
   bot = createBot({host: config.host, port: config.port, version: config.version,
     username: config.username, auth: 'microsoft', profilesFolder: process.argv[2],
     onMsaCode: ui.show, respawn: false, hideErrors: true})
+  require('./scouting.cjs').trackBiomes(bot)
   bot.once('login', () => {
     ui.close()
     if (bot.username.toLowerCase() !== config.username.toLowerCase()) return fail('wrong-profile')
     verified = true
+    stage = "login"
     arm(30000, 'spawn-timeout')
     send({event: 'login'})
   })
   bot.once('spawn', spawned)
   bot.once('death', () => fail('death'))
   bot.once('kicked', () => fail('kicked'))
-  bot.on('error', () => fail('client-error'))
+  bot.on('error', error => {
+    if (closing) return
+    result = clientFault(error,stage)
+    stop()
+  })
   bot.once('end', finish)
+}
+
+async function scoutStream(createBot,send,exit) {
+  const lines = require('node:readline').createInterface({input:process.stdin,crlfDelay:Infinity})
+  const stream = lines[Symbol.asyncIterator]()
+  let count = 0
+  async function next() {
+    const {value,done} = await stream.next()
+    if (done) return null
+    const req = JSON.parse(value)
+    const scan = req.action==='resources' && req.plan?.sweep===true
+    const walk = req.action==='navigate' && Array.isArray(req.plan?.path) && req.plan.path.length<=6
+    const ledge = ['up','down'].includes(req.action) && Array.isArray(req.plan?.start) &&
+      req.plan.start.length===3 && req.plan.start.every(Number.isSafeInteger) &&
+      ['north','south','east','west'].includes(req.direction)
+    const move = (walk || ledge) && req.plan.daylightOnly===true && Number.isFinite(req.plan.minimumHealth)
+    if (req.v!==1 || ++count>25 || (count%2 ? !scan : !move)) throw Error('invalid-command')
+    return req
+  }
+  const first = await next()
+  if (!first) return exit()
+  session(first,createBot,send,exit,next)
 }
 
 if (require.main === module) {
@@ -140,9 +227,13 @@ if (require.main === module) {
   const send = event => fs.writeSync(1, JSON.stringify({v: 1, ...event}) + '\n')
   process.stdout.write = () => true
   if (!process.argv[2]) process.exit(2)
+  if (process.argv[3] === '--scout') {
+    return scoutStream(require('mineflayer').createBot,send,()=>process.exit(0))
+      .catch(()=>process.exit(2))
+  }
   const input = fs.readFileSync(0, 'utf8')
   const request = JSON.parse(input)
-  if (request.v !== 1 || !['craft','harvest','confirm-harvest','inspect','survey','resources','walk','navigate','up','down'].includes(request.action)) process.exit(2)
+  if (request.v !== 1 || !['place','craft','harvest','confirm-harvest','inspect','survey','resources','walk','navigate','up','down'].includes(request.action)) process.exit(2)
   session(request, require('mineflayer').createBot, send, () => process.exit(0))
 }
-module.exports = {snapshot, session}
+module.exports = {snapshot, session, clientFault, scoutStream}

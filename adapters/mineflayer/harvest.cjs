@@ -1,4 +1,5 @@
 'use strict'
+const {treeLog,overhead,remnant} = require('./wood.cjs')
 const {matches} = require('./craft.cjs')
 const {classify} = require('./terrain.cjs')
 const {safeGround} = require('./ground.cjs')
@@ -18,16 +19,20 @@ function validate(bot, plan) {
   if (plan.expectedStock && !matches(bot,plan.expectedStock)) throw Error('harvest-precondition')
   const ground = plan.ground === true
   if (ground && (!['sand','red_sand'].includes(plan.item) || !plan.daylightOnly)) throw Error('invalid-command')
-  const oak = plan.item === 'oak_log'
-  if (plan.item && !oak && !['red_sand', 'sand'].includes(plan.item)) throw Error('invalid-command')
-  if ((oak || plan.daylightOnly) && bot.time?.isDay !== true) throw Error('daylight-required')
-  const upper = oak && plan.upper === true
+  const trunk = treeLog(plan.item)
+  if (plan.item && !trunk && !['red_sand', 'sand'].includes(plan.item)) throw Error('invalid-command')
+  if ((trunk || plan.daylightOnly) && bot.time?.isDay !== true) throw Error('daylight-required')
+  const upper = trunk && plan.upper === true
   const target = new Vec3(...plan.target)
   const base = bot.entity.position.floored()
+  const stump = trunk && plan.remnant === true
+  if (stump && (upper || plan.overhead || !plan.daylightOnly || !plan.expectedStock)) throw Error('invalid-command')
+  const high = trunk && plan.overhead === true
   const distance = Math.abs(target.x-base.x) + Math.abs(target.z-base.z)
   if (plan.target.length !== 3 || !plan.target.every(Number.isSafeInteger) ||
       bot.game.dimension !== 'overworld' || bot.game.gameMode !== 'survival' ||
-      !bot.entity.onGround || bot.entity.position.y !== target.y - Number(oak) - Number(upper) + Number(ground) || distance !== 1 ||
+      !bot.entity.onGround || bot.entity.position.y !== (high ? base.y : target.y - Number(trunk && !stump) - Number(upper) + Number(ground)) ||
+      distance !== (high ? 0 : 1) ||
       base.x !== plan.approach[0] || base.z !== plan.approach[1] ||
       (ground ? !safeGround(bot, target) : bot.entity.position.distanceTo(base.offset(.5,0,.5)) > .25) ||
       bot.health < plan.minimumHealth || bot.heldItem || count(bot, plan.item) !== plan.before ||
@@ -36,11 +41,19 @@ function validate(bot, plan) {
   const block = read(target)
   if (block?.name !== (plan.item ?? 'red_sand') || !bot.canDigBlock(block) ||
       classify(read(base.offset(0,-1,0)), 'floor') !== 'clear') throw Error('unsafe-target')
+  if (stump) {
+    if (!remnant(bot,target,plan.item)) throw Error('unsafe-target')
+    return block
+  }
+  if (high) {
+    if (!overhead(bot,target,plan.item)) throw Error('unsafe-target')
+    return block
+  }
   if (ground) return block
   const below = read(target.offset(0,-1,0))
   const above = read(target.offset(0,1,0))
-  if (oak) {
-    const vertical = b => b?.name === 'oak_log' && b.getProperties?.().axis === 'y'
+  if (trunk) {
+    const vertical = b => b?.name === plan.item && b.getProperties?.().axis === 'y'
     if (upper) {
       if (!vertical(read(target.offset(0,-2,0))) || below?.name !== 'air' || !vertical(block) ||
           !(vertical(above) || dryLeaves(above))) throw Error('unsafe-target')
@@ -50,7 +63,7 @@ function validate(bot, plan) {
   }
   for (const [x,z] of [[1,0],[-1,0],[0,1],[0,-1]]) {
     const side = read(target.offset(x,0,z))
-    if (oak) {
+    if (trunk) {
       if (classify(side, 'feet') !== 'clear' && !(upper && dryLeaves(side))) throw Error('unsafe-neighbor')
       continue
     }
@@ -117,11 +130,11 @@ async function harvest(bot, plan, signal) {
   try {
     // Under a low canopy the center ray can clip leaves above the player.
     // Try low points through the gap without moving or starting a dig.
-    const upper = plan.item === 'oak_log' && plan.upper === true
-    const heights = upper ? [.01, .08, .5] : [plan.ground ? .99 : .5]
+    const upper = treeLog(plan.item) && plan.upper === true
+    const heights = plan.overhead ? [.05] : upper ? [.01, .08, .5] : [plan.ground ? .99 : .5]
     let current
     for (const height of heights) {
-      await bot.lookAt(block.position.offset(.5,height,.5), true)
+      await bot.lookAt(block.position.offset(plan.overhead || plan.remnant ? .51 : .5,height,.5), true)
       signal.throwIfAborted()
       monitor()
       if (interrupted) throw Error('harvest-interrupted')

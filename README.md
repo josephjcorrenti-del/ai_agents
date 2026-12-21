@@ -314,7 +314,7 @@ No automatic retry, crafting or movement.
 ### Gathering orders
 
 Use `gather <resource> <quantity>` in the Mint session. Quantities are additional
-items. Vanilla 1.21.1 supports 1–4 sand or red_sand and one oak_log per order.
+items. Vanilla 1.21.1 supports 1–4 sand or red_sand and one supported tree log per order.
 Sand and red sand prefer a raised block with a level approach. As a fallback,
 Adam can cut one adjacent surface block from stable footing. He checks
 the retained footing, a clear step back, the sides and bottom of the cut,
@@ -338,14 +338,95 @@ With one table in inventory, `craft crafting_table 2` makes one more.
 Repeating the same target stops after inspection once the target is met.
 One order still permits only one wood search and at most one log harvest.
 It uses an existing table, four matching planks, or a supported wood input
-before searching for oak. The installed recipe list uses a single plank type
+before searching for a supported tree. The installed recipe list uses a single plank type
 per table recipe. A mixed-only stack can pass the read-only vanilla prerequisite
 check but block this command.
 
-With insufficient wood, the command can travel up to two five-step scouting
-legs and a ten-step approach with one elevation change. It can harvest one
-upper oak log from a confirmed trunk. It leaves Adam near the tree. Use
+With insufficient wood, the table order can scout for a single log as
+described below. It leaves Adam near the tree. Use
 `check crafting_table` for a read-only check. Crafting requires daylight,
 a free slot, survival mode and an exact inventory match. After each recipe
 Adam reconnects to verify all inventory counts. Inspect after an interruption.
-No automatic retries, table placement or long-distance travel.
+The table order keeps its output in inventory.
+
+### Wooden tools and workstations
+
+Use `craft wooden_pickaxe 1` or `craft stick 4` in a Mint session.
+Targets are total inventory counts from 1 to 4. Sticks come in batches of four.
+The planner expands the selected wood recipes, accounts for leftovers and
+replans from confirmed inventory. With a table available, two oak logs supply
+a pickaxe with three planks and two sticks left. Starting with no table or
+materials requires three logs. A different wood species can supply the sticks.
+
+A pickaxe order can move, cut logs and place one permanent table. Each wood
+search uses four directions and skips depleted trunks. The search limit is
+the requested pickaxe count plus two. The travel budget below is shared
+across the entire order. Work completed before a stop remains in the world.
+
+Adam checks for tables within five blocks along each horizontal axis and
+one block vertically. He checks line of sight and reach again before use.
+An existing table can trigger a level approach of up to ten steps. If no
+table is found nearby, Adam can place one on a clear adjacent site, reconnect
+to confirm it, and use the 3×3 grid. He leaves it there for reuse. Station
+observations share the local session journal by server, version, world and
+dimension. A remembered position is a hint. Distant facilities do not
+trigger travel. Home and outpost assignment remain future work.
+
+
+### Adaptive wood searches
+
+During a crafting order Adam may scout for up to 12 level legs of at most
+five steps each, rescanning on arrival. Each selected log can also require
+an approach of up to ten steps. The shorter `explore logs` and `scout logs`
+commands keep their two outbound legs. Only scout requests a return journey.
+
+These searches sample four directions up to 64 blocks in loaded terrain.
+The ordinary resources view remains directional. Visible foliage clusters
+suggest possible sources. Prior fruitless views reduce their weight, and
+spent or obstructed trunks discount nearby canopy clues. The shared session
+journal supplies observations scoped to the player, world, server, dimension
+and version. A fresh usable trunk can supersede an earlier depleted sighting.
+
+A local cut takes priority over speculative travel. The planner ranks eligible
+cuts by approach cost, matching stock, elevation, yield and pickup difficulty.
+It can use single trunks of oak, spruce, birch, jungle, acacia, cherry, dark oak
+and mangrove when the cut meets clearance rules. It skips dense trunks.
+For overhead logs three to five blocks above the feet, require nearby dry
+foliage, a clear drop to a supported level cell and a live sight check.
+Recheck from directly underneath before digging. No leaf clearing or building
+for access. After an uncertain dig or pickup, stop and inspect before retrying.
+An order may leave Adam away from the starting point. Landscape and outpost
+policies are still backlog items.
+
+### Live scouting during crafting
+
+Each crafting order allows up to twelve scouting legs of at most five steps
+alternating with fresh scans. The planner has ten seconds between actions.
+Each search shares a connection. Closing input ends it. The bridge accepts
+scans and daylight-only scouting movements. Up to four legs may each be
+one reversible elevation change. The next scan must verify the landing. Harvest, crafting and their
+independent verification still use separate connections. A step event
+reports one completed action. Its elapsed time and peak RSS cover the
+scouting process so far.
+
+When local exploration stalls, Adam may cross known level terrain toward
+a mapped edge. Only a short leg within the fresh survey is authorized.
+
+### Biome and remnant checks
+
+The four-direction sweep also samples loaded biome data at eight bearings
+and distances of 8, 20, 36 and 56 blocks. These samples can extend beyond
+visible terrain. A woodland biome suggests a direction and does not establish
+the presence of a tree. Scans record which local directions yielded possible
+wood. In sparse biomes a nearby checked rise can offer a better view. Scouting
+steps record current RSS and JavaScript heap use in KiB alongside peak RSS.
+
+A saved stump with a matching overhead log can suggest a return visit. Only
+live observations can authorize harvesting. A crafting order may remove a
+supported vertical stump if its sides are clear and a matching crown with
+dry foliage remains three to five blocks up, with air between. Adam checks
+pickup and inventory independently, then evaluates the overhead cut from
+the new surface. Either cut can fail separately. A partial order keeps its
+confirmed items. Check inventory before retrying the original total target.
+
+Wood scouting remembers overhead logs above level ground, including clues from older surveys. A clear drop with an obstructed side view can prompt a closer inspection. Adam must confirm the log from directly below before digging. Live biome names use the server's registry order when available.

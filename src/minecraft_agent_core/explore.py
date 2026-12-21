@@ -16,7 +16,7 @@ def remembered_cells(config):
     path = Path.home() / ".local/state/ai_agents/sessions.jsonl"
     with path.open(encoding="utf-8") as log:
         level, center, *_ = rebuild(log, config, "overworld")
-    return center, set(level.terrain)
+    return center, level.terrain
 
 
 def footprint(x, z):
@@ -60,7 +60,11 @@ def next_route(sample, seen, clues=()):
 
 
 class Explore:
-    def __init__(self, command, memory, detect=supported_logs, *, round_trip=False):
+    def __init__(self, command, memory, detect=supported_logs, *, round_trip=False, search=None, limit=MAX_LEGS):
+        self.limit = limit
+        self.vertical = limit > MAX_LEGS and not round_trip
+        self.move_action = "navigate"
+        self.search = search
         self.command = command
         self.memory = memory
         self.detect = detect
@@ -75,19 +79,22 @@ class Explore:
         self.finished = False
         self.report = None
         objective = "Report local log sightings"
-        budget = 2 * MAX_LEGS + 1
+        budget = 2 * limit + 1
         if round_trip:
             objective += " and return to the starting block"
-            budget += 2 * MAX_LEGS
-        self.run = TaskRun(Task(objective, frozenset({"resources", "navigate"}), budget))
+            budget += 2 * limit
+        self.actions = {"resources","navigate"}
+        if self.vertical:
+            self.actions.update({"up","down"})
+        self.run = TaskRun(Task(objective, frozenset(self.actions), budget))
 
     async def execute(self):
         return await self.run.execute(self.step, lambda: self.finished,
-                                      capabilities={"resources", "navigate"})
+                                      capabilities=self.actions)
 
     async def step(self):
-        action = "navigate" if self.plan else "resources"
-        passed, events = await self.command(action, self.plan)
+        action = self.move_action if self.plan else "resources"
+        passed, events = await self.command(action, self.plan if self.plan or not self.search else {"sweep": True})
         if not passed and events and events[-1].get("result", {}).get("failure") == "daylight-required":
             raise TaskBlocked("Daylight changed before departure. No movement started")
         if not passed:
@@ -102,16 +109,26 @@ class Explore:
         if self.plan:
             if result["state"]["health"] < health:
                 raise RuntimeError("Health dropped during travel")
+            if action in ("up","down"):
+                self.expected = self.plan["landing"]
+                self.search.land.climbs += 1
+                self.legs += 1
+                self.search.legs += 1
+                self.move_action = "navigate"
+                self.plan = None
+                return f"Scout {action} completed. Verify {self.expected} with a fresh scan"
             x, z = self.plan["path"][-1]
             self.expected = (x, self.plan["y"], z)
             if self.report is not None:
                 self.plan = None
                 self.return_index += 1
-                return "Return leg finished. Checking arrival on reconnect"
+                return "Return leg finished. Checking arrival with a fresh scan"
             self.return_paths.insert(0, self.plan["path"][::-1])
             self.legs += 1
+            if self.search:
+                self.search.legs += 1
             self.plan = None
-            return f"Travel leg {self.legs} finished. Checking arrival on reconnect"
+            return f"Travel leg {self.legs} finished. Checking arrival with a fresh scan"
 
         sample = result["survey"]
         center = tuple(sample["center"])
@@ -124,27 +141,43 @@ class Explore:
         view = result.get("vision")
         if not view:
             raise RuntimeError("Missing camera heading")
+        if self.search:
+            self.search.observe(result)
         if view:
             # Local block data verifies a visible target, never reveals one behind us.
             visible = {(h["name"], tuple(h["position"])) for h in view["hits"]}
             result = dict(result, logs=[h for h in result["logs"]
-                          if visible_trunk(h, visible)])
+                          if visible_trunk(h, visible) and not (self.search and (h.get("depleted") or h.get("obstructed")))])
         hits = self.detect(result)
         if hits:
             self.report = f"Observed {hits[0]['name']} at {hits[0]['position']}. Origin and reach unverified"
-        elif self.legs >= MAX_LEGS:
+        elif (self.search.legs >= self.limit if self.search else self.legs >= self.limit):
             self.report = "No supported log observed. Travel budget reached"
         else:
             origin, seen = self.memory()
             if origin != center:
                 raise RuntimeError("Memory and live position disagree")
             clues = view["hits"]
-            path = next_route(sample, seen, clues)
+            if self.search:
+                path, reason = self.search.choose_route(result, seen, elevation=self.vertical)
+            else:
+                path = next_route(sample, set(seen), clues)
+                reason = "canopy clue" if path and clue_score(sample, clues, path[-1]) else "new coverage"
             if path:
                 if result.get("daylight") is not True:
                     raise TaskBlocked("Daylight unconfirmed. No outbound movement")
+                x,y,z = center
+                a,c = path[-1]
+                cell = sample["rows"][5+c-z][5+a-x]
+                if self.vertical and cell in ("+","-"):
+                    from minecraft_interface.player import DIRECTIONS
+                    direction = next(d for d,v in DIRECTIONS.items() if v==(a-x,c-z))
+                    self.move_action = "up" if cell=="+" else "down"
+                    landing = (a,y+(1 if cell=="+" else -1),c)
+                    self.plan = dict(direction=direction,start=center,landing=landing,
+                                     minimumHealth=health,daylightOnly=True)
+                    return f"Scout {self.move_action} {direction} to {landing} for {reason}"
                 self.plan = dict(path=path, y=center[1], minimumHealth=health, daylightOnly=True)
-                reason = "canopy clue" if clue_score(sample, clues, path[-1]) else "new coverage"
                 return f"Scanned {center}. Selected {path[-1]} in {len(path)-1} steps for {reason}"
             self.report = "No supported log observed. No level route to new coverage"
         if self.round_trip:

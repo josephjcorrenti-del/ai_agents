@@ -3,14 +3,15 @@ const fs = require('node:fs')
 const {EventEmitter} = require('node:events')
 const {Vec3} = require('vec3')
 const {session} = require('./bridge.cjs')
-const request = JSON.parse(fs.readFileSync(0,'utf8'))
+const streaming = process.argv[3] === '--scout'
+const request = streaming ? {action:'navigate'} : JSON.parse(fs.readFileSync(0,'utf8'))
 // Task tests share a fixture position across separate simulated connections.
 const saved = require('node:path').join(process.argv[2], 'simulated-position.json')
 function createBot(options) {
   const bot = new EventEmitter()
   Object.assign(bot, {
     game: {dimension:'overworld'}, username: options.username, health: 20, food: 19,
-    entity: {position: new Vec3(0.5, 64, 0.5), onGround: true},
+    entity: {position: new Vec3(0.5, 64, 0.5), onGround: true, yaw:0},
     inventory: {items: () => []},
     waitForTicks: async () => {}, waitForChunksToLoad: async () => {},
     quit: () => bot.emit('end'), clearControlStates: () => {},
@@ -29,9 +30,10 @@ function createBot(options) {
       }
     }
   })
-  if (request.craftTrial) {
+  if (streaming) bot.time = {isDay:true}
+  if (request.craftTrial || request.pickTrial) {
     const file = saved + '.stock'
-    const stock = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : {oak_log:1,sand:1,crafting_table:1}
+    const stock = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : request.pickTrial ? {oak_log:2,sand:1,crafting_table:2} : {oak_log:1,sand:1,crafting_table:1}
     bot.registry = require('minecraft-data')('1.21.1')
     bot.game.gameMode = 'survival'
     bot.time = {isDay:true}
@@ -39,6 +41,22 @@ function createBot(options) {
       fs.writeFileSync(file,JSON.stringify(items))
     })
     require('mineflayer/lib/plugins/craft')(bot)
+  }
+  if (request.pickTrial) {
+    const site = saved + '.table'
+    const read = bot.blockAt
+    let table = fs.existsSync(site) ? new Vec3(...JSON.parse(fs.readFileSync(site))) : null
+    bot.blockAt = p => ({...read(p), position:p, name:table?.equals(p) ? 'crafting_table' : read(p).name})
+    bot.world = {raycast: () => table && bot.blockAt(table)}
+    bot.equip = async item => { bot.heldItem = item }
+    bot.lookAt = async p => { bot.aim = p.floored() }
+    bot.blockAtCursor = () => bot.blockAt(table ?? bot.aim.offset(0,-1,0))
+    bot.placeBlock = async (block, face) => {
+      table = block.position.plus(face)
+      fs.writeFileSync(site,JSON.stringify([table.x,table.y,table.z]),{flag:'wx'})
+      bot.heldItem.count--
+      bot.crafts++
+    }
   }
   if (request.sandTrial) {
     const item = request.sandTrial
@@ -73,4 +91,6 @@ function createBot(options) {
   setImmediate(() => { bot.emit('login'); bot.emit('spawn') })
   return bot
 }
-session(request, createBot, event => console.log(JSON.stringify({v: 1, ...event})), () => {})
+const send = event => console.log(JSON.stringify({v:1,...event}))
+if (streaming) require('./bridge.cjs').scoutStream(createBot,send,()=>process.exit(0))
+else session(request,createBot,send,()=>{})

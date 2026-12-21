@@ -117,3 +117,22 @@ Original IDs trace the work to the review. They do not set execution order.
 - [ ] Store named sites in world knowledge with dimension, purpose, observed facilities and a verified arrival point. Support assigning and moving home by site ID.
 - [ ] Test an ocean spawn, a separate farm site, a relocated base and a scouting trip from an outpost. Preserve the trip origin across home changes. Report an unset home without silently choosing spawn.
 - [ ] Compare proposed farm sites against the required active area and the configured world's chunk-loading rules.
+
+## Workstations and outposts
+
+- [x] Verify craft wooden_pickaxe 1 on Mint, including table placement or reuse, reconnect, and a repeat with no additional consumption.
+- [ ] Plan outposts roughly every 500 blocks along the cardinal axes from home. Make spacing configurable and adjust for terrain, travel demand and existing facilities.
+- [ ] Propose additional outposts near harvestable resources, transport routes and hazards. Compare travel savings with construction and resupply costs.
+- [ ] Have the PM approve sites, upgrades and retirement. Track site ID, safe arrival, dimension, purpose, ownership, supplies and facility checks in shared world knowledge.
+- [ ] Link stations to home or outpost IDs. Distinguish shared, permanent and temporary equipment, and require authorization for removal.
+- [ ] Grow camps into supply, production and transit sites as demand warrants.
+
+## Adaptive acquisition and landscape policy
+
+- [x] Verify a wooden pickaxe order from the depleted azalea site on Mint. Check the route, pickup, table and final inventory after reconnecting.
+- [ ] Test alternate viewpoints and elevated access beyond the current level search. Estimate safe return, building cost and removal of temporary structures.
+- [ ] Define world-specific protected, production and wilderness zones. Preserve landscapes visible from home and residential outposts. Avoid floating trees, replant and restore disturbed ground.
+- [ ] Allow sand mining in designated desert production outposts. Protect structures, roads, foundations and access routes, and record permitted resources, boundaries and restoration rules.
+- [ ] Verify biome hints, direction history and a reversible scouting elevation change on Mint.
+- [x] Verify stump and overhead pickup independently, then confirm the wooden pickaxe after reconnecting.
+- [ ] Compare live current RSS and heap use across repeated four-direction sweeps.

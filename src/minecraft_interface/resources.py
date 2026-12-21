@@ -67,8 +67,23 @@ def approaches(result):
 def display_resources(result):
     view = result.get("vision")
     if view:
-        print(f"Forward view: {view['bearing']} degrees clockwise from north, "
+        label = "Four-direction sweep starting at" if view.get("sweep") else "Forward view"
+        print(f"{label}: {view['bearing']} degrees clockwise from north, "
               f"range {view['range']}, daylight {result.get('daylight')}")
+        if result.get("landscape"):
+            land = result["landscape"]
+            nearby = sorted({p["name"] for p in land["samples"] if p["name"]!=land["biome"]})
+            print("Current biome", land["biome"] or "unknown", "Other sampled biomes", nearby)
+            for h in result["logs"]:
+                if h.get("remnant"):
+                    print("Stump with remaining crown", h["position"])
+        if view.get("sweep"):
+            for h in result.get("columns", []):
+                print("Recheck from underneath before digging", h["position"])
+            spent = sum(bool(h.get("depleted")) for h in result["logs"])
+            blocked = sum(bool(h.get("obstructed")) for h in result["logs"])
+            print(f"Wood scan found {spent} depleted trunks, {blocked} obstructed trunks "
+                  f"and {len(result.get('overhead', []))} potential overhead cuts.")
         if view["incomplete"]:
             print("Some sight lines reached unloaded terrain.")
         for suffix in ("_log", "_leaves"):
