@@ -93,7 +93,7 @@ def check_policy(value, mechanics):
         uses = {methods[name]["use"] for name in names}
         wood = situation in ("need.adjacent_trunk", "wood.unsuitable")
         require(uses <= ({"find_wood", "recover"} if wood else
-                         {"cut_exposed", "search_exposed", "excavate", "recover", "pack_station"}), f"{situation} uses an unsuitable method")
+                         {"cut_exposed", "search_exposed", "excavate", "recover", "pack_station", "find_site", "fetch_drop", "reclaim_station"}), f"{situation} uses an unsuitable method")
     for key in ("mixed_wood_products", "refuse_mixed_planks"):
         require(set(value[key]) <= set(mechanics["recipes"]), f"{key} names an unknown recipe")
     for kind, names in value["tool_preference"].items():

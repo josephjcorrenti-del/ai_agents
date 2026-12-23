@@ -24,11 +24,12 @@ def trunk_target(scan, item, expected=None):
     options = []
     for log in scan["logs"]:
         a, b, c = log["position"]
-        if (log["name"] == item and (expected is None or (a,b,c) == expected) and b == y and abs(a-x) + abs(c-z) == 1
-                and (a, y+2, c) in wood):
+        if log["name"] == item and (expected is None or (a,b,c) == expected) and b == y and abs(a-x) + abs(c-z) == 1:
             if log.get("gap") is True:
-                options.append([a, y+2, c])
-            elif (a, y+1, c) in wood:
+                if (a, y+2, c) in wood:
+                    options.append([a, y+2, c])
+            elif (a, y+1, c) in wood and not log.get("depleted"):
+                # Low leaves may hide the log above. The adapter still confirms it before cutting.
                 options.append([a, y+1, c])
     if len(options) != 1:
         raise TaskBlocked("Need exactly one adjacent matching trunk with a visible harvestable log",
@@ -195,7 +196,7 @@ class Gather:
         if self.phase == "harvest":
             self.phase = "confirm-harvest"
             return "One dig completed. Checking pickup after reconnecting"
-        if count(state, self.item) != self.initial + len(self.collected) + 1:
+        if count(state, self.item) < self.initial + len(self.collected) + 1:
             raise RuntimeError("Unexpected stock after reconnect")
         if self.rule == "mine":
             tool = self.target["tool"]

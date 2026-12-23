@@ -16,9 +16,10 @@
   "tool_preference": {"pickaxe": ["wooden_pickaxe", "stone_pickaxe"]},
   "methods": {
     "cut": {"use": "cut_exposed"},
+    "reclaim_station": {"use": "reclaim_station", "requires": ["station_missing", "own_station"], "budget": 4},
     "pack_station": {"use": "pack_station", "requires": ["station_missing"], "budget": 2},
     "search": {"use": "search_exposed", "budget": 3, "legs": 12, "excavation_legs": 3},
-    "excavate": {"use": "excavate", "requires": ["excavation"], "budget": 3},
+    "excavate": {"use": "excavate", "requires": ["excavation", "fresh_site"], "budget": 3},
     "relocate": {
       "use": "search_exposed",
       "requires": ["excavation"],
@@ -28,6 +29,8 @@
       "minimum_legs": 1
     },
     "recover": {"use": "recover", "requires": ["excavation", "confined"], "budget": 2},
+    "find_site": {"use": "find_site", "budget": 4},
+    "fetch_drop": {"use": "fetch_drop", "budget": 8},
     "find_wood": {"use": "find_wood", "legs": 12},
     "other_wood": {"use": "find_wood", "budget": 2, "legs": 12}
   },
@@ -35,12 +38,13 @@
     "start.confined": ["recover"],
     "need.mine": ["cut"],
     "need.adjacent_trunk": ["find_wood"],
-    "cut.no_target": ["recover", "pack_station", "search"],
+    "cut.no_target": ["recover", "excavate", "reclaim_station", "pack_station", "search"],
     "search.not_found": ["excavate"],
-    "excavate.no_yield": ["relocate"],
+    "excavate.no_yield": ["reclaim_station", "pack_station", "relocate"],
     "excavate.stranded": ["recover"],
     "wood.unsuitable": ["other_wood"],
-    "place.no_site": ["recover"]
+    "harvest.missed": ["fetch_drop"],
+    "place.no_site": ["recover", "find_site"]
   },
   "route_priorities": {
     "explore": ["clue", "coverage", "steps"],

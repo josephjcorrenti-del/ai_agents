@@ -1,0 +1,184 @@
+'use strict'
+// A small voxel world behind the real bridge. Only the game server is simulated: movement
+// uses Minecraft physics, and vision, digging, crafting and safety checks are the real code.
+const fs = require('node:fs')
+const path = require('node:path')
+const {EventEmitter} = require('node:events')
+const {Vec3} = require('vec3')
+const {Physics, PlayerState} = require('prismarine-physics')
+const data = require('minecraft-data')('1.21.1')
+const Block = require('prismarine-block')('1.21.1')
+const WorldSync = require('prismarine-world/src/worldsync')
+const {scoutStream} = require('./bridge.cjs')
+
+const file = path.join(process.argv[2],'world.json')
+const spec = JSON.parse(fs.readFileSync(file))
+const drops = {stone:'cobblestone',grass_block:'dirt'}
+const key = (x,y,z) => x+','+y+','+z
+
+// Ground is grass over dirt over stone. Terraces raise it from a given X or Z onward.
+function terrain() {
+  const changed = new Map()
+  const height = (x,z) => (spec.ground ?? 63) + (spec.terraces ?? []).reduce((h,t) =>
+    h + ((t.axis === 'z' ? z : x) >= t.from ? t.rise : 0),0)
+  for (const [x,z] of spec.trees ?? []) {
+    const base = height(x,z)+1
+    for (let y=base+3;y<=base+5;y++) for (let dx=-2;dx<=2;dx++) for (let dz=-2;dz<=2;dz++) {
+      if (Math.abs(dx)+Math.abs(dz) <= (y === base+5 ? 1 : 3)) changed.set(key(x+dx,y,z+dz),'oak_leaves')
+    }
+    for (let y=base;y<base+5;y++) changed.set(key(x,y,z),'oak_log')
+  }
+  for (const [at,name] of Object.entries(spec.blocks ?? {})) changed.set(at,name)
+  const name = (x,y,z) => {
+    const known = changed.get(key(x,y,z))
+    if (known) return known
+    const top = height(x,z)
+    if (y > top) return y === top+1 && spec.grass && (x*7+z*13)%spec.grass === 0 ? 'short_grass' : 'air'
+    return y === top ? 'grass_block' : y > top-(spec.dirt ?? 3)-1 ? 'dirt' : 'stone'
+  }
+  return {name, changed}
+}
+
+function createBot(options) {
+  const world = terrain(), cache = new Map(), bot = new EventEmitter()
+  bot.setMaxListeners(0)
+  const read = p => {
+    const {x,y,z} = p.floored(), at = key(x,y,z)
+    let block = cache.get(at)
+    if (!block) {
+      block = Block.fromStateId(world.name(x,y,z) === 'oak_leaves'
+        ? data.blocksByName.oak_leaves.maxStateId : data.blocksByName[world.name(x,y,z)].defaultState,0)
+      block.position = new Vec3(x,y,z)
+      cache.set(at,block)
+    }
+    return block
+  }
+  const put = (p,name) => { world.changed.set(key(p.x,p.y,p.z),name); cache.delete(key(p.x,p.y,p.z)) }
+  const controls = {forward:false,back:false,left:false,right:false,sprint:false,sneak:false,jump:false}
+  Object.assign(bot,{
+    version:'1.21.1', registry:data, username:options.username, health:20, food:20, entities:{},
+    game:{dimension:'overworld',gameMode:'survival'}, time:{isDay:true},
+    entity:{position:new Vec3(...spec.start), velocity:new Vec3(0,-.0784,0), onGround:true, yaw:0, pitch:0,
+      height:1.8, eyeHeight:1.62, effects:{}, attributes:{}},
+    inventory:{}, QUICK_BAR_START:36, blockAt:read,
+    waitForChunksToLoad: async () => {},
+    waitForTicks: async n => { for (let i=0;i<n;i++) await new Promise(done => bot.once('physicsTick',done)) },
+    setControlState: (name,value) => { controls[name] = value },
+    clearControlStates: () => { for (const name in controls) controls[name] = false },
+    look: async (yaw,pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch },
+    lookAt: async point => {
+      const d = point.minus(bot.entity.position.offset(0,bot.entity.eyeHeight,0))
+      await bot.look(Math.atan2(-d.x,-d.z),Math.atan2(d.y,Math.hypot(d.x,d.z)))
+    },
+    canDigBlock: b => b.diggable && b.position.offset(.5,.5,.5).distanceTo(bot.entity.position.offset(0,1.65,0)) <= 5.1,
+    stopDigging: () => {}
+  })
+  bot.world = {getBlock:read,raycast:WorldSync.prototype.raycast}
+  require('mineflayer/lib/plugins/ray_trace')(bot)
+
+  require('./craft-fixture.cjs').installGrid(bot,spec.stock ?? {})
+  require('mineflayer/lib/plugins/craft')(bot)
+  // The crafting fixture produces one result, so reset it for every new grid.
+  const sync = bot._syncWindow
+  bot._syncWindow = async window => {
+    if (bot.inventory.slots.slice(1,10).some(Boolean)) bot.crafts = 0
+    await sync(window)
+  }
+  let held = 36
+  const slots = bot.inventory.slots
+  Object.defineProperty(bot,'heldItem',{get: () => slots[held] ?? null})
+  // Real items carry durability, the crafting fixture only names and counts.
+  const items = bot.inventory.items
+  bot.inventory.items = () => items().map(item => {
+    const max = data.itemsByName[item.name].maxDurability
+    if (max && item.maxDurability === undefined) Object.assign(item,{maxDurability:max,durabilityUsed:0,enchants:[]})
+    return item
+  })
+  bot.equip = async item => { held = item.slot }
+  bot.setQuickBarSlot = n => { held = bot.QUICK_BAR_START+n }
+  const gain = name => {
+    const stack = items().find(i => i.name === name)
+    if (stack) return void stack.count++
+    const slot = slots.findIndex((s,i) => i >= 10 && i < 36 && !s)
+    slots[slot] = {name,count:1,slot,type:data.itemsByName[name].id}
+  }
+  // Drops follow vanilla: a random toss, gravity, friction, and pickup within one block
+  // sideways and half a block vertically after ten ticks.
+  let seed = (spec.seed ?? 1)+1, nextId = 1
+  const random = () => { seed = (seed*48271)%2147483647; return seed/2147483647 }
+  const solid = (x,y,z) => read(new Vec3(x,y,z)).boundingBox === 'block'
+  const drop = (at,name) => {
+    const id = nextId++
+    bot.entities[id] = {id, name:'item', age:0, item:{name,count:1},
+      position:at.offset(.25+random()*.5,.125+random()*.5,.25+random()*.5),
+      velocity:new Vec3(random()*.2-.1,.2,random()*.2-.1), getDroppedItem() { return this.item }}
+  }
+  for (const [name,at] of spec.items ?? []) {
+    drop(new Vec3(...at),name)
+    Object.assign(bot.entities[nextId-1],{position:new Vec3(...at),velocity:new Vec3(0,0,0)})
+  }
+  const fall = () => {
+    const me = bot.entity.position
+    for (const item of Object.values(bot.entities)) {
+      const {position:p,velocity:v} = item
+      v.y -= .04
+      const hits = (x,y,z) => [-.125,.125].some(a => [-.125,.125].some(b => [0,.25].some(h => solid(x+a,y+h,z+b))))
+      if (hits(p.x+v.x,p.y,p.z)) v.x = 0; else p.x += v.x
+      if (hits(p.x,p.y,p.z+v.z)) v.z = 0; else p.z += v.z
+      let landed = false
+      if (hits(p.x,p.y+v.y,p.z)) {
+        landed = v.y < 0
+        if (landed && !hits(p.x,Math.floor(p.y),p.z)) p.y = Math.floor(p.y)
+        v.y = 0
+      } else p.y += v.y
+      const drag = landed ? .588 : .98
+      v.x *= drag; v.z *= drag; v.y *= .98
+      if (++item.age > 10 && Math.abs(p.x-me.x) < 1.425 && Math.abs(p.z-me.z) < 1.425 && p.y < me.y+2.3 && p.y+.25 > me.y-.5) {
+        delete bot.entities[item.id]
+        gain(item.item.name)
+      }
+    }
+  }
+  bot.dig = async block => {
+    if (!bot.canDigBlock(block) || !bot.blockAtCursor(5)?.position.equals(block.position)) throw Error('Simulated dig out of sight')
+    const tool = bot.heldItem, yields = block.canHarvest(tool?.type ?? null)
+    await bot.waitForTicks(5)
+    put(block.position,'air')
+    const above = block.position.offset(0,1,0)
+    if (read(above).name === 'short_grass') put(above,'air')
+    if (tool?.maxDurability && ++tool.durabilityUsed >= tool.maxDurability) slots[held] = null
+    if (yields && block.name !== 'oak_leaves') drop(block.position,drops[block.name] ?? block.name)
+  }
+  bot.placeBlock = async (block,face) => {
+    const item = bot.heldItem
+    put(block.position.plus(face),item.name)
+    if (!--item.count) slots[held] = null
+  }
+
+  const physics = Physics(data,{getBlock:read})
+  let open = true
+  const tick = () => {
+    if (!open) return
+    physics.simulatePlayer(new PlayerState(bot,controls),{getBlock:read}).apply(bot)
+    fall()
+    bot.emit('physicsTick')
+    // Run fast while something is waiting for the game, otherwise idle.
+    if (bot.listenerCount('physicsTick')) setImmediate(tick)
+    else setTimeout(tick,1)
+  }
+  bot.quit = () => {
+    open = false
+    spec.start = bot.entity.position.toArray()
+    spec.stock = Object.fromEntries(items().map(i => [i.name,i.count]))
+    spec.blocks = Object.fromEntries(world.changed)
+    spec.seed = seed
+    spec.items = Object.values(bot.entities).map(e => [e.item.name,e.position.toArray()])
+    fs.writeFileSync(file,JSON.stringify(spec))
+    bot.emit('end')
+  }
+  setImmediate(() => { bot.emit('login'); bot.emit('spawn'); tick() })
+  return bot
+}
+
+scoutStream(createBot,event => fs.writeSync(1,JSON.stringify({v:1,...event})+'\n'),() => process.exit(0),true)
+  .catch(() => process.exit(2))

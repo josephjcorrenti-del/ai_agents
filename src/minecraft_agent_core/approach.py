@@ -1,4 +1,6 @@
 """Reach an adjacent block with at most one elevation change. Never dig."""
+from itertools import product
+
 from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
 from minecraft_interface.observations import block
 from minecraft_interface.plan import route
@@ -12,9 +14,10 @@ def approach_path(sample, target):
     x, y, z = sample["center"]
     a, b, c = target
     choices = []
-    for dx, dz in DIRECTIONS.values():
+    # An equally short route over a ledge must not hide a level one, so plan both.
+    for (dx, dz), elevation in product(DIRECTIONS.values(), (False, True)):
         try:
-            path = route(sample, (a + dx, c + dz), elevation=True)
+            path = route(sample, (a + dx, c + dz), elevation=elevation)
         except ValueError:
             continue
         if len(path) > 11 or (a, c) in path:
@@ -25,10 +28,11 @@ def approach_path(sample, target):
             points.append((u, y + {"-": -1, "+": 1}.get(symbol, 0), v))
         changes = sum(p[1] != q[1] for p, q in zip(points, points[1:]))
         if changes <= 1 and points[0][1] == y and abs(points[-1][1]-b) <= 1:
-            choices.append((len(path), changes, points))
+            # Trunks are cut from their own level, so a nearer ledge comes second.
+            choices.append((points[-1][1] != b, len(path), changes, points))
     if not choices:
         raise TaskBlocked("No adjacent approach within ten steps and one height change")
-    return min(choices)[2]
+    return min(choices)[-1]
 
 
 def segments(points):

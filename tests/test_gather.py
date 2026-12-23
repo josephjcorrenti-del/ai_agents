@@ -63,10 +63,10 @@ class OakTests(unittest.IsolatedAsyncioTestCase):
             await Gather(interrupted, "oak_log", 1).execute()
         self.assertEqual(self.calls, ["resources", "harvest"])
 
-    async def test_missing_clue(self):
+    async def test_unseen_log_is_never_cut(self):
         from minecraft_agent_core.gather import Gather
         from ai_agent_core.task_core import State
-        self.scan["vision"]["hits"].pop()
+        self.scan["vision"]["hits"].pop(0)
         self.assertEqual(await Gather(self.command, "oak_log", 1).execute(), State.BLOCKED)
         self.assertEqual(self.calls, ["resources"])
 

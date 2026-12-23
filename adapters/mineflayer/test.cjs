@@ -926,6 +926,15 @@ test('placement avoids player overlap, gaps and other entities', () => {
   bot.blockAt = p => p.equals(new Vec3(2,63,0)) ? null : read(p)
   assert.equal(facilities.site(bot,east),false)
 })
+test('a sloping site needs two other ways out',()=>{
+  const bot=stationField(), east=new Vec3(1,64,0), read=bot.blockAt
+  const pits=cells=>p=>cells.some(([x,z])=>p.x===x&&p.z===z&&p.y>=61) ? Object.assign(defaultBlock('air'),{position:p}) : read(p)
+  bot.blockAt=pits([[2,0],[-1,0]])
+  assert.equal(facilities.site(bot,east),true)
+  assert.equal(facilities.site(bot,east,true),false)
+  bot.blockAt=pits([[2,0],[-1,0],[0,1]])
+  assert.equal(facilities.site(bot,east),false)
+})
 test('one-block alcove accepts a table but preserves the other exit', () => {
   const bot = stationField()
   const base = new Vec3(-67,59,184), west = base.offset(-1,0,0)
@@ -1084,6 +1093,34 @@ test('Mint stump and crown require two independent cuts and two pickups',async (
   assert.equal(bot.inventory.items()[0].count,2)
 })
 
+test('a stump on a slope continues below the player and its leaves may sit further out',()=>{
+  const {remnant}=require('./wood.cjs')
+  const {bot,base,top}=remnantBot()
+  const read=bot.blockAt
+  const world=changes=>p=>{
+    const hit=changes.find(([x,y,z])=>p.equals(base.offset(x,y,z)))
+    return hit ? defaultBlock(hit[3]) : read(p)
+  }
+  bot.blockAt=world([[0,-1,0,'oak_log'],[1,4,0,'air'],[2,5,0,'azalea_leaves'],[-1,0,0,'grass_block'],[0,0,1,'short_grass']])
+  assert.equal(remnant(bot,base,'oak_log'),true)
+  bot.blockAt=world([[0,-1,0,'oak_log'],[0,-2,0,'cobblestone']])
+  assert.equal(remnant(bot,base,'oak_log'),false,'a post on a foundation is not a tree')
+  bot.blockAt=world([[1,4,0,'oak_planks']])
+  assert.equal(remnant(bot,base,'oak_log'),false,'building material beside the crown')
+  assert.ok(top)
+})
+
+test('only a table this player placed can be picked up, in daylight and with an empty hand',async()=>{
+  const bot=stationField(), at=new Vec3(1,64,0), read=bot.blockAt
+  bot.blockAt=p=>p.equals(at) ? Object.assign(defaultBlock('crafting_table'),{position:p}) : read(p)
+  bot.dig=async()=>{throw Error('must not dig')}
+  bot.time={isDay:true}
+  const plan={position:[1,64,0],before:{},after:{crafting_table:1},minimumHealth:20}
+  await assert.rejects(facilities.reclaim(bot,plan,new AbortController().signal,()=>true),/station-changed/)
+  bot.time={isDay:false}
+  await assert.rejects(facilities.reclaim(bot,plan,new AbortController().signal,()=>true),/daylight-required/)
+})
+
 test('unconfirmed support, missing crown and unsafe clearance stop a stump cut',async ()=>{
   for (const [dx,dy,name] of [[0,-1,'air'],[0,4,'air'],[0,1,'sand'],[1,0,'water'],[1,4,'air']]) {
     const {bot,base}=remnantBot()
@@ -1193,4 +1230,31 @@ test('adjacent stone face is visible below a dirt overhang at Adam position',()=
   const aim=require('./mining.cjs').sideAim(bot,target)
   assert.ok(aim.point)
   assert.ok(world.raycast(eye,aim.point.minus(eye).normalize(),4).position.equals(target))
+})
+
+test('a trunk is seen whole from beside it, but never through a wall', () => {
+  const WorldSync = require('prismarine-world/src/worldsync')
+  const {resources} = require('./resources.cjs')
+  const look = (wall,cut) => {
+    const bot = field('grass_block')
+    bot.entity.position.set(18.5,63,3.5)
+    bot.entity.eyeHeight = 1.62
+    bot.time = {isDay:true}
+    const read = bot.blockAt
+    bot.blockAt = p => {
+      const {x,y,z} = p.floored()
+      const trunk = x === 18 && z === (wall ? 1 : 2) && y >= 63 && y <= 67 && !(cut && y === 64)
+      const name = trunk ? 'oak_log' : wall && z === 2 && y >= 63 && y <= 70 ? 'stone' : null
+      if (!name) return read(p)
+      const block = defaultBlock(name)
+      block.position = p.floored()
+      return block
+    }
+    bot.world = {getBlock:bot.blockAt,raycast:WorldSync.prototype.raycast}
+    bot.entity.yaw = Math.PI // Facing away: only the direct look can find the trunk.
+    return resources(bot,true).vision.hits.filter(h => h.name === 'oak_log').map(h => h.position[1])
+  }
+  assert.deepEqual(look(false,false).sort(),[63,64,65])
+  assert.deepEqual(look(false,true).sort(),[63,65])
+  assert.deepEqual(look(true,false),[])
 })

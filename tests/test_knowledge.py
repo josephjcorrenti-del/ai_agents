@@ -10,9 +10,11 @@ from unittest.mock import patch
 
 from ai_agent_core.choice import rank
 from ai_agent_core.methods import NoMethod, Strategy
-from minecraft_agent_core.crafting import CraftOrder
+from ai_agent_core.task_core import TaskBlocked
+from minecraft_agent_core.approach import approach_path
+from minecraft_agent_core.crafting import CraftOrder, drop_path, lost
 from minecraft_agent_core.explore import next_route
-from minecraft_agent_core.gather import mining_plan
+from minecraft_agent_core.gather import mining_plan, trunk_target
 from minecraft_agent_core.production import production
 from minecraft_interface import player
 from minecraft_interface.configuration import resolve as configure
@@ -253,6 +255,42 @@ class LiveFindings(unittest.TestCase):
         sim, task = play("crafting_table", trees=[(4, 0), (-5, 0)], refuse=[(2, 0), (3, 0)])
         self.assertEqual(sim.stock["crafting_table"], 1, task.run.history[-1])
         self.assertTrue(any("other_wood" in e.detail for e in task.run.history))
+
+    def test_own_table_is_picked_up_when_wood_is_scarce(self):
+        sim, task = play("stone_pickaxe", trees=GROVE[:1], stock=dict(oak_log=2), stone=RING)
+        self.assertEqual(sim.stock["stone_pickaxe"], 1, task.run.history[-1])
+        self.assertIn("reclaim", [a for a, _ in sim.trace])
+
+    def test_leaves_hiding_the_log_above_do_not_stop_a_cut(self):
+        scan = dict(survey=dict(center=[0, 64, 0]), logs=[dict(name="oak_log", position=[1, 64, 0])],
+                    vision=dict(hits=[dict(name="oak_log", position=[1, 65, 0])]))
+        self.assertEqual(trunk_target(scan, "oak_log"), [1, 65, 0])
+        scan["logs"][0]["depleted"] = True
+        with self.assertRaises(TaskBlocked):
+            trunk_target(scan, "oak_log")
+
+    def test_dropped_items_are_fetched_only_when_reachable(self):
+        sample = dict(center=[0, 64, 0], rows=["."*11]*5 + ["......#...."] + ["."*11]*5)
+        logs = DEFAULT.gather
+        near = drop_path(sample, [dict(name="oak_log", position=[2.4, 65, .5])], logs)
+        self.assertLessEqual(max(abs(near[-1][0]+.5-2.4), abs(near[-1][1]+.5-.5)), 1.1)
+        self.assertNotIn((1, 0), near)
+        for drop in (dict(name="oak_log", position=[2.4, 61, .5]), dict(name="dirt", position=[2.4, 64, .5])):
+            self.assertIsNone(drop_path(sample, [drop], logs))
+        self.assertTrue(lost(dict(oak_log=2), dict(oak_log=1)))
+        self.assertFalse(lost(dict(oak_log=1), dict(oak_log=2, dirt=1)))
+
+    def test_level_stance_beats_a_nearer_ledge(self):
+        rows = ["#######++p.", "#####+#+#..", "######++...", "++##++++?.?", "##+#++++..-", "..........-",
+                "?----?-----", "?vvvvvv?---", "vvvvvvvvv-?", "vvvvvvvv?vv", "vvvvvvvvvv?"]
+        path = approach_path(dict(center=[-1066, 68, 253], rows=rows), (-1063, 68, 251))
+        self.assertEqual({y for _, y, _ in path}, {68})
+        self.assertEqual(abs(path[-1][0]+1063) + abs(path[-1][2]-251), 1)
+
+    def test_each_log_gets_a_full_travel_budget(self):
+        # The second tree is out of reach if the first one's travel still counts.
+        sim, task = play("wooden_pickaxe", trees=[(23, 0), (23, 23)])
+        self.assertEqual(sim.stock["wooden_pickaxe"], 1, task.run.history[-1])
 
     def test_missing_wood_for_a_spare_table_does_not_end_the_order(self):
         stock = dict(stone_pickaxe=1, wooden_pickaxe=1, oak_planks=3)

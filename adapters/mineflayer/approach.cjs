@@ -1,4 +1,5 @@
 'use strict'
+const {inSight} = require('./wood.cjs')
 
 // Check after every reconnect, before any control input.
 async function checkApproach(bot, plan) {
@@ -15,6 +16,7 @@ async function checkApproach(bot, plan) {
       Math.abs(target.y-here.y) > 1) throw Error('start-mismatch')
   await bot.lookAt(target.offset(0.51, 0.5, 0.5), true)
   const hit = bot.blockAtCursor(4)
-  if (hit?.name !== plan.logName || !hit.position.equals(target)) throw Error('no-sight')
+  // Up close the block above hides this one's center, though its near face is in view.
+  if (!hit?.position?.equals(target) && !inSight(bot,target)) throw Error('no-sight')
 }
 module.exports = {checkApproach}

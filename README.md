@@ -433,24 +433,30 @@ In a player session, use `resources` to see usable pickaxes and local stone cand
 A normal wooden or stone pickaxe with at least two uses left is required for mining.
 The planner prefers raised stone, then shallow floor cuts with support and a way back up.
 It stays within the current 11×11 survey per cut and checks the approach before moving.
-It does not tunnel through the desert, search distant biomes or recognize protected builds.
+`gather` and `craft` do not tunnel, search distant biomes or recognize protected builds.
 Use in a designated test area. Each cut must be confirmed after reconnecting, including
 the expected inventory change and one use of tool wear. If interrupted, inspect first
 and request only the remaining additional drops. Craft orders can be reissued as totals.
 Tools are planned like any other prerequisite. `create stone_pickaxe 1` from an empty
-inventory gathers wood, makes a table and a usable pickaxe, prepares a second table if
-stone is out of sight, then mines and crafts. Worn-out pickaxes do not count.
+inventory gathers wood, makes a table and a usable pickaxe, then uses stone exposed nearby
+or digs a staircase of up to five steps, mines the walls at the bottom and climbs back out.
+If he cannot dig there, he picks up the table he placed before looking elsewhere. He never
+breaks a table he did not place. Worn-out pickaxes do not count.
 
 ### Change what an agent knows or prefers
 
 Recipes, strategies, budgets and preferences are JSON files in `knowledge/`. See
 [architecture](docs/architecture.md#shared-knowledge). Invalid files stop every command
-before sign-in. After a change run both checks:
+before sign-in. After a change run these checks:
 
 ```bash
 .venv/bin/python -m unittest discover -s tests
 npm test --prefix adapters/mineflayer
+.venv/bin/python scripts/check_full_stack.py --random 20
 ```
+
+The last one runs whole orders through the real session and adapter code in a simulated 3D
+world, so run it before a live test. It never contacts a server and logs to a temporary folder.
 
 `tests/fixtures/golden_traces.json` records Adam's simulated actions. If a policy change is
 meant to alter them, run `.venv/bin/python tests/test_golden_traces.py --record` and review the diff.

@@ -1,5 +1,6 @@
 'use strict'
 const {classify} = require('./terrain.cjs')
+const overshoot = 0.2 // Keeps the 0.6 wide body inside the landing cell.
 const axes = {west: [-1,0], east: [1,0], north: [0,-1], south: [0,1]}
 
 function clear(bot, start, end, up) {
@@ -8,7 +9,7 @@ function clear(bot, start, end, up) {
   for (const base of [start, end]) {
     if (classify(bot.blockAt(base.offset(0,-1,0), false), 'floor') !== 'clear') return false
     for (let y = base.y; y <= top; y++) {
-      if (classify(bot.blockAt(base.offset(0,y-base.y,0), false), 'feet') !== 'clear') return false
+      if (classify(bot.blockAt(base.offset(0,y-base.y,0), false), 'feet') === 'blocked') return false
     }
   }
   return true
@@ -30,7 +31,8 @@ async function elevation(bot, action, direction, signal, pickup = false) {
   if (!bot.entity.onGround || initial.y !== start.y || health <= 0 ||
       initial.distanceTo(start.offset(0.5,0,0.5)) > (pickup ? (up ? .25 : .53) : .15)) throw Error('unstable-start')
   if (!routeClear()) throw Error('unsafe-ledge')
-  await bot.look(Math.atan2(-dx,-dz),0,true)
+  // Aim at the landing's center, so a sideways offset shrinks on every step.
+  await bot.look(Math.atan2(initial.x-goal.x,initial.z-goal.z),0,true)
   signal.throwIfAborted()
   if (!bot.entity.onGround || initial.distanceTo(bot.entity.position) > 0.01 ||
       bot.health < health || !routeClear()) throw Error('route-changed')
@@ -60,7 +62,7 @@ async function elevation(bot, action, direction, signal, pickup = false) {
       ticks++
       if (bot.health < health) return finish('health-dropped')
       if (ticks > 65) return finish('stalled')
-      if (!routeClear() || Math.abs(side) > 0.18 || remaining < -0.18 ||
+      if (!routeClear() || Math.abs(side) > 0.18 || remaining < -overshoot ||
           remaining > Math.max(1.18, initialRemaining + .02) || p.y < Math.min(start.y,end.y) || p.y > start.y + 1.3) {
         return finish('route-changed')
       }
@@ -73,7 +75,7 @@ async function elevation(bot, action, direction, signal, pickup = false) {
       }
       stable = braking && bot.entity.onGround && p.distanceTo(previous) < 0.002 ? stable+1 : 0
       previous = p.clone()
-      if (stable >= 6) finish(p.y === end.y && p.distanceTo(goal) <= 0.18 ? null : 'outside-tolerance')
+      if (stable >= 6) finish(p.y === end.y && Math.max(Math.abs(p.x-goal.x),Math.abs(p.z-goal.z)) <= overshoot ? null : 'outside-tolerance')
     }
     bot.on('health',damage)
     bot.on('forcedMove',corrected)

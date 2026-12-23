@@ -104,7 +104,7 @@ function checkPolicy(policy,mechanics) {
   for (const [situation,names] of Object.entries(policy.responses)) {
     need(names.every(n => own(methods,n)),`${situation} names an unknown method`)
     const allowed = ['need.adjacent_trunk','wood.unsuitable'].includes(situation)
-      ? ['find_wood','recover'] : ['cut_exposed','search_exposed','excavate','recover','pack_station']
+      ? ['find_wood','recover'] : ['cut_exposed','search_exposed','excavate','recover','pack_station','find_site','fetch_drop','reclaim_station']
     need(names.every(n => allowed.includes(methods[n].use)),`${situation} uses an unsuitable method`)
   }
   for (const key of ['mixed_wood_products','refuse_mixed_planks']) {

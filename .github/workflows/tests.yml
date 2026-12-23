@@ -19,3 +19,4 @@ jobs:
       - run: npm test
         working-directory: adapters/mineflayer
       - run: .venv/bin/python scripts/check_bridge.py
+      - run: .venv/bin/python scripts/check_full_stack.py --random 6

@@ -1,7 +1,7 @@
 'use strict'
 const {classify} = require('./terrain.cjs')
 const {elevation, clear} = require('./elevation.cjs')
-const {tools} = require('./mining.cjs')
+const {tools,sideAim} = require('./mining.cjs')
 const {matches} = require('./craft.cjs')
 const {is,gatherRule,gatheredBy} = require('./knowledge.cjs')
 const axes = {north:[0,-1],east:[1,0],south:[0,1],west:[-1,0]}
@@ -9,7 +9,9 @@ const reverse = {north:'south',south:'north',east:'west',west:'east'}
 const stable = b => is('excavation_stable',b)
 const gravity = b => is('gravity',b)
 const air = b => is('open',b)
-const dry = b => air(b) || stable(b) || classify(b,'feet') === 'trial'
+const plant = b => classify(b,'feet') === 'trial' // No collision, and it falls with its soil.
+const open = b => air(b) || plant(b)
+const dry = b => open(b) || stable(b)
 function stepPlan(bot, start, direction, diagnostics = []) {
   const [dx,dz] = axes[direction]
   const end = start.offset(dx,-1,dz)
@@ -31,7 +33,7 @@ function stepPlan(bot, start, direction, diagnostics = []) {
   cuts.unshift(...extra.reverse())
   for (const p of cuts) {
     const b = read(p)
-    if (!air(b) && !stable(b) && !gravity(b)) return reject('unsupported-cut',p)
+    if (!open(b) && !stable(b) && !gravity(b)) return reject('unsupported-cut',p)
     for (const [x,z] of Object.values(axes)) {
       const side = p.offset(x,0,z)
       // Sand beside the cut is supported, but never permit fluid or unknown blocks.
@@ -43,12 +45,12 @@ function stepPlan(bot, start, direction, diagnostics = []) {
 }
 // Find a bounded, currently climbable exit, not a speculative underground route.
 function ascent(bot, start, limit=5) {
-  const open = p => Object.values(axes).filter(([x,z])=>{
+  const exit = p => Object.values(axes).filter(([x,z])=>{
     const q=p.offset(x,0,z)
     return classify(bot.blockAt(q.offset(0,-1,0),false),'floor')==='clear' &&
-      air(bot.blockAt(q,false)) && air(bot.blockAt(q.offset(0,1,0),false))
+      open(bot.blockAt(q,false)) && open(bot.blockAt(q.offset(0,1,0),false))
   }).length >= 3
-  if (open(start)) return []
+  if (exit(start)) return []
   const queue=[{p:start,path:[]}]
   while (queue.length) {
     const {p,path}=queue.shift()
@@ -57,7 +59,7 @@ function ascent(bot, start, limit=5) {
       const end=p.offset(x,1,z)
       if (!clear(bot,p,end,true)) continue
       const next=[...path,direction]
-      if (open(end)) return next
+      if (exit(end)) return next
       queue.push({p:end,path:next})
     }
   }
@@ -76,22 +78,22 @@ async function excavate(bot, plan, signal) {
   const check = () => {signal.throwIfAborted(); if (bot.health<health || bot.food<8 || !bot.entity.onGround || bot.time?.isDay!==true) throw Error('excavation-interrupted')}
   const movementErrors = new Set(['route-changed','unsafe-ledge','unstable-start','outside-tolerance','stalled','walk-timeout'])
   const finish = (depth, recovered, reason, direction) => ({depth,collected:count()-before,reason,diagnostics,removed,direction,recovered})
-  if (plan.recover) {
-    const path=ascent(bot,home,plan.maxDepth)
-    if (!path?.length) return finish(0,false,'no-verified-ascent')
-    // Mine visible head-height stone beside the current stance, never its floor
-    // or the first ascent column. Do not open unknown/fluid/gravity boundaries.
-    for (const [direction,[x,z]] of Object.entries(axes)) {
-      if (count()-before>=plan.quantity || direction===path[0]) continue
+  // Take visible source blocks from the walls around one stance, never its floor or
+  // the way out. Do not open unknown, fluid or gravity boundaries.
+  const mineWalls = async (base,levels,way) => {
+    for (const level of levels) for (const [direction,[x,z]] of Object.entries(axes)) {
+      if (count()-before>=plan.quantity) return
+      if (direction===way) continue
       check()
-      const p=home.offset(x,1,z), b=bot.blockAt(p,false)
+      const p=base.offset(x,level,z), b=bot.blockAt(p,false)
       if (b?.name!==source || !bot.canDigBlock(b)) continue
       const neighbors=[p.offset(0,1,0),p.offset(0,-1,0),...Object.values(axes).map(([a,c])=>p.offset(a,0,c))]
       if (!neighbors.every(q=>dry(bot.blockAt(q,false)))) continue
-      const tool=tools(bot).find(t=>t.remaining>1)
-      if (!tool) break
+      const tool=tools(bot).find(t=>t.remaining>1), aim=sideAim(bot,p)
+      if (!tool) return
+      if (!aim.point) continue
       await bot.equip(bot.inventory.slots[tool.slot],'hand')
-      await bot.lookAt(p.offset(.5,.5,.5),true)
+      await bot.lookAt(aim.point,true)
       check()
       if (!b.canHarvest(bot.heldItem.type) || !bot.blockAtCursor(4)?.position.equals(p) || bot.blockAt(p,false)?.name!==source) continue
       const stop=()=>bot.stopDigging()
@@ -102,6 +104,11 @@ async function excavate(bot, plan, signal) {
       removed[source]=(removed[source]||0)+1
       await bot.waitForTicks(20)
     }
+  }
+  if (plan.recover) {
+    const path=ascent(bot,home,plan.maxDepth)
+    if (!path?.length) return finish(0,false,'no-verified-ascent')
+    await mineWalls(home,[1],path[0])
     try {
       for (const direction of path) {check();await elevation(bot,'up',direction,signal,true)}
     } catch (error) {
@@ -110,16 +117,18 @@ async function excavate(bot, plan, signal) {
     }
     return finish(0,true,'recovered')
   }
+  // More digging means more ground overhead. The easiest direction follows a slope down
+  // its surface and never gets beneath the soil.
   const candidates = Object.keys(axes).map(direction=>{
     let start=home, depth=0, cuts=0
     for (;depth<plan.maxDepth;depth++) {
       const next=stepPlan(bot,start,direction,diagnostics)
       if (!next) break
-      cuts+=next.cuts.filter(p=>!air(bot.blockAt(p,false))).length
+      cuts+=next.cuts.filter(p=>!open(bot.blockAt(p,false))).length
       start=next.end
     }
     return {direction,depth,cuts}
-  }).filter(c=>c.depth>0).sort((a,b)=>b.depth-a.depth || a.cuts-b.cuts)
+  }).filter(c=>c.depth>0).sort((a,b)=>b.depth-a.depth || b.cuts-a.cuts)
   const direction = candidates[0]?.direction
   if (!direction) return {depth:0,collected:0,reason:'no-safe-staircase',diagnostics,removed}
   for (let depth=0;depth<plan.maxDepth && count()-before<plan.quantity;depth++) {
@@ -129,7 +138,7 @@ async function excavate(bot, plan, signal) {
     for (const p of next.cuts) {
       check()
       const b=bot.blockAt(p,false)
-      if (air(b)) continue
+      if (open(b)) continue
       if (!stepPlan(bot,start,direction) || !bot.canDigBlock(b)) {reason='unreachable-cut';break}
       if (gravity(bot.blockAt(p.offset(0,1,0),false))) {reason='unstable-roof';break}
       if (is('needs_pickaxe',b)) {
@@ -163,6 +172,7 @@ async function excavate(bot, plan, signal) {
     }
     steps.push(direction)
     await bot.waitForTicks(12)
+    await mineWalls(bot.entity.position.floored(),[0,1],reverse[direction])
   }
   const depth=steps.length
   try {

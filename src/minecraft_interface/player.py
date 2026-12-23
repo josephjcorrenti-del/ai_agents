@@ -57,11 +57,13 @@ def verify(request, events, knowledge=None):
         return False
     if [e["event"] for e in events] != ["login", "ready", "end"]:
         raise ValueError("Incomplete session")
-    if request["action"] in ("craft", "place"):
+    if request["action"] in ("craft", "place", "reclaim"):
         if request["action"] == "place":
             table = result.get("table") or {}
             if not table.get("reachable") or table.get("position") != request["plan"]["position"]:
                 return False
+        if request["action"] == "reclaim" and result.get("removed") is not True:
+            return False
         plan = request["plan"]
         before = events[1]["state"]
         after = result["state"]

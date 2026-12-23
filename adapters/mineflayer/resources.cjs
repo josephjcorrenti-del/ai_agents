@@ -6,7 +6,7 @@ const {is, gatherRule} = require('./knowledge.cjs')
 
 // Describe the surface already classified by the terrain survey. No digging or movement.
 function resources(bot, sweep=false) {
-  const {treeLog, pickupColumn, overhead, obstructed, remnant} = require("./wood.cjs")
+  const {treeLog, pickupColumn, overhead, obstructed, remnant, inSight} = require("./wood.cjs")
   const columns = []
   const branches = []
   const map = survey(bot)
@@ -65,6 +65,18 @@ function resources(bot, sweep=false) {
       }
     }
   }
+  const view = vision(bot,sweep ? 64 : 24)
+  // Look at each nearby trunk. Up close the sampled view covers only one block of it.
+  if (sweep && view) {
+    const seen = new Set(view.hits.map(h => h.position.join()))
+    for (const {name,position} of logs.filter(l => treeLog(l.name))) {
+      for (let height = 0; height <= 2; height++) {
+        const p = center.clone().set(position[0],position[1]+height,position[2])
+        const at = [p.x,p.y,p.z]
+        if (!seen.has(at.join()) && bot.blockAt(p,false)?.name === name && inSight(bot,p)) view.hits.push({name,position:at})
+      }
+    }
+  }
   const landscape = sweep ? require('./scouting.cjs').landscape(bot) : undefined
   const localLayers=[]
   for (const dy of [2,1,0,-1]) {
@@ -76,6 +88,6 @@ function resources(bot, sweep=false) {
     }
     localLayers.push({y:center.y+dy,rows})
   }
-  return {localLayers,mining: require('./mining.cjs').options(bot,map), landscape, ground: groundOptions(bot), survey: map, surfaces: Object.fromEntries(counts), targets, logs, clues, columns, overhead: branches, vision: vision(bot,sweep ? 64 : 24), daylight: bot.time?.isDay ?? null}
+  return {localLayers,mining: require('./mining.cjs').options(bot,map), landscape, ground: groundOptions(bot), survey: map, surfaces: Object.fromEntries(counts), targets, logs, clues, columns, overhead: branches, vision: view, daylight: bot.time?.isDay ?? null}
 }
 module.exports = {resources}

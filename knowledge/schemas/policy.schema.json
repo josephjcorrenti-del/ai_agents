@@ -170,7 +170,10 @@
               "excavate",
               "recover",
               "find_wood",
-              "pack_station"
+              "pack_station",
+              "find_site",
+              "fetch_drop",
+              "reclaim_station"
             ]
           },
           "requires": {
@@ -180,7 +183,9 @@
               "enum": [
                 "excavation",
                 "confined",
-                "station_missing"
+                "station_missing",
+                "fresh_site",
+                "own_station"
               ]
             }
           },
@@ -222,7 +227,8 @@
         "excavate.no_yield",
         "excavate.stranded",
         "wood.unsuitable",
-        "place.no_site"
+        "place.no_site",
+        "harvest.missed"
       ],
       "properties": {
         "start.confined": {
@@ -282,6 +288,13 @@
           "uniqueItems": true
         },
         "place.no_site": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true
+        },
+        "harvest.missed": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/name"

@@ -153,14 +153,14 @@ Original IDs trace the work to the review. They do not set execution order.
 - [ ] Incrementally maintain chunk records from verified observations without replaying the entire session log.
 - [ ] Apply detail tiers to survey observations and reuse them in stone exploration.
 - [ ] Chain longer verified local routes and implement chunk-level strategic navigation.
-- [ ] Implement bounded safe staircase excavation with a configurable depth (default five), verified exit and inventory.
+- [x] Implement bounded safe staircase excavation with a configurable depth (default five), verified exit and inventory.
 
 ### Chunk and shallow excavation follow-up
 - [x] Capture current chunk aligned terrain alongside local navigation survey.
 - [x] Merge fresh observations incrementally during a task; session log remains authoritative.
 - [x] Allow bounded longer level stone search legs using fresh chunk geometry.
 - [x] Add bounded staircase fallback and inventory reconciliation for create objectives.
-- [ ] Verify live excavation, return and stone pickaxe production.
+- [x] Verify live excavation, return and stone pickaxe production (2026-12-23, `experiment_002`).
 - [ ] Bound retained historical terrain memory, implement ring-specific observation detail and full rolling chunk cache.
 - [ ] Generalize extended navigation to other objectives and verify long-distance journeys.
 
@@ -189,14 +189,22 @@ Extraction items from the earlier lists are merged here.
 - [x] Resolve default, world and agent policy. Validate with shared schemas in Python and JavaScript, and share conformance cases for later languages.
 - [x] Add a recipe, change exploration, vary agents and select a world's production method through JSON alone, shown by tests.
 - [x] Plan required tools as prerequisites and carry a crafting table before travelling, shown in simulation from an empty inventory.
-- [ ] Verify live production after knowledge extraction on the owner's account, before switching to the agent account.
+- [x] Verify live production after knowledge extraction on the owner's account, before switching to the agent account. Stone pickaxe made 2026-12-23, over several orders and with fixes between them. One uninterrupted order from an empty inventory is still open below.
 - [ ] Add mod and modpack mechanics scopes when 017 or 019 needs them.
 - [ ] Add a Java loader against knowledge/conformance when the first Java consumer starts.
 - [ ] Let adapter-side excavation follow the agent's tool preference. It currently uses the least valuable tool first.
 - [ ] Persist action outcomes, failure conditions and terrain changes; invalidate affected routes.
 - [ ] Consult persistent knowledge before planning; verify retention across restarts and isolation/reuse across environments.
 - [x] Cross harmless plants, choose another destination after a refused route, and continue without a spare table. Found live, shown in simulation.
-- [ ] Verify those three live. Consider returning to a remembered crafting table instead of making another.
+- [x] Look directly at nearby trunks, prefer a level stance over a ledge, and give each log its own travel budget. Found live, checked against the recorded scans.
+- [x] Dig a staircase before travelling for stone, mine its walls, and step to a clear spot for a table. Shown through the real adapter in simulated 3D worlds.
+- [x] Recover drops that land out of reach: press against the trunk, walk to the item, or cut another. Found live, shown with simulated item physics.
+- [x] Cut the remaining logs of a tree rooted below the player, dig into a hill instead of along it, and carry the placed table instead of gathering wood for a spare. Found live and in a simulated copy of that tree.
+- [ ] Search for wood across several height changes. Random hillsides with three trees fail about half the time (`scripts/check_full_stack.py zzz --random 24 --trees 3 --hills`).
+- [ ] Step back from a ledge before planning. Starting within 0.3 blocks of one refuses every route.
+- [x] Place a table on a slope or beside a staircase when two other ways out remain. Found live, tested on the recorded ground.
+- [x] Mine cobblestone live from a staircase and return (2026-12-23, `experiment_002`, 3 cobblestone).
+- [ ] Verify all of these live (crossing plants already worked). Consider returning to a remembered crafting table instead of making another.
 - [ ] Remove the circular dependency between minecraft_interface and minecraft_agent_core. The session command loop belongs with the agents.
 
 ## Configuration refactor

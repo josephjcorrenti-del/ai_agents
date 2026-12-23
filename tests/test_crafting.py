@@ -92,6 +92,15 @@ class CraftTests(unittest.IsolatedAsyncioTestCase):
             if action == "resources":
                 self.stock["oak_log"] = 1
             return await self.command(action, plan)
+        # A late pickup is counted and used. No dig follows from the outdated plan.
+        self.assertEqual(await CraftTable(changed,None).execute(), State.SUCCEEDED)
+        self.assertNotIn("harvest", self.calls)
+
+    async def test_missing_items_before_dig(self):
+        async def changed(action, plan):
+            if action == "resources":
+                self.stock.pop("sand", None)
+            return await self.command(action, plan)
         self.assertEqual(await CraftTable(changed,None).execute(), State.BLOCKED)
         self.assertNotIn("harvest", self.calls)
 

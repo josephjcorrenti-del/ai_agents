@@ -89,6 +89,44 @@ function newDrop(bot, prior, target, name) {
   })
 }
 
+// Dropped items worth fetching. The planner decides whether a safe route reaches one.
+function dropsNearby(bot) {
+  const here = bot.entity.position, found = []
+  for (const entity of Object.values(bot.entities ?? {})) {
+    let stack
+    try { stack = entity.getDroppedItem?.() } catch { continue }
+    const p = entity.position
+    if (!p || !(gatherRule(stack?.name) || stack?.name === 'crafting_table') || Math.max(Math.abs(p.x-here.x),Math.abs(p.z-here.z)) > 5 || Math.abs(p.y-here.y) > 3) continue
+    found.push({name:stack.name,position:[p.x,p.y,p.z].map(v => Math.round(v*100)/100)})
+  }
+  return found.slice(0,16)
+}
+
+// Press against the standing trunk to extend pickup reach, then step back.
+// Its lowest log stops the player, so this cannot leave the current block.
+async function lean(bot, target, signal) {
+  const base = bot.entity.position.floored(), center = base.offset(.5,0,.5)
+  const foot = new Vec3(target.x,base.y,target.z)
+  if (bot.blockAt(foot,false)?.boundingBox !== 'block') return
+  const eye = bot.entity.eyeHeight || 1.62
+  await bot.lookAt(foot.offset(.5,eye,.5),true)
+  const along = () => (bot.entity.position.x-center.x)*(target.x-base.x) + (bot.entity.position.z-center.z)*(target.z-base.z)
+  const step = async (control,done) => {
+    bot.setControlState(control,true)
+    try {
+      for (let tick = 0; tick < 12 && !done(); tick++) {
+        await bot.waitForTicks(1)
+        signal.throwIfAborted()
+      }
+    } finally { bot.clearControlStates() }
+    await bot.waitForTicks(6)
+    signal.throwIfAborted()
+  }
+  await step('forward',() => along() >= .19)
+  await step('back',() => along() <= .12) // Leave room to walk away from the trunk.
+  if (!bot.entity.onGround || bot.entity.position.distanceTo(center) > .25) throw Error('harvest-interrupted')
+}
+
 async function collectBelow(bot, start, target, signal) {
   const base = start.floored()
   const direction = target.x > base.x ? 'east' : target.x < base.x ? 'west'
@@ -106,31 +144,36 @@ async function collectBelow(bot, start, target, signal) {
   if (!safeGround(bot,target,true) || !bot.entity.position.floored().equals(base)) throw Error('harvest-interrupted')
 }
 
+// Select an empty hotbar slot without dropping or moving inventory.
+async function freeHand(bot, signal) {
+  if (!bot.heldItem) return true
+  const slot = bot.inventory.slots.slice(bot.QUICK_BAR_START, bot.QUICK_BAR_START + 9)
+    .findIndex(item => item == null)
+  if (slot < 0) return false
+  bot.setQuickBarSlot(slot)
+  await bot.waitForTicks(1)
+  signal.throwIfAborted()
+  return true
+}
+
 async function harvest(bot, plan, signal) {
   signal.throwIfAborted()
-  // Select an empty hotbar slot without dropping or moving inventory.
   const mine = gatherRule(plan.item)?.rule === 'mine'
   if (mine) {
     if (bot.time?.isDay !== true) throw Error('daylight-required')
     await mining.equip(bot,plan,signal)
-  } else if (plan.daylightOnly && bot.heldItem) {
-    const slot = bot.inventory.slots.slice(bot.QUICK_BAR_START, bot.QUICK_BAR_START + 9)
-      .findIndex(item => item == null)
-    if (slot < 0) throw Error('harvest-precondition')
-    bot.setQuickBarSlot(slot)
-    await bot.waitForTicks(1)
-    signal.throwIfAborted()
-  }
+  } else if (plan.daylightOnly && !await freeHand(bot,signal)) throw Error('harvest-precondition')
   const block = validate(bot, plan)
   const start = bot.entity.position.clone()
   const health = bot.health
   let interrupted = false
+  let leaning = false
   function stop() {
     interrupted = true
     if (bot.targetDigBlock) bot.stopDigging()
   }
   function monitor() {
-    if (bot.health < health || !bot.entity.onGround || start.distanceTo(bot.entity.position) > .05) stop()
+    if (bot.health < health || !bot.entity.onGround || (!leaning && start.distanceTo(bot.entity.position) > .05)) stop()
   }
   signal.addEventListener('abort', stop, {once:true})
   bot.on('health', monitor)
@@ -175,6 +218,10 @@ async function harvest(bot, plan, signal) {
       const amount = count(bot, plan.item)
       if (amount === plan.before + 1) return 'direct'
       if (amount !== plan.before) throw Error('pickup-unconfirmed')
+      if (tick === 19 && treeLog(plan.item) && !plan.overhead && !plan.remnant) {
+        leaning = true
+        await lean(bot,current.position,signal)
+      }
       if (plan.ground && tick >= 19 && newDrop(bot,prior,current.position,plan.item)) {
         bot.off('physicsTick', monitor)
         bot.off('health', monitor)
@@ -192,4 +239,4 @@ async function harvest(bot, plan, signal) {
     bot.off('forcedMove', stop)
   }
 }
-module.exports = {harvest}
+module.exports = {harvest, dropsNearby, freeHand}

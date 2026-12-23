@@ -5,6 +5,7 @@ const {is} = require('./knowledge.cjs')
 const dirs = [[1,0],[0,1],[-1,0],[0,-1]]
 const coords = p => [p.x,p.y,p.z]
 const read = (bot,p) => bot.blockAt(p,false)
+const placed = new WeakMap() // Tables each connected player put down in this process.
 
 function aim(bot,p,top=false) {
   const eye = bot.entity.position.offset(0,bot.entity.eyeHeight || 1.62,0)
@@ -20,7 +21,7 @@ function aim(bot,p,top=false) {
 }
 function visible(bot,p) { return !!aim(bot,p) }
 
-function site(bot,p) {
+function site(bot,p,roomy=false) {
   const base = bot.entity.position.floored()
   const air = q => read(bot,q)?.name === 'air'
   const level = q => classify(read(bot,q.offset(0,-1,0)),'floor') === 'clear' &&
@@ -34,6 +35,10 @@ function site(bot,p) {
   // Leave a route on both sides of the station and another exit from the player.
   const exits=dirs.filter(([x,z]) => level(base.offset(x,0,z)))
   if (level(p) && dirs.every(([x,z]) => level(p.offset(x,0,z))) && exits.length >= 3) return true
+  if (roomy) return false
+  // On a slope or beside a staircase, two other ways out keep the player from being boxed in.
+  if (dirs.every(([x,z]) => read(bot,p.offset(x,-1,z)) && read(bot,p.offset(x,0,z))) &&
+      exits.filter(([x,z]) => !base.offset(x,0,z).equals(p)).length >= 2) return true
   // A dead-end alcove can hold a table without blocking a through route.
   // Require another walkable exit and known solid walls around the alcove.
   return exits.some(([x,z])=>!base.offset(x,0,z).equals(p)) &&
@@ -60,7 +65,7 @@ function stations(bot, hints=[]) {
     Number(b.reachable)-Number(a.reachable) ||
     Number(known.has(b.position.join()))-Number(known.has(a.position.join())) ||
     here.distanceTo(new Vec3(...a.position))-here.distanceTo(new Vec3(...b.position)))[0]
-  const spot = !table && dirs.map(([x,z])=>here.offset(x,0,z)).find(p=>site(bot,p))
+  const spot = !table && [true,false].flatMap(roomy=>dirs.map(([x,z])=>here.offset(x,0,z)).filter(p=>site(bot,p,roomy)))[0]
   return {stations:records,table:table ?? null,spot:spot ? coords(spot) : null}
 }
 
@@ -141,6 +146,36 @@ async function place(bot,plan,signal,matches) {
   if (read(bot,pos)?.name !== 'crafting_table' || !matches(bot,plan.after) || !visible(bot,pos)) {
     throw Error('placement-unconfirmed')
   }
+  placed.set(bot,(placed.get(bot) ?? new Set()).add(coords(pos).join()))
 }
 
-module.exports = {stations,place,visible,site,aim}
+// Pick up a table again. Only one that this player placed, so nobody else's is ever broken.
+async function reclaim(bot,plan,signal,matches) {
+  const pos = new Vec3(...plan.position), key = coords(pos).join()
+  const base = bot.entity.position.floored()
+  const check = () => {
+    signal.throwIfAborted()
+    if (bot.time?.isDay !== true) throw Error('daylight-required')
+    if (!placed.get(bot)?.has(key) || bot.game.dimension !== 'overworld' || bot.game.gameMode !== 'survival' ||
+        !bot.entity.onGround || bot.health < plan.minimumHealth || !matches(bot,plan.before) || bot.currentWindow ||
+        bot.inventory.emptySlotCount() < 1 || !bot.entity.position.floored().equals(base) || pos.y !== base.y ||
+        Math.abs(pos.x-base.x)+Math.abs(pos.z-base.z) !== 1 || read(bot,pos)?.name !== 'crafting_table') throw Error('station-changed')
+  }
+  check()
+  if (!await require('./harvest.cjs').freeHand(bot,signal)) throw Error('station-changed')
+  const point = aim(bot,pos)
+  if (!point) throw Error('station-changed')
+  await bot.lookAt(point,true)
+  check()
+  if (bot.heldItem || !bot.blockAtCursor(4)?.position.equals(pos)) throw Error('station-changed')
+  await bot.dig(read(bot,pos),'ignore')
+  placed.get(bot).delete(key)
+  for (let tick=0;tick<60 && !matches(bot,plan.after);tick++) {
+    await bot.waitForTicks(1)
+    signal.throwIfAborted()
+  }
+  if (read(bot,pos)?.name !== 'air') throw Error('block-not-removed')
+  if (!matches(bot,plan.after)) throw Error('pickup-unconfirmed')
+}
+
+module.exports = {stations,place,reclaim,visible,site,aim}

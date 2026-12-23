@@ -92,8 +92,9 @@ ordered list of methods. Each method names a registered skill, the facts it requ
 optional budget. The first applicable method runs. An exhausted one stops the task.
 `ai_agent_core.choice.rank` orders feasible candidates by configured metrics.
 
-For example, `cut.no_target` lists `recover`, `pack_station`, `search`: climb out if confined,
-prepare a table to carry if none is held, then look for stone elsewhere. JSON contains no
+For example, `cut.no_target` lists `recover`, `excavate`, `reclaim_station`,
+`pack_station`, `search`: climb out if confined, dig here if this spot is unworked, pick up the table
+placed for this order, otherwise make one to carry, then look elsewhere. JSON contains no
 expressions or code. `CraftOrder` supplies the facts and the skills.
 
 ### What lives where

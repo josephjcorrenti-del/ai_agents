@@ -17,6 +17,15 @@ function pickupColumn(bot,p,name) {
   if (![above,...sides].some(dry) || ![above,...sides].every(b=>dry(b)||b?.name==='air'||b?.name===name)) return false
   return true
 }
+// What the player sees when looking straight at a block, outside the sampled view.
+function inSight(bot,p) {
+  const eye = bot.entity.position.offset(0,bot.entity.eyeHeight||1.62,0)
+  return [[.5,.5],[.01,.5],[.99,.5],[.5,.01],[.5,.99]].some(([x,z]) => [.5,.1,.9].some(y => {
+    const ray = p.offset(x,y,z).minus(eye)
+    const range = ray.norm()+.2  // normalize mutates the vector.
+    return !!bot.world?.raycast(eye,ray.normalize(),range)?.position.equals(p)
+  }))
+}
 function overhead(bot,p,name) {
   if (!pickupColumn(bot,p,name)) return false
   const eye = bot.entity.position.offset(0,bot.entity.eyeHeight||1.62,0)
@@ -37,25 +46,30 @@ function obstructed(bot,base,name,gap) {
   })
 }
 // A missing middle section can leave a collectable base and a separate crown.
+// On a slope the base may continue a few blocks below the player before reaching soil.
 // Require a supported vertical stump, clear pickup space and a matching crown.
 function remnant(bot,p,name) {
   const read = q => bot.blockAt(q,false)
-  const log = read(p)
-  const floor = read(p.offset(0,-1,0))
-  if (!treeLog(name) || log?.name!==name || log.getProperties?.().axis!=='y' ||
-      !is('stump_soil',floor) ||
-      classify(floor,'floor')!=='clear') return false
-  const neighbors = [[1,0],[-1,0],[0,1],[0,-1]]
-  if (!neighbors.every(([x,z])=>read(p.offset(x,0,z))?.name==='air')) return false
+  const sides = q => [[1,0],[-1,0],[0,1],[0,-1]].map(([x,z])=>read(q.offset(x,0,z)))
+  const vertical = b => b?.name===name && b.getProperties?.().axis==='y'
+  if (!treeLog(name) || !vertical(read(p))) return false
+  let root = p.offset(0,-1,0)
+  for (let i=0;i<3 && vertical(read(root));i++) root = root.offset(0,-1,0)
+  const floor = read(root)
+  if (!is('stump_soil',floor) || classify(floor,'floor')!=='clear') return false
+  if (!sides(p).every(b=>classify(b,'feet')!=='blocked' || is('stump_soil',b))) return false
   for (let i=1;i<=5;i++) {
     const q = p.offset(0,i,0)
     const b = read(q)
-    if (b?.name==='air') continue
+    if (b?.name==='air' || (i===1 && vertical(b))) continue
     if (i<3 || b?.name!==name) return false
-    const sides = neighbors.map(([x,z])=>read(q.offset(x,0,z)))
-    const around = [...sides,read(q.offset(0,1,0))]
-    return around.some(dry) && around.every(v=>dry(v)||v?.name==='air'||v?.name===name)
+    if (![...sides(q),read(q.offset(0,1,0))].every(v=>dry(v)||v?.name==='air'||v?.name===name)) return false
+    // Branching oaks keep their leaves a block or two away from the trunk.
+    for (let x=-2;x<=2;x++) for (let y=0;y<=2;y++) for (let z=-2;z<=2;z++) {
+      if (dry(read(q.offset(x,y,z)))) return true
+    }
+    return false
   }
   return false
 }
-module.exports = {treeLog, pickupColumn, overhead, obstructed, remnant, dry}
+module.exports = {treeLog, pickupColumn, overhead, obstructed, remnant, dry, inSight}

@@ -1,8 +1,8 @@
 'use strict'
 const {checkApproach} = require('./approach.cjs')
-const {stations,place} = require('./station.cjs')
+const {stations,place,reclaim} = require('./station.cjs')
 const {craft,matches} = require('./craft.cjs')
-const {harvest} = require('./harvest.cjs')
+const {harvest,dropsNearby} = require('./harvest.cjs')
 const {resources} = require('./resources.cjs')
 const {elevation} = require('./elevation.cjs')
 const {navigate} = require('./navigate.cjs')
@@ -86,6 +86,9 @@ function session(request, createBot, send, exit, nextScout, work=false) {
       if (action === 'place') {
         await place(bot,request.plan,controller.signal,matches)
         result = {state:snapshot(bot), ...stations(bot)}
+      } else if (action === 'reclaim' && work) {
+        await reclaim(bot,request.plan,controller.signal,matches)
+        result = {removed:true, state:snapshot(bot)}
       } else if (action === 'craft') {
         await craft(bot, request.plan, controller.signal)
         if (closing) return
@@ -149,8 +152,8 @@ function session(request, createBot, send, exit, nextScout, work=false) {
       } else if (action === 'inspect') {
         result = {inspected: true}
         if (request.plan?.facilities) {
-          Object.assign(result,stations(bot,request.plan.facilities),{daylight:bot.time?.isDay === true, tools:require('./mining.cjs').tools(bot)})
-          if (result.table && !result.table.reachable) result.survey = survey(bot)
+          Object.assign(result,stations(bot,request.plan.facilities),{daylight:bot.time?.isDay === true, tools:require('./mining.cjs').tools(bot), drops:dropsNearby(bot)})
+          if (result.drops.length || (!result.spot && !result.table?.reachable)) result.survey = survey(bot)
           if (work && !result.spot && !result.table?.reachable) {
             const path=require('./excavate.cjs').ascent(bot,bot.entity.position.floored())
             if (path?.length) result.recoveryAvailable=true
@@ -230,7 +233,7 @@ async function scoutStream(createBot,send,exit, work=false) {
     if (work) {
       const identity = JSON.stringify(req.config)
       if (req.v!==1 || ++count>300 || (scope && scope!==identity) ||
-          !['inspect','resources','survey','navigate','up','down','craft','place','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
+          !['inspect','resources','survey','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
       scope = identity
     } else if (req.v!==1 || ++count>25 || (count%2 ? !scan : !move)) throw Error('invalid-command')
     return req

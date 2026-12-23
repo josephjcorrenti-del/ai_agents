@@ -1,7 +1,12 @@
 """Bounded inventory crafting. Reconcile each mutation before planning another."""
+from contextlib import suppress
+from math import floor
+
 from ai_agent_core.methods import NoMethod, Strategy
 from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
 from minecraft_interface.inventory import totals
+from minecraft_interface.plan import LEVEL, route
+from minecraft_interface.player import DIRECTIONS
 from minecraft_knowledge.vanilla import DEFAULT
 from .approach import Approach, approach_path
 from .production import production
@@ -14,6 +19,56 @@ from .recall import Sighting
 
 MOVES = {"navigate", "up", "down", "excavate"}
 REQUEST_LIMIT = 300  # The adapter refuses more on one connection.
+
+
+def beside(here, station):
+    """True for a station on the same level in an adjacent cell."""
+    return bool(here and station) and here[1] == station[1] and abs(here[0]-station[0]) + abs(here[2]-station[2]) == 1
+
+
+def lost(expected, stock):
+    """True when something is missing. A late pickup is never a problem."""
+    return any(stock.get(name, 0) < amount for name, amount in expected.items())
+
+
+def drop_path(sample, drops, wanted):
+    """Plan the shortest level route to a cell within pickup reach of a useful item."""
+    if not sample:
+        return None
+    x, y, z = sample["center"]
+    options = []
+    for drop in drops:
+        a, b, c = drop["position"]
+        if drop["name"] not in wanted or not -.4 <= b-y <= 2:
+            continue
+        for p in ((floor(a)+i, floor(c)+j) for i in (-1, 0, 1) for j in (-1, 0, 1)):
+            if max(abs(p[0]+.5-a), abs(p[1]+.5-c)) <= 1.1 and p != (x, z):
+                with suppress(ValueError):
+                    options.append(route(sample, p))
+    options = [path for path in options if 1 < len(path) <= 11]
+    return min(options, key=lambda path: (len(path), path)) if options else None
+
+
+def station_site(sample, tried):
+    """Plan to the nearest cell with an open neighbor for the station and two other ways out."""
+    x, y, z = sample["center"]
+    cells = {(x+i-5, z+j-5): cell for j, row in enumerate(sample["rows"]) for i, cell in enumerate(row)}
+
+    def beside(p):
+        return [(p[0]+dx, p[1]+dz) for dx, dz in DIRECTIONS.values()]
+
+    def level(p):
+        return cells.get(p, "?") in LEVEL
+
+    options = []
+    for p in cells:
+        if (p[0], y, p[1]) in tried or not level(p) or sum(map(level, beside(p))) < 3:
+            continue
+        if any(cells.get(q) == "." for q in beside(p)):
+            with suppress(ValueError):
+                options.append(route(sample, p))
+    options = [path for path in options if 1 < len(path) <= 11]
+    return min(options, key=lambda path: (len(path), path)) if options else None
 
 
 def refuse_mixed_planks(stock, product, knowledge=None):
@@ -47,15 +102,19 @@ class CraftOrder:
         self.strategy = Strategy(policy["methods"], policy["responses"], budgets={"find_wood": 0})
         self.skills = dict(cut_exposed=self.cut_exposed, search_exposed=self.search_exposed,
                            excavate=self.start_excavation, recover=self.start_recovery, find_wood=self.find_wood,
-                           pack_station=self.pack_station)
-        self.item = self.method = self.station = None
+                           pack_station=self.pack_station, find_site=self.find_site, fetch_drop=self.fetch_drop,
+                           reclaim_station=self.reclaim_station)
+        self.item = self.method = self.station = self.placed = None
         self.planned, self.confined, self.packing, self.can_pack = {}, False, None, True
+        self.site, self.ground, self.worked = None, None, set()  # One staircase per position.
+        self.fetching = self.collecting = False
+        self.crowded = set()  # Positions without room for a station.
         self.quantity = quantity
         self.command, self.memory = command, memory
         self.phase = "inspect"
         self.stock = self.expected = self.health = self.target = None
         self.done = False
-        self.actions = frozenset({"inspect", "craft", "place", "resources", "navigate", "up",
+        self.actions = frozenset({"inspect", "craft", "place", "reclaim", "resources", "navigate", "up",
                                   "down", "harvest", "confirm-harvest"})
         if excavation_depth:
             self.actions |= {"excavate"}
@@ -83,6 +142,10 @@ class CraftOrder:
             if reason in ("daylight-required", "recipe-unavailable", "craft-blocked",
                           "placement-blocked", "station-changed"):
                 raise TaskBlocked(reason)
+            if action in ("harvest", "reclaim") and reason in ("pickup-unconfirmed", "harvest-precondition"):
+                raise TaskBlocked(f"Pickup unconfirmed ({reason})", "missed")
+            if action == "harvest" and self.phase == "gather" and reason in ("no-sight", "unsafe-target", "unsafe-neighbor"):
+                raise TaskBlocked(f"Log refused before cutting ({reason})", "trunk_unsuitable")
             if refused(events):
                 raise TaskBlocked("Route obstructed before departure. No movement", "obstructed")
             raise RuntimeError(f"{action} unconfirmed ({reason}). Inspect before retrying")
@@ -91,9 +154,14 @@ class CraftOrder:
         if (ready["dimension"] != "overworld" or state["health"] <= 0 or
                 (self.health is not None and state["health"] < self.health)):
             raise RuntimeError("Health or dimension changed")
-        if action == "resources" and totals(state["inventory"]) != self.stock:
+        stock = totals(state["inventory"])
+        if action == "resources" and stock != self.stock:
+            if not lost(self.stock, stock):
+                raise TaskBlocked("Picked up extra items", "missed")
             raise TaskBlocked("Inventory changed while scouting. Recheck before harvesting")
         self.health = state["health"]
+        final = events[-1]["result"].get("state") or state
+        self.site = tuple(floor(v) for v in final.get("position", ()))
         if action in MOVES and self.phase != "navigate":
             self.station = None  # Only an approach promises that the station stays in reach.
         return passed, events
@@ -110,7 +178,8 @@ class CraftOrder:
     # Decisions. JSON orders the alternatives, observed facts decide which apply.
     def facts(self):
         station = self.knowledge.recipes[self.product].get("station")
-        known = dict(excavation=self.excavation_depth, confined=self.confined,
+        known = dict(excavation=self.excavation_depth, confined=self.confined, fresh_site=self.site not in self.worked,
+                     own_station=beside(self.site, self.placed),
                      station_missing=self.can_pack and station and not self.stock.get(station, 0))
         return {name for name, true in known.items() if true}
 
@@ -149,6 +218,28 @@ class CraftOrder:
         self.expected = self.stock
         self.phase = "inspect"
 
+    def reclaim_station(self):
+        """Pick up the station this order placed and carry it along."""
+        name = self.knowledge.recipes[self.product]["station"]
+        self.expected = dict(self.stock, **{name: self.stock.get(name, 0) + 1})
+        self.plan = dict(position=self.placed, before=self.stock, after=self.expected, minimumHealth=self.health)
+        self.station = self.placed = None
+        self.phase = "reclaim"
+
+    def fetch_drop(self):
+        """Read the real inventory, then walk to a dropped item if one is near."""
+        self.expected, self.station, self.fetching = None, None, True
+        self.phase = "inspect"
+
+    def find_site(self):
+        """Step to the nearest level spot with room for a station beside it."""
+        self.crowded.add(self.site)
+        path = station_site(self.ground, self.crowded) if self.ground else None
+        if not path:
+            raise TaskBlocked("No open level site for a table nearby")
+        self.phase = "navigate"
+        self.plan = dict(path=path, y=self.ground["center"][1], daylightOnly=True, minimumHealth=self.health)
+
     def search_exposed(self):
         rule = self.method.settings
         legs = rule["excavation_legs"] if self.excavation_depth and "excavation_legs" in rule else rule["legs"]
@@ -157,6 +248,7 @@ class CraftOrder:
         self.phase = "stone-search"
 
     def start_excavation(self):
+        self.worked.add(self.site)
         self.phase = "excavate"
 
     def start_recovery(self):
@@ -176,7 +268,7 @@ class CraftOrder:
         _, events = await self.checked("inspect", dict(facilities=self.facilities()) if self.uses_station or self.mined else None)
         result = events[-1]["result"]
         self.stock = totals(events[1]["state"]["inventory"])
-        if self.expected is not None and self.stock != self.expected:
+        if self.expected is not None and lost(self.expected, self.stock):
             raise RuntimeError("Inventory changed on reconnect. No further crafting")
         held = self.stock.get(self.product, 0)
         if held >= self.quantity:
@@ -191,6 +283,14 @@ class CraftOrder:
         if self.uses_station and result.get("daylight") is not True:
             raise TaskBlocked("Daylight required for tool production")
         refuse_mixed_planks(self.stock, self.product, self.knowledge)
+        if self.fetching:
+            self.fetching = False
+            path = drop_path(result.get("survey"), result.get("drops", ()),
+                             {*self.knowledge.gather, self.knowledge.recipes[self.product].get("station")})
+            if path:
+                self.phase, self.collecting = "navigate", True
+                self.plan = dict(path=path, y=result["survey"]["center"][1], daylightOnly=True, minimumHealth=self.health)
+                return f"Fetch a dropped item from {path[-1]}"
         worn = self.unusable_tools(result.get("tools"))
         if self.packing and self.stock.get(self.packing, 0):
             self.packing = None
@@ -225,13 +325,13 @@ class CraftOrder:
                              y=points[0][1], daylightOnly=True, minimumHealth=self.health)
             return f"Approach existing table at {self.station}"
         if step.action == "place" and not result.get("spot"):
-            self.expected = self.stock
+            self.expected, self.ground = self.stock, result.get("survey")
             return self.respond("place.no_site", "No open level site for a table")
         self.expected = step.apply(self.stock)
         self.plan = dict(before=self.stock, after=self.expected, minimumHealth=self.health)
         self.phase = step.action
         if step.action == "place":
-            self.station = self.plan["position"] = result["spot"]
+            self.station = self.placed = self.plan["position"] = result["spot"]
             return f"Place one {step.product} at {self.station}"
         raw, used = step.inputs[0]
         self.plan.update(ingredient=raw, used=used, product=step.product, made=step.made)
@@ -257,6 +357,11 @@ class CraftOrder:
         try:
             return await self.act()
         except TaskBlocked as exc:
+            if exc.reason == "missed":
+                return self.respond("harvest.missed", str(exc), exc)
+            if self.collecting and exc.reason == "obstructed":
+                self.collecting, self.phase = False, "inspect"
+                return "Dropped item is out of reach. Continuing without it"
             seeking = self.phase in ("search", "approach", "branch", "gather") or exc.reason == "need.adjacent_trunk"
             if not (self.packing and seeking):
                 raise
@@ -268,9 +373,10 @@ class CraftOrder:
     async def act(self):
         if self.phase == "inspect":
             return await self.inspect()
-        if self.phase in ("place", "navigate", "craft"):
+        if self.phase in ("place", "reclaim", "navigate", "craft"):
             action = self.phase
             await self.checked(action, self.plan)
+            self.collecting = False
             self.phase = "inspect"
             return f"{action.capitalize()} completed. Reconnecting to verify table and inventory"
         if self.phase == "branch":
@@ -343,6 +449,7 @@ class CraftOrder:
         return detail
 
     def collect(self, item):
+        self.search.legs = 0  # Each further log gets the full travel budget.
         self.expected = dict(self.stock, **{item: self.stock.get(item, 0) + 1})
         self.phase = "inspect"
 

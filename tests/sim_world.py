@@ -112,13 +112,16 @@ class SimWorld:
                 self.gain("cobblestone", plan["tool"]["name"])
         elif action == "confirm-harvest":
             result = dict(removed=True, tools=self.tools())
-        elif action in ("craft", "place"):
+        elif action in ("craft", "place", "reclaim"):
             assert +self.stock == Counter(plan["before"]), (self.stock, plan)
             self.stock = Counter(plan["after"])
             if plan.get("product", "").endswith("_pickaxe"):
                 self.uses[plan["product"]] = 59  # A fresh tool joins any worn one.
             if action == "place":
                 self.table, self.exits = tuple(plan["position"]), []
+            elif action == "reclaim":
+                assert self.table == tuple(plan["position"])
+                self.table = None
         elif action == "excavate":
             if plan.get("recover"):
                 good = self.exits.pop(0) if self.exits else True
