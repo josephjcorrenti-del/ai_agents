@@ -15,6 +15,8 @@ def valid_scan(result, position):
     if sum(counts.values()) != sum(c in ".p+-" for row in sample["rows"] for c in row):
         return False
     x, y, z = sample["center"]
+    if "mining" in result and not valid_mining(result["mining"], sample):
+        return False
     ground = result.get("ground", [])
     if not isinstance(ground, list) or len(ground) > 4:
         return False
@@ -65,6 +67,10 @@ def approaches(result):
 
 
 def display_resources(result):
+    if "mining" in result:
+        mining = result["mining"]
+        print("Exposed stone candidates", len(mining["cuts"]), "Pickaxes", mining["tools"])
+    display_local_geometry(result)
     view = result.get("vision")
     if view:
         label = "Four-direction sweep starting at" if view.get("sweep") else "Forward view"
@@ -107,5 +113,51 @@ def display_resources(result):
     print("Preview only. Reach, safety and drops are unverified.")
 
 
+def display_local_geometry(result):
+    for layer in result.get("localLayers", []):
+        print(f"Local Y={layer['y']} (north up, east right)")
+        for row in layer["rows"]:
+            print(" | ".join(row))
+    for candidate in result.get("mining", {}).get("adjacent", []):
+        if candidate["block"] == "stone":
+            print("Adjacent stone", candidate)
+
+
 def count(state, name="red_sand"):
     return sum(i["count"] for i in state["inventory"] if i["name"] == name)
+
+
+def valid_mining(report, sample):
+    if not isinstance(report, dict):
+        return False
+    tools, cuts = report.get("tools"), report.get("cuts")
+    if not isinstance(tools, list) or not isinstance(cuts, list) or len(cuts) > 129:
+        return False
+    for tool in tools:
+        if (not isinstance(tool, dict) or tool.get("name") not in ("wooden_pickaxe", "stone_pickaxe")
+                or type(tool.get("remaining")) is not int or tool["remaining"] < 1):
+            return False
+    x,y,z = sample["center"]
+    for cut in cuts:
+        if not isinstance(cut, dict) or type(cut.get("ground")) is not bool:
+            return False
+        point, stands = cut.get("position"), cut.get("stands")
+        if (not isinstance(point, list) or len(point) != 3 or any(type(v) is not int for v in point)
+                or not isinstance(stands, list) or not 1 <= len(stands) <= 4):
+            return False
+        a,b,c = point
+        if cut.get("side") is True:
+            if cut["ground"] or b not in (y,y+1) or abs(a-x)+abs(c-z)!=1 or stands != [[x,z]]:
+                return False
+            continue
+        if (max(abs(a-x),abs(c-z)) > 5 or b != y-int(cut["ground"])
+                or sample["rows"][5+c-z][5+a-x] != ("." if cut["ground"] else "+")):
+            return False
+        for pair in stands:
+            if not isinstance(pair,list) or len(pair)!=2 or any(type(v) is not int for v in pair):
+                return False
+            u,v = pair
+            if (max(abs(u-x),abs(v-z)) > 5 or abs(u-a)+abs(v-c) != 1
+                    or sample["rows"][5+v-z][5+u-x] != "."):
+                return False
+    return True

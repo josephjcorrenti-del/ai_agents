@@ -1,4 +1,5 @@
 'use strict'
+const mining = require('./mining.cjs')
 const {treeLog,overhead,remnant} = require('./wood.cjs')
 const {matches} = require('./craft.cjs')
 const {classify} = require('./terrain.cjs')
@@ -17,10 +18,12 @@ function dryLeaves(block) {
 
 function validate(bot, plan) {
   if (plan.expectedStock && !matches(bot,plan.expectedStock)) throw Error('harvest-precondition')
+  const mine = plan.item === "cobblestone"
   const ground = plan.ground === true
-  if (ground && (!['sand','red_sand'].includes(plan.item) || !plan.daylightOnly)) throw Error('invalid-command')
+  const side = mine && plan.side === true && !ground
+  if (ground && !mine && (!['sand','red_sand'].includes(plan.item) || !plan.daylightOnly)) throw Error('invalid-command')
   const trunk = treeLog(plan.item)
-  if (plan.item && !trunk && !['red_sand', 'sand'].includes(plan.item)) throw Error('invalid-command')
+  if (plan.item && !mine && !trunk && !['red_sand', 'sand'].includes(plan.item)) throw Error('invalid-command')
   if ((trunk || plan.daylightOnly) && bot.time?.isDay !== true) throw Error('daylight-required')
   const upper = trunk && plan.upper === true
   const target = new Vec3(...plan.target)
@@ -31,16 +34,21 @@ function validate(bot, plan) {
   const distance = Math.abs(target.x-base.x) + Math.abs(target.z-base.z)
   if (plan.target.length !== 3 || !plan.target.every(Number.isSafeInteger) ||
       bot.game.dimension !== 'overworld' || bot.game.gameMode !== 'survival' ||
-      !bot.entity.onGround || bot.entity.position.y !== (high ? base.y : target.y - Number(trunk && !stump) - Number(upper) + Number(ground)) ||
+      !bot.entity.onGround || bot.entity.position.y !== (high || side ? base.y : target.y - Number(trunk && !stump) - Number(upper) + Number(ground)) ||
       distance !== (high ? 0 : 1) ||
       base.x !== plan.approach[0] || base.z !== plan.approach[1] ||
-      (ground ? !safeGround(bot, target) : bot.entity.position.distanceTo(base.offset(.5,0,.5)) > .25) ||
-      bot.health < plan.minimumHealth || bot.heldItem || count(bot, plan.item) !== plan.before ||
+      (ground ? !safeGround(bot, target, false, bot.entity.position, mine ? "stone" : null) : bot.entity.position.distanceTo(base.offset(.5,0,.5)) > .25) ||
+      bot.health < plan.minimumHealth || (!mine && bot.heldItem) || count(bot, plan.item) !== plan.before ||
       bot.inventory.emptySlotCount() < 1) throw Error('harvest-precondition')
   const read = pos => bot.blockAt(pos, false)
   const block = read(target)
-  if (block?.name !== (plan.item ?? 'red_sand') || !bot.canDigBlock(block) ||
+  if (block?.name !== (mine ? 'stone' : plan.item ?? 'red_sand') || !bot.canDigBlock(block) ||
       classify(read(base.offset(0,-1,0)), 'floor') !== 'clear') throw Error('unsafe-target')
+  if (mine) {
+    mining.checkTool(bot,plan,block)
+    if (!ground && !(side ? mining.sideCut(bot,target) : mining.exposed(bot,target))) throw Error('unsafe-target')
+    return block
+  }
   if (stump) {
     if (!remnant(bot,target,plan.item)) throw Error('unsafe-target')
     return block
@@ -104,7 +112,10 @@ async function collectBelow(bot, start, target, signal) {
 async function harvest(bot, plan, signal) {
   signal.throwIfAborted()
   // Select an empty hotbar slot without dropping or moving inventory.
-  if (plan.daylightOnly && bot.heldItem) {
+  if (plan.item === 'cobblestone') {
+    if (bot.time?.isDay !== true) throw Error('daylight-required')
+    await mining.equip(bot,plan,signal)
+  } else if (plan.daylightOnly && bot.heldItem) {
     const slot = bot.inventory.slots.slice(bot.QUICK_BAR_START, bot.QUICK_BAR_START + 9)
       .findIndex(item => item == null)
     if (slot < 0) throw Error('harvest-precondition')
@@ -132,9 +143,12 @@ async function harvest(bot, plan, signal) {
     // Try low points through the gap without moving or starting a dig.
     const upper = treeLog(plan.item) && plan.upper === true
     const heights = plan.overhead ? [.05] : upper ? [.01, .08, .5] : [plan.ground ? .99 : .5]
+    const points = plan.side && plan.item === 'cobblestone'
+      ? [mining.sideAim(bot,block.position).point].filter(Boolean)
+      : heights.map(height=>block.position.offset(plan.overhead || plan.remnant ? .51 : .5,height,.5))
     let current
-    for (const height of heights) {
-      await bot.lookAt(block.position.offset(plan.overhead || plan.remnant ? .51 : .5,height,.5), true)
+    for (const point of points) {
+      await bot.lookAt(point, true)
       signal.throwIfAborted()
       monitor()
       if (interrupted) throw Error('harvest-interrupted')

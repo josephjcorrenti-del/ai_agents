@@ -27,9 +27,9 @@ function installGrid(bot,stock,save = () => {}) {
       for (const s of inv.items()) saved[s.name] = (saved[s.name] || 0) + s.count
       save(saved)
     } else if (bot.currentWindow && grid.length === 5 &&
-        [1,2,3].every(i=>inv.slots[i]?.name==='oak_planks') &&
+        ['oak_planks','cobblestone'].some(n=>[1,2,3].every(i=>inv.slots[i]?.name===n)) &&
         [5,8].every(i=>inv.slots[i]?.name==='stick')) {
-      inv.slots[0] = stack('wooden_pickaxe',1,0)
+      inv.slots[0] = stack(inv.slots[1].name==='cobblestone'?'stone_pickaxe':'wooden_pickaxe',1,0)
     } else if (!bot.currentWindow && grid.length === 2 &&
         [1,3].every(i=>inv.slots[i]?.name==='oak_planks')) {
       inv.slots[0] = stack('stick',4,0)

@@ -5,11 +5,19 @@ const dirs = [[1,0],[0,1],[-1,0],[0,-1]]
 const coords = p => [p.x,p.y,p.z]
 const read = (bot,p) => bot.blockAt(p,false)
 
-function visible(bot,p) {
+function aim(bot,p,top=false) {
   const eye = bot.entity.position.offset(0,bot.entity.eyeHeight || 1.62,0)
-  const delta = p.offset(.5,.5,.5).minus(eye)
-  return delta.norm() <= 4 && !!bot.world.raycast(eye,delta.normalize(),4)?.position.equals(p)
+  const points = [p.offset(.51,top?.999:.5,.5)]
+  for (const x of [.1,.5,.9]) for (const z of [.1,.5,.9]) {
+    for (const y of top?[.999]:[.1,.5,.9]) points.push(p.offset(x,y,z))
+  }
+  return points.find(point => {
+    const delta=point.minus(eye)
+    const hit=delta.norm()<=4 && bot.world?.raycast(eye,delta.normalize(),4)
+    return hit?.position?.equals(p) && (!top || hit.face === undefined || hit.face === 1)
+  })
 }
+function visible(bot,p) { return !!aim(bot,p) }
 
 function site(bot,p) {
   const base = bot.entity.position.floored()
@@ -17,15 +25,22 @@ function site(bot,p) {
   const level = q => classify(read(bot,q.offset(0,-1,0)),'floor') === 'clear' &&
     air(q) && air(q.offset(0,1,0))
   if (p.y !== base.y || Math.abs(p.x-base.x)+Math.abs(p.z-base.z) !== 1 ||
-      !level(p) || !level(base) || !['sand','red_sand','stone','grass_block','dirt','terracotta','sandstone']
+      !air(p) || classify(read(bot,p.offset(0,-1,0)),'floor') !== 'clear' || !level(base) || !['sand','red_sand','stone','grass_block','dirt','terracotta','sandstone']
         .includes(read(bot,p.offset(0,-1,0))?.name)) return false
   const pos = bot.entity.position
   if (Math.abs(pos.x-p.x-.5)<.85 && Math.abs(pos.z-p.z-.5)<.85) return false
   if (Object.values(bot.entities ?? {}).some(e => e !== bot.entity && e.position &&
       e.position.distanceTo(p.offset(.5,.5,.5)) < 1.4)) return false
   // Leave a route on both sides of the station and another exit from the player.
-  return dirs.every(([x,z]) => level(p.offset(x,0,z))) &&
-    dirs.filter(([x,z]) => level(base.offset(x,0,z))).length >= 3
+  const exits=dirs.filter(([x,z]) => level(base.offset(x,0,z)))
+  if (level(p) && dirs.every(([x,z]) => level(p.offset(x,0,z))) && exits.length >= 3) return true
+  // A dead-end alcove can hold a table without blocking a through route.
+  // Require another walkable exit and known solid walls around the alcove.
+  return exits.some(([x,z])=>!base.offset(x,0,z).equals(p)) &&
+    ['air','dirt','stone','sandstone','granite','andesite','diorite'].includes(read(bot,p.offset(0,1,0))?.name) && dirs.every(([x,z])=>{
+    const q=p.offset(x,0,z)
+    return q.equals(base) || ['stone','dirt','sandstone','granite','andesite','diorite'].includes(read(bot,q)?.name)
+  })
 }
 
 function stations(bot, hints=[]) {
@@ -57,24 +72,75 @@ async function place(bot,plan,signal,matches) {
     if (bot.game.dimension !== 'overworld' || bot.game.gameMode !== 'survival' ||
         !bot.entity.onGround || bot.health < plan.minimumHealth || !matches(bot,plan.before) ||
         bot.currentWindow || bot.inventory.selectedItem || !site(bot,pos) || stations(bot).table) {
-      throw Error('placement-blocked')
+      throw Error('placement-blocked-preconditions')
     }
   }
   check()
   const item = bot.inventory.items().find(i=>i.name==='crafting_table')
-  if (!item) throw Error('placement-blocked')
+  if (!item) throw Error('placement-blocked-inventory')
   await bot.equip(item,'hand')
-  const floor = pos.offset(0,-1,0)
-  await bot.lookAt(floor.offset(.51,1,.5),true)
-  check()
-  if (bot.heldItem?.name !== 'crafting_table' || !bot.blockAtCursor(4)?.position.equals(floor)) {
-    throw Error('placement-blocked')
+  const faces = [
+    [0,1,0], [0,-1,0],
+    [1,0,0], [-1,0,0],
+    [0,0,1], [0,0,-1]
+  ]
+  let support = null
+  let placementFace = null
+
+  search:
+  for (const [x,y,z] of faces) {
+    const face = new Vec3(x,y,z)
+    const reference = pos.minus(face)
+    const block = read(bot,reference)
+
+    if (!block || block.boundingBox !== 'block' ||
+        !block.shapes?.some(shape =>
+          shape.join(',') === '0,0,0,1,1,1')) continue
+
+    for (const a of [.5,.1,.9]) {
+      for (const b of [.5,.1,.9]) {
+        const edge = n => n > 0 ? .999 : .001
+        const point = reference.offset(
+          x ? edge(x) : a,
+          y ? edge(y) : x ? a : b,
+          z ? edge(z) : b
+        )
+
+        const eye = bot.entity.position.offset(
+          0,bot.entity.eyeHeight || 1.62,0)
+        if (eye.distanceTo(point) > 4) continue
+
+        signal.throwIfAborted()
+        await bot.lookAt(point,true)
+        check()
+
+        const hit = bot.blockAtCursor(4)
+        if (!hit?.position?.equals(reference)) continue
+
+        const faceId = y < 0 ? 0 : y > 0 ? 1 :
+          z < 0 ? 2 : z > 0 ? 3 : x < 0 ? 4 : 5
+
+        if (hit.face !== faceId) continue
+
+        support = reference
+        placementFace = face
+        break search
+      }
+    }
   }
-  await bot.placeBlock(read(bot,floor),new Vec3(0,1,0))
+
+  if (!support) throw Error('placement-blocked-aim')
+
+  check()
+  if (bot.heldItem?.name !== 'crafting_table') {
+    throw Error('placement-blocked-cursor-held-item')
+  }
+
+  await bot.placeBlock(read(bot,support),placementFace)
   await bot._syncWindow(bot.inventory)
   if (read(bot,pos)?.name !== 'crafting_table' || !matches(bot,plan.after) || !visible(bot,pos)) {
     throw Error('placement-unconfirmed')
   }
 }
 
-module.exports = {stations,place,visible,site}
+module.exports = {stations,place,visible,site,aim}

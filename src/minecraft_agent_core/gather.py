@@ -34,6 +34,34 @@ def oak_target(scan, item="oak_log", expected=None):
     return options[0]
 
 
+def mining_plan(scan, collected):
+    mining = scan.get("mining", {})
+    tools = mining.get("tools", [])
+    tool = next((t for t in tools if t["remaining"] > 1), None)
+    if not tool:
+        raise TaskBlocked("Need an unenchanted wooden or stone pickaxe with at least two uses left")
+    sample = scan["survey"]
+    x,y,z = sample["center"]
+    options = []
+    for cut in mining.get("cuts", []):
+        a,b,c = cut["position"]
+        if (a,b,c) in collected or (b != y-int(cut["ground"]) and not (cut.get("side") and b == y+1)) or (a,c)==(x,z):
+            continue
+        for stand in cut["stands"]:
+            if abs(a-stand[0])+abs(c-stand[1]) != 1:
+                continue
+            try:
+                path = route(sample, tuple(stand))
+            except ValueError:
+                continue
+            if len(path) <= 11 and (a,c) not in path:
+                options.append((cut["ground"], len(path), not cut.get("side", False), cut["position"], path))
+    if not options:
+        raise TaskBlocked(f"Confirmed {len(collected)} so far. No safe exposed stone within the local survey")
+    ground, _, _, target, path = min(options)
+    return tool, ground, target, path
+
+
 class Gather:
     def __init__(self, command, item, quantity, expected=None):
         self.expected = expected
@@ -46,7 +74,7 @@ class Gather:
         self.initial = None
         self.health = None
         self.run = TaskRun(Task(f"Gather {quantity} additional {item}",
-                                frozenset({"resources", "harvest", "confirm-harvest"}),
+                                frozenset({"resources", "navigate", "harvest", "confirm-harvest"}),
                                 4 * quantity))
 
     async def execute(self):
@@ -63,7 +91,13 @@ class Gather:
             raise TaskBlocked("Inventory changed between pickups")
         ground = False
         path = None
-        if self.rule == "adjacent_trunk":
+        if self.rule == "mine":
+            tool, ground, target, path = mining_plan(scan, self.collected)
+            self.tools = scan["mining"]["tools"]
+            approach = list(path[-1])
+            if len(path) == 1:
+                path = None
+        elif self.rule == "adjacent_trunk":
             x, y, z = scan["survey"]["center"]
             remnant = self.expected and any(h.get("remnant") and h["name"]==self.item
                 and tuple(h["position"])==self.expected for h in scan["logs"])
@@ -108,13 +142,19 @@ class Gather:
             self.target["overhead"] = True
         elif self.rule == "adjacent_trunk" and target[1] == scan["survey"]["center"][1]+2:
             self.target["upper"] = True
+        if self.rule == "mine":
+            self.target.update(tool=tool, expectedStock=totals(state["inventory"]))
+            if any(c.get("side") and c["position"] == target for c in scan["mining"]["cuts"]):
+                self.target["side"] = True
         if ground:
             self.target["ground"] = True
         if path:
             self.phase = "navigate"
-            self.plan = dict(path=path, y=target[1], minimumHealth=self.health, daylightOnly=True)
+            self.plan = dict(path=path, y=scan["survey"]["center"][1], minimumHealth=self.health, daylightOnly=True)
         else:
             self.phase, self.plan = "harvest", self.target
+        if self.rule == "mine":
+            return f"Mine stone at {target} from {approach} with {tool['name']} ({tool['remaining']} uses left)"
         return f"Selected {self.item} at {target} from {approach}"
 
     async def step(self):
@@ -143,10 +183,22 @@ class Gather:
             return "One dig completed. Checking pickup after reconnecting"
         if count(state, self.item) != self.initial + len(self.collected) + 1:
             raise RuntimeError("Unexpected stock after reconnect")
+        if self.rule == "mine":
+            tool = self.target["tool"]
+            expected = [(t["name"], t["remaining"]) for t in self.tools]
+            expected.remove((tool["name"], tool["remaining"]))
+            expected.append((tool["name"], tool["remaining"]-1))
+            actual = [(t["name"], t["remaining"]) for t in result.get("tools", [])]
+            stock = dict(self.target["expectedStock"], cobblestone=self.target["before"]+1)
+            if (result.get("removed") is not True or sorted(actual) != sorted(expected)
+                    or totals(state["inventory"]) != stock):
+                raise RuntimeError("Pickaxe wear or stone removal unconfirmed")
         self.collected.add(tuple(self.target["target"]))
         self.phase, self.plan = "resources", None
         detail = f"Confirmed {len(self.collected)}/{self.quantity} additional {self.item}"
-        if self.rule == "adjacent_trunk":
+        if self.rule == "mine":
+            detail += f". Pickaxe uses remaining {tool['remaining']-1}"
+        elif self.rule == "adjacent_trunk":
             from .supplies import table_readiness
             detail += ". " + table_readiness(totals(state["inventory"]), {})
         return detail

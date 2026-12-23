@@ -26,12 +26,16 @@ def next_recipe(stock, quantity=1):
 
 
 class CraftOrder:
-    def __init__(self, command, memory, quantity=1, product="crafting_table", facilities=list, search=None):
+    def __init__(self, command, memory, quantity=1, product="crafting_table", facilities=list, search=None, excavation_depth=0):
         self.search = search or WoodSearch()
         self.alternatives = 0
+        self.stone_searches = 0
+        self.excavation_depth = excavation_depth
+        self.excavations = 0
+        self.recoveries = 0
         if type(quantity) is not int or not 1 <= quantity <= 4:
             raise ValueError("Craft target must be 1 to 4")
-        if product not in ("crafting_table", "wooden_pickaxe", "stick"):
+        if product not in ("crafting_table", "wooden_pickaxe", "stone_pickaxe", "stick"):
             raise ValueError("Unsupported craft")
         self.product, self.facilities = product, facilities
         self.station = None
@@ -43,6 +47,8 @@ class CraftOrder:
         self.done = False
         self.actions = frozenset({"inspect", "craft", "place", "resources", "navigate", "up",
                                   "down", "harvest", "confirm-harvest"})
+        if excavation_depth:
+            self.actions |= {"excavate"}
         self.run = TaskRun(Task(f"Have at least {quantity} {product} in inventory",
                                 self.actions, 60 + 24 * quantity))
 
@@ -89,7 +95,7 @@ class CraftOrder:
 
     async def step(self):
         if self.phase == "inspect":
-            pick = self.product == "wooden_pickaxe"
+            pick = self.product in ("wooden_pickaxe", "stone_pickaxe")
             _, events = await self.checked("inspect", dict(facilities=self.facilities()) if pick else None)
             result = events[-1]["result"]
             self.stock = totals(events[1]["state"]["inventory"])
@@ -99,6 +105,10 @@ class CraftOrder:
             if held >= self.quantity:
                 self.done = True
                 return f"Verified {held}/{self.quantity} {self.product} in inventory"
+            if self.excavation_depth and result.get("recoveryAvailable") and self.product != "stone_pickaxe":
+                self.phase = "recover"
+                return "Verified staircase exit available; recover before further production"
+            self.recovery_available = bool(result.get("recoveryAvailable"))
             table = result.get("table")
             if self.station and (not table or table["position"] != self.station or not table["reachable"]):
                 raise TaskBlocked("Expected table unavailable. No replacement placed")
@@ -108,6 +118,10 @@ class CraftOrder:
                 next_recipe(self.stock, self.quantity)  # Preserve mixed-stack guard.
             step = production(self.stock, self.product, self.quantity, bool(table))[0]
             if step.action == "gather":
+                if step.product == "cobblestone":
+                    self.phase = "mine"
+                    self.child = Gather(self.checked, step.product, 1)
+                    return "Need cobblestone. Checking exposed stone and available pickaxes"
                 if self.searches >= (self.quantity + 2 if pick else 1):
                     raise TaskBlocked("Wood search budget reached")
                 self.searches += 1
@@ -128,6 +142,10 @@ class CraftOrder:
             self.phase = step.action
             if step.action == "place":
                 if not result.get("spot"):
+                    if self.excavation_depth and self.recovery_available:
+                        self.phase = "recover"
+                        self.expected = self.stock
+                        return "No safe table site; recover to open terrain"
                     raise TaskBlocked("No open level site for a table")
                 self.station = self.plan["position"] = result["spot"]
                 return f"Place one crafting table at {self.station}"
@@ -149,9 +167,59 @@ class CraftOrder:
             await self.checked("navigate", self.plan)
             self.gather()
             return "Reached pickup column. Rechecking overhead log"
+        if self.phase == "recover":
+            if self.recoveries >= 2:
+                raise TaskBlocked("Recovery budget exhausted")
+            self.recoveries += 1
+            _, events = await self.checked("excavate", dict(recover=True, maxDepth=self.excavation_depth, quantity=max(0, 3*self.quantity-self.stock.get("cobblestone",0)) if self.product == "stone_pickaxe" else 0, expectedStock=self.stock, minimumHealth=self.health))
+            result = events[-1]["result"]
+            self.expected = totals(result["state"]["inventory"])
+            if not result["excavation"].get("recovered"):
+                raise TaskBlocked(f"Recovery blocked: {result['excavation']['reason']}; inventory reconciled: {self.expected}")
+            self.phase = "inspect"
+            return "Recovered to open terrain; rechecking inventory"
+        if self.phase == "excavate":
+            _, events = await self.checked("excavate", dict(maxDepth=self.excavation_depth, quantity=max(1, 3*self.quantity-self.stock.get("cobblestone",0)), expectedStock=self.stock, minimumHealth=self.health))
+            result = events[-1]["result"]
+            self.expected = totals(result["state"]["inventory"])
+            if result["excavation"].get("recovered") is False:
+                self.stock = self.expected
+                self.phase = "recover"
+                return f"Excavation interrupted: {result['excavation']['reason']}; inventory reconciled: {self.stock}"
+            if not result["excavation"]["collected"]:
+                if self.excavations >= 3:
+                    raise TaskBlocked(f"Excavation budget exhausted: {result['excavation']['reason']}")
+                from .stone_search import StoneSearch
+                self.child = StoneSearch(self.checked, limit=3, memory=self.memory, minimum_legs=1)
+                self.stock = self.expected
+                self.phase = "stone-search"
+                return f"Excavation blocked: {result['excavation']['reason']}; exploring another site"
+            self.phase = "inspect"
+            return f"Excavation returned with {result['excavation']['collected']} cobblestone"
+        if self.phase == "stone-search":
+            detail = await self.child.step()
+            if self.child.finished:
+                if not self.child.found:
+                    if self.excavation_depth and self.excavations < 3:
+                        self.excavations += 1
+                        self.phase = "excavate"
+                        return "No exposed stone; attempting shallow staircase"
+                    raise TaskBlocked("No reachable exposed stone in search budget")
+                self.phase = "inspect"
+            return detail
         try:
             detail = await self.child.step()
         except TaskBlocked as exc:
+            if (self.phase == "mine" and self.child.phase == "resources"
+                    and "No safe exposed stone" in str(exc) and self.stone_searches < 3):
+                if self.excavation_depth and getattr(self, "recovery_available", False):
+                    self.phase = "recover"
+                    return "No local stone; recover before further exploration"
+                from .stone_search import StoneSearch
+                self.stone_searches += 1
+                self.child = StoneSearch(self.checked, limit=3 if self.excavation_depth else 12, memory=self.memory)
+                self.phase = "stone-search"
+                return "Searching beyond local stone survey"
             if (self.phase != "gather" or self.child.phase != "resources" or
                     self.alternatives >= 2 or str(exc) not in (
                         "Overhead pickup column unavailable",
@@ -176,6 +244,9 @@ class CraftOrder:
             self.child = Approach(self.checked, lambda: self.target)
         elif self.phase == "approach" and self.child.done:
             self.gather()
+        elif self.phase == "mine" and self.child.collected:
+            self.expected = dict(self.stock, cobblestone=self.stock.get("cobblestone", 0)+1)
+            self.phase = "inspect"
         elif self.phase == "gather":
             if self.child.phase == "harvest":
                 self.child.target["expectedStock"] = self.stock

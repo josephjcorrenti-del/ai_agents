@@ -127,3 +127,35 @@ Original order retained. Gaps refer to todo-list.md or the consolidation index i
 | 143 | Headless agents use authorized observations, communications and knowledge. They can request scouting for missing information. Temporary embodiment depends on authorization and availability. The AI core manages assignments and the Minecraft interface manages game connections. |
 | 144 | Home base is a named site in a particular world and dimension. World spawn, personal respawn, home base and a task's return point have separate meanings even when coordinates coincide. Home may be unset. Changing one does not change the others. |
 | 145 | Evaluate farm and base sites independently. Apply the world's version, settings and loading requirements when planning infrastructure. |
+
+| 146 | Use generic create objectives with inventory targets and recipe-driven prerequisites. |
+| 147 | Retain per-profile authentication tokens outside the repository in a user-only directory; serialize access and allow manual cache removal. |
+
+### Chunk-aligned observations and shallow excavation
+The existing session log remains authoritative. Current-chunk 16x16 observations
+supplement the local 11x11 action survey at the current feet height; unknown
+cells are not evidence of absence. Task-local terrain merges incrementally;
+active planning is filtered by configured radius. Full historical cache eviction
+and ring-specific resolution remain follow-up work. Extended stone-search legs
+use fresh geometry and the existing live movement checks. After three search
+legs, create may attempt a staircase with a configurable 1–5 block depth limit.
+Only visible, allowlisted blocks may be cut; verify health, floor, neighboring
+blocks, tool and return position. Stop on unconfirmed actions, never retry a
+mutation automatically. Verify collected cobblestone and reconcile inventory
+before continuing the existing production planner. Live validation is required.
+
+Open-air staircase planning may extend the cut column by at most three gravity
+blocks, only with observed air above. Cut top down with existing visibility
+and reach checks; reject taller or capped columns. Rank all cardinal directions
+by feasible depth and cut cost. Relocation may use already observed terrain
+when new coverage is unavailable, but only fresh level geometry authorizes travel.
+
+Excavation movement failures with a confirmed healthy final state preserve the
+observed inventory delta separately from recovery status. Recovery is bounded
+and uses freshly checked ascending steps to open terrain; it does not teleport
+or remove supporting blocks. Visible adjacent head-height stone may be mined
+before ascent when the surrounding blocks and exit remain safe. No speculative
+escape digging is authorized yet.
+
+### Local production before recovery
+Stone acquisition may use a verified stationary adjacent foot/head-height cut, never the player's supporting block. Recheck reach, visibility, neighboring materials and inventory before harvesting. Prefer local production over ascent when safe; a table may occupy a known dead-end alcove only if another walkable exit remains. Escape construction remains a separate capability.

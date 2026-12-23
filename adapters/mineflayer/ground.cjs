@@ -2,7 +2,7 @@
 const {classify} = require('./terrain.cjs')
 const sides = [[0,-1],[1,0],[0,1],[-1,0]]
 
-function safeGround(bot, target, removed = false, p = bot.entity.position) {
+function safeGround(bot, target, removed = false, p = bot.entity.position, source = null) {
   const base = p.floored()
   const dx = target.x - base.x
   const dz = target.z - base.z
@@ -22,7 +22,7 @@ function safeGround(bot, target, removed = false, p = bot.entity.position) {
   const open = pos => classify(read(pos), 'feet') === 'clear'
   const block = read(target)
   if (removed ? block?.name !== 'air' :
-    !['sand','red_sand'].includes(block?.name) || !full(target)) return false
+    (source === 'stone' ? block?.name !== 'stone' : !['sand','red_sand'].includes(block?.name)) || !full(target)) return false
   if (!full(target.offset(0,-1,0)) ||
       !sides.every(([a,b]) => full(target.offset(a,0,b)))) return false
   // Require headroom over the cut, the standing block and a level exit.

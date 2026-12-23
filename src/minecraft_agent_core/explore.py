@@ -16,7 +16,9 @@ def remembered_cells(config):
     path = Path.home() / ".local/state/ai_agents/sessions.jsonl"
     with path.open(encoding="utf-8") as log:
         level, center, *_ = rebuild(log, config, "overworld")
-    return center, level.terrain
+    from minecraft_knowledge.chunks import ChunkPolicy, active_cells
+    return center, active_cells(level.terrain, (center[0], center[2]),
+                                ChunkPolicy(**config.get("chunk_memory", {})))
 
 
 def footprint(x, z):
@@ -197,3 +199,33 @@ class Explore:
             raise RuntimeError("Return start mismatch")
         self.plan = dict(path=path, y=center[1], minimumHealth=self.health)
         return f"Checking return path to {path[-1]}"
+
+
+class SessionTerrain:
+    def __init__(self, config):
+        self.config = config
+        self.level = self.center = None
+
+    def observe(self, events):
+        from minecraft_interface.world_map import Level, merge_chunk
+        from datetime import datetime, timezone
+        result = events[-1]["result"]
+        sample = result.get("survey")
+        if not sample or "chunkSurvey" not in result:
+            return
+        center = tuple(sample["center"])
+        if self.level is None or self.center[1] != center[1]:
+            path = Path.home() / ".local/state/ai_agents/sessions.jsonl"
+            with path.open(encoding="utf-8") as log:
+                self.level, _, *_ = rebuild(log,self.config,"overworld")
+        else:
+            stamp = datetime.now(timezone.utc).isoformat()
+            self.level.merge(sample,stamp)
+            merge_chunk(self.level,result["chunkSurvey"],center,stamp)
+        self.center = center
+
+    def __call__(self):
+        if self.level is None:
+            return remembered_cells(self.config)
+        from minecraft_knowledge.chunks import ChunkPolicy, active_cells
+        return self.center, active_cells(self.level.terrain,(self.center[0],self.center[2]),ChunkPolicy(**self.config.get("chunk_memory",{})))

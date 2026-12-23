@@ -136,3 +136,53 @@ Original IDs trace the work to the review. They do not set execution order.
 - [ ] Verify biome hints, direction history and a reversible scouting elevation change on Mint.
 - [x] Verify stump and overhead pickup independently, then confirm the wooden pickaxe after reconnecting.
 - [ ] Compare live current RSS and heap use across repeated four-direction sweeps.
+
+## Adam MVP execution trial
+
+- [ ] Verify `create stone_pickaxe 1` on Mint: one connected work order, bounded exposed-stone search, confirmed pickups and stone pickaxe inventory target.
+- [ ] Extend objective execution to persistent home, return routes, chest storage and supply targets.
+- [ ] Add safe excavation, tool replacement, survival recovery and interruption persistence.
+
+- [ ] Verify persistent authentication reuse and bounded login failures on Mint.
+- [ ] Chain local navigation plans for long-distance travel, retaining safe return routes; validate 100- and 500-block journeys.
+- [ ] Assess health, hunger and environmental needs, rank urgency, generate corrective tasks and resume interrupted objectives.
+
+### Chunk-based environmental memory
+- [x] Define configurable chunk rings and sparse JSON-compatible terrain records.
+- [x] Restrict exploration's remembered terrain view to the active chunk radius.
+- [ ] Incrementally maintain chunk records from verified observations without replaying the entire session log.
+- [ ] Apply detail tiers to survey observations and reuse them in stone exploration.
+- [ ] Chain longer verified local routes and implement chunk-level strategic navigation.
+- [ ] Implement bounded safe staircase excavation with a configurable depth (default five), verified exit and inventory.
+
+### Chunk and shallow excavation follow-up
+- [x] Capture current chunk aligned terrain alongside local navigation survey.
+- [x] Merge fresh observations incrementally during a task; session log remains authoritative.
+- [x] Allow bounded longer level stone search legs using fresh chunk geometry.
+- [x] Add bounded staircase fallback and inventory reconciliation for create objectives.
+- [ ] Verify live excavation, return and stone pickaxe production.
+- [ ] Bound retained historical terrain memory, implement ring-specific observation detail and full rolling chunk cache.
+- [ ] Generalize extended navigation to other objectives and verify long-distance journeys.
+
+- [ ] Live verify bounded excavation/site retries and inspect rejection diagnostics; retain conservative falling-sand roof checks until safe clearing is verified.
+
+- [x] Add bounded top-down open sand column planning, cardinal direction ranking and relocation fallback independent of new coverage.
+- [ ] Live verify visible/reachable top-down cuts and return; add full excavation execution simulation.
+
+### Excavation recovery follow-up
+- [x] Preserve confirmed inventory on bounded excavation movement failure.
+- [x] Attempt verified ascent and bounded adjacent stone cuts before recovery.
+- [ ] Live verify recovery from the interrupted river staircase and complete stone pickaxe.
+- [ ] Add safe obstruction clearing or step construction when no verified ascent exists.
+- [ ] Persist entrance and traversed steps across sessions; add full execution simulation.
+- [x] Plan stationary adjacent foot/head stone cuts and allow crafting table in a verified dead-end alcove with another exit.
+- [ ] Live verify adjacent stone pickup and underground crafting; recover separately if needed.
+
+## Knowledge architecture refactor (after first stone pickaxe)
+
+- [ ] Audit hardcoded rules and procedures; move declarative recipes, prerequisites,
+  resource properties and learned methods into appropriately scoped JSON knowledge.
+- [ ] Separate general, Minecraft version, mod/version, modpack/version, world and personal knowledge; define applicability and overrides.
+- [ ] Persist action outcomes, failure conditions and terrain changes; invalidate affected routes.
+- [ ] Consult persistent knowledge before planning; verify retention across restarts and isolation/reuse across environments.
+- [ ] Remove duplicated declarative rules from executable code; retain execution algorithms in code.

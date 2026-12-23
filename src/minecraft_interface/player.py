@@ -8,7 +8,10 @@ import os
 from pathlib import Path
 import select
 import sys
-import tempfile
+import hashlib
+import fcntl
+from contextlib import contextmanager
+import stat
 
 from minecraft_knowledge.vanilla_1_21_1 import GATHER_RULES
 from .mint_server import ensure_ready
@@ -24,8 +27,16 @@ DIRECTIONS = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)
 
 
 def validate(config):
-    if set(config) != {"host", "port", "username", "version", "auth_ui", "world"}:
+    from minecraft_knowledge.chunks import ChunkPolicy
+    if set(config) - {"chunk_memory", "excavation"} != {"host", "port", "username", "version", "auth_ui", "world"}:
         raise ValueError("Check config keys. No credentials belong in this file.")
+    try:
+        ChunkPolicy(**config.get("chunk_memory", {}))
+    except TypeError as exc:
+        raise ValueError("Invalid chunk_memory configuration") from exc
+    depth = config.get("excavation", {}).get("max_depth", 5)
+    if type(depth) is not int or not 1 <= depth <= 5:
+        raise ValueError("Excavation depth must be 1-5")
     if config["version"] != "1.21.1" or config["auth_ui"] not in ("auto", "gui", "terminal"):
         raise ValueError("Expected 1.21.1 and auto, gui or terminal.")
     if type(config["port"]) is not int or not 1 <= config["port"] <= 65535:
@@ -76,6 +87,15 @@ def verify(request, events):
         return (result["target"] == plan["target"] and count(state, item) == plan["before"]
                 and count(result["state"], item) == plan["before"] + 1
                 and result["state"]["health"] >= state["health"])
+    if request["action"] == "excavate":
+        before, after = events[1]["state"], result["state"]
+        delta = count(after, "cobblestone") - count(before, "cobblestone")
+        return (delta == result["excavation"]["collected"] >= 0
+                and 0 <= result["excavation"]["depth"] <= request["plan"]["maxDepth"]
+                and after["health"] >= before["health"]
+                and (result["excavation"].get("recovered") is False
+                     or request["plan"].get("recover") is True
+                     or [math.floor(n) for n in after["position"]] == [math.floor(n) for n in before["position"]]))
     if request["action"] == "resources":
         return bool(events[1].get("dimension")) and valid_scan(result, events[1]["state"]["position"])
     if request["action"] == "survey":
@@ -116,7 +136,7 @@ async def exchange(request, cache, bridge=BRIDGE):
     process = await asyncio.create_subprocess_exec(
         "node", str(bridge), str(cache), env=env,
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL)
+        stderr=asyncio.subprocess.DEVNULL, umask=0o077)
     events = []
     try:
         async with asyncio.timeout(410):
@@ -128,7 +148,8 @@ async def exchange(request, cache, bridge=BRIDGE):
                 if event["v"] != 1 or event["event"] not in ("login", "ready", "end"):
                     raise ValueError("Unknown adapter event")
                 events.append(event)
-                print(json.dumps(event), flush=True)
+                if event["event"] == "end" and event["result"].get("failure"):
+                    print("Adapter failure:", event["result"]["failure"], event["result"].get("stage", ""), event["result"].get("kind", ""), flush=True)
             if await process.wait():
                 raise RuntimeError("Adapter exited unexpectedly. Check npm ci and the server console.")
     finally:
@@ -144,12 +165,31 @@ async def exchange(request, cache, bridge=BRIDGE):
     return events
 
 
+@contextmanager
+def profile_cache(config):
+    root = Path.home() / ".local/state/ai_agents/auth"
+    key = hashlib.sha256(config["username"].casefold().encode()).hexdigest()[:24]
+    for folder in (root, root / key):
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        info = folder.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError("Authentication directory must be private and owned by this user")
+    cache = root / key
+    fd = os.open(cache / ".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        (cache / "joined").unlink(missing_ok=True)
+        yield cache
+    finally:
+        os.close(fd)
+
+
 def run(args):
     config = json.loads(args.config.read_text())
     if args.ui:
         config["auth_ui"] = args.ui
     validate(config)
-    with tempfile.TemporaryDirectory(prefix="adam-", dir="/dev/shm") as cache:
+    with profile_cache(config) as cache:
         if args.action != "session":
             return asyncio.run(execute(config, args.action, args.direction, cache))
         if not sys.stdin.isatty():
@@ -158,8 +198,8 @@ def run(args):
 
 
 def command_loop(config, cache):
-    print("Commands: inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, craft <crafting_table|stick|wooden_pickaxe> <1-4>, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
-    print("Temporary cache is removed on exit or after 15 minutes at the prompt.")
+    print("Commands: create <product> <1-4>, inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, craft <crafting_table|stick|wooden_pickaxe|stone_pickaxe> <1-4>, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
+    print("Private authentication cache is retained between sessions; prompt expires after 15 minutes.")
     while True:
         print("adam> ", end="", flush=True)
         if not select.select([sys.stdin], [], [], 900)[0]:
@@ -169,9 +209,18 @@ def command_loop(config, cache):
         words = line.lower().split()
         if not line or words in (["exit"], ["quit"]):
             return 0
+        if words[:1] == ["create"]:
+            if len(words) != 3 or words[1] not in {"crafting_table", "stick", "wooden_pickaxe", "stone_pickaxe"} or words[2] not in {"1", "2", "3", "4"}:
+                print("Use create <crafting_table|stick|wooden_pickaxe|stone_pickaxe> N (inventory target 1-4).")
+                continue
+            if (config["host"], config["port"], config["world"]) != ("192.0.2.10", 25566, "experiment_002"):
+                print("Adam trial restricted to experiment_002 on Mint.")
+                continue
+            asyncio.run(assignment_session(config, cache, " ".join(words), work=True))
+            continue
         crafting = words[:1] == ["craft"]
-        if crafting and (len(words) != 3 or words[1] not in {"crafting_table", "stick", "wooden_pickaxe"} or words[2] not in {"1","2","3","4"}):
-            print("Use craft <crafting_table|stick|wooden_pickaxe> N with a total inventory target of 1 to 4.")
+        if crafting and (len(words) != 3 or words[1] not in {"crafting_table", "stick", "wooden_pickaxe", "stone_pickaxe"} or words[2] not in {"1","2","3","4"}):
+            print("Use craft <crafting_table|stick|wooden_pickaxe|stone_pickaxe> N with a total inventory target of 1 to 4.")
             continue
         if crafting or words in (["explore", "logs"], ["scout", "logs"], ["revisit", "log"], ["approach", "log"]):
             if (config["host"], config["port"], config["world"]) != ("192.0.2.10", 25566, "experiment_002"):
@@ -223,7 +272,7 @@ def command_loop(config, cache):
         elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
             direction = words[1]
         else:
-            print("Use inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, craft <crafting_table|stick|wooden_pickaxe> <1-4>, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
+            print("Use inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, craft <crafting_table|stick|wooden_pickaxe|stone_pickaxe> <1-4>, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
             continue
         if asyncio.run(execute(config, words[0], direction, cache)):
             print("Command failed. Closing session.")
@@ -265,39 +314,44 @@ async def travel(config, cache, goal):
     return await assignment_session(config, cache, goal)
 
 
-async def assignment_session(config, cache, goal):
+async def assignment_session(config, cache, goal, *, work=False):
     from dataclasses import asdict
     from minecraft_agent_core.gather import Gather, parse_order
     from ai_agent_core.task_core import State
     from minecraft_agent_core.live_travel import LiveTravel
 
     from .scout_link import ScoutLink
-    link = ScoutLink(BRIDGE, cache)
+    link = ScoutLink(BRIDGE, cache, work=work)
+    from minecraft_agent_core.explore import SessionTerrain
+    terrain = SessionTerrain(config)
 
     async def command(action, plan):
         events = []
         direction = (plan or {}).get("direction", "auto")
         kwargs = {}
-        if crafting and assignment.phase == "search":
+        if work or (crafting and assignment.phase == "search"):
             kwargs["link"] = link
         elif link.process:
             await link.close()
         code = await execute(config, action, direction, cache, plan, events, task_id=run.id, **kwargs)
+        if code == 0 and action == "resources":
+            terrain.observe(events)
         return code == 0, events
 
-    crafting = isinstance(goal, str) and goal.startswith("craft ")
+    crafting = isinstance(goal, str) and goal.startswith(("craft ", "create "))
     if crafting:
         from minecraft_agent_core.crafting import CraftOrder
         from .stations import nearby_memory
         from minecraft_agent_core.wood_search import history as wood_history
         from minecraft_agent_core.explore import remembered_cells
         _, product, quantity = goal.split()
-        assignment = CraftOrder(command, lambda: remembered_cells(config), int(quantity),
-                                product, lambda: nearby_memory(config), wood_history(config))
+        assignment = CraftOrder(command, terrain, int(quantity),
+                                product, lambda: nearby_memory(config), wood_history(config),
+                                excavation_depth=config.get("excavation", {}).get("max_depth", 5) if work else 0)
     elif goal in ("explore logs", "scout logs"):
         from minecraft_agent_core.explore import Explore, remembered_cells
         from minecraft_agent_core.wood_search import history as wood_history
-        assignment = Explore(command, lambda: remembered_cells(config), search=wood_history(config),
+        assignment = Explore(command, terrain, search=wood_history(config),
                              round_trip=goal == "scout logs")
     elif goal == "approach log":
         from minecraft_agent_core.approach import Approach
@@ -391,6 +445,9 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
                   ping_ms=round(status.latency_ms, 2), peak_rss_kib=last["peak_rss_kib"],
                   elapsed_ms=last["elapsed_ms"], movement=last["result"].get("movement"),
                   failure=last["result"].get("failure"))
+    if action == "excavate" and passed:
+        record["excavation"] = last["result"]["excavation"]
+        print("Excavation:", json.dumps(record["excavation"], separators=(",", ":")))
     if "rss_kib" in last:
         record.update(rss_kib=last["rss_kib"],heap_kib=last["heap_kib"])
     if first is not events:
@@ -422,10 +479,26 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
         record["stations"] = last["result"]["stations"]
     if passed and (action == "survey" or (action == "confirm-harvest" and plan.get("ground"))):
         record["survey"] = last["result"]["survey"]
+        if "chunkSurvey" in last["result"]:
+            record["chunkSurvey"] = last["result"]["chunkSurvey"]
         display(record["survey"])
+        if "chunkSurvey" in record:
+            sample = record["chunkSurvey"]
+            print(f"Chunk survey origin {sample['origin']} (16 x 16)")
+            for offset, row in enumerate(sample["rows"]):
+                print(f"Z {sample['origin'][2]+offset:5}  " + " ".join(row))
+        if action == "survey":
+            from minecraft_knowledge.chunks import ChunkPolicy, chunk, window
+            x, _, z = record["survey"]["center"]
+            policy = ChunkPolicy(**config.get("chunk_memory", {}))
+            print(f"Current chunk {chunk(x,z)}; active window {len(window((x,z),policy))} chunks (not all observed)")
     if passed and action == "resources":
         record["resources"] = last["result"]
-        display_resources(record["resources"])
+        if task_id is None:
+            display_resources(record["resources"])
+        else:
+            scan = record["resources"]
+            print(f"Survey {scan['survey']['center']}: {len(scan.get('mining', {}).get('cuts', []))} exposed stone candidates")
     seen, changes = history(path, record["observation"])
     if changes is not None:
         print("Route changes since last scan here:", ", ".join(changes) or "none")
@@ -436,6 +509,8 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
     with path.open("a", encoding="utf-8") as log:
         print(json.dumps(record), file=log)
     print("PASS" if passed else "FAIL", action, f"Peak Node RSS {record['peak_rss_kib']/1024:.1f} MiB")
+    if "rss_kib" in record:
+        print(f"Current Node RSS {record['rss_kib']/1024:.1f} MiB; heap {record['heap_kib']/1024:.1f} MiB")
     return 0 if passed else 1
 
 

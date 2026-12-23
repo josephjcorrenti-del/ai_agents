@@ -4,10 +4,10 @@ const {move, firstBlocker} = require('./walk.cjs')
 // Reject the entire plan before moving if any leg is already obstructed.
 function blocked(bot, from, to) {
   const length = Math.hypot(to.x - from.x, to.z - from.z)
-  if (!length) return false
+  if (!length) return null
   const plants = new Set()
   return firstBlocker(bot, from, (to.x - from.x) / length, (to.z - from.z) / length,
-    length, plants, 0.15) !== null || plants.size > 0
+    length, plants, 0.15) ?? (plants.size ? {plants:[...plants]} : null)
 }
 
 async function navigate(bot, plan, signal) {
@@ -29,12 +29,13 @@ async function navigate(bot, plan, signal) {
   for (let i = 1; i < path.length; i++) {
     const [a, b] = path[i]
     const [u, v] = path[i - 1]
-    if (Math.abs(a-u) + Math.abs(b-v) !== 1 || Math.abs(a-x) > 5 || Math.abs(b-z) > 5) {
+    if (Math.abs(a-u) + Math.abs(b-v) !== 1 || Math.abs(a-x) > (plan.extended === true ? 10 : 5) || Math.abs(b-z) > (plan.extended === true ? 10 : 5)) {
       throw Error('invalid-command')
     }
     const goal = start.clone()
     goal.set(a + 0.5, y, b + 0.5)
-    if (blocked(bot, from, goal)) return {obstructed: true, steps: 0}
+    const blocker=blocked(bot, from, goal)
+    if (blocker) return {obstructed: true, steps: 0, blocker}
     goals.push(goal)
     from = goal
   }
@@ -46,7 +47,8 @@ async function navigate(bot, plan, signal) {
       bot.health < health || blocked(bot, origin, goal) || blocked(bot, bot.entity.position, goal)
     if (bot.health < health) throw Error('health-dropped')
     if (!bot.entity.onGround || origin.y !== y) throw Error('unstable-start')
-    if (blocked(bot, origin, goal)) return {obstructed: true, steps: steps.length}
+    const blocker=blocked(bot, origin, goal)
+    if (blocker) return {obstructed: true, steps: steps.length, blocker}
     const step = await move(bot, goal, signal, check, 'waypoint')
     steps.push(step.error)
   }

@@ -26,6 +26,7 @@ async function elevation(bot, action, direction, signal, pickup = false) {
   // Pickup descent must remain climbable in reverse.
   const routeClear = () => pickup && !up ? clear(bot,end,start,true) : clear(bot,start,end,up)
   const health = bot.health
+  const initialRemaining = (goal.x-initial.x)*dx + (goal.z-initial.z)*dz
   if (!bot.entity.onGround || initial.y !== start.y || health <= 0 ||
       initial.distanceTo(start.offset(0.5,0,0.5)) > (pickup ? (up ? .25 : .53) : .15)) throw Error('unstable-start')
   if (!routeClear()) throw Error('unsafe-ledge')
@@ -60,7 +61,7 @@ async function elevation(bot, action, direction, signal, pickup = false) {
       if (bot.health < health) return finish('health-dropped')
       if (ticks > 65) return finish('stalled')
       if (!routeClear() || Math.abs(side) > 0.18 || remaining < -0.18 ||
-          remaining > 1.18 || p.y < Math.min(start.y,end.y) || p.y > start.y + 1.3) {
+          remaining > Math.max(1.18, initialRemaining + .02) || p.y < Math.min(start.y,end.y) || p.y > start.y + 1.3) {
         return finish('route-changed')
       }
       if (up && ticks === 1) bot.setControlState('jump',false)

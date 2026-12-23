@@ -10,7 +10,7 @@ function matches(bot, expected, inv = bot.inventory) {
 async function craft(bot, plan, signal) {
   signal.throwIfAborted()
   const {ingredient,used,product,made,before,after,minimumHealth} = plan
-  const pick = product === 'wooden_pickaxe'
+  const pick = product === 'wooden_pickaxe' || product === 'stone_pickaxe'
   const sticks = product === 'stick'
   const input = bot.registry.itemsByName[ingredient]?.id
   const output = bot.registry.itemsByName[product]?.id
@@ -18,7 +18,8 @@ async function craft(bot, plan, signal) {
   const wood = ingredient.endsWith('_planks')
   const planks = product.endsWith('_planks') && /_(log|stem|block)$/.test(ingredient)
   if (!input || !output || !(planks && used === 1 && [2,4].includes(made) ||
-      wood && (pick && used === 3 && made === 1 || sticks && used === 2 && made === 4 ||
+      pick && (product === 'stone_pickaxe' ? ingredient === 'cobblestone' : wood) && used === 3 && made === 1 ||
+      wood && (sticks && used === 2 && made === 4 ||
       table && used === 4 && made === 1))) throw Error('invalid-command')
   const stickId = pick ? bot.registry.itemsByName.stick.id : null
   if (bot.time?.isDay !== true) throw Error('daylight-required')
@@ -39,14 +40,33 @@ async function craft(bot, plan, signal) {
     const {Vec3} = require('vec3')
     const pos = new Vec3(...plan.station)
     const block = bot.blockAt(pos,false)
-    if (block?.name !== 'crafting_table' || !require('./station.cjs').visible(bot,pos)) {
+    if (block?.name !== 'crafting_table') {
       throw Error('station-changed')
     }
-    await bot.lookAt(pos.offset(.51,.5,.5),true)
-    signal.throwIfAborted()
-    if (!bot.blockAtCursor(4)?.position.equals(pos) || bot.blockAt(pos,false)?.name !== 'crafting_table') {
-      throw Error('station-changed')
+
+    let confirmed = false
+    search:
+    for (const y of [.5,.1,.9]) {
+      for (const x of [.5,.1,.9]) {
+        for (const z of [.5,.1,.9]) {
+          signal.throwIfAborted()
+          const point = pos.offset(x,y,z)
+          await bot.lookAt(point,true)
+
+          signal.throwIfAborted()
+          if (bot.blockAt(pos,false)?.name !== 'crafting_table') {
+            throw Error('station-changed')
+          }
+
+          if (bot.blockAtCursor(4)?.position?.equals(pos)) {
+            confirmed = true
+            break search
+          }
+        }
+      }
     }
+
+    if (!confirmed) throw Error('station-changed')
     inv = await bot.openBlock(block)
     if (inv.type !== 'minecraft:crafting' || inv.inventoryStart !== 10) throw Error('wrong-window')
   }

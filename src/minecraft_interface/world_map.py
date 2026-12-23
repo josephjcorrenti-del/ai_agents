@@ -22,9 +22,12 @@ class Level:
     def merge(self, sample, stamp):
         x, _, z = sample["center"]
         self.surveys += 1
-        for j, row in enumerate(sample["rows"]):
+        self.merge_rows(x-5,z-5,sample["rows"],stamp)
+
+    def merge_rows(self,x,z,rows,stamp):
+        for j, row in enumerate(rows):
             for i, value in enumerate(row):
-                point = x + i - 5, z + j - 5
+                point = x + i, z + j
                 old = self.terrain.get(point, "?")
                 if old == "?" and value != "?":
                     self.discoveries += 1
@@ -32,6 +35,17 @@ class Level:
                     self.changes += 1
                 self.terrain[point] = value
                 self.observed[point] = stamp
+
+
+def merge_chunk(level, sample, center, stamp):
+    if not isinstance(sample, dict):
+        return
+    x,y,z = center
+    origin = [x//16*16,y,z//16*16]
+    rows = sample.get("rows")
+    if sample.get("origin") == origin and isinstance(rows,list) and len(rows)==16 and all(
+            isinstance(r,str) and len(r)==16 and set(r)<=set(".p+-v#~!?") for r in rows):
+        level.merge_rows(origin[0],origin[2],rows,stamp)
 
 
 def rebuild(log, config, dimension):
@@ -65,7 +79,9 @@ def rebuild(log, config, dimension):
                 sample = source["survey"]
                 if not valid_survey(sample, position):
                     continue
-                levels.setdefault(location[1], Level()).merge(sample, stamp)
+                level = levels.setdefault(location[1], Level())
+                level.merge(sample, stamp)
+                merge_chunk(level, source.get("chunkSurvey"), location, stamp)
             scans[location] += 1
             if moving:
                 position = record.get("arrival")

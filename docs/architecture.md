@@ -46,3 +46,13 @@ minecraft_knowledge supplies selected vanilla 1.21.1 recipe yields.
 minecraft_agent_core generates named Task prerequisites from inventory without
 executing them. These task names are local to one preview. Planning a capability
 does not grant it to the agent.
+
+## Adam work trial
+
+The generic `create <product> <quantity>` command authorizes a bounded production
+order on experiment_002. The work stream reuses the existing action checks and
+one authenticated connection, with a 300-request ceiling and a health/hunger
+stop. A fresh observation precedes each action. Stone search uses short level
+routes into unsurveyed terrain, never speculative digging. Reissuing the order
+replans from inventory; it is not durable task resumption. Storage, home return
+and automatic survival recovery remain pending live validation and implementation.

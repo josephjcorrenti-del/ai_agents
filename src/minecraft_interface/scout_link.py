@@ -5,18 +5,19 @@ import os
 
 
 class ScoutLink:
-    def __init__(self, bridge, cache):
+    def __init__(self, bridge, cache, *, work=False):
         self.bridge, self.cache = bridge, cache
+        self.mode = "--work" if work else "--scout"
         self.process = self.login = None
 
     async def exchange(self, request):
-        async with asyncio.timeout(410 if self.process is None else 40):
+        async with asyncio.timeout(410 if self.process is None else (130 if request["action"] == "excavate" else 40)):
             if self.process is None:
                 env = {k:v for k,v in os.environ.items() if k not in {"DEBUG","NODE_DEBUG","NODE_OPTIONS"}}
                 self.process = await asyncio.create_subprocess_exec(
-                    "node", str(self.bridge), str(self.cache), "--scout", env=env,
+                    "node", str(self.bridge), str(self.cache), self.mode, env=env,
                     stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.DEVNULL, limit=256*1024)
+                    stderr=asyncio.subprocess.DEVNULL, umask=0o077, limit=256*1024)
             proc = self.process
             proc.stdin.write(json.dumps(request).encode() + b"\n")
             await proc.stdin.drain()
@@ -29,7 +30,8 @@ class ScoutLink:
                 kind = event["event"]
                 if event["v"] != 1 or kind not in ("login","ready","step","end"):
                     raise RuntimeError("Invalid scouting event")
-                print(json.dumps(event), flush=True)
+                if self.mode != "--work" or kind == "end":
+                    print(json.dumps(event), flush=True)
                 if kind == "login":
                     if events:
                         raise RuntimeError("Unexpected second login")

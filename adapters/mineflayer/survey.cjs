@@ -48,4 +48,15 @@ function survey(bot) {
   return {center: [center.x, center.y, center.z], rows}
 }
 
-module.exports = {survey, column}
+function chunkSurvey(bot) {
+  const center=bot.entity.position.floored()
+  const x=Math.floor(center.x/16)*16, z=Math.floor(center.z/16)*16
+  const rows=[]
+  for(let j=0;j<16;j++) {
+    let row=''
+    for(let i=0;i<16;i++) row+=column(y=>bot.blockAt(center.offset(x+i-center.x,y,z+j-center.z),false))
+    rows.push(row)
+  }
+  return {origin:[x,center.y,z],rows}
+}
+module.exports = {survey, column, chunkSurvey}

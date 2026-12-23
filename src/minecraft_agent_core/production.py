@@ -67,6 +67,6 @@ def production(stock, product, target, table=False):
             rules.update({planks: extra[planks], "stick": extra["stick"]})
             steps = expand(stock, product, target, rules, {"crafting_table"} if table else ())
             gather = [s.product for s in steps if s.action == "gather"]
-            if all(name in TREE_LOGS for name in gather):
+            if all(name in TREE_LOGS or name == "cobblestone" for name in gather):
                 options.append((len(gather), len(steps), steps))
     return min(options, key=lambda opt: opt[:2])[2]

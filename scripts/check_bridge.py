@@ -86,6 +86,21 @@ async def check():
             if n == 1 and repeat_pick and actions != ["inspect"]:
                 raise RuntimeError("Repeated order spent supplies")
             repeat_pick = True
+    with tempfile.TemporaryDirectory() as sandbox:
+        async def mine_command(action, plan):
+            req = dict(v=1, config=dict(username="fixture", auth_ui="terminal"),
+                       action=action, plan=plan, pickTrial=True, mineTrial=True)
+            events = await exchange(req, sandbox, simulation)
+            return verify(req, events), events
+
+        gather = Gather(mine_command, "cobblestone", 3)
+        if await gather.execute() != State.SUCCEEDED or len(gather.collected) != 3:
+            raise RuntimeError("Mining order failed")
+        order = CraftOrder(mine_command, None, 1, "stone_pickaxe")
+        if await order.execute() != State.SUCCEEDED or order.stock != dict(
+                wooden_pickaxe=1, stone_pickaxe=1, oak_planks=3, crafting_table=1):
+            raise RuntimeError(f"Stone production failed {order.phase} {order.stock}")
+        print("PASS: three equipped stone cuts, pickup, wear and stone pickaxe at existing table")
     from minecraft_interface.scout_link import ScoutLink
     with tempfile.TemporaryDirectory() as sandbox:
         link = ScoutLink(simulation, sandbox)

@@ -319,12 +319,21 @@ for (const failure of ['start-mismatch','route-changed','cancelled','health-drop
     assert.equal(bot.moving(), false)
   })
 }
+
 test('navigation preflights the final cell before taking the first step', async () => {
   const bot = beachBot()
   const read = bot.blockAt
   bot.blockAt = p => p.x === 22 && p.z === -6 ? null : read(p)
   assert.deepEqual(await navigate(bot, beachPlan, new AbortController().signal),
-    {obstructed: true, steps: 0})
+    {
+      obstructed: true,
+      steps: 0,
+      blocker: {
+        layer: 'floor',
+        block: 'unloaded',
+        position: [22, 62, -6]
+      }
+    })
   assert.equal(bot.moving(), false)
 })
 
@@ -898,6 +907,19 @@ test('placement avoids player overlap, gaps and other entities', () => {
   bot.blockAt = p => p.equals(new Vec3(2,63,0)) ? null : read(p)
   assert.equal(facilities.site(bot,east),false)
 })
+test('one-block alcove accepts a table but preserves the other exit', () => {
+  const bot = stationField()
+  const base = new Vec3(-67,59,184), west = base.offset(-1,0,0)
+  bot.entity.position = new Vec3(-66.619,59,184.3)
+  const south = base.offset(0,0,1)
+  const air = [base,base.offset(0,1,0),south,south.offset(0,1,0),west]
+  bot.blockAt = p => Object.assign(defaultBlock(air.some(q=>q.equals(p)) ? 'air' : p.y<59?'stone':'dirt'),{position:p})
+  assert.equal(facilities.site(bot,west),true)
+  assert.equal(facilities.site(bot,south),false)
+  assert.deepEqual(facilities.stations(bot).spot,[-68,59,184])
+  bot.entity.position.x=-66.95
+  assert.equal(facilities.site(bot,west),false)
+})
 test('remembered stations require live confirmation and an unobstructed view', () => {
   const bot = stationField()
   const hints = [{position:[1,64,0],site_id:'home'}]
@@ -1099,4 +1121,57 @@ test('real world ray reaches the four-block crown from the Mint floor',()=>{
   }
   bot.world=world
   assert.ok(require('./wood.cjs').overhead(bot,top,'oak_log'))
+})
+
+test('vanilla stone accepts a wooden pickaxe and rejects the last use and modified tools',async()=>{
+  const data=require('minecraft-data')('1.21.1')
+  const Item=require('prismarine-item')('1.21.1')
+  const Block=require('prismarine-block')('1.21.1')
+  const mining=require('./mining.cjs')
+  const pick=new Item(data.itemsByName.wooden_pickaxe.id,1)
+  pick.slot=12
+  const bot={time:{isDay:true},inventory:{items:()=>[pick],slots:{12:pick}},
+    equip:async item=>{bot.heldItem=item}}
+  const plan={tool:mining.tools(bot)[0],daylightOnly:true,expectedStock:{wooden_pickaxe:1}}
+  assert.equal(plan.tool.remaining,59)
+  await mining.equip(bot,plan,new AbortController().signal)
+  mining.checkTool(bot,plan,Block.fromStateId(data.blocksByName.stone.defaultState))
+  pick.durabilityUsed=58
+  assert.equal(mining.tools(bot)[0].remaining,1)
+  await assert.rejects(mining.equip(bot,plan,new AbortController().signal),/tool-changed/)
+  pick.componentMap.set('enchantments',{data:[{}]})
+  assert.deepEqual(mining.tools(bot),[])
+})
+
+test('stone floor mining keeps support and refuses a missing return ledge',()=>{
+  const {safeGround}=require('./ground.cjs')
+  const bot=oakBot()
+  bot.entity.position.set(.5,64,.5)
+  const p=new Vec3(1,63,0)
+  bot.blockAt=q=>defaultBlock(q.y<64?'stone':'air')
+  const ok=()=>safeGround(bot,p,false,bot.entity.position,'stone')
+  assert.equal(ok(),true)
+  assert.equal(safeGround(bot,p),false)
+  for (const pos of [p.offset(0,-1,0),new Vec3(-1,63,0),new Vec3(0,63,0)]) {
+    bot.blockAt=q=>defaultBlock(q.y<64 && !q.equals(pos)?'stone':'air')
+    assert.equal(ok(),false)
+  }
+})
+
+test('adjacent stone face is visible below a dirt overhang at Adam position',()=>{
+  const {Vec3}=require('vec3')
+  const World=require('prismarine-world')('1.21.1')
+  const world=new World(null).sync
+  const target=new Vec3(-68,59,184)
+  const dirt=target.offset(0,1,0)
+  world.getBlock=p=>{
+    const position=p.floored()
+    return {position,shapes:position.equals(target)||position.equals(dirt)?[[0,0,0,1,1,1]]:[]}
+  }
+  const bot={world,entity:{position:new Vec3(-66.619,59,184.3),eyeHeight:1.62}}
+  const eye=bot.entity.position.offset(0,1.62,0)
+  assert.ok(world.raycast(eye,target.offset(.5,.5,.5).minus(eye).normalize(),4).position.equals(dirt))
+  const aim=require('./mining.cjs').sideAim(bot,target)
+  assert.ok(aim.point)
+  assert.ok(world.raycast(eye,aim.point.minus(eye).normalize(),4).position.equals(target))
 })

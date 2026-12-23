@@ -18,6 +18,7 @@ PLANK_RECIPES = {
 
 # Resource -> (target selection rule, maximum additional items per order).
 GATHER_RULES = {
+    "cobblestone": ("mine", 4),
     "sand": ("raised", 4),
     "red_sand": ("raised", 4),
     "oak_log": ("adjacent_trunk", 1),

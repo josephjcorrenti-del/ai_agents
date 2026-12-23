@@ -18,4 +18,5 @@ def wood_recipes(raw):
         Recipe("stick", 4, ((planks, 2),)),
         Recipe("crafting_table", 1, ((planks, TABLE_PLANKS),)),
         Recipe("wooden_pickaxe", 1, ((planks, 3), ("stick", 2)), "crafting_table"),
+        Recipe("stone_pickaxe", 1, (("cobblestone", 3), ("stick", 2)), "crafting_table"),
     )}

@@ -65,6 +65,16 @@ function resources(bot, sweep=false) {
     }
   }
   const landscape = sweep ? require('./scouting.cjs').landscape(bot) : undefined
-  return {landscape, ground: groundOptions(bot), survey: map, surfaces: Object.fromEntries(counts), targets, logs, clues, columns, overhead: branches, vision: vision(bot,sweep ? 64 : 24), daylight: bot.time?.isDay ?? null}
+  const localLayers=[]
+  for (const dy of [2,1,0,-1]) {
+    const rows=[]
+    for (let z=-1;z<=1;z++) {
+      const row=[]
+      for (let x=-1;x<=1;x++) row.push(bot.blockAt(center.offset(x,dy,z),false)?.name ?? 'unloaded')
+      rows.push(row)
+    }
+    localLayers.push({y:center.y+dy,rows})
+  }
+  return {localLayers,mining: require('./mining.cjs').options(bot,map), landscape, ground: groundOptions(bot), survey: map, surfaces: Object.fromEntries(counts), targets, logs, clues, columns, overhead: branches, vision: vision(bot,sweep ? 64 : 24), daylight: bot.time?.isDay ?? null}
 }
 module.exports = {resources}

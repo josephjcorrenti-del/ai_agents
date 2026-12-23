@@ -33,7 +33,7 @@ function createBot(options) {
   if (streaming) bot.time = {isDay:true}
   if (request.craftTrial || request.pickTrial) {
     const file = saved + '.stock'
-    const stock = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : request.pickTrial ? {oak_log:2,sand:1,crafting_table:2} : {oak_log:1,sand:1,crafting_table:1}
+    const stock = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : request.mineTrial ? {wooden_pickaxe:1,stick:2,oak_planks:3,crafting_table:1} : request.pickTrial ? {oak_log:2,sand:1,crafting_table:2} : {oak_log:1,sand:1,crafting_table:1}
     bot.registry = require('minecraft-data')('1.21.1')
     bot.game.gameMode = 'survival'
     bot.time = {isDay:true}
@@ -47,15 +47,78 @@ function createBot(options) {
     const read = bot.blockAt
     let table = fs.existsSync(site) ? new Vec3(...JSON.parse(fs.readFileSync(site))) : null
     bot.blockAt = p => ({...read(p), position:p, name:table?.equals(p) ? 'crafting_table' : read(p).name})
-    bot.world = {raycast: () => table && bot.blockAt(table)}
+        bot.world = {
+      raycast: (origin, direction, range) => {
+        for (let d = 0; d <= range; d += 0.025) {
+          const p = origin.plus(direction.scaled(d)).floored()
+          const block = bot.blockAt(p)
+          if (block && block.name !== 'air') return block
+        }
+        return null
+      }
+    }
     bot.equip = async item => { bot.heldItem = item }
-    bot.lookAt = async p => { bot.aim = p.floored() }
-    bot.blockAtCursor = () => bot.blockAt(table ?? bot.aim.offset(0,-1,0))
+    bot.lookAt = async p => {
+      bot.aim = p.floored()
+      bot.aimPoint = p
+    }
+    bot.blockAtCursor = () => {
+      const eye = bot.entity.position.offset(
+        0,bot.entity.eyeHeight || 1.62,0)
+      const direction = bot.aimPoint.minus(eye).normalize()
+      let previous = eye.floored()
+
+      for (let d = 0; d <= 4; d += .001) {
+        const p = eye.plus(direction.scaled(d)).floored()
+        const block = bot.blockAt(p)
+        if (block && block.name !== 'air') {
+          const normal = previous.minus(p)
+          const face = normal.y < 0 ? 0 : normal.y > 0 ? 1 :
+            normal.z < 0 ? 2 : normal.z > 0 ? 3 :
+            normal.x < 0 ? 4 : normal.x > 0 ? 5 : undefined
+          return {...block,face}
+        }
+        previous = p
+      }
+      return null
+    }
     bot.placeBlock = async (block, face) => {
       table = block.position.plus(face)
       fs.writeFileSync(site,JSON.stringify([table.x,table.y,table.z]),{flag:'wx'})
       bot.heldItem.count--
       bot.crafts++
+    }
+  }
+  if (request.mineTrial) {
+    const file = saved + '.cuts'
+    const cuts = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : []
+    const read = bot.blockAt
+    const pick = bot.inventory.items().find(i=>i.name==='wooden_pickaxe')
+    Object.assign(pick,{maxDurability:59,durabilityUsed:cuts.length,enchants:[]})
+    const faces = ['-1,64,0','0,64,-1','0,64,1']
+    const key = p=>[p.x,p.y,p.z].join()
+    const table = new Vec3(1,64,0)
+    bot.blockAt = p=>{
+      if (p.equals(table)) return {...read(p),name:'crafting_table',position:p}
+      if (faces.includes(key(p)) && !cuts.includes(key(p))) {
+        return {...read(p.offset(0,-1,0)),position:p,canHarvest:id=>id===pick.type}
+      }
+      return read(p)
+    }
+    bot.world={raycast:()=>bot.blockAt(table)}
+    bot.blockAtCursor=()=>bot.blockAt(bot.aim)
+    bot.canDigBlock=()=>true
+    bot.dig=async block=>{
+      if (bot.heldItem!==pick || !faces.includes(key(block.position)) ||
+          cuts.includes(key(block.position))) throw Error('wrong dig')
+      cuts.push(key(block.position))
+      pick.durabilityUsed++
+      const inv=bot.inventory
+      const cobble=inv.items().find(i=>i.name==='cobblestone')
+      if (cobble) cobble.count++
+      else inv.slots[20]={slot:20,name:'cobblestone',count:1,type:bot.registry.itemsByName.cobblestone.id}
+      fs.writeFileSync(file,JSON.stringify(cuts))
+      fs.writeFileSync(saved+'.stock',JSON.stringify(Object.fromEntries(inv.items().map(i=>[i.name,i.count]))))
     }
   }
   if (request.sandTrial) {

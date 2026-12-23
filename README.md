@@ -43,7 +43,7 @@ bash scripts/check_player.sh
 
 Each command signs in once. Walk already reports the initial state, so inspect is optional. Disconnect the graphical player first. This controls Joe's existing survival character in experiment_002 and can change its saved position. Choose a safe daylight location with seven clear blocks ahead on flat stone or grass blocks. Stay away from mobs, drops, fluids and other players. The route check covers terrain only. Do not use the baseline world.
 
-Check config/mint.json before connecting. Use --config PATH for a local alternative. Only the configured host and port identify the server. The preflight expects 1.21.1 and protocol 767. Auto mode tries Zenity on a graphical desktop and uses the terminal otherwise. Use --ui terminal if the display is unavailable. Never share device codes or record the sign-in screen. The private /dev/shm cache is removed on normal exit or handled interruption. A forced kill can leave temporary data. Session metrics and route observations are appended to ~/.local/state/ai_agents/sessions.jsonl.
+Check config/mint.json before connecting. Use --config PATH for a local alternative. Only the configured host and port identify the server. The preflight expects 1.21.1 and protocol 767. Auto mode tries Zenity on a graphical desktop and uses the terminal otherwise. Use --ui terminal if the display is unavailable. Never share device codes or record the sign-in screen. Authentication tokens are retained in a private per-profile directory under ~/.local/state/ai_agents/auth. Session metrics and route observations are appended to ~/.local/state/ai_agents/sessions.jsonl.
 
 The default route selects the first clear direction in north, east, south, west order. Specify --direction east to restrict travel. The bot checks level footing, clearance and braking room. It releases forward before the target and verifies eight settled physics ticks. Ctrl+C cancels. A blocked route or server correction fails the run. No retry, digging, jumping or teleporting. For no-clear-route, reposition manually and disconnect before retrying.
 
@@ -63,11 +63,10 @@ Older sessions without scans are skipped. History never overrides a live check.
 
 Run `python -m minecraft_interface.player session` in an interactive terminal.
 Enter `inspect` twice, one command per prompt. The first command starts Microsoft login.
-The second can reuse the temporary profile cache. Microsoft may require another sign-in.
+The second can reuse the persistent profile cache. Microsoft may require another sign-in.
 Use `walk east` for a bounded walk or `exit` to finish. Each command checks the server,
 joins, validates the profile and disconnects. Keep the same profile disconnected in Prism.
-The private cache is removed on exit, Ctrl+C, command failure or 15 minutes idle
-at the prompt. A forced kill can leave temporary files. Standalone actions still start fresh.
+The prompt expires after 15 minutes idle. Authentication tokens remain on disk, protected by user-only permissions, not encrypted by the application. To clear them, exit all agent sessions and remove ~/.local/state/ai_agents/auth. Never include this directory in repository archives. Use `create stone_pickaxe 1` for a connected production objective.
 
 ### Survey nearby terrain
 
@@ -430,3 +429,16 @@ the new surface. Either cut can fail separately. A partial order keeps its
 confirmed items. Check inventory before retrying the original total target.
 
 Wood scouting remembers overhead logs above level ground, including clues from older surveys. A clear drop with an obstructed side view can prompt a closer inspection. Adam must confirm the log from directly below before digging. Live biome names use the server's registry order when available.
+
+### Local stone mining
+
+In a player session, use `resources` to see usable pickaxes and local stone candidates.
+`gather cobblestone 3` requests three additional drops (1–4 per order).
+`craft stone_pickaxe 1` targets one in inventory and can mine missing cobblestone.
+A normal wooden or stone pickaxe with at least two uses left is required for mining.
+The planner prefers raised stone, then shallow floor cuts with support and a way back up.
+It stays within the current 11×11 survey per cut and checks the approach before moving.
+It does not tunnel through the desert, search distant biomes or recognize protected builds.
+Use in a designated test area. Each cut must be confirmed after reconnecting, including
+the expected inventory change and one use of tool wear. If interrupted, inspect first
+and request only the remaining additional drops. Craft orders can be reissued as totals.

@@ -1,6 +1,7 @@
 import argparse
 import io
 import unittest
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from unittest.mock import patch
 
@@ -8,6 +9,11 @@ from minecraft_interface import player
 
 
 class SignInSession(unittest.TestCase):
+    def setUp(self):
+        home = TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        self.enterContext(patch.object(Path, "home", return_value=Path(home.name)))
+
     def session(self, commands, execute, ready=True):
         args = argparse.Namespace(action="session", config=player.ROOT / "config/mint.json", ui=None)
         terminal = io.StringIO(commands)
@@ -31,7 +37,7 @@ class SignInSession(unittest.TestCase):
         self.assertEqual(self.session("inspect\nwalk nowhere\nwalk east\nexit\n", execute), 0)
         folder = calls[0][2]
         self.assertEqual(calls, [("inspect", "auto", folder), ("walk", "east", folder)])
-        self.assertFalse(Path(folder).exists())
+        self.assertTrue(Path(folder).exists())
 
     def test_failed_action_closes_session(self):
         paths = []
@@ -42,7 +48,7 @@ class SignInSession(unittest.TestCase):
 
         self.assertEqual(self.session("inspect\nwalk\n", fail), 1)
         self.assertEqual(len(paths), 1)
-        self.assertFalse(paths[0].exists())
+        self.assertTrue(paths[0].exists())
 
     def test_idle_and_eof(self):
         self.assertEqual(self.session("walk\n", None, ready=False), 0)
@@ -74,3 +80,21 @@ class SignInSession(unittest.TestCase):
             self.assertEqual(self.session("craft crafting_table 5\ncraft crafting_table 2\nexit\n", None), 0)
             task.assert_awaited_once()
             self.assertEqual(task.await_args.args[2], "craft crafting_table 2")
+
+    def test_create_generic(self):
+        with patch.object(player, "assignment_session", return_value=0) as task:
+            self.assertEqual(self.session("create stone_pickaxe 1\nexit\n", None), 0)
+            self.assertEqual(task.await_args.args[2], "create stone_pickaxe 1")
+            self.assertTrue(task.await_args.kwargs["work"])
+
+    def test_cache_across_sessions(self):
+        paths = []
+        async def execute(config, action, direction, cache):
+            marker = Path(cache) / "fixture"
+            self.assertEqual(marker.exists(), bool(paths))
+            marker.touch()
+            paths.append(cache)
+            return 0
+        for _ in range(2):
+            self.assertEqual(self.session("inspect\nexit\n", execute), 0)
+        self.assertEqual(paths[0], paths[1])
