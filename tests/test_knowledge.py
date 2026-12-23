@@ -101,7 +101,9 @@ class Files(unittest.TestCase):
         path.write_text(json.dumps(value))
 
     def add(self, layer, name, policy):
-        (self.root / f"{layer}s/{name}.json").write_text(json.dumps(override(policy, layer, name)))
+        folder = self.root / f"{layer}s"
+        folder.mkdir(exist_ok=True)  # Git keeps no empty directories, so worlds/ may be absent.
+        (folder / f"{name}.json").write_text(json.dumps(override(policy, layer, name)))
 
     def test_new_recipes_need_only_json(self):
         def recipes(value):
