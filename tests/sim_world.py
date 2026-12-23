@@ -9,7 +9,7 @@ SIDES = ((1, 0), (-1, 0), (0, 1), (0, -1))
 class SimWorld:
     """Flat ground with trees, exposed stone and scripted excavation results."""
     def __init__(self, stock=(), trees=(), blocked=(), stone=(), sand=(), table=None, spot=True,
-                 daylight=True, uses=59, digs=(), exits=(), leaves=()):
+                 daylight=True, uses=59, digs=(), exits=(), leaves=(), plants=(), refuse=()):
         self.x = self.z = 0
         self.stock = Counter(dict(stock))
         self.trees = {tuple(p): 0 for p in trees}
@@ -17,6 +17,7 @@ class SimWorld:
         self.stone = {tuple(p) for p in stone}
         self.sand = {tuple(p) for p in sand}
         self.leaves = list(leaves)
+        self.plants, self.refuse = {tuple(p) for p in plants}, {tuple(p) for p in refuse}
         self.table, self.spot, self.daylight = table, spot, daylight
         self.uses = {name: uses for name in self.stock if name.endswith("_pickaxe")}
         self.digs, self.exits = list(digs), list(exits)
@@ -33,7 +34,7 @@ class SimWorld:
     def cell(self, p):
         if p in self.trees or p in self.blocked or (self.table and p == (self.table[0], self.table[2])):
             return "#"
-        return "+" if p in self.stone or p in self.sand else "."
+        return "+" if p in self.stone or p in self.sand else "p" if p in self.plants else "."
 
     def survey(self):
         return dict(center=[self.x, Y, self.z], rows=["".join(
@@ -92,7 +93,10 @@ class SimWorld:
         elif action == "resources":
             result = self.scan()
         elif action == "navigate":
-            assert all(self.cell(tuple(p)) == "." for p in plan["path"]), plan
+            assert all(self.cell(tuple(p)) in ".p" for p in plan["path"]), plan
+            if self.refuse & {tuple(p) for p in plan["path"]}:
+                return False, [dict(event="login"), ready, dict(event="end", result=dict(
+                    failure="terrain-obstruction", completed=0, state=self.state(), survey=self.survey()))]
             self.x, self.z = plan["path"][-1]
         elif action == "harvest":
             a, _, c = plan["target"]

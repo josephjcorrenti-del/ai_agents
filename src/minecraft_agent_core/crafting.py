@@ -7,7 +7,7 @@ from .approach import Approach, approach_path
 from .production import production
 from .stone_search import StoneSearch
 from .wood_search import WoodSearch
-from .explore import Explore
+from .explore import Explore, refused
 from .gather import Gather
 from .recall import Sighting
 
@@ -49,7 +49,7 @@ class CraftOrder:
                            excavate=self.start_excavation, recover=self.start_recovery, find_wood=self.find_wood,
                            pack_station=self.pack_station)
         self.item = self.method = self.station = None
-        self.planned, self.confined, self.packing = {}, False, None
+        self.planned, self.confined, self.packing, self.can_pack = {}, False, None, True
         self.quantity = quantity
         self.command, self.memory = command, memory
         self.phase = "inspect"
@@ -83,6 +83,8 @@ class CraftOrder:
             if reason in ("daylight-required", "recipe-unavailable", "craft-blocked",
                           "placement-blocked", "station-changed"):
                 raise TaskBlocked(reason)
+            if refused(events):
+                raise TaskBlocked("Route obstructed before departure. No movement", "obstructed")
             raise RuntimeError(f"{action} unconfirmed ({reason}). Inspect before retrying")
         ready = events[1]
         state = ready["state"]
@@ -109,7 +111,7 @@ class CraftOrder:
     def facts(self):
         station = self.knowledge.recipes[self.product].get("station")
         known = dict(excavation=self.excavation_depth, confined=self.confined,
-                     station_missing=station and not self.stock.get(station, 0))
+                     station_missing=self.can_pack and station and not self.stock.get(station, 0))
         return {name for name, true in known.items() if true}
 
     def respond(self, situation, detail, failure=None):
@@ -252,6 +254,18 @@ class CraftOrder:
         return result["excavation"]
 
     async def step(self):
+        try:
+            return await self.act()
+        except TaskBlocked as exc:
+            seeking = self.phase in ("search", "approach", "branch", "gather") or exc.reason == "need.adjacent_trunk"
+            if not (self.packing and seeking):
+                raise
+            # A spare station is a convenience. Its absence must not end the order.
+            self.packing, self.can_pack = None, False
+            self.expected, self.phase = self.stock, "inspect"
+            return f"{exc}. Continuing without a spare station"
+
+    async def act(self):
         if self.phase == "inspect":
             return await self.inspect()
         if self.phase in ("place", "navigate", "craft"):
@@ -292,7 +306,7 @@ class CraftOrder:
         except TaskBlocked as exc:
             if self.phase == "mine" and exc.reason == "no_target":
                 return self.respond("cut.no_target", str(exc), exc)
-            if self.phase == "gather" and exc.reason == "trunk_unsuitable":
+            if (self.phase, exc.reason) in (("gather", "trunk_unsuitable"), ("approach", "obstructed")):
                 self.search.rejected.add(self.target.position)
                 return self.respond("wood.unsuitable", str(exc), exc)
             raise

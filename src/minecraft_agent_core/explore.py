@@ -67,6 +67,12 @@ def next_route(sample, seen, clues=(), knowledge=None):
     return min(options)[-1] if options else None
 
 
+def refused(events):
+    """True when the live check rejected a route before the first step."""
+    result = events[-1].get("result", {}) if events else {}
+    return result.get("failure") == "terrain-obstruction" and result.get("completed") == 0
+
+
 class Explore:
     def __init__(self, command, memory, detect=None, *, round_trip=False, search=None, limit=None, knowledge=None):
         self.knowledge = knowledge or DEFAULT
@@ -104,7 +110,17 @@ class Explore:
 
     async def step(self):
         action = self.move_action if self.plan else "resources"
-        passed, events = await self.command(action, self.plan if self.plan or not self.search else {"sweep": True})
+        try:
+            passed, events = await self.command(action, self.plan if self.plan or not self.search else {"sweep": True})
+            blocked = not passed and refused(events)
+        except TaskBlocked as exc:
+            if exc.reason != "obstructed":
+                raise
+            blocked = True
+        if blocked and self.search and action == "navigate" and self.report is None:
+            return self.abandon()
+        if blocked:
+            raise TaskBlocked("Route obstructed before departure. No movement", "obstructed")
         if not passed and events and events[-1].get("result", {}).get("failure") == "daylight-required":
             raise TaskBlocked("Daylight changed before departure. No movement started")
         if not passed:
@@ -194,6 +210,15 @@ class Explore:
             return self.report + ". " + self.prepare_return(center)
         self.finished = True
         return self.report
+
+    def abandon(self):
+        """Give up one destination without moving. It still spends a travel leg."""
+        (x, z), y = self.plan["path"][-1], self.plan["y"]
+        self.search.visited.add((x, y, z))
+        self.legs += 1
+        self.search.legs += 1
+        self.plan = None
+        return f"Route to {(x, z)} obstructed before departure. Choosing another"
 
     def prepare_return(self, center):
         """Replay only completed legs. The adapter preflights each reversed path."""

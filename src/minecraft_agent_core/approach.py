@@ -22,7 +22,7 @@ def approach_path(sample, target):
         points = []
         for u, v in path:
             symbol = sample["rows"][v-z+5][u-x+5]
-            points.append((u, y + {".": 0, "-": -1, "+": 1}[symbol], v))
+            points.append((u, y + {"-": -1, "+": 1}.get(symbol, 0), v))
         changes = sum(p[1] != q[1] for p, q in zip(points, points[1:]))
         if changes <= 1 and points[0][1] == y and abs(points[-1][1]-b) <= 1:
             choices.append((len(path), changes, points))

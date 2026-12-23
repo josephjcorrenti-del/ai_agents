@@ -16,6 +16,7 @@ from minecraft_agent_core.gather import mining_plan
 from minecraft_agent_core.production import production
 from minecraft_interface import player
 from minecraft_interface.configuration import resolve as configure
+from minecraft_interface.plan import grid_route, route
 from minecraft_knowledge.resolver import ROOT, compose, resolve
 from minecraft_knowledge.vanilla import DEFAULT
 from sim_world import SimWorld
@@ -220,6 +221,46 @@ class ToolPlanning(unittest.TestCase):
         sim, _ = play("stone_pickaxe", trees=GROVE, stone=RING)
         actions = [a for a, _ in sim.trace]
         self.assertEqual(actions.count("place"), 2)
+
+
+class LiveFindings(unittest.TestCase):
+    """Situations first seen on the live server."""
+    def test_grass_does_not_trap_adam(self):
+        meadow = [(x, z) for x in range(-20, 21) for z in range(-20, 21) if (x + z) % 3]
+        sim, task = play("stone_pickaxe", trees=GROVE, stone=RING, plants=meadow)
+        self.assertEqual(sim.stock["stone_pickaxe"], 1, task.run.history[-1])
+
+    def test_jungle_clearing_offers_routes(self):
+        rows = ["?????????##", "?????.p??##", "?????.p????", "????...????", ".p.pppppp??", ".pppp...p??",
+                "..pp..?..??", ".ppppp.+++?", "p??pppp..##", "p??ppp.pp?#", "ppp.p....??"]
+        sample = dict(center=[-363, 63, 232], rows=rows)
+        self.assertEqual(route(sample, (-368, 232))[-1], (-368, 232))
+        self.assertEqual(route(sample, (-360, 233)), [(-363, 232), (-362, 232), (-361, 232), (-361, 233), (-360, 233)])
+
+    def test_routes_prefer_clear_ground_and_never_climb_from_plants(self):
+        grid = {(0, 0): ".", (1, 0): "p", (1, 1): ".", (0, 1): ".", (2, 1): "+"}
+        self.assertEqual(grid_route(grid, (0, 0), (1, 1)), [(0, 0), (0, 1), (1, 1)])
+        with self.assertRaises(ValueError):
+            grid_route({(0, 0): "p", (1, 0): "+"}, (0, 0), (1, 0), elevation=True)
+
+    def test_refused_route_tries_another_destination(self):
+        first = next(p["path"][-1] for a, p in play("crafting_table", trees=[(9, 3)])[0].trace if a == "navigate")
+        sim, task = play("crafting_table", trees=[(9, 3)], refuse=[first])
+        self.assertEqual(sim.stock["crafting_table"], 1, task.run.history[-1])
+        self.assertTrue(any("Choosing another" in e.detail for e in task.run.history))
+
+    def test_refused_approach_tries_another_tree(self):
+        sim, task = play("crafting_table", trees=[(4, 0), (-5, 0)], refuse=[(2, 0), (3, 0)])
+        self.assertEqual(sim.stock["crafting_table"], 1, task.run.history[-1])
+        self.assertTrue(any("other_wood" in e.detail for e in task.run.history))
+
+    def test_missing_wood_for_a_spare_table_does_not_end_the_order(self):
+        stock = dict(stone_pickaxe=1, wooden_pickaxe=1, oak_planks=3)
+        sim, task = play("stone_pickaxe", n=2, stock=stock, digs=[3])
+        self.assertEqual(sim.stock["cobblestone"], 3, task.run.history[-1])
+        self.assertEqual(task.run.state.value, "blocked")  # A table still needs one more log.
+        table = dict(stock, crafting_table=1)
+        self.assertEqual(play("stone_pickaxe", n=2, stock=table, digs=[3])[0].stock["stone_pickaxe"], 2)
 
 
 class Session(unittest.TestCase):

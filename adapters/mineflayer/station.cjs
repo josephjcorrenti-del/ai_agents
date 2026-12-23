@@ -24,7 +24,7 @@ function site(bot,p) {
   const base = bot.entity.position.floored()
   const air = q => read(bot,q)?.name === 'air'
   const level = q => classify(read(bot,q.offset(0,-1,0)),'floor') === 'clear' &&
-    air(q) && air(q.offset(0,1,0))
+    [q,q.offset(0,1,0)].every(v => classify(read(bot,v),'feet') !== 'blocked')
   if (p.y !== base.y || Math.abs(p.x-base.x)+Math.abs(p.z-base.z) !== 1 ||
       !air(p) || classify(read(bot,p.offset(0,-1,0)),'floor') !== 'clear' || !level(base) || !is('station_floor',read(bot,p.offset(0,-1,0)))) return false
   const pos = bot.entity.position

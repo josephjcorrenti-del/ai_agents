@@ -320,6 +320,25 @@ for (const failure of ['start-mismatch','route-changed','cancelled','health-drop
   })
 }
 
+for (const [plant,crossed] of [['short_grass',true],['fern',true],['sweet_berry_bush',false],['wither_rose',false]]) {
+  test('navigation ' + (crossed ? 'crosses ' : 'refuses ') + plant, async () => {
+    const bot = field('grass_block', plant)
+    bot.game = {dimension:'overworld'}
+    const travel = navigate(bot,{y:63,path:[[18,3],[17,3],[16,3]]},new AbortController().signal)
+    for (let i=0;i<120;i++) { await Promise.resolve(); bot.tick() }
+    const result = await travel
+    assert.equal(result.steps,crossed ? 2 : 0)
+    assert.equal(!!result.obstructed,!crossed)
+    assert.equal(bot.moving(),false)
+  })
+}
+test('grass beside an off-centre start does not block a clear route', async () => {
+  const bot = field('grass_block','short_grass')
+  bot.game = {dimension:'overworld'}
+  const travel = navigate(bot,{y:63,path:[[18,3],[19,3]]},new AbortController().signal)
+  for (let i=0;i<60;i++) { await Promise.resolve(); bot.tick() }
+  assert.equal((await travel).steps,1)
+})
 test('navigation preflights the final cell before taking the first step', async () => {
   const bot = beachBot()
   const read = bot.blockAt

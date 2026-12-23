@@ -32,6 +32,9 @@ def latest_survey(path, config, dimension):
     return latest
 
 
+LEVEL = ".p"  # Open ground, or harmless plants without collision.
+
+
 def route(sample, goal, *, elevation=False):
     """A* on cardinal neighbors. Return world X/Z pairs including both endpoints."""
     x, _, z = sample["center"]
@@ -42,12 +45,12 @@ def route(sample, goal, *, elevation=False):
 
 
 def grid_route(terrain, start, goal, *, elevation=False):
-    """Find a level route through known cells in a sparse X/Z map."""
+    """Find the shortest level route through known cells, then the one crossing fewest plants."""
     if start not in terrain:
         raise ValueError("Start outside surveyed terrain")
     if goal not in terrain:
         raise ValueError("Target outside the saved survey")
-    heights = {".": 0, "+": 1, "-": -1} if elevation else {".": 0}
+    heights = dict.fromkeys(LEVEL, 0) | ({"+": 1, "-": -1} if elevation else {})
     for label, point in (("Start", start), ("Target", goal)):
         if terrain[point] not in heights:
             raise ValueError(f"{label} excluded by terrain policy ({terrain[point]})")
@@ -55,12 +58,12 @@ def grid_route(terrain, start, goal, *, elevation=False):
     def distance(point):
         return abs(goal[0] - point[0]) + abs(goal[1] - point[1])
 
-    queue = [(distance(start), 0, start)]
-    cost = {start: 0}
+    queue = [(distance(start), 0, 0, start)]
+    cost = {start: (0, 0)}
     parent = {}
     while queue:
-        _, steps, point = heapq.heappop(queue)
-        if steps != cost[point]:
+        _, plants, steps, point = heapq.heappop(queue)
+        if (steps, plants) != cost[point]:
             continue
         if point == goal:
             path = [point]
@@ -73,11 +76,15 @@ def grid_route(terrain, start, goal, *, elevation=False):
                 continue
             if abs(heights[terrain[neighbor]] - heights[terrain[point]]) > 1:
                 continue
-            if steps + 1 >= cost.get(neighbor, float("inf")):
+            # Climbing and dropping need clear feet at both ends.
+            if heights[terrain[neighbor]] != heights[terrain[point]] and "p" in (terrain[neighbor], terrain[point]):
+                continue
+            crossed = plants + (terrain[neighbor] == "p")
+            if (steps + 1, crossed) >= cost.get(neighbor, (float("inf"), 0)):
                 continue
             parent[neighbor] = point
-            cost[neighbor] = steps + 1
-            heapq.heappush(queue, (steps + 1 + distance(neighbor), steps + 1, neighbor))
+            cost[neighbor] = steps + 1, crossed
+            heapq.heappush(queue, (steps + 1 + distance(neighbor), crossed, steps + 1, neighbor))
     raise ValueError("No level route within this survey")
 
 
@@ -108,7 +115,7 @@ def main():
             print("Candidate waypoints. Headroom requires live checks.")
             for a, b in path[1:]:
                 cell = sample["rows"][b-z+5][a-x+5]
-                print((a, y + {".": 0, "+": 1, "-": -1}[cell], b))
+                print((a, y + {"+": 1, "-": -1}.get(cell, 0), b))
         print(f"{len(path)-1} steps. {directions(path) or 'Already at target block.'}")
         print("No movement. Live clearance and player footprint remain unchecked.")
     except (OSError, ValueError) as exc:

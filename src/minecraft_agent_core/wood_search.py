@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ai_agent_core.choice import Estimate
 from ai_agent_core.task_core import TaskBlocked
-from minecraft_interface.plan import route
+from minecraft_interface.plan import LEVEL, route
 from minecraft_knowledge.vanilla import DEFAULT, knowledge_for
 from .approach import approach_path
 from .landscape import Landscape, potential
@@ -179,7 +179,7 @@ class WoodSearch:
                 if len(path)>self.rules["frontier_steps"]:
                     continue
                 for q in ((a+1,b),(a-1,b),(a,b+1),(a,b-1)):
-                    if q not in reached and seen.get(q)==".":
+                    if q not in reached and seen.get(q) in tuple(LEVEL):
                         reached.add(q)
                         queue.append(path+[q])
         return None, None

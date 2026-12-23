@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from ai_agent_core.task_core import Retryable, State, Task, TaskRun
-from minecraft_interface.plan import grid_route
+from minecraft_interface.plan import LEVEL, grid_route
 from minecraft_interface.player import ROOT, validate
 from minecraft_interface.world_map import rebuild
 
@@ -17,7 +17,7 @@ class SimulatedTravel:
         self.known = dict(terrain)
         self.world = dict(terrain)
         if obstruction is not None:
-            if obstruction == start or terrain.get(obstruction) != ".":
+            if obstruction == start or terrain.get(obstruction) not in tuple(LEVEL):
                 raise ValueError("Use a level obstruction away from the start")
             self.world[obstruction] = "#"
         self.position = start
@@ -32,7 +32,7 @@ class SimulatedTravel:
             route = grid_route(self.known, self.position, self.goal)
             self.path = list(reversed(route[1:]))
         target = self.path.pop()
-        if self.world.get(target) != ".":
+        if self.world.get(target) not in tuple(LEVEL):
             self.known[target] = self.world.get(target, "?")
             self.path.clear()
             raise Retryable(f"Obstruction at {target}. Replan from {self.position}")

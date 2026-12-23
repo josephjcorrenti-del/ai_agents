@@ -50,7 +50,7 @@ class Landscape:
             # Older surveys recorded canopy clues without checking the drop.
             for a,c,_ in crown:
                 if (max(abs(a-x),abs(c-z)) <= 5 and
-                        scan["survey"]["rows"][c-z+5][a-x+5] == "."):
+                        scan["survey"]["rows"][c-z+5][a-x+5] in ".p"):
                     self.crowns.add((a,y,c))
         logs = scan["logs"]
         for p in list(self.remnants):

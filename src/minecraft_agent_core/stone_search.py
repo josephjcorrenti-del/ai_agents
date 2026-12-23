@@ -66,7 +66,7 @@ class StoneSearch:
 def chunk_route(scan, seen, knowledge=None):
     """Use fresh chunk geometry for longer level legs, never stale terrain."""
     policy = (knowledge or DEFAULT).policy
-    from minecraft_interface.plan import grid_route
+    from minecraft_interface.plan import LEVEL, grid_route
     from minecraft_interface.world_map import Level, merge_chunk
     sample = scan["survey"]
     x,y,z = sample["center"]
@@ -77,7 +77,7 @@ def chunk_route(scan, seen, knowledge=None):
     options = []
     for goal, cell in level.terrain.items():
         distance = abs(goal[0]-x)+abs(goal[1]-z)
-        if cell != "." or not 1 <= distance <= policy["exploration"]["chunk_distance"]:
+        if cell not in LEVEL or not 1 <= distance <= policy["exploration"]["chunk_distance"]:
             continue
         gain = len(footprint(*goal)-known)
         if not gain:
@@ -94,7 +94,7 @@ def chunk_route(scan, seen, knowledge=None):
 def relocation_route(scan, visited, knowledge=None):
     """A new work site need not reveal previously unknown terrain."""
     policy = (knowledge or DEFAULT).policy
-    from minecraft_interface.plan import grid_route
+    from minecraft_interface.plan import LEVEL, grid_route
     from minecraft_interface.world_map import Level, merge_chunk
     sample = scan["survey"]
     x, y, z = sample["center"]
@@ -104,7 +104,7 @@ def relocation_route(scan, visited, knowledge=None):
     options = []
     for goal, cell in level.terrain.items():
         distance = abs(goal[0]-x)+abs(goal[1]-z)
-        if cell != "." or goal in visited or not 1 <= distance <= policy["exploration"]["chunk_distance"]:
+        if cell not in LEVEL or goal in visited or not 1 <= distance <= policy["exploration"]["chunk_distance"]:
             continue
         try:
             path = grid_route(level.terrain, (x,z), goal)

@@ -15,12 +15,13 @@ class Planning(unittest.TestCase):
     def test_live_survey(self):
         self.assertEqual(directions(route(BEACH, (23, -2))), "east 5")
         self.assertEqual(route(BEACH, (18, -2)), [(18, -2)])
-        for goal in [(23, 3), (14, -2), (18, -4), (24, -2)]:
+        for goal in [(23, 3), (14, -2), (24, -2)]:
             with self.assertRaises(ValueError):
                 route(BEACH, goal)
 
     def test_detour_and_isolation(self):
-        for symbol in "p+-v#~!?":
+        self.assertEqual(route(BEACH, (18, -4))[-1], (18, -4))  # A harmless plant may be crossed.
+        for symbol in "+-v#~!?":
             rows = ["." * 11] * 11
             rows[5] = "......" + symbol + "...."
             points = route(dict(BEACH, rows=rows), (20, -2))

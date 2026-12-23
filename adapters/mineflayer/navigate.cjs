@@ -5,9 +5,9 @@ const {move, firstBlocker} = require('./walk.cjs')
 function blocked(bot, from, to) {
   const length = Math.hypot(to.x - from.x, to.z - from.z)
   if (!length) return null
-  const plants = new Set()
+  // Harmless plants have no collision. Every step is one block and settles before the next.
   return firstBlocker(bot, from, (to.x - from.x) / length, (to.z - from.z) / length,
-    length, plants, 0.15) ?? (plants.size ? {plants:[...plants]} : null)
+    length, new Set(), 0.15)
 }
 
 async function navigate(bot, plan, signal) {

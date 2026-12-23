@@ -108,7 +108,8 @@ It never signs in, moves, or changes the history. Run a fresh survey to update i
 At the interactive session prompt run `survey`, then `navigate 22 -6` only if that is
 your intended absolute X/Z target. This command moves the configured player in survival.
 It plans from the latest matching overworld survey, checks the starting block and
-preflights every leg. It allows at most ten level steps with no plant trials.
+preflights every leg. It allows at most ten level steps. Harmless plants without collision may be crossed,
+and clear ground is preferred. Berry bushes, wither roses and unknown cells stay blocked.
 Each waypoint aims for a block center. The adapter checks terrain during movement,
 stops between steps and cancels on detected damage or a server correction.
 Use Ctrl+C to cancel. A failure can leave the player partway along the route.

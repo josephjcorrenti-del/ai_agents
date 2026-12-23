@@ -195,6 +195,8 @@ Extraction items from the earlier lists are merged here.
 - [ ] Let adapter-side excavation follow the agent's tool preference. It currently uses the least valuable tool first.
 - [ ] Persist action outcomes, failure conditions and terrain changes; invalidate affected routes.
 - [ ] Consult persistent knowledge before planning; verify retention across restarts and isolation/reuse across environments.
+- [x] Cross harmless plants, choose another destination after a refused route, and continue without a spare table. Found live, shown in simulation.
+- [ ] Verify those three live. Consider returning to a remembered crafting table instead of making another.
 - [ ] Remove the circular dependency between minecraft_interface and minecraft_agent_core. The session command loop belongs with the agents.
 
 ## Configuration refactor
