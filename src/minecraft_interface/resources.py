@@ -1,8 +1,12 @@
 """Validate a local resource scan and find level approaches without moving."""
+from minecraft_knowledge.vanilla import DEFAULT
 from .survey import valid_survey
 
 
-def valid_scan(result, position):
+def valid_scan(result, position, knowledge=None):
+    knowledge = knowledge or DEFAULT
+    loose = knowledge.gathered_by("raised")
+    symbols = {(name, "+") for name in loose} | {(name, "p") for name in knowledge.blocks["surveyed_plant"]}
     sample = result.get("survey")
     if not valid_survey(sample, position):
         return False
@@ -15,14 +19,14 @@ def valid_scan(result, position):
     if sum(counts.values()) != sum(c in ".p+-" for row in sample["rows"] for c in row):
         return False
     x, y, z = sample["center"]
-    if "mining" in result and not valid_mining(result["mining"], sample):
+    if "mining" in result and not valid_mining(result["mining"], sample, knowledge):
         return False
     ground = result.get("ground", [])
     if not isinstance(ground, list) or len(ground) > 4:
         return False
     seen = set()
     for entry in ground:
-        if not isinstance(entry, dict) or entry.get("name") not in ("sand", "red_sand"):
+        if not isinstance(entry, dict) or entry.get("name") not in loose:
             return False
         point = entry.get("position")
         if not isinstance(point, list) or len(point) != 3 or any(type(n) is not int for n in point):
@@ -40,7 +44,7 @@ def valid_scan(result, position):
         if b != y or not 0 < max(abs(a-x), abs(c-z)) <= 5 or (a, c) in seen:
             return False
         symbol = sample["rows"][c-z+5][a-x+5]
-        if (target.get("name"), symbol) not in (("dead_bush", "p"), ("red_sand", "+"), ("sand", "+")):
+        if (target.get("name"), symbol) not in symbols:
             return False
         seen.add((a, c))
     return True
@@ -66,11 +70,12 @@ def approaches(result):
     return sorted(options, key=lambda item: (item["steps"], item["name"], item["position"]))
 
 
-def display_resources(result):
+def display_resources(result, knowledge=None):
+    knowledge = knowledge or DEFAULT
     if "mining" in result:
         mining = result["mining"]
         print("Exposed stone candidates", len(mining["cuts"]), "Pickaxes", mining["tools"])
-    display_local_geometry(result)
+    display_local_geometry(result, knowledge)
     view = result.get("vision")
     if view:
         label = "Four-direction sweep starting at" if view.get("sweep") else "Forward view"
@@ -92,8 +97,8 @@ def display_resources(result):
                   f"and {len(result.get('overhead', []))} potential overhead cuts.")
         if view["incomplete"]:
             print("Some sight lines reached unloaded terrain.")
-        for suffix in ("_log", "_leaves"):
-            nearest = next((h for h in view["hits"] if h["name"].endswith(suffix)), None)
+        for group in ("log", "leaves"):
+            nearest = next((h for h in view["hits"] if h["name"] in knowledge.blocks[group]), None)
             if nearest:
                 print(f"Visible {nearest['name']} at {nearest['position']}")
         if not view["hits"]:
@@ -105,7 +110,7 @@ def display_resources(result):
         print(f"Adjacent ground {entry['name']} at {entry['position']}")
     options = approaches(result)
     print(f"{len(result['targets'])} candidates, {len(options)} with a level approach.")
-    for name in ("dead_bush", "red_sand", "sand"):
+    for name in sorted({item["name"] for item in options}):
         nearest = next((item for item in options if item["name"] == name), None)
         if nearest:
             print(f"{name} at {nearest['position']}, approach X/Z {nearest['approach']}, "
@@ -113,28 +118,31 @@ def display_resources(result):
     print("Preview only. Reach, safety and drops are unverified.")
 
 
-def display_local_geometry(result):
+def display_local_geometry(result, knowledge=None):
+    knowledge = knowledge or DEFAULT
+    sources = {knowledge.gather[item]["source"] for item in knowledge.gathered_by("mine")}
     for layer in result.get("localLayers", []):
         print(f"Local Y={layer['y']} (north up, east right)")
         for row in layer["rows"]:
             print(" | ".join(row))
     for candidate in result.get("mining", {}).get("adjacent", []):
-        if candidate["block"] == "stone":
-            print("Adjacent stone", candidate)
+        if candidate["block"] in sources:
+            print("Adjacent", candidate["block"], candidate)
 
 
 def count(state, name="red_sand"):
     return sum(i["count"] for i in state["inventory"] if i["name"] == name)
 
 
-def valid_mining(report, sample):
+def valid_mining(report, sample, knowledge=None):
+    supported = {name for names in (knowledge or DEFAULT).tools.values() for name in names}
     if not isinstance(report, dict):
         return False
     tools, cuts = report.get("tools"), report.get("cuts")
     if not isinstance(tools, list) or not isinstance(cuts, list) or len(cuts) > 129:
         return False
     for tool in tools:
-        if (not isinstance(tool, dict) or tool.get("name") not in ("wooden_pickaxe", "stone_pickaxe")
+        if (not isinstance(tool, dict) or tool.get("name") not in supported
                 or type(tool.get("remaining")) is not int or tool["remaining"] < 1):
             return False
     x,y,z = sample["center"]

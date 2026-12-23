@@ -1,7 +1,7 @@
 import unittest
 
 from ai_agent_core.task_core import State, TaskBlocked
-from minecraft_agent_core.crafting import CraftTable, next_recipe
+from minecraft_agent_core.crafting import CraftTable, refuse_mixed_planks
 from minecraft_interface.player import verify
 
 
@@ -85,7 +85,7 @@ class CraftTests(unittest.IsolatedAsyncioTestCase):
 
     def test_mixed(self):
         with self.assertRaises(TaskBlocked):
-            next_recipe({"oak_planks": 2, "birch_planks": 2})
+            refuse_mixed_planks({"oak_planks": 2, "birch_planks": 2}, "crafting_table")
 
     async def test_changed_inventory_before_dig(self):
         async def changed(action, plan):

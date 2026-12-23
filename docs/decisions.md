@@ -135,11 +135,10 @@ Original order retained. Gaps refer to todo-list.md or the consolidation index i
 | 143 | Headless agents use authorized observations, communications and knowledge. They can request scouting for missing information. Temporary embodiment depends on authorization and availability. The AI core manages assignments and the Minecraft interface manages game connections. |
 | 144 | Home base is a named site in a particular world and dimension. World spawn, personal respawn, home base and a task's return point have separate meanings even when coordinates coincide. Home may be unset. Changing one does not change the others. |
 | 145 | Evaluate farm and base sites independently. Apply the world's version, settings and loading requirements when planning infrastructure. |
-
 | 146 | Use generic create objectives with inventory targets and recipe-driven prerequisites. |
 | 147 | Retain per-profile authentication tokens outside the repository in a user-only directory; serialize access and allow manual cache removal. |
 
-### Chunk-aligned observations and shallow excavation
+### 155 · Chunk-aligned observations and shallow excavation
 The existing session log remains authoritative. Current-chunk 16x16 observations
 supplement the local 11x11 action survey at the current feet height; unknown
 cells are not evidence of absence. Task-local terrain merges incrementally;
@@ -152,12 +151,14 @@ blocks, tool and return position. Stop on unconfirmed actions, never retry a
 mutation automatically. Verify collected cobblestone and reconcile inventory
 before continuing the existing production planner. Live validation is required.
 
+### 156 · Open-air staircase planning
 Open-air staircase planning may extend the cut column by at most three gravity
 blocks, only with observed air above. Cut top down with existing visibility
 and reach checks; reject taller or capped columns. Rank all cardinal directions
 by feasible depth and cut cost. Relocation may use already observed terrain
 when new coverage is unavailable, but only fresh level geometry authorizes travel.
 
+### 157 · Excavation recovery
 Excavation movement failures with a confirmed healthy final state preserve the
 observed inventory delta separately from recovery status. Recovery is bounded
 and uses freshly checked ascending steps to open terrain; it does not teleport
@@ -165,7 +166,7 @@ or remove supporting blocks. Visible adjacent head-height stone may be mined
 before ascent when the surrounding blocks and exit remain safe. No speculative
 escape digging is authorized yet.
 
-### Local production before recovery
+### 158 · Local production before recovery
 Stone acquisition may use a verified stationary adjacent foot/head-height cut, never the player's supporting block. Recheck reach, visibility, neighboring materials and inventory before harvesting. Prefer local production over ascent when safe; a table may occupy a known dead-end alcove only if another walkable exit remains. Escape construction remains a separate capability.
 
 
@@ -181,9 +182,20 @@ Stone acquisition may use a verified stationary adjacent foot/head-height cut, n
 | 153 | Validate knowledge using shared, versioned schemas and consistent resolution contracts. |
 | 154 | Preserve independent authorization and live safety verification regardless of knowledge-driven decisions. Decision 129 continues to govern vanilla experiments. |
 
-## Deployment configuration implementation
+## 159 · Deployment configuration implementation
 
 Separate server, experiment, player and authorization JSON records. Require
 explicit runtime experiment and player identifiers. Keep local records private;
 examples grant no authority. Bind trial and startup grants to the resolved
 identity and preserve independent live safety checks.
+
+## Knowledge resolution
+
+IDs 155–159 were assigned later to decisions that were already recorded here. Their wording is unchanged.
+
+| ID | Decision |
+|---|---|
+| 160 | Refine 152. Resolve version mechanics, then default policy, then world policy, then agent policy. Objects merge by key; lists and values replace. World and agent files change policy only, never mechanics. |
+| 161 | Refine 153. Knowledge lives in the top-level `knowledge/` directory. Every language's loader must pass `knowledge/conformance` and refuse invalid data before any connection. |
+| 162 | Refine 154. Capability ceilings, required hazards and live safety checks stay in executable code. Knowledge can narrow them but cannot widen them. |
+| 163 | Refine 031 and 146. A tool needed to gather a material is a prerequisite. The planner derives it from knowledge and orders never name it. |

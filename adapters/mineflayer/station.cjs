@@ -1,6 +1,7 @@
 'use strict'
 const {Vec3} = require('vec3')
 const {classify} = require('./terrain.cjs')
+const {is} = require('./knowledge.cjs')
 const dirs = [[1,0],[0,1],[-1,0],[0,-1]]
 const coords = p => [p.x,p.y,p.z]
 const read = (bot,p) => bot.blockAt(p,false)
@@ -25,8 +26,7 @@ function site(bot,p) {
   const level = q => classify(read(bot,q.offset(0,-1,0)),'floor') === 'clear' &&
     air(q) && air(q.offset(0,1,0))
   if (p.y !== base.y || Math.abs(p.x-base.x)+Math.abs(p.z-base.z) !== 1 ||
-      !air(p) || classify(read(bot,p.offset(0,-1,0)),'floor') !== 'clear' || !level(base) || !['sand','red_sand','stone','grass_block','dirt','terracotta','sandstone']
-        .includes(read(bot,p.offset(0,-1,0))?.name)) return false
+      !air(p) || classify(read(bot,p.offset(0,-1,0)),'floor') !== 'clear' || !level(base) || !is('station_floor',read(bot,p.offset(0,-1,0)))) return false
   const pos = bot.entity.position
   if (Math.abs(pos.x-p.x-.5)<.85 && Math.abs(pos.z-p.z-.5)<.85) return false
   if (Object.values(bot.entities ?? {}).some(e => e !== bot.entity && e.position &&
@@ -37,9 +37,9 @@ function site(bot,p) {
   // A dead-end alcove can hold a table without blocking a through route.
   // Require another walkable exit and known solid walls around the alcove.
   return exits.some(([x,z])=>!base.offset(x,0,z).equals(p)) &&
-    ['air','dirt','stone','sandstone','granite','andesite','diorite'].includes(read(bot,p.offset(0,1,0))?.name) && dirs.every(([x,z])=>{
+    (air(p.offset(0,1,0)) || is('station_wall',read(bot,p.offset(0,1,0)))) && dirs.every(([x,z])=>{
     const q=p.offset(x,0,z)
-    return q.equals(base) || ['stone','dirt','sandstone','granite','andesite','diorite'].includes(read(bot,q)?.name)
+    return q.equals(base) || is('station_wall',read(bot,q))
   })
 }
 

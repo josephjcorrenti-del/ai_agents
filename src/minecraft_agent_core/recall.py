@@ -6,6 +6,7 @@ from pathlib import Path
 from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
 from minecraft_interface.plan import route
 from minecraft_interface.resources import valid_scan
+from minecraft_knowledge.vanilla import DEFAULT, knowledge_for
 from .supplies import supported_logs
 
 
@@ -17,23 +18,24 @@ class Sighting:
     timestamp: str
 
 
-def visible_trunk(item, visible):
+def visible_trunk(item, visible, knowledge=None):
+    logs = (knowledge or DEFAULT).blocks["log"]
     name = item["name"]
     x, y, z = item["position"]
     return ((name, (x, y, z)) in visible or
-            (name.endswith("_log") and item.get("gap") is True and (name, (x, y+2, z)) in visible))
+            (name in logs and item.get("gap") is True and (name, (x, y+2, z)) in visible))
 
 
-def visible_logs(scan):
+def visible_logs(scan, knowledge=None):
     visible = {(item["name"], tuple(item["position"])) for item in scan["vision"]["hits"]}
-    return {(item["name"], tuple(item["position"])) for item in supported_logs(scan)
-            if visible_trunk(item, visible)}
+    return {(item["name"], tuple(item["position"])) for item in supported_logs(scan, knowledge)
+            if visible_trunk(item, visible, knowledge)}
 
 
 def recall(lines, config):
     scope = {key: config[key] for key in ("host", "port", "username", "world", "version")}
     scope["dimension"] = "overworld"
-    known = {}
+    known, knowledge = {}, knowledge_for(config)
     for line in lines:
         try:
             record = json.loads(line)
@@ -48,9 +50,9 @@ def recall(lines, config):
             if record["action"] != "resources":
                 continue
             scan = record["resources"]
-            if not valid_scan(scan, identity["position"]):
+            if not valid_scan(scan, identity["position"], knowledge):
                 continue
-            hits = visible_logs(scan)
+            hits = visible_logs(scan, knowledge)
             stamp = record["timestamp"]
             sample = scan["survey"]
             x, y, z = sample["center"]
@@ -76,7 +78,8 @@ def saved_log(config):
 
 
 class Revisit:
-    def __init__(self, command, memory):
+    def __init__(self, command, memory, knowledge=None):
+        self.knowledge = knowledge or DEFAULT
         self.command = command
         self.memory = memory
         self.target = None
@@ -114,7 +117,7 @@ class Revisit:
         sample = result["survey"]
         center = tuple(sample["center"])
         if center == self.target.viewpoint:
-            if (self.target.name, self.target.position) not in visible_logs(result):
+            if (self.target.name, self.target.position) not in visible_logs(result, self.knowledge):
                 raise RuntimeError("Exact log unconfirmed. It may be hidden, behind us or gone")
             self.done = True
             return f"Confirmed {self.target.name} at {self.target.position} from {center}"
@@ -126,8 +129,9 @@ class Revisit:
         if result.get("daylight") is not True:
             raise TaskBlocked("Daylight required. Retry revisit log after sunrise")
         path = route(sample, (x, z))
-        if len(path) > 6:
-            raise RuntimeError("Viewing block beyond five-step budget")
+        limit = self.knowledge.policy["leg_steps"]
+        if len(path) > limit + 1:
+            raise RuntimeError(f"Viewing block beyond {limit}-step budget")
         self.health = health
         self.plan = dict(path=path, y=y, minimumHealth=health, daylightOnly=True)
         return f"Revisit {self.target.viewpoint} in {len(path)-1} steps"

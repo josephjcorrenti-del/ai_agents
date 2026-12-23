@@ -50,7 +50,7 @@ does not grant it to the agent.
 ## Adam work trial
 
 The generic `create <product> <quantity>` command authorizes a bounded production
-order on experiment_002. The work stream reuses the existing action checks and
+order on the selected, authorized experiment. The work stream reuses the existing action checks and
 one authenticated connection, with a 300-request ceiling and a health/hunger
 stop. A fresh observation precedes each action. Stone search uses short level
 routes into unsurveyed terrain, never speculative digging. Reissuing the order
@@ -65,28 +65,54 @@ launcher directories; experiments own world and tuning; players own identity
 and UI; authorization binds grants to the resolved endpoint, version, world
 and identity. The adapter receives only the existing resolved gameplay payload.
 Server management owns service installation, preflight and graceful shutdown.
-No knowledge or agent capability changes are part of this boundary.
+A player record may name an `agent`, which selects its policy override.
 
-### Shared knowledge extraction: initial implementation
+## Shared knowledge
 
-`src/minecraft_knowledge/data/java-1.21.1.json` contains supported vanilla
-recipes and gather rules; `production-policy.json` contains production and
-scouting budgets and ranking priorities. Python resolves the supported scope
-through `minecraft_knowledge.vanilla`; Mineflayer reads the same recipe and
-log definitions. The adapter still checks live registry recipes, inventory,
-health, reach and authorization independently. The planner remains deterministic:
-JSON supplies facts and policy, not executable instructions. Only the existing
-Java 1.21.1 scope is supported; mod, world and personal resolution and further
-behavioral policy extraction remain outstanding.
+`knowledge/` is plain JSON with no dependency on Python, Node or an inference service.
 
-### Decision selection boundary
+| Path | Content |
+|---|---|
+| index.json | Supported scopes, the default scope and their files |
+| minecraft/java-1.21.1.json | Mechanics: protocol, recipes, wood, gather rules, tools and block groups |
+| minecraft/policy.json | Default methods, fallbacks, budgets, priorities and weights |
+| worlds/ID.json, agents/ID.json | Optional policy overrides, matched to the world label and the player's `agent` field |
+| schemas/ | JSON Schema for each file |
+| conformance/ | Cases every loader must pass |
 
-The domain-independent `ai_agent_core.choice.rank` compares feasible candidates
-using ordered metrics. Minecraft production and level exploration supply metrics;
-production-policy.json supplies priorities, wood confidence/effort weights and
-biome preferences. These preferences do not authorize movement or mutations.
-Live geometry, inventory reconciliation, task state and adapter safety remain
-executable. Policy loading checks scope, budgets, ranking keys and numeric ranges.
-This is deterministic decision support, not an inference provider or a complete
-world/personal knowledge resolver. Remaining hardcoded procedure choices and
-adapter facts require separate inventory and validation.
+Loaders: `minecraft_knowledge.resolver` and `adapters/mineflayer/knowledge.cjs`. Both check
+schemas, references and contradictions, such as a hazard listed as safe to cut. They support
+only the schema keywords in use and refuse others. Python resolves knowledge with the
+deployment record, before sign-in. The adapter validates again before it connects.
+
+### How a decision is made
+
+`ai_agent_core.methods.Strategy` knows nothing about Minecraft. Policy maps a situation to an
+ordered list of methods. Each method names a registered skill, the facts it requires and an
+optional budget. The first applicable method runs. An exhausted one stops the task.
+`ai_agent_core.choice.rank` orders feasible candidates by configured metrics.
+
+For example, `cut.no_target` lists `recover`, `pack_station`, `search`: climb out if confined,
+prepare a table to carry if none is held, then look for stone elsewhere. JSON contains no
+expressions or code. `CraftOrder` supplies the facts and the skills.
+
+### What lives where
+
+| In JSON | In code, and why |
+|---|---|
+| Recipes, yields, stations, tool classes, protocol | Recipe expansion, cycle detection and exact inventory reconciliation: algorithms |
+| Block groups: hazards, stable, cuttable, soils, neighbors | Shape, footing, reach, sight and clearance checks: live safety |
+| Which method follows which outcome, and budgets | Skills that carry a method out, and capability ceilings |
+| Exploration, wood and landscape weights | A* and frontier search, 11×11 survey and chunk geometry |
+| Tool preference, mixed-wood and mixed-plank rules | Tool wear, enchantment and harvest checks: live safety |
+| Order and gather limits, up to the ceilings | Authorization, health, hunger and daylight stops, 300-request adapter limit |
+
+Known exceptions in code: `crafting_table` is the only station the adapter can operate, so its
+name appears where that skill is implemented and in the read-only table check. Version 1
+harvest requests may omit the item, which then means `red_sand`.
+
+### Changing behavior
+
+- New recipe: add it to `recipes`. Its inputs must be gatherable or craftable, and the live game registry must agree.
+- New agent: add `agents/ID.json` with only the differences, then set `"agent": "ID"` on the player record.
+- World-specific strategy: add `worlds/ID.json`, for example with a different `need.mine` list.

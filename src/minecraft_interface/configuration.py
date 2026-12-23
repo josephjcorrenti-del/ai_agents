@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 class Configuration(dict):
+    knowledge = None
     _binding = None
     _trial = False
     _managed = False
@@ -63,6 +64,10 @@ def resolve(directory, experiment, player):
     from .player import validate
     validate(config)
     identifier(config["world"])
+    agent = identity.get("agent")
+    from minecraft_knowledge.resolver import resolve as resolve_knowledge
+    config.knowledge = resolve_knowledge(config["version"], world=config["world"],
+                                         agent=None if agent is None else identifier(agent))
     config.experiment = experiment
     config.player = player
     config.directory = directory.resolve()

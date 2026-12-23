@@ -1,20 +1,22 @@
 'use strict'
 const {safeGround} = require('./ground.cjs')
 const {classify} = require('./terrain.cjs')
+const {is, current, gatherRule, gatheredBy} = require('./knowledge.cjs')
 const sides = [[1,0],[-1,0],[0,1],[0,-1]]
 
 // Preserve rarer tools and leave a use in reserve. Reject modified drops.
 function tools(bot) {
   const choices = []
+  const order = Object.values(current().tools).flat()
   for (const item of bot.inventory?.items?.() || []) {
-    if (!['wooden_pickaxe','stone_pickaxe'].includes(item.name)) continue
+    if (!order.includes(item.name)) continue
     const used = item.durabilityUsed
     if (!Number.isInteger(used) || used < 0 || !Number.isInteger(item.maxDurability) ||
         used >= item.maxDurability || item.enchants?.length !== 0 ||
         item.componentMap?.has('enchantments') || item.componentMap?.has('unbreakable')) continue
     choices.push({name:item.name, remaining:item.maxDurability-used, slot:item.slot})
   }
-  return choices.sort((a,b)=>Number(a.name==='stone_pickaxe')-Number(b.name==='stone_pickaxe') || b.remaining-a.remaining)
+  return choices.sort((a,b)=>order.indexOf(a.name)-order.indexOf(b.name) || b.remaining-a.remaining)
 }
 
 function checkTool(bot,plan,block) {
@@ -35,14 +37,15 @@ async function equip(bot,plan,signal) {
   }
 }
 
-function exposed(bot,p) {
+const sources = () => gatheredBy('mine').map(item=>gatherRule(item).source)
+function exposed(bot,p,source) {
   const read = q=>bot.blockAt(q,false)
   const air = q=>read(q)?.name==='air'
-  return read(p)?.name==='stone' && air(p.offset(0,1,0)) && air(p.offset(0,2,0)) &&
+  return (source ? [source] : sources()).includes(read(p)?.name) && air(p.offset(0,1,0)) && air(p.offset(0,2,0)) &&
     classify(read(p.offset(0,-1,0)),'floor')==='clear' &&
     sides.every(([x,z])=>{
       const q=p.offset(x,0,z)
-      return air(q) || ['stone','granite','andesite','diorite','dirt','sandstone'].includes(read(q)?.name)
+      return air(q) || is('exposed_neighbor',read(q))
     })
 }
 
@@ -68,15 +71,15 @@ function sideAim(bot,p) {
   }
   return {reason:reachable?'no-sight':'out-of-reach',hit}
 }
-function sideCutReport(bot,p) {
+function sideCutReport(bot,p,source) {
   const base=bot.entity.position.floored(), read=q=>bot.blockAt(q,false)
   const dy=p.y-base.y
-  const safe=b=>['air','cave_air','stone','granite','andesite','diorite','dirt','grass_block','sandstone'].includes(b?.name)
+  const safe=b=>is('side_cut_neighbor',b)
   const block=read(p)
   const report={position:[p.x,p.y,p.z],block:block?.name ?? 'unloaded'}
   const reject=(reason,at)=>({...report,reason,...(at?{neighbor:[at.x,at.y,at.z],neighborBlock:read(at)?.name ?? 'unloaded'}:{})})
   if (dy<0 || dy>1 || Math.abs(p.x-base.x)+Math.abs(p.z-base.z)!==1) return reject('not-adjacent')
-  if (block?.name!=='stone') return reject('not-stone')
+  if (!(source ? [source] : sources()).includes(block?.name)) return reject('not-source')
   if (!bot.canDigBlock(block)) return reject('cannot-dig')
   const floor=base.offset(0,-1,0)
   if (classify(read(floor),'floor')!=='clear') return reject('unsafe-footing',floor)
@@ -88,7 +91,7 @@ function sideCutReport(bot,p) {
 
   return {...report,reason:'accepted'}
 }
-function sideCut(bot,p) { return sideCutReport(bot,p).reason==='accepted' }
+function sideCut(bot,p,source) { return sideCutReport(bot,p,source).reason==='accepted' }
 
 function options(bot,map) {
   const available=tools(bot)
@@ -100,24 +103,25 @@ function options(bot,map) {
     if (cell!=='.' && cell!=='+') continue
     const ground=cell==='.'
     const p=center.offset(x,ground?-1:0,z)
-    if (bot.blockAt(p,false)?.name!=='stone' || (!ground && !exposed(bot,p))) continue
+    const block=bot.blockAt(p,false)?.name
+    if (!sources().includes(block) || (!ground && !exposed(bot,p))) continue
     const stands=[]
     for (const [dx,dz] of sides) {
       if (map.rows[z+5+dz]?.[x+5+dx]!=='.') continue
       const stand=center.offset(x+dx,0,z+dz)
       const pos=stand.equals(center)?bot.entity.position:stand.offset(.5,0,.5)
-      if (ground ? safeGround(bot,p,false,pos,'stone') : pos.distanceTo(stand.offset(.5,0,.5))<=.25) {
+      if (ground ? safeGround(bot,p,false,pos,block) : pos.distanceTo(stand.offset(.5,0,.5))<=.25) {
         stands.push([stand.x,stand.z])
       }
     }
-    if (stands.length) cuts.push({position:[p.x,p.y,p.z],ground,stands})
+    if (stands.length) cuts.push({position:[p.x,p.y,p.z],ground,stands,block})
   }
   for (const [dx,dz] of sides) for (const dy of [1,0]) {
     const p=center.offset(dx,dy,dz)
     const report=sideCutReport(bot,p)
     adjacent.push(report)
     if (report.reason==='accepted' && !cuts.some(c=>c.position.join() === [p.x,p.y,p.z].join()))
-      cuts.push({position:[p.x,p.y,p.z],ground:false,side:true,stands:[[center.x,center.z]]})
+      cuts.push({position:[p.x,p.y,p.z],ground:false,side:true,stands:[[center.x,center.z]],block:report.block})
   }
   return {tools:available,cuts,adjacent}
 }

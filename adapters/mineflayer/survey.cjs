@@ -1,8 +1,7 @@
 'use strict'
 const {classify} = require('./terrain.cjs')
 
-const hazards = new Set(['lava', 'fire', 'soul_fire', 'magma_block', 'cactus',
-  'sweet_berry_bush', 'wither_rose', 'powder_snow', 'campfire', 'soul_campfire'])
+const {is} = require('./knowledge.cjs')
 const solid = block => classify(block, 'floor') === 'clear'
 const air = block => classify(block, 'feet') === 'clear'
 
@@ -15,7 +14,7 @@ function column(read) {
   const surface = raised ? feet : read(-1)
   const upper = raised ? read(2) : head
   const relevant = [surface, feet, head, upper]
-  if (relevant.some(b => hazards.has(b?.name))) return '!'
+  if (relevant.some(b => is('hazard',b))) return '!'
   if (relevant.some(b => b?.name === 'water' || String(b?.getProperties?.()?.waterlogged) === 'true')) return '~'
   if (!surface || !upper) return '?'
   if (raised) return air(head) && air(upper) ? '+' : '#'
@@ -24,7 +23,7 @@ function column(read) {
     if (!air(feet) || !air(head)) return '?'
     const below = read(-2)
     if (!below) return '?'
-    if (hazards.has(below.name)) return '!'
+    if (is('hazard',below)) return '!'
     if (below.name === 'water') return '~'
     if (solid(below)) return '-'
     return air(below) ? 'v' : '?'

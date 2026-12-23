@@ -13,3 +13,6 @@ config/*.json
 !config/*.example.json
 .env.*
 !.env.example
+
+# Local assistant settings
+.claude/settings.local*.json

@@ -179,20 +179,23 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Live verify adjacent stone pickup and underground crafting.
 - [ ] Recover to the surface separately.
 
-## Knowledge architecture refactor (after first stone pickaxe)
+## Knowledge architecture refactor
 
-- [ ] Complete decision inventory and map each rule to its knowledge scope or executable capability.
-- [ ] Establish shared language-independent JSON schemas and resolution contracts for agents, server/client tools and GUIs.
-- [ ] Rename vanilla_1_21_1.py to vanilla.py; extract all version-specific knowledge into JSON.
-- [ ] Verify JSON-driven behavior and cross-consumer consistency; retain independent authorization and live checks.
-- [ ] Run regression and live validation on the owner’s account before switching to the dedicated agent account.
+Extraction items from the earlier lists are merged here.
 
-- [ ] Audit hardcoded rules and procedures; move declarative recipes, prerequisites,
-  resource properties and learned methods into appropriately scoped JSON knowledge.
-- [ ] Separate general, Minecraft version, mod/version, modpack/version, world and personal knowledge; define applicability and overrides.
+- [x] Move recipes, gather rules, block facts, tools and protocol into version-scoped JSON. Rename the executable module to vanilla.py.
+- [x] Inventory each rule and map it to JSON or an executable capability. See architecture.md.
+- [x] Move production methods, fallbacks, budgets, ranking and search weights into policy JSON, chosen by reusable machinery in ai_agent_core.methods.
+- [x] Resolve default, world and agent policy. Validate with shared schemas in Python and JavaScript, and share conformance cases for later languages.
+- [x] Add a recipe, change exploration, vary agents and select a world's production method through JSON alone, shown by tests.
+- [x] Plan required tools as prerequisites and carry a crafting table before travelling, shown in simulation from an empty inventory.
+- [ ] Verify live production after knowledge extraction on the owner's account, before switching to the agent account.
+- [ ] Add mod and modpack mechanics scopes when 017 or 019 needs them.
+- [ ] Add a Java loader against knowledge/conformance when the first Java consumer starts.
+- [ ] Let adapter-side excavation follow the agent's tool preference. It currently uses the least valuable tool first.
 - [ ] Persist action outcomes, failure conditions and terrain changes; invalidate affected routes.
 - [ ] Consult persistent knowledge before planning; verify retention across restarts and isolation/reuse across environments.
-- [ ] Remove duplicated declarative rules from executable code; retain execution algorithms in code.
+- [ ] Remove the circular dependency between minecraft_interface and minecraft_agent_core. The session command loop belongs with the agents.
 
 ## Configuration refactor
 
@@ -200,12 +203,8 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Provide private migration and generalized user service installation.
 - [x] Validate migrated settings, service lifecycle and live safety on the deployment host.
 
-### Initial shared knowledge extraction
-- [x] Move supported Python recipe and gather definitions into scoped JSON and rename the executable vanilla module.
-- [x] Share recipe and log definitions with the Mineflayer adapter; extract production ranking and search budgets.
-- [ ] Complete policy inventory, schema validation and remaining adapter knowledge extraction.
-- [ ] Verify live production after knowledge extraction on owner account.
+## Adam's identity
+
 - [ ] Configure and authorize separately licensed Adam account; verify simultaneous owner and Adam connections.
-- [x] Extract exploration ranking priorities, wood scoring weights and biome preferences; reuse generic candidate ranking.
-- [x] Validate supported policy scope, budgets, ranking keys and numeric ranges.
-- [ ] Complete remaining procedure selection, adapter fact inventory and scoped knowledge resolution.
+- [ ] Set `"agent": "adam"` on Adam's player record so knowledge/agents/adam.json applies.
+- [ ] Preserve experiment_002. In a fresh experiment_003, verify `create stone_pickaxe 1` from an empty inventory.

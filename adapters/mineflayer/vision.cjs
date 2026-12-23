@@ -1,5 +1,6 @@
 'use strict'
 const {RaycastIterator} = require('prismarine-world').iterators
+const {is} = require('./knowledge.cjs')
 const radians = Math.PI / 180
 
 
@@ -28,7 +29,7 @@ function vision(bot, range=24) {
         if (state === undefined) {
           const block = bot.blockAt(eye.clone().set(x,y,z),false)
           if (!block) state = -1
-          else if (block.name.endsWith('_leaves') || block.name.endsWith('_log')) {
+          else if (is('leaves',block) || is('log',block)) {
             hits.set(key,{name:block.name,position:[x,y,z]})
             state = 1
           } else state = block.boundingBox === 'block' || block.shapes?.length ? 1 : 0
@@ -41,14 +42,14 @@ function vision(bot, range=24) {
   }
   const distance = hit => eye.distanceTo(eye.clone().set(...hit.position).offset(0.5, 0.5, 0.5))
   const sorted = [...hits.values()].sort((a, b) => distance(a) - distance(b))
-  const nearest = suffix => sorted.filter(hit => hit.name.endsWith(suffix)).slice(0, 8)
+  const nearest = group => sorted.filter(hit => is(group,hit)).slice(0, 8)
   // Keep distant evidence even when near leaves occupy every nearest slot.
-  const selected = [...nearest('_log'), ...nearest('_leaves')]
+  const selected = [...nearest('log'), ...nearest('leaves')]
   if (range > 24) {
     const votes = new Map()
     for (const hit of sorted) {
       const [x,,z] = hit.position
-      const key = [Math.floor(x/8),Math.floor(z/8),hit.name.endsWith('_log')].join()
+      const key = [Math.floor(x/8),Math.floor(z/8),is('log',hit)].join()
       const used = votes.get(key) || 0
       if (used < 5 && !selected.includes(hit)) selected.push(hit)
       votes.set(key,used+1)

@@ -1,8 +1,8 @@
 'use strict'
 const {classify} = require('./terrain.cjs')
-const logs = new Set(Object.keys(require('../../src/minecraft_knowledge/data/java-1.21.1.json').plank_recipes).filter(n=>n.endsWith('_log')))
-const treeLog = name => logs.has(name)
-const dry = b => b?.name?.endsWith('_leaves') && String(b.getProperties?.().waterlogged)==='false'
+const {is, gatherRule} = require('./knowledge.cjs')
+const treeLog = name => gatherRule(name)?.rule === 'adjacent_trunk'
+const dry = b => is('leaves',b) && String(b.getProperties?.().waterlogged)==='false'
 
 // Only a clear drop directly onto solid footing, with natural foliage nearby.
 function pickupColumn(bot,p,name) {
@@ -43,7 +43,7 @@ function remnant(bot,p,name) {
   const log = read(p)
   const floor = read(p.offset(0,-1,0))
   if (!treeLog(name) || log?.name!==name || log.getProperties?.().axis!=='y' ||
-      !['sand','red_sand','dirt','grass_block','rooted_dirt','podzol','moss_block'].includes(floor?.name) ||
+      !is('stump_soil',floor) ||
       classify(floor,'floor')!=='clear') return false
   const neighbors = [[1,0],[-1,0],[0,1],[0,-1]]
   if (!neighbors.every(([x,z])=>read(p.offset(x,0,z))?.name==='air')) return false
@@ -58,4 +58,4 @@ function remnant(bot,p,name) {
   }
   return false
 }
-module.exports = {treeLog, pickupColumn, overhead, obstructed, remnant}
+module.exports = {treeLog, pickupColumn, overhead, obstructed, remnant, dry}

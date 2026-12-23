@@ -8,17 +8,20 @@ from ai_agent_core.task_core import Task
 from minecraft_interface.inventory import latest, totals
 from minecraft_interface.resources import approaches
 from minecraft_interface.player import ROOT, validate
-from minecraft_knowledge.vanilla import PLANK_RECIPES, TABLE_PLANKS
+from minecraft_knowledge.vanilla import DEFAULT, knowledge_for
 
 
-def table_plan(stock):
+def table_plan(stock, knowledge=None):
     """Generate tasks in dependency order without changing the observed supplies."""
+    knowledge = knowledge or DEFAULT
     if stock.get("crafting_table", 0):
         return {}
-    needed = TABLE_PLANKS - sum(stock.get(name, 0) for name, _ in PLANK_RECIPES.values())
+    needed = knowledge.recipes["crafting_table"]["inputs"][0]["count"]
+    needed -= sum(stock.get(name, 0) for name in knowledge.planks)
     tasks = {}
     inputs = []
-    for raw, (product, batch) in PLANK_RECIPES.items():
+    for raw, rule in knowledge.wood.items():
+        product, batch = rule["product"], rule["made"]
         if needed <= 0:
             break
         used = min(stock.get(raw, 0), (needed + batch - 1) // batch)
@@ -40,14 +43,14 @@ def table_plan(stock):
     return tasks
 
 
-def table_readiness(stock, scan):
-    tasks = table_plan(stock)
+def table_readiness(stock, scan, knowledge=None):
+    tasks = table_plan(stock, knowledge)
     if not tasks:
         return "Already held: crafting_table."
     if "locate" not in tasks:
         return "Inventory sufficient. Next: " + next(iter(tasks.values())).objective
 
-    candidates = supported_logs(scan)
+    candidates = supported_logs(scan, knowledge)
     if not candidates:
         return "Blocked: no supported log observed at foot height in this 11x11 scan."
     options = approaches(dict(survey=scan["survey"], targets=candidates))
@@ -58,7 +61,8 @@ def table_readiness(stock, scan):
             f"({best['steps']} steps). Reach and harvest safety unverified.")
 
 
-def supported_logs(scan):
+def supported_logs(scan, knowledge=None):
+    tree_logs = (knowledge or DEFAULT).tree_logs
     logs = scan.get("logs")
     if not isinstance(logs, list):
         raise ValueError("Missing live log observations")
@@ -75,7 +79,7 @@ def supported_logs(scan):
                 or survey["rows"][c-z+5][a-x+5] not in "#?+"):
             raise ValueError("Inconsistent log position")
         name = item.get("name")
-        if isinstance(name, str) and name.endswith("_log") and name in PLANK_RECIPES:
+        if isinstance(name, str) and name in tree_logs:
             candidates.append(item)
     return candidates
 
@@ -85,10 +89,11 @@ async def check_table(config, cache, execute):
     events = []
     if await execute(config, "resources", "auto", cache, captured=events):
         return 1
-    if events[1]["dimension"] != "overworld" or config["version"] != "1.21.1":
-        raise ValueError("Table check requires the 1.21.1 overworld")
+    knowledge = knowledge_for(config)
+    if events[1]["dimension"] != "overworld" or config["version"] != knowledge.version:
+        raise ValueError(f"Table check requires the {knowledge.version} overworld")
     stock = totals(events[1]["state"]["inventory"])
-    print(table_readiness(stock, events[-1]["result"]))
+    print(table_readiness(stock, events[-1]["result"], knowledge))
     print("Read-only check. No prerequisite executed.")
     return 0
 
@@ -108,7 +113,7 @@ def main():
         parser.exit(1, f"Plan unavailable: {error}\n")
     print(f"Offline plan for {config['username']} in {config['world']} / {args.dimension}")
     print(f"Inventory at {stamp}: {stock}")
-    tasks = table_plan(stock)
+    tasks = table_plan(stock, knowledge_for(config))
     if not tasks:
         print("Already held at the last observation.")
     for key, task in tasks.items():

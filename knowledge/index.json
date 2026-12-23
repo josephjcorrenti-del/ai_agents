@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "default": {"domain": "minecraft", "edition": "java", "version": "1.21.1", "rules": "vanilla"},
+  "mechanics": [
+    {
+      "scope": {"domain": "minecraft", "edition": "java", "version": "1.21.1", "rules": "vanilla"},
+      "file": "minecraft/java-1.21.1.json"
+    }
+  ],
+  "policy": "minecraft/policy.json"
+}

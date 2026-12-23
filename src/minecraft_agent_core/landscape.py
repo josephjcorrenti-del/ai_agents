@@ -3,13 +3,11 @@ from collections import Counter
 from math import atan2, hypot, pi
 
 
-from minecraft_knowledge.vanilla import POLICY
-
-LAND = POLICY["landscape"]
+from minecraft_knowledge.vanilla import DEFAULT
 
 
-def potential(name):
-    return next((score for token, score in LAND["biome_potential"].items()
+def potential(name, land):
+    return next((score for token, score in land["biome_potential"].items()
                  if name and token in name), 0)
 
 
@@ -18,7 +16,9 @@ def sector(a,b):
 
 
 class Landscape:
-    def __init__(self):
+    def __init__(self, knowledge=None):
+        knowledge = knowledge or DEFAULT
+        self.rules, self.logs = knowledge.policy["landscape"], knowledge.blocks["log"]
         self.dry = Counter()
         self.productive = Counter()
         self.previous = None
@@ -37,7 +37,7 @@ class Landscape:
         crown = set()
         for clue in scan.get("clues", []):
             a,b,c = clue["position"]
-            if clue["name"].endswith("_log") and 3 <= b-y <= 5:
+            if clue["name"] in self.logs and 3 <= b-y <= 5:
                 crown.add((a,c,clue["name"]))
         # Store the viewing floor, so a fresh sweep can retire outdated hints.
         self.crowns = {p for p in self.crowns
@@ -68,24 +68,25 @@ class Landscape:
             counter[key] += 1
         self.previous = center
 
-    @staticmethod
-    def key(a,b):
-        return a[0]//32,a[-1]//32,sector(a,b)
+    def key(self,a,b):
+        size = self.rules["region_size"]
+        return a[0]//size,a[-1]//size,sector(a,b)
 
     def hints(self,center,live):
-        here = potential(live.get("biome"))
+        land, reach = self.rules, self.rules["memory_range"]
+        here = potential(live.get("biome"), land)
         for (a,c),name in self.sightings.items():
             d = hypot(a-center[0],c-center[-1])
-            score = potential(name)
-            if 3 <= d <= 64 and score > max(0,here):
-                yield (a,c), (score-here)*LAND["biome_weight"], f"biome toward {name}"
+            score = potential(name, land)
+            if 3 <= d <= reach and score > max(0,here):
+                yield (a,c), (score-here)*land["biome_weight"], f"biome toward {name}"
         for a,y,c in sorted(self.crowns):
-            if y == center[1] and 5 < hypot(a-center[0],c-center[2]) <= 64:
-                yield (a,c), LAND["crown_weight"], "remembered overhead log"
+            if y == center[1] and 5 < hypot(a-center[0],c-center[2]) <= reach:
+                yield (a,c), land["crown_weight"], "remembered overhead log"
         for p in self.remnants:
             d = hypot(p[0]-center[0],p[2]-center[2])
-            if abs(p[1]-center[1])<=1 and (p[1]!=center[1] or d>5) and 0 < d <= 64:
-                yield (p[0],p[2]), LAND["remnant_weight"], "remembered stump and crown"
+            if abs(p[1]-center[1])<=1 and (p[1]!=center[1] or d>5) and 0 < d <= reach:
+                yield (p[0],p[2]), land["remnant_weight"], "remembered stump and crown"
 
     def adjustment(self,center,goal,hints):
         key = self.key(center,goal)
@@ -95,4 +96,4 @@ class Landscape:
             closer = hypot(a-center[0],c-center[2]) - hypot(a-goal[0],c-goal[1])
             if closer*weight > gain:
                 gain, reason = closer*weight, label
-        return max(0,gain), reason, 1+min(LAND["miss_cap"],misses)*LAND["miss_weight"]
+        return max(0,gain), reason, 1+min(self.rules["miss_cap"],misses)*self.rules["miss_weight"]

@@ -8,6 +8,7 @@ const {elevation} = require('./elevation.cjs')
 const {navigate} = require('./navigate.cjs')
 const {safeGround} = require('./ground.cjs')
 const {survey} = require('./survey.cjs')
+const knowledge = require('./knowledge.cjs')
 const fs = require('node:fs')
 const {prompt} = require('./prompt.cjs')
 const {walk, routeReport} = require('./walk.cjs')
@@ -148,7 +149,7 @@ function session(request, createBot, send, exit, nextScout, work=false) {
       } else if (action === 'inspect') {
         result = {inspected: true}
         if (request.plan?.facilities) {
-          Object.assign(result,stations(bot,request.plan.facilities),{daylight:bot.time?.isDay === true})
+          Object.assign(result,stations(bot,request.plan.facilities),{daylight:bot.time?.isDay === true, tools:require('./mining.cjs').tools(bot)})
           if (result.table && !result.table.reachable) result.survey = survey(bot)
           if (work && !result.spot && !result.table?.reachable) {
             const path=require('./excavate.cjs').ascent(bot,bot.entity.position.floored())
@@ -185,6 +186,8 @@ function session(request, createBot, send, exit, nextScout, work=false) {
   }
   process.once('SIGINT', () => fail('cancelled'))
   process.once('SIGTERM', () => fail('cancelled'))
+  try { knowledge.use(config.version === undefined ? {} : {version: config.version}) }
+  catch { fail('knowledge-invalid'); return }
   arm(25000, 'login-timeout')
   bot = createBot({host: config.host, port: config.port, version: config.version,
     username: config.username, auth: 'microsoft', profilesFolder: process.argv[2],

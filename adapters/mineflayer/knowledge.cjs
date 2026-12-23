@@ -1,0 +1,183 @@
+'use strict'
+// Load the shared knowledge for this process. Invalid data stops before any connection.
+const fs = require('node:fs')
+const path = require('node:path')
+const ROOT = path.resolve(__dirname, '../../knowledge')
+const NOTES = new Set(['$schema','$defs','title','description'])
+const FLUIDS = ['water','lava']
+const REQUIRED_HAZARDS = ['lava','fire','soul_fire','magma_block','powder_snow']
+const SAFE_GROUPS = ['open','gravity','excavation_stable','exposed_neighbor','side_cut_neighbor',
+  'loose_neighbor','stump_soil','station_floor','station_wall']
+
+const plain = v => v !== null && typeof v === 'object' && !Array.isArray(v)
+const types = {
+  object: plain, array: Array.isArray, string: v => typeof v === 'string',
+  integer: Number.isSafeInteger, number: Number.isFinite
+}
+const own = (o,k) => Object.hasOwn(o,k)
+
+// JSON.parse silently keeps the last duplicate key, so scan the text for repeats.
+function parse(text) {
+  const value = JSON.parse(text)
+  const stack = []
+  for (const [token,, colon] of text.matchAll(/("(?:[^"\\]|\\.)*")(\s*:)?|[{}[\]]/g)) {
+    if (token === '{' || token === '[') stack.push(new Set())
+    else if (token === '}' || token === ']') stack.pop()
+    else if (colon) {
+      const key = JSON.parse(token.slice(0,token.lastIndexOf('"')+1))
+      if (stack.at(-1).has(key)) throw Error(`Duplicate knowledge key: ${key}`)
+      stack.at(-1).add(key)
+    }
+  }
+  return value
+}
+const load = (root,name) => parse(fs.readFileSync(path.join(root,name),'utf8'))
+
+// The same JSON Schema subset as minecraft_knowledge/schema.py. Unsupported keywords are errors.
+function check(value, schema, root=schema, at='$') {
+  const need = (ok,reason) => { if (!ok) throw Error(`Invalid knowledge at ${at}: ${reason}`) }
+  const rules = {
+    $ref: r => check(value,root.$defs[r.replace('#/$defs/','')],root,at),
+    type: r => need(types[r](value),`expected ${r}`),
+    const: r => need(value === r,`expected ${r}`),
+    enum: r => need(r.includes(value),`unsupported value ${value}`),
+    required: r => { for (const k of r) need(own(value,k),`missing ${k}`) },
+    properties: r => { for (const [k,s] of Object.entries(r)) if (own(value,k)) check(value[k],s,root,`${at}.${k}`) },
+    additionalProperties: r => {
+      for (const k of Object.keys(value)) if (!own(schema.properties ?? {},k)) {
+        need(r !== false,`unknown key ${k}`)
+        check(value[k],r,root,`${at}.${k}`)
+      }
+    },
+    propertyNames: r => { for (const k of Object.keys(value)) check(k,r,root,`${at}.${k}`) },
+    items: r => value.forEach((v,i) => check(v,r,root,`${at}[${i}]`)),
+    minItems: r => need(value.length >= r,'too few items'),
+    uniqueItems: r => need(!r || new Set(value.map(v => JSON.stringify(v))).size === value.length,'duplicate items'),
+    minimum: r => need(value >= r,`below ${r}`),
+    exclusiveMinimum: r => need(value > r,`must exceed ${r}`),
+    maximum: r => need(value <= r,`above ${r}`),
+    pattern: r => need(!value.includes('\n') && new RegExp(r).test(value),'malformed text')
+  }
+  if (own(schema,'type')) rules.type(schema.type)
+  for (const [key,rule] of Object.entries(schema)) {
+    if (NOTES.has(key) || key === 'type') continue
+    if (!own(rules,key)) throw Error(`Unsupported schema keyword ${key}`)
+    rules[key](rule)
+  }
+}
+
+function need(ok,reason) { if (!ok) throw Error(`Invalid knowledge: ${reason}`) }
+const within = (part,whole) => part.every(v => whole.includes(v))
+
+function checkMechanics({wood,recipes,gather,tools,blocks}) {
+  const products = Object.keys(recipes)
+  const planks = Object.values(wood).map(r => r.product)
+  const known = [...products,...Object.keys(gather),...planks,...Object.keys(wood)]
+  need(planks.length,'no wood')
+  need(!planks.some(p => products.includes(p)),'a plank recipe is defined twice')
+  for (const [name,rule] of Object.entries(recipes)) {
+    need(rule.inputs.every(({item}) => item === '$planks' || known.includes(item)),`${name} needs an unknown item`)
+    need(!rule.station || products.includes(rule.station),`${name} has an unknown station`)
+  }
+  for (const [item,rule] of Object.entries(gather)) {
+    const mine = rule.rule === 'mine'
+    need(mine === own(rule,'source') && mine === own(rule,'tool'),`${item} gather rule is incomplete`)
+    need(!mine || own(tools,rule.tool),`${item} needs an unknown tool class`)
+    need(rule.rule !== 'adjacent_trunk' || own(wood,item),`${item} is not a known wood`)
+    need(!blocks.hazard.includes(rule.source ?? item),`${item} comes from a hazard`)
+  }
+  for (const names of Object.values(tools)) need(within(names,products),'a tool has no recipe')
+  need(within(REQUIRED_HAZARDS,blocks.hazard),'a required hazard is missing')
+  for (const group of SAFE_GROUPS) {
+    need(!blocks[group].some(b => blocks.hazard.includes(b) || FLUIDS.includes(b)),`${group} contains a hazard or fluid`)
+  }
+}
+
+// Numeric ceilings come from the schema here. Python also enforces them in code before planning.
+function checkPolicy(policy,mechanics) {
+  const {methods} = policy
+  for (const [name,m] of Object.entries(methods)) {
+    need(own(methods,m.needs_budget_of ?? name),`${name} depends on an unknown method`)
+    need(['search_exposed','find_wood'].includes(m.use) === own(m,'legs'),`${name} has the wrong travel settings`)
+    need((m.minimum_legs ?? 0) <= Math.min(m.legs ?? 12,m.excavation_legs ?? 12),`${name} minimum exceeds its travel limit`)
+  }
+  for (const [situation,names] of Object.entries(policy.responses)) {
+    need(names.every(n => own(methods,n)),`${situation} names an unknown method`)
+    const allowed = ['need.adjacent_trunk','wood.unsuitable'].includes(situation)
+      ? ['find_wood','recover'] : ['cut_exposed','search_exposed','excavate','recover','pack_station']
+    need(names.every(n => allowed.includes(methods[n].use)),`${situation} uses an unsuitable method`)
+  }
+  for (const key of ['mixed_wood_products','refuse_mixed_planks']) {
+    need(within(policy[key],Object.keys(mechanics.recipes)),`${key} names an unknown recipe`)
+  }
+  for (const [kind,names] of Object.entries(policy.tool_preference)) {
+    const tools = own(mechanics.tools,kind) ? mechanics.tools[kind] : []
+    need(within(names,tools) && within(tools,names),`${kind} preference must rank every known tool`)
+  }
+  need(policy.exploration.clue_min_y <= policy.exploration.clue_max_y,'clue height range is reversed')
+}
+
+// Objects merge by key. Lists and values replace, so an ordering is always complete.
+function merge(base,changes) {
+  const result = {...base}
+  for (const [key,value] of Object.entries(changes)) {
+    result[key] = plain(value) && plain(result[key]) ? merge(result[key],value) : value
+  }
+  return result
+}
+
+function compose(mechanics,policy,overrides,root=ROOT) {
+  const schema = name => load(root,`schemas/${name}.schema.json`)
+  check(mechanics,schema('mechanics'))
+  checkMechanics(mechanics)
+  check(policy,schema('policy'))
+  checkPolicy(policy,mechanics)
+  const order = []
+  for (const override of overrides) {
+    check(override,schema('override'))
+    order.push(override.scope.layer)
+    need(!['schema_version','kind','scope'].some(k => own(override.policy,k)),'an override cannot change identity')
+    policy = merge(policy,override.policy)
+  }
+  need(order.join() === ['world','agent'].filter(l => order.includes(l)).join(),'overrides are out of order')
+  check(policy,schema('policy'))
+  checkPolicy(policy,mechanics)
+  return {mechanics,policy}
+}
+
+function override(root,layer,name) {
+  if (!/^[A-Za-z0-9_]+$/.test(name)) throw Error('Invalid knowledge identifier')
+  const value = load(root,`${layer}s/${name}.json`)
+  need(value.scope?.id === name && value.scope.layer === layer,'override scope mismatch')
+  return value
+}
+
+function resolve({version,world,agent,root=ROOT}={}) {
+  const index = load(root,'index.json')
+  check(index,load(root,'schemas/index.schema.json'))
+  const scope = {...index.default,...(version === undefined ? {} : {version})}
+  const equal = other => plain(other) && Object.keys(other).length === Object.keys(scope).length &&
+    Object.keys(scope).every(k => other[k] === scope[k])
+  const entry = index.mechanics.find(e => equal(e.scope))
+  if (!entry) throw Error('Unsupported knowledge scope')
+  const mechanics = load(root,entry.file)
+  need(equal(mechanics.scope),'mechanics scope mismatch')
+  const layers = []
+  if (world !== undefined && fs.existsSync(path.join(root,'worlds',`${world}.json`))) layers.push(override(root,'world',world))
+  if (agent !== undefined) layers.push(override(root,'agent',agent))
+  return compose(mechanics,load(root,index.policy),layers,root)
+}
+
+// One adapter process serves one game version.
+let active
+function use(options) {
+  const {mechanics} = resolve(options)
+  const blocks = Object.fromEntries(Object.entries(mechanics.blocks).map(([k,v]) => [k,new Set(v)]))
+  active = {...mechanics,blocks}
+  return active
+}
+const current = () => active ?? use()
+const is = (group,block) => current().blocks[group].has(block?.name)
+const gatherRule = item => own(current().gather,item) ? current().gather[item] : undefined
+const gatheredBy = rule => Object.keys(current().gather).filter(item => current().gather[item].rule === rule)
+module.exports = {resolve, compose, parse, check, use, current, is, gatherRule, gatheredBy, ROOT}

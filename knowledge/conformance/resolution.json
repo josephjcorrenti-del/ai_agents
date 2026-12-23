@@ -1,0 +1,32 @@
+{
+  "description": "Apply overrides in order to the default policy. Each expected path must hold the given value.",
+  "cases": [
+    {"name": "defaults", "overrides": [], "expect": {"leg_steps": 5, "responses/need.mine": ["cut"]}},
+    {
+      "name": "agent wins over world, other keys survive",
+      "overrides": [
+        {"schema_version": 1, "kind": "override", "scope": {"domain": "minecraft", "layer": "world", "id": "w"},
+         "policy": {"leg_steps": 4, "wood": {"climb_limit": 1}}},
+        {"schema_version": 1, "kind": "override", "scope": {"domain": "minecraft", "layer": "agent", "id": "a"},
+         "policy": {"leg_steps": 3}}
+      ],
+      "expect": {"leg_steps": 3, "wood/climb_limit": 1, "wood/cluster_size": 8}
+    },
+    {
+      "name": "lists replace instead of merging",
+      "overrides": [
+        {"schema_version": 1, "kind": "override", "scope": {"domain": "minecraft", "layer": "world", "id": "w"},
+         "policy": {"responses": {"need.mine": ["excavate", "cut"]}}}
+      ],
+      "expect": {"responses/need.mine": ["excavate", "cut"], "responses/search.not_found": ["excavate"]}
+    },
+    {
+      "name": "a new biome preference can be added",
+      "overrides": [
+        {"schema_version": 1, "kind": "override", "scope": {"domain": "minecraft", "layer": "agent", "id": "a"},
+         "policy": {"landscape": {"biome_potential": {"cherry": 5}}}}
+      ],
+      "expect": {"landscape/biome_potential/cherry": 5, "landscape/biome_potential/forest": 3}
+    }
+  ]
+}

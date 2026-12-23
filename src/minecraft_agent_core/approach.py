@@ -3,6 +3,7 @@ from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
 from minecraft_interface.observations import block
 from minecraft_interface.plan import route
 from minecraft_interface.player import DIRECTIONS
+from minecraft_knowledge.vanilla import DEFAULT
 from .recall import visible_logs
 
 
@@ -49,7 +50,8 @@ def segments(points):
 
 
 class Approach:
-    def __init__(self, command, memory):
+    def __init__(self, command, memory, knowledge=None):
+        self.knowledge = knowledge or DEFAULT
         self.command = command
         self.memory = memory
         self.target = None
@@ -100,7 +102,7 @@ class Approach:
                 raise RuntimeError("Adjacent position or log unconfirmed")
             self.done = True
             return f"Confirmed {self.target.name} at {self.target.position} beside {center}"
-        if (self.target.name, self.target.position) not in visible_logs(result):
+        if (self.target.name, self.target.position) not in visible_logs(result, self.knowledge):
             raise TaskBlocked("Remembered log must be visible in the local square")
         points = approach_path(result["survey"], self.target.position)
         if len(points) > 1 and result.get("daylight") is not True:

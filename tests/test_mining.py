@@ -39,7 +39,7 @@ class MiningTests(unittest.TestCase):
         self.assertFalse(valid_mining(self.report,self.scan["survey"]))
 
     def test_plan_uses_only_shortfall(self):
-        steps=production(dict(stick=2,cobblestone=2),"stone_pickaxe",1,True)
+        steps=production(dict(wooden_pickaxe=1,stick=2,cobblestone=2),"stone_pickaxe",1,True)
         self.assertEqual([s.product for s in steps],["cobblestone","stone_pickaxe"])
 
     def test_adjacent_head_cut_uses_current_stance(self):

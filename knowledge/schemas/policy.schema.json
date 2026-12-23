@@ -1,0 +1,633 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Behavioral policy. Preferences and strategies, never authorization",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "scope",
+    "objective_max",
+    "task_base",
+    "task_per_item",
+    "task_per_gather",
+    "gather_limits",
+    "scout_legs",
+    "leg_steps",
+    "wood_extra_searches",
+    "production_priority",
+    "mixed_wood_products",
+    "refuse_mixed_planks",
+    "tool_preference",
+    "methods",
+    "responses",
+    "route_priorities",
+    "exploration",
+    "wood",
+    "landscape"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "kind": {
+      "const": "policy"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "domain",
+        "layer"
+      ],
+      "properties": {
+        "domain": {
+          "const": "minecraft"
+        },
+        "layer": {
+          "const": "default"
+        }
+      }
+    },
+    "objective_max": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+    },
+    "task_base": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+    },
+    "task_per_item": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 25
+    },
+    "task_per_gather": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 40
+    },
+    "gather_limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mine",
+        "raised",
+        "adjacent_trunk"
+      ],
+      "properties": {
+        "mine": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "raised": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "adjacent_trunk": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1
+        }
+      }
+    },
+    "scout_legs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12
+    },
+    "leg_steps": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "wood_extra_searches": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "production_priority": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "gather_count",
+          "step_count"
+        ]
+      },
+      "minItems": 2,
+      "uniqueItems": true
+    },
+    "mixed_wood_products": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/name"
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "refuse_mixed_planks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/name"
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "tool_preference": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/name"
+        },
+        "minItems": 1,
+        "uniqueItems": true
+      }
+    },
+    "methods": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "use"
+        ],
+        "properties": {
+          "use": {
+            "enum": [
+              "cut_exposed",
+              "search_exposed",
+              "excavate",
+              "recover",
+              "find_wood",
+              "pack_station"
+            ]
+          },
+          "requires": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "excavation",
+                "confined",
+                "station_missing"
+              ]
+            }
+          },
+          "budget": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "needs_budget_of": {
+            "$ref": "#/$defs/name"
+          },
+          "legs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "excavation_legs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "minimum_legs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 12
+          }
+        }
+      }
+    },
+    "responses": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start.confined",
+        "need.mine",
+        "need.adjacent_trunk",
+        "cut.no_target",
+        "search.not_found",
+        "excavate.no_yield",
+        "excavate.stranded",
+        "wood.unsuitable",
+        "place.no_site"
+      ],
+      "properties": {
+        "start.confined": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true
+        },
+        "need.mine": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true
+        },
+        "need.adjacent_trunk": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true
+        },
+        "cut.no_target": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true
+        },
+        "search.not_found": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true
+        },
+        "excavate.no_yield": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true
+        },
+        "excavate.stranded": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true
+        },
+        "wood.unsuitable": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true
+        },
+        "place.no_site": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "route_priorities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "explore",
+        "chunk",
+        "relocation"
+      ],
+      "properties": {
+        "explore": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "clue",
+              "coverage",
+              "steps"
+            ]
+          },
+          "minItems": 3,
+          "uniqueItems": true
+        },
+        "chunk": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "coverage",
+              "steps"
+            ]
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "relocation": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "distance",
+              "steps"
+            ]
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        }
+      }
+    },
+    "exploration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "clue_min_y",
+        "clue_max_y",
+        "clue_range",
+        "log_weight",
+        "leaf_weight",
+        "chunk_distance"
+      ],
+      "properties": {
+        "clue_min_y": {
+          "type": "integer",
+          "minimum": -64,
+          "maximum": 64
+        },
+        "clue_max_y": {
+          "type": "integer",
+          "minimum": -64,
+          "maximum": 64
+        },
+        "clue_range": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "log_weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "leaf_weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "chunk_distance": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      }
+    },
+    "wood": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "climb_limit",
+        "cluster_size",
+        "wood_confidence",
+        "foliage_confidence",
+        "sparse_confidence",
+        "foliage_min_columns",
+        "yield_cap",
+        "yield_divisor",
+        "climb_effort",
+        "climb_risk",
+        "climb_benefit",
+        "vista_benefit",
+        "coverage_divisor",
+        "cluster_weight",
+        "progress_weight",
+        "travel_effort",
+        "matching_effort",
+        "other_effort",
+        "elevation_risk",
+        "overhead_risk",
+        "overhead_pickup",
+        "normal_pickup",
+        "spent_radius",
+        "spent_height",
+        "miss_radius",
+        "frontier_divisor",
+        "minimum_gain",
+        "frontier_steps",
+        "return_memory"
+      ],
+      "properties": {
+        "climb_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "cluster_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "wood_confidence": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "foliage_confidence": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "sparse_confidence": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "foliage_min_columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "yield_cap": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "yield_divisor": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "climb_effort": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "climb_risk": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "climb_benefit": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "vista_benefit": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "coverage_divisor": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "cluster_weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "progress_weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "travel_effort": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "matching_effort": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "other_effort": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "elevation_risk": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "overhead_risk": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "overhead_pickup": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "normal_pickup": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "spent_radius": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "spent_height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "miss_radius": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "frontier_divisor": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "minimum_gain": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 121
+        },
+        "frontier_steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "return_memory": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31
+        }
+      }
+    },
+    "landscape": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "biome_potential",
+        "biome_weight",
+        "crown_weight",
+        "remnant_weight",
+        "miss_cap",
+        "miss_weight",
+        "memory_range",
+        "region_size"
+      ],
+      "properties": {
+        "biome_potential": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": -100,
+            "maximum": 100
+          }
+        },
+        "biome_weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "crown_weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "remnant_weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "miss_cap": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "miss_weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "memory_range": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "region_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 512
+        }
+      }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    }
+  }
+}

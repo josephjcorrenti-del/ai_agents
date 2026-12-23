@@ -41,7 +41,7 @@ bash scripts/check_player.sh
 .venv/bin/python -m minecraft_interface.player --experiment "$EXPERIMENT" --player "$PLAYER" walk
 ```
 
-Each command signs in once. Walk already reports the initial state, so inspect is optional. Disconnect the graphical player first. This controls the owner’s existing survival character in experiment_002 and can change its saved position. Choose a safe daylight location with seven clear blocks ahead on flat stone or grass blocks. Stay away from mobs, drops, fluids and other players. The route check covers terrain only. Do not use the baseline world.
+Each command signs in once. Walk already reports the initial state, so inspect is optional. Disconnect the graphical player first. This controls the configured player’s survival character in the selected experiment and can change its saved position. Choose a safe daylight location with seven clear blocks ahead on flat stone or grass blocks. Stay away from mobs, drops, fluids and other players. The route check covers terrain only. Do not use the baseline world.
 
 Private configuration uses four JSON files in config/ (or --config-dir):
 servers, experiments, players and authorization. Copy the corresponding
@@ -188,8 +188,8 @@ Scans are saved under resources in sessions.jsonl. Use survey to refresh navigat
 
 ### First red sand trial
 
-The interactive command `gather red_sand 1` authorizes one dig on the Mint
-experiment_002 configuration. Confirm the server is running the intended save.
+The interactive command `gather red_sand 1` authorizes one dig on the selected,
+authorized experiment. Confirm the server is running the intended save.
 The configured world label is not a server-side check. A fresh scan picks the
 nearest reachable raised red sand or an eligible adjacent floor block. The adapter checks the approach,
 support, neighbors, empty hand, sight and reach before digging. Adam waits beside
@@ -233,7 +233,7 @@ is authorized by this check.
 
 ### Bounded exploration on Mint
 
-In a player session, `explore logs` moves the signed-in player in experiment_002.
+In a player session, `explore logs` moves the signed-in player in the selected experiment.
 It scans first, then takes at most two level routes of up to five steps each,
 rescanning after each leg. It leaves the player at the last stop. It never digs.
 Each destination seeks new 11×11 survey coverage using the player’s stored
@@ -293,7 +293,7 @@ Adam stays there without digging. If interrupted, inspect before moving again.
 
 ### First oak harvest
 
-In experiment_002, `gather oak_log 1` authorizes one bare-hand dig at the
+In an authorized experiment, `gather oak_log 1` authorizes one bare-hand dig at the
 unique adjacent oak trunk. It normally removes the log one above the base.
 With an observed air gap there, Adam can take the visible log two above
 the base after rechecking the gap, vertical logs and overhead cover. The
@@ -329,7 +329,7 @@ inspecting the inventory. A new order does not resume an interrupted one.
 Use `craft crafting_table N` with a total inventory target of 1 to 4.
 With one table in inventory, `craft crafting_table 2` makes one more.
 Repeating the same target stops after inspection once the target is met.
-One order still permits only one wood search and at most one log harvest.
+Wood searches are limited to the logs the plan needs plus two.
 It uses an existing table, four matching planks, or a supported wood input
 before searching for a supported tree. The installed recipe list uses a single plank type
 per table recipe. A mixed-only stack can pass the read-only vanilla prerequisite
@@ -353,7 +353,7 @@ materials requires three logs. A different wood species can supply the sticks.
 
 A pickaxe order can move, cut logs and place one permanent table. Each wood
 search uses four directions and skips depleted trunks. The search limit is
-the requested pickaxe count plus two. The travel budget below is shared
+the number of logs the plan needs plus two. The travel budget below is shared
 across the entire order. Work completed before a stop remains in the world.
 
 Adam checks for tables within five blocks along each horizontal axis and
@@ -436,3 +436,20 @@ It does not tunnel through the desert, search distant biomes or recognize protec
 Use in a designated test area. Each cut must be confirmed after reconnecting, including
 the expected inventory change and one use of tool wear. If interrupted, inspect first
 and request only the remaining additional drops. Craft orders can be reissued as totals.
+Tools are planned like any other prerequisite. `create stone_pickaxe 1` from an empty
+inventory gathers wood, makes a table and a usable pickaxe, prepares a second table if
+stone is out of sight, then mines and crafts. Worn-out pickaxes do not count.
+
+### Change what an agent knows or prefers
+
+Recipes, strategies, budgets and preferences are JSON files in `knowledge/`. See
+[architecture](docs/architecture.md#shared-knowledge). Invalid files stop every command
+before sign-in. After a change run both checks:
+
+```bash
+.venv/bin/python -m unittest discover -s tests
+npm test --prefix adapters/mineflayer
+```
+
+`tests/fixtures/golden_traces.json` records Adam's simulated actions. If a policy change is
+meant to alter them, run `.venv/bin/python tests/test_golden_traces.py --record` and review the diff.

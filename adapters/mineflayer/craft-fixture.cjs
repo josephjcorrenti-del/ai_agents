@@ -37,6 +37,16 @@ function installGrid(bot,stock,save = () => {}) {
       inv.slots[0] = stack('oak_planks',4,0)
     } else if (grid.length === 4 && grid.every(i => i.name === 'oak_planks')) {
       inv.slots[0] = stack('crafting_table',1,0)
+    } else if (bot.currentWindow && grid.length) {
+      // Any other shaped 3x3 recipe, matched against the game's own registry.
+      const same = r => [0,1,2].every(y => [0,1,2].every(x => {
+        const id = r.inShape[y]?.[x]
+        return (inv.slots[y*3+x+1]?.type ?? null) === (id ?? null)
+      }))
+      for (const [id,recipes] of Object.entries(bot.registry.recipes)) {
+        const r = recipes.find(r => r.inShape && same(r))
+        if (r) inv.slots[0] = stack(bot.registry.items[id].name,r.result.count,0)
+      }
     }
   }
   bot.clickWindow = async (slot,button,mode) => {

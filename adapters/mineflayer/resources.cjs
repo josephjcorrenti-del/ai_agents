@@ -2,6 +2,7 @@
 const {groundOptions} = require('./ground.cjs')
 const {vision} = require('./vision.cjs')
 const {survey} = require('./survey.cjs')
+const {is, gatherRule} = require('./knowledge.cjs')
 
 // Describe the surface already classified by the terrain survey. No digging or movement.
 function resources(bot, sweep=false) {
@@ -24,9 +25,9 @@ function resources(bot, sweep=false) {
       for (let height = 1; height <= 6; height++) {
         const at = pos.offset(0, height, 0)
         const name = bot.blockAt(at, false)?.name
-        if (name?.endsWith('_log') || name?.endsWith('_leaves')) {
+        if (is('log',{name}) || is('leaves',{name})) {
           clue = {name, position: [at.x, at.y, at.z]}
-          if (name.endsWith('_log')) break
+          if (is('log',{name})) break
         }
       }
       if (clue) clues.push(clue)
@@ -38,7 +39,7 @@ function resources(bot, sweep=false) {
       // Trunks can occupy blocked columns that have no walkable surface.
       if ((dx || dz) && '#?+'.includes(symbol)) {
         const name = bot.blockAt(pos, false)?.name
-        if (name?.endsWith('_log')) {
+        if (is('log',{name})) {
           const log = {name, position: [pos.x, pos.y, pos.z]}
           if (treeLog(name) && bot.blockAt(pos.offset(0,1,0),false)?.name === 'air' &&
               bot.blockAt(pos.offset(0,2,0),false)?.name === name) log.gap = true
@@ -57,10 +58,10 @@ function resources(bot, sweep=false) {
       if (!floor) continue
       counts.set(floor.name, (counts.get(floor.name) || 0) + 1)
       if (dx === 0 && dz === 0) continue
-      if (symbol === '+' && ['sand', 'red_sand'].includes(floor.name)) {
+      if (symbol === '+' && gatherRule(floor.name)?.rule === 'raised') {
         targets.push({name: floor.name, position: [pos.x, pos.y, pos.z]})
-      } else if (symbol === 'p' && bot.blockAt(pos, false)?.name === 'dead_bush') {
-        targets.push({name: 'dead_bush', position: [pos.x, pos.y, pos.z]})
+      } else if (symbol === 'p' && is('surveyed_plant',bot.blockAt(pos, false))) {
+        targets.push({name: bot.blockAt(pos, false).name, position: [pos.x, pos.y, pos.z]})
       }
     }
   }

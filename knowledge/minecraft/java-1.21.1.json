@@ -1,0 +1,96 @@
+{
+  "schema_version": 2,
+  "kind": "mechanics",
+  "scope": {"domain": "minecraft", "edition": "java", "version": "1.21.1", "rules": "vanilla"},
+  "protocol": 767,
+  "wood": {
+    "oak_log": {"product": "oak_planks", "made": 4},
+    "spruce_log": {"product": "spruce_planks", "made": 4},
+    "birch_log": {"product": "birch_planks", "made": 4},
+    "jungle_log": {"product": "jungle_planks", "made": 4},
+    "acacia_log": {"product": "acacia_planks", "made": 4},
+    "cherry_log": {"product": "cherry_planks", "made": 4},
+    "dark_oak_log": {"product": "dark_oak_planks", "made": 4},
+    "mangrove_log": {"product": "mangrove_planks", "made": 4},
+    "crimson_stem": {"product": "crimson_planks", "made": 4},
+    "warped_stem": {"product": "warped_planks", "made": 4},
+    "bamboo_block": {"product": "bamboo_planks", "made": 2}
+  },
+  "gather": {
+    "cobblestone": {"rule": "mine", "source": "stone", "tool": "pickaxe"},
+    "sand": {"rule": "raised"},
+    "red_sand": {"rule": "raised"},
+    "oak_log": {"rule": "adjacent_trunk"},
+    "spruce_log": {"rule": "adjacent_trunk"},
+    "acacia_log": {"rule": "adjacent_trunk"},
+    "cherry_log": {"rule": "adjacent_trunk"},
+    "mangrove_log": {"rule": "adjacent_trunk"},
+    "birch_log": {"rule": "adjacent_trunk"},
+    "jungle_log": {"rule": "adjacent_trunk"},
+    "dark_oak_log": {"rule": "adjacent_trunk"}
+  },
+  "tools": {"pickaxe": ["wooden_pickaxe", "stone_pickaxe"]},
+  "recipes": {
+    "stick": {"made": 4, "inputs": [{"item": "$planks", "count": 2}]},
+    "crafting_table": {"made": 1, "inputs": [{"item": "$planks", "count": 4}]},
+    "wooden_pickaxe": {
+      "made": 1,
+      "inputs": [{"item": "$planks", "count": 3}, {"item": "stick", "count": 2}],
+      "station": "crafting_table"
+    },
+    "stone_pickaxe": {
+      "made": 1,
+      "inputs": [{"item": "cobblestone", "count": 3}, {"item": "stick", "count": 2}],
+      "station": "crafting_table"
+    }
+  },
+  "blocks": {
+    "log": [
+      "acacia_log", "birch_log", "cherry_log", "dark_oak_log", "jungle_log", "mangrove_log",
+      "oak_log", "spruce_log", "stripped_acacia_log", "stripped_birch_log", "stripped_cherry_log",
+      "stripped_dark_oak_log", "stripped_jungle_log", "stripped_mangrove_log", "stripped_oak_log",
+      "stripped_spruce_log"
+    ],
+    "leaves": [
+      "acacia_leaves", "azalea_leaves", "birch_leaves", "cherry_leaves", "dark_oak_leaves",
+      "flowering_azalea_leaves", "jungle_leaves", "mangrove_leaves", "oak_leaves", "spruce_leaves"
+    ],
+    "open": ["air", "cave_air"],
+    "hazard": [
+      "lava", "fire", "soul_fire", "magma_block", "cactus", "sweet_berry_bush", "wither_rose",
+      "powder_snow", "campfire", "soul_campfire"
+    ],
+    "hazardous_plant": ["sweet_berry_bush", "wither_rose"],
+    "unsafe_floor": [
+      "magma_block", "blue_ice", "packed_ice", "ice", "frosted_ice", "redstone_ore",
+      "deepslate_redstone_ore", "suspicious_sand", "suspicious_gravel", "soul_sand", "slime_block",
+      "honey_block", "powder_snow", "tnt"
+    ],
+    "gravity": ["sand", "red_sand"],
+    "excavation_stable": [
+      "stone", "sandstone", "red_sandstone", "dirt", "grass_block", "granite", "andesite", "diorite"
+    ],
+    "needs_pickaxe": ["stone", "sandstone", "red_sandstone", "granite", "andesite", "diorite"],
+    "exposed_neighbor": ["stone", "granite", "andesite", "diorite", "dirt", "sandstone"],
+    "side_cut_neighbor": [
+      "air", "cave_air", "stone", "granite", "andesite", "diorite", "dirt", "sandstone",
+      "grass_block"
+    ],
+    "loose_neighbor": [
+      "air", "dead_bush", "red_sand", "sand", "terracotta", "black_glazed_terracotta",
+      "black_terracotta", "blue_glazed_terracotta", "blue_terracotta", "brown_glazed_terracotta",
+      "brown_terracotta", "cyan_glazed_terracotta", "cyan_terracotta", "gray_glazed_terracotta",
+      "gray_terracotta", "green_glazed_terracotta", "green_terracotta",
+      "light_blue_glazed_terracotta", "light_blue_terracotta", "light_gray_glazed_terracotta",
+      "light_gray_terracotta", "lime_glazed_terracotta", "lime_terracotta",
+      "magenta_glazed_terracotta", "magenta_terracotta", "orange_glazed_terracotta",
+      "orange_terracotta", "pink_glazed_terracotta", "pink_terracotta", "purple_glazed_terracotta",
+      "purple_terracotta", "red_glazed_terracotta", "red_terracotta", "white_glazed_terracotta",
+      "white_terracotta", "yellow_glazed_terracotta", "yellow_terracotta"
+    ],
+    "stump_soil": ["sand", "red_sand", "dirt", "grass_block", "rooted_dirt", "podzol", "moss_block"],
+    "station_floor": ["sand", "red_sand", "stone", "grass_block", "dirt", "terracotta", "sandstone"],
+    "station_wall": ["stone", "granite", "andesite", "diorite", "dirt", "sandstone"],
+    "surveyed_plant": ["dead_bush"]
+  }
+}

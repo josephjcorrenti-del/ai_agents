@@ -3,13 +3,13 @@ const {classify} = require('./terrain.cjs')
 const {elevation, clear} = require('./elevation.cjs')
 const {tools} = require('./mining.cjs')
 const {matches} = require('./craft.cjs')
+const {is,gatherRule,gatheredBy} = require('./knowledge.cjs')
 const axes = {north:[0,-1],east:[1,0],south:[0,1],west:[-1,0]}
 const reverse = {north:'south',south:'north',east:'west',west:'east'}
-const stable = new Set(['stone','sandstone','red_sandstone','dirt','grass_block','granite','andesite','diorite'])
-const cuttable = new Set([...stable,'sand','red_sand'])
-const gravity = b => ['sand','red_sand'].includes(b?.name)
-const air = b => ['air','cave_air'].includes(b?.name)
-const dry = b => air(b) || stable.has(b?.name) || classify(b,'feet') === 'trial'
+const stable = b => is('excavation_stable',b)
+const gravity = b => is('gravity',b)
+const air = b => is('open',b)
+const dry = b => air(b) || stable(b) || classify(b,'feet') === 'trial'
 function stepPlan(bot, start, direction, diagnostics = []) {
   const [dx,dz] = axes[direction]
   const end = start.offset(dx,-1,dz)
@@ -31,12 +31,12 @@ function stepPlan(bot, start, direction, diagnostics = []) {
   cuts.unshift(...extra.reverse())
   for (const p of cuts) {
     const b = read(p)
-    if (!air(b) && !cuttable.has(b?.name)) return reject('unsupported-cut',p)
+    if (!air(b) && !stable(b) && !gravity(b)) return reject('unsupported-cut',p)
     for (const [x,z] of Object.values(axes)) {
       const side = p.offset(x,0,z)
       // Sand beside the cut is supported, but never permit fluid or unknown blocks.
       const n = read(side)
-      if (!dry(n) && !['sand','red_sand'].includes(n?.name)) return reject('unsafe-side',side)
+      if (!dry(n) && !gravity(n)) return reject('unsafe-side',side)
     }
   }
   return {end,cuts}
@@ -65,7 +65,9 @@ function ascent(bot, start, limit=5) {
 }
 async function excavate(bot, plan, signal) {
   const home = bot.entity.position.floored(), health = bot.health
-  const count = () => bot.inventory.items().filter(i=>i.name==='cobblestone').reduce((n,i)=>n+i.count,0)
+  const item = plan.item ?? gatheredBy('mine')[0], source = gatherRule(item)?.source
+  if (!source) throw Error('invalid-command')
+  const count = () => bot.inventory.items().filter(i=>i.name===item).reduce((n,i)=>n+i.count,0)
   const before = count(), steps=[], diagnostics=[], removed={}
   let reason = "depth-limit"
   if (!Number.isInteger(plan.maxDepth) || plan.maxDepth<1 || plan.maxDepth>5 || !matches(bot,plan.expectedStock) ||
@@ -83,7 +85,7 @@ async function excavate(bot, plan, signal) {
       if (count()-before>=plan.quantity || direction===path[0]) continue
       check()
       const p=home.offset(x,1,z), b=bot.blockAt(p,false)
-      if (b?.name!=='stone' || !bot.canDigBlock(b)) continue
+      if (b?.name!==source || !bot.canDigBlock(b)) continue
       const neighbors=[p.offset(0,1,0),p.offset(0,-1,0),...Object.values(axes).map(([a,c])=>p.offset(a,0,c))]
       if (!neighbors.every(q=>dry(bot.blockAt(q,false)))) continue
       const tool=tools(bot).find(t=>t.remaining>1)
@@ -91,13 +93,13 @@ async function excavate(bot, plan, signal) {
       await bot.equip(bot.inventory.slots[tool.slot],'hand')
       await bot.lookAt(p.offset(.5,.5,.5),true)
       check()
-      if (!b.canHarvest(bot.heldItem.type) || !bot.blockAtCursor(4)?.position.equals(p) || bot.blockAt(p,false)?.name!=='stone') continue
+      if (!b.canHarvest(bot.heldItem.type) || !bot.blockAtCursor(4)?.position.equals(p) || bot.blockAt(p,false)?.name!==source) continue
       const stop=()=>bot.stopDigging()
       signal.addEventListener('abort',stop,{once:true});bot.on('health',stop);bot.on('forcedMove',stop)
       try {await bot.dig(b,true)} finally {signal.removeEventListener('abort',stop);bot.off('health',stop);bot.off('forcedMove',stop)}
       check()
       if (!air(bot.blockAt(p,false))) throw Error('excavation-cut-unconfirmed')
-      removed.stone=(removed.stone||0)+1
+      removed[source]=(removed[source]||0)+1
       await bot.waitForTicks(20)
     }
     try {
@@ -130,7 +132,7 @@ async function excavate(bot, plan, signal) {
       if (air(b)) continue
       if (!stepPlan(bot,start,direction) || !bot.canDigBlock(b)) {reason='unreachable-cut';break}
       if (gravity(bot.blockAt(p.offset(0,1,0),false))) {reason='unstable-roof';break}
-      if (['stone','sandstone','red_sandstone','granite','andesite','diorite'].includes(b.name)) {
+      if (is('needs_pickaxe',b)) {
         const tool=tools(bot).find(t=>t.remaining>1)
         if (!tool) throw Error('excavation-tool-unavailable')
         await bot.equip(bot.inventory.slots[tool.slot],'hand')
@@ -148,7 +150,7 @@ async function excavate(bot, plan, signal) {
       check()
       if (!air(bot.blockAt(p,false))) throw Error('excavation-cut-unconfirmed')
       removed[b.name]=(removed[b.name] || 0)+1
-      if (b.name==='stone') {await bot.waitForTicks(12);if (count()-before>=plan.quantity) break}
+      if (b.name===source) {await bot.waitForTicks(12);if (count()-before>=plan.quantity) break}
     }
     if (reason !== 'depth-limit') break
     // Do not descend after obtaining the requested material.

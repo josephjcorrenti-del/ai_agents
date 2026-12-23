@@ -1,5 +1,6 @@
 'use strict'
 const {classify} = require('./terrain.cjs')
+const {gatheredBy} = require('./knowledge.cjs')
 const sides = [[0,-1],[1,0],[0,1],[-1,0]]
 
 function safeGround(bot, target, removed = false, p = bot.entity.position, source = null) {
@@ -22,7 +23,7 @@ function safeGround(bot, target, removed = false, p = bot.entity.position, sourc
   const open = pos => classify(read(pos), 'feet') === 'clear'
   const block = read(target)
   if (removed ? block?.name !== 'air' :
-    (source === 'stone' ? block?.name !== 'stone' : !['sand','red_sand'].includes(block?.name)) || !full(target)) return false
+    !(source ? [source] : gatheredBy('raised')).includes(block?.name) || !full(target)) return false
   if (!full(target.offset(0,-1,0)) ||
       !sides.every(([a,b]) => full(target.offset(a,0,b)))) return false
   // Require headroom over the cut, the standing block and a level exit.

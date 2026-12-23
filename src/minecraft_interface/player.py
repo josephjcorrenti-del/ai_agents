@@ -14,7 +14,8 @@ import fcntl
 from contextlib import contextmanager
 import stat
 
-from minecraft_knowledge.vanilla import GATHER_RULES
+from minecraft_knowledge.resolver import supported
+from minecraft_knowledge.vanilla import DEFAULT, knowledge_for
 from .server_manager import ensure_ready
 from .inventory import totals
 from .observations import history, observation
@@ -38,15 +39,17 @@ def validate(config):
     depth = config.get("excavation", {}).get("max_depth", 5)
     if type(depth) is not int or not 1 <= depth <= 5:
         raise ValueError("Excavation depth must be 1-5")
-    if config["version"] != "1.21.1" or config["auth_ui"] not in ("auto", "gui", "terminal"):
-        raise ValueError("Expected 1.21.1 and auto, gui or terminal.")
+    versions = [entry["scope"]["version"] for entry in supported()["mechanics"]]
+    if config["version"] not in versions or config["auth_ui"] not in ("auto", "gui", "terminal"):
+        raise ValueError(f"Expected {', '.join(versions)} and auto, gui or terminal.")
     if type(config["port"]) is not int or not 1 <= config["port"] <= 65535:
         raise ValueError("Invalid port")
     if not all(isinstance(config[k], str) and config[k].strip() for k in ("host", "username", "world")):
         raise ValueError("Missing host, username or world")
 
 
-def verify(request, events):
+def verify(request, events, knowledge=None):
+    knowledge = knowledge or DEFAULT
     if not events or events[-1]["event"] != "end":
         raise ValueError("No session result")
     result = events[-1]["result"]
@@ -72,7 +75,7 @@ def verify(request, events):
         if events[1]["dimension"] != "overworld" or state["health"] < plan["minimumHealth"]:
             return False
         item = plan.get("item", "red_sand")
-        if item not in GATHER_RULES:
+        if item not in knowledge.gather:
             return False
         if request["action"] == "confirm-harvest":
             if plan.get("ground"):
@@ -90,7 +93,8 @@ def verify(request, events):
                 and result["state"]["health"] >= state["health"])
     if request["action"] == "excavate":
         before, after = events[1]["state"], result["state"]
-        delta = count(after, "cobblestone") - count(before, "cobblestone")
+        item = request["plan"].get("item", knowledge.gathered_by("mine")[0])
+        delta = count(after, item) - count(before, item)
         return (delta == result["excavation"]["collected"] >= 0
                 and 0 <= result["excavation"]["depth"] <= request["plan"]["maxDepth"]
                 and after["health"] >= before["health"]
@@ -98,7 +102,7 @@ def verify(request, events):
                      or request["plan"].get("recover") is True
                      or [math.floor(n) for n in after["position"]] == [math.floor(n) for n in before["position"]]))
     if request["action"] == "resources":
-        return bool(events[1].get("dimension")) and valid_scan(result, events[1]["state"]["position"])
+        return bool(events[1].get("dimension")) and valid_scan(result, events[1]["state"]["position"], knowledge)
     if request["action"] == "survey":
         return bool(events[1].get("dimension")) and valid_survey(
             result.get("survey"), events[1]["state"]["position"])
@@ -198,8 +202,26 @@ def run(args):
         return command_loop(config, cache)
 
 
+def order_error(words, knowledge):
+    """Craft and create orders name a known recipe and an inventory target."""
+    top = knowledge.policy["objective_max"]
+    if len(words) == 3 and words[1] in knowledge.recipes and words[2] in {str(n) for n in range(1, top + 1)}:
+        return None
+    return f"Use {words[0]} <{'|'.join(knowledge.recipes)}> N (inventory target 1-{top})."
+
+
+def usage(knowledge):
+    top = knowledge.policy["objective_max"]
+    products = "|".join(knowledge.recipes)
+    return (f"create <{products}> <1-{top}>, inspect, survey, resources, explore logs, scout logs, revisit log, "
+            f"approach log, check crafting_table, craft <{products}> <1-{top}>, "
+            f"gather <{'|'.join(knowledge.gather)}> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, "
+            "walk [north|east|south|west|auto], exit")
+
+
 def command_loop(config, cache):
-    print("Commands: create <product> <1-4>, inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, craft <crafting_table|stick|wooden_pickaxe|stone_pickaxe> <1-4>, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [north|east|south|west|auto], exit")
+    knowledge = knowledge_for(config)
+    print("Commands: " + usage(knowledge))
     print("Private authentication cache is retained between sessions; prompt expires after 15 minutes.")
     while True:
         print("adam> ", end="", flush=True)
@@ -211,8 +233,8 @@ def command_loop(config, cache):
         if not line or words in (["exit"], ["quit"]):
             return 0
         if words[:1] == ["create"]:
-            if len(words) != 3 or words[1] not in {"crafting_table", "stick", "wooden_pickaxe", "stone_pickaxe"} or words[2] not in {"1", "2", "3", "4"}:
-                print("Use create <crafting_table|stick|wooden_pickaxe|stone_pickaxe> N (inventory target 1-4).")
+            if error := order_error(words, knowledge):
+                print(error)
                 continue
             if not getattr(config, "trial", False):
                 print("Trial not authorized for this experiment and player.")
@@ -220,8 +242,8 @@ def command_loop(config, cache):
             asyncio.run(assignment_session(config, cache, " ".join(words), work=True))
             continue
         crafting = words[:1] == ["craft"]
-        if crafting and (len(words) != 3 or words[1] not in {"crafting_table", "stick", "wooden_pickaxe", "stone_pickaxe"} or words[2] not in {"1","2","3","4"}):
-            print("Use craft <crafting_table|stick|wooden_pickaxe|stone_pickaxe> N with a total inventory target of 1 to 4.")
+        if crafting and (error := order_error(words, knowledge)):
+            print(error)
             continue
         if crafting or words in (["explore", "logs"], ["scout", "logs"], ["revisit", "log"], ["approach", "log"]):
             if not getattr(config, "trial", False):
@@ -238,7 +260,7 @@ def command_loop(config, cache):
         if words[:1] == ["gather"]:
             from minecraft_agent_core.gather import parse_order
             try:
-                parse_order(words)
+                parse_order(words, knowledge)
             except ValueError as exc:
                 print(exc)
                 continue
@@ -273,7 +295,7 @@ def command_loop(config, cache):
         elif len(words) == 2 and words[0] == "walk" and words[1] in ("auto", *DIRECTIONS):
             direction = words[1]
         else:
-            print("Use inspect, survey, resources, explore logs, scout logs, revisit log, approach log, check crafting_table, craft <crafting_table|stick|wooden_pickaxe|stone_pickaxe> <1-4>, gather <resource> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, walk [direction], or exit.")
+            print("Use " + usage(knowledge) + ".")
             continue
         if asyncio.run(execute(config, words[0], direction, cache)):
             print("Command failed. Closing session.")
@@ -325,6 +347,7 @@ async def assignment_session(config, cache, goal, *, work=False):
 
     from .scout_link import ScoutLink
     link = ScoutLink(BRIDGE, cache, work=work)
+    knowledge = knowledge_for(config)
     from minecraft_agent_core.explore import SessionTerrain
     terrain = SessionTerrain(config)
 
@@ -346,25 +369,25 @@ async def assignment_session(config, cache, goal, *, work=False):
         from minecraft_agent_core.crafting import CraftOrder
         from .stations import nearby_memory
         from minecraft_agent_core.wood_search import history as wood_history
-        from minecraft_agent_core.explore import remembered_cells
         _, product, quantity = goal.split()
         assignment = CraftOrder(command, terrain, int(quantity),
                                 product, lambda: nearby_memory(config), wood_history(config),
-                                excavation_depth=config.get("excavation", {}).get("max_depth", 5) if work else 0)
+                                excavation_depth=config.get("excavation", {}).get("max_depth", 5) if work else 0,
+                                knowledge=knowledge)
     elif goal in ("explore logs", "scout logs"):
-        from minecraft_agent_core.explore import Explore, remembered_cells
+        from minecraft_agent_core.explore import Explore
         from minecraft_agent_core.wood_search import history as wood_history
         assignment = Explore(command, terrain, search=wood_history(config),
-                             round_trip=goal == "scout logs")
+                             round_trip=goal == "scout logs", knowledge=knowledge)
     elif goal == "approach log":
         from minecraft_agent_core.approach import Approach
         from minecraft_agent_core.recall import saved_log
-        assignment = Approach(command, lambda: saved_log(config))
+        assignment = Approach(command, lambda: saved_log(config), knowledge)
     elif goal == "revisit log":
         from minecraft_agent_core.recall import Revisit, saved_log
-        assignment = Revisit(command, lambda: saved_log(config))
+        assignment = Revisit(command, lambda: saved_log(config), knowledge)
     elif isinstance(goal, str) and goal.startswith("gather "):
-        assignment = Gather(command, *parse_order(goal.split()))
+        assignment = Gather(command, *parse_order(goal.split(), knowledge), knowledge=knowledge)
     else:
         assignment = LiveTravel(goal, command)
     run = assignment.run
@@ -412,14 +435,14 @@ async def connect_once_more(request, cache, events, link=None):
     print("Temporary failure before login. Retrying the connection once in five seconds.", flush=True)
     await asyncio.sleep(5)
     status = await ensure_ready(request["config"], query, cache)
-    if (status.version, status.protocol) != (request["config"]["version"], 767):
+    if (status.version, status.protocol) != (request["config"]["version"], knowledge_for(request["config"]).protocol):
         raise ValueError("Server version mismatch. Stopped before retry")
     return await link.exchange(request) if link else await exchange(request, cache)
 
 
 async def execute(config, action, direction, cache, plan=None, captured=None, *, task_id=None, link=None):
     status = await ensure_ready(config, query, cache)
-    if (status.version, status.protocol) != (config["version"], 767):
+    if (status.version, status.protocol) != (config["version"], knowledge_for(config).protocol):
         raise ValueError("Server version mismatch. Stopped before sign-in.")
     request = dict(v=1, config=config, action=action, direction=direction, blocks=5)
     if plan is not None:
@@ -441,7 +464,7 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
         events = await connect_once_more(request, cache, first)
     if captured is not None:
         captured.extend(events)
-    passed = verify(request, events)
+    passed = verify(request, events, knowledge_for(config))
     last = events[-1]
     record = dict(timestamp=datetime.now(timezone.utc).isoformat(), world=config["world"],
                   action=action, passed=passed, protocol=status.protocol,
@@ -498,10 +521,10 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
     if passed and action == "resources":
         record["resources"] = last["result"]
         if task_id is None:
-            display_resources(record["resources"])
+            display_resources(record["resources"], knowledge_for(config))
         else:
             scan = record["resources"]
-            print(f"Survey {scan['survey']['center']}: {len(scan.get('mining', {}).get('cuts', []))} exposed stone candidates")
+            print(f"Survey {scan['survey']['center']}: {len(scan.get('mining', {}).get('cuts', []))} exposed mining candidates")
     seen, changes = history(path, record["observation"])
     if changes is not None:
         print("Route changes since last scan here:", ", ".join(changes) or "none")

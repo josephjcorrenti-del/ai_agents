@@ -7,9 +7,7 @@ from pathlib import Path
 from ai_agent_core.choice import Estimate
 from ai_agent_core.task_core import TaskBlocked
 from minecraft_interface.plan import route
-from minecraft_knowledge.vanilla import TREE_LOGS, POLICY
-
-WOOD = POLICY["wood"]
+from minecraft_knowledge.vanilla import DEFAULT, knowledge_for
 from .approach import approach_path
 from .landscape import Landscape, potential
 
@@ -19,8 +17,11 @@ def distance(a, b):
 
 
 class WoodSearch:
-    def __init__(self):
-        self.land = Landscape()
+    def __init__(self, knowledge=None):
+        self.knowledge = knowledge or DEFAULT
+        self.rules = self.knowledge.policy["wood"]
+        self.steps = self.knowledge.policy["leg_steps"]
+        self.land = Landscape(self.knowledge)
         self.trail = []
         self.spent = set()
         self.misses = Counter()
@@ -41,7 +42,7 @@ class WoodSearch:
                 self.spent.add(p)
             else:
                 self.spent.discard(p)
-        if not any(h["name"] in TREE_LOGS and not h.get("depleted") and not h.get("obstructed") for h in scan["logs"]):
+        if not any(h["name"] in self.knowledge.tree_logs and not h.get("depleted") and not h.get("obstructed") for h in scan["logs"]):
             for point, _, _ in self.clusters(scan):
                 if distance(point, center) <= 5:
                     self.misses[point] += 1
@@ -52,17 +53,17 @@ class WoodSearch:
         for hit in scan["vision"]["hits"]:
             x, y, z = hit["position"]
             p = (x, z)
-            if any(abs(y-b) <= 10 and distance(p, (a,c)) <= 5 for a,b,c in self.spent | self.rejected):
+            if any(abs(y-b) <= self.rules["spent_height"] and distance(p, (a,c)) <= self.rules["spent_radius"] for a,b,c in self.spent | self.rejected):
                 continue
-            if hit["name"].endswith(("_leaves", "_log")):
-                groups[x//WOOD["cluster_size"],z//WOOD["cluster_size"]].add((x,z,hit["name"] in TREE_LOGS))
+            if hit["name"] in self.knowledge.blocks["leaves"] | self.knowledge.blocks["log"]:
+                groups[x//self.rules["cluster_size"],z//self.rules["cluster_size"]].add((x,z,hit["name"] in self.knowledge.tree_logs))
         for columns in groups.values():
             points = {(x,z) for x,z,_ in columns}
             p = tuple(round(sum(v)/len(points)) for v in zip(*points))
             wood = any(w for _,_,w in columns)
-            misses = sum(n for q,n in self.misses.items() if distance(q,p) <= 4)
-            confidence = (WOOD["wood_confidence"] if wood else WOOD["foliage_confidence"] if len(points) >= WOOD["foliage_min_columns"] else WOOD["sparse_confidence"])/(1+misses)
-            yield_estimate = min(WOOD["yield_cap"], 1 + len(points)/WOOD["yield_divisor"])
+            misses = sum(n for q,n in self.misses.items() if distance(q,p) <= self.rules["miss_radius"])
+            confidence = (self.rules["wood_confidence"] if wood else self.rules["foliage_confidence"] if len(points) >= self.rules["foliage_min_columns"] else self.rules["sparse_confidence"])/(1+misses)
+            yield_estimate = min(self.rules["yield_cap"], 1 + len(points)/self.rules["yield_divisor"])
             yield p, confidence, yield_estimate
 
     def return_leg(self, scan, limit):
@@ -73,7 +74,7 @@ class WoodSearch:
         if not self.land.crowns or here not in self.trail:
             return None
         index = max(i for i,p in enumerate(self.trail) if p == here)
-        for n in range(index-1, max(-1,index-13), -1):
+        for n in range(index-1, max(-1,index-1-self.rules["return_memory"]), -1):
             a,b,c = self.trail[n]
             if (a,b,c) in self.visited:
                 return None
@@ -85,7 +86,7 @@ class WoodSearch:
         a,b,c = self.trail[index-1]
         if b != y:
             live = scan.get("landscape") or {}
-            if (self.land.climbs < WOOD["climb_limit"] and abs(b-y)==1 and abs(a-x)+abs(c-z)==1
+            if (self.land.climbs < self.rules["climb_limit"] and abs(b-y)==1 and abs(a-x)+abs(c-z)==1
                     and [a,b,c] in live.get("ledges", [])
                     and sample["rows"][5+c-z][5+a-x] == ("+" if b>y else "-")):
                 return [(x,z),(a,c)]
@@ -97,11 +98,11 @@ class WoodSearch:
         return path if 1 < len(path) <= limit+1 else None
 
     def choose_route(self, scan, seen, *, elevation=False):
-        from .explore import footprint, LEG_STEPS
+        from .explore import footprint
         sample = scan["survey"]
         x,y,z = sample["center"]
         if elevation:
-            back = self.return_leg(scan, LEG_STEPS)
+            back = self.return_leg(scan, self.steps)
             if back:
                 return back, "return toward remembered overhead log"
         known = set(seen) | footprint(x,z)
@@ -111,7 +112,7 @@ class WoodSearch:
         live = scan.get("landscape") or {}
         center = (x,y,z)
         hints = list(self.land.hints(center,live))
-        if elevation and self.land.climbs < WOOD["climb_limit"]:
+        if elevation and self.land.climbs < self.rules["climb_limit"]:
             for a,b,c in live.get("ledges",[]):
                 if abs(a-x)+abs(c-z)!=1 or abs(b-y)!=1 or (a,b,c) in self.visited:
                     continue
@@ -120,22 +121,22 @@ class WoodSearch:
                 boost,reason,penalty = self.land.adjustment(center,(a,c),hints)
                 toward = max(((distance(center,p)-distance((a,c),p))*conf*n
                               for p,conf,n in clusters),default=0)
-                vista = b>y and potential(live.get("biome"))<0
-                benefit = 1 + WOOD["climb_benefit"]*max(boost,toward,0) + WOOD["vista_benefit"]*vista
+                vista = b>y and potential(live.get("biome"), self.land.rules)<0
+                benefit = 1 + self.rules["climb_benefit"]*max(boost,toward,0) + self.rules["vista_benefit"]*vista
                 if not boost and toward<=0 and not vista:
                     continue
                 label = reason if boost>0 else "higher viewpoint" if vista else "possible wood cluster"
-                score = Estimate(1,WOOD["climb_effort"],WOOD["climb_risk"],benefit).cost()*penalty
+                score = Estimate(1,self.rules["climb_effort"],self.rules["climb_risk"],benefit).cost()*penalty
                 choices.append((score,0,(a,c),[(x,z),(a,c)],label))
         for goal in sorted(footprint(x,z)):
-            if (goal[0],y,goal[1]) in self.visited or not 0 < abs(x-goal[0])+abs(z-goal[1]) <= LEG_STEPS:
+            if (goal[0],y,goal[1]) in self.visited or not 0 < abs(x-goal[0])+abs(z-goal[1]) <= self.steps:
                 continue
             try:
                 path = route(sample, goal)
             except ValueError:
                 continue
             steps = len(path)-1
-            if steps > LEG_STEPS:
+            if steps > self.steps:
                 continue
             gain = len(footprint(*goal)-known)
             best = max(((distance((x,z),p)-distance(goal,p))*c*n for p,c,n in clusters), default=0)
@@ -143,17 +144,17 @@ class WoodSearch:
             if not gain and best <= 0 and not boost:
                 # Permit crossing previously surveyed ground toward a new frontier.
                 projected = (2*goal[0]-x, 2*goal[1]-z)
-                gain = len(footprint(*projected)-known)/5
+                gain = len(footprint(*projected)-known)/self.rules["frontier_divisor"]
                 if not gain:
                     continue
             # Avoid looping back for a thin strip of new cells near the origin.
             progress = distance(goal,start) - distance((x,z),start)
-            if not boost and best <= 0 and progress <= 0 and gain < 11:
+            if not boost and best <= 0 and progress <= 0 and gain < self.rules["minimum_gain"]:
                 continue
-            benefit = gain/WOOD["coverage_divisor"] + WOOD["cluster_weight"]*max(0,best) + WOOD["progress_weight"]*max(0,progress)
-            score = Estimate(steps, WOOD["travel_effort"], 0, benefit+boost).cost()*penalty
+            benefit = gain/self.rules["coverage_divisor"] + self.rules["cluster_weight"]*max(0,best) + self.rules["progress_weight"]*max(0,progress)
+            score = Estimate(steps, self.rules["travel_effort"], 0, benefit+boost).cost()*penalty
             reason = "possible wood cluster" if best > 0 else "unexplored terrain"
-            choices.append((score, -gain, goal, path, label if boost>max(0,WOOD["cluster_weight"]*best) else reason))
+            choices.append((score, -gain, goal, path, label if boost>max(0,self.rules["cluster_weight"]*best) else reason))
         if choices:
             return min(choices)[-2:]
         if isinstance(seen, dict):
@@ -165,17 +166,17 @@ class WoodSearch:
             while queue:
                 path = queue.popleft()
                 a,b = path[-1]
-                if len(path)>LEG_STEPS+1 and len(footprint(a,b)-known)>=11:
-                    for endpoint in reversed(path[1:LEG_STEPS+1]):
+                if len(path)>self.steps+1 and len(footprint(a,b)-known)>=self.rules["minimum_gain"]:
+                    for endpoint in reversed(path[1:self.steps+1]):
                         if (endpoint[0],y,endpoint[1]) in self.visited:
                             continue
                         try:
                             leg = route(sample,endpoint)
                         except ValueError:
                             continue
-                        if len(leg)<=LEG_STEPS+1:
+                        if len(leg)<=self.steps+1:
                             return leg, "mapped route to unexplored terrain"
-                if len(path)>30:
+                if len(path)>self.rules["frontier_steps"]:
                     continue
                 for q in ((a+1,b),(a-1,b),(a,b+1),(a,b-1)):
                     if q not in reached and seen.get(q)==".":
@@ -190,7 +191,7 @@ class WoodSearch:
         for log in scan["logs"] + scan.get("overhead", []) + scan.get("columns", []):
             p = tuple(log["position"])
             name = log["name"]
-            if name not in TREE_LOGS or log.get("depleted") or log.get("obstructed") or p in self.rejected:
+            if name not in self.knowledge.tree_logs or log.get("depleted") or log.get("obstructed") or p in self.rejected:
                 continue
             high = p[1] > y
             try:
@@ -206,15 +207,15 @@ class WoodSearch:
                     changes = sum(a[1]!=b[1] for a,b in zip(path,path[1:]))
             except (TaskBlocked, ValueError):
                 continue
-            matching = stock.get(name,0) or stock.get(name.removesuffix("_log")+"_planks",0)
-            estimate = Estimate(len(path)-1, WOOD["matching_effort"] if matching else WOOD["other_effort"], WOOD["elevation_risk"]*changes + WOOD["overhead_risk"]*high,
-                                1 if high or log.get("gap") else 2, pickup=WOOD["overhead_pickup"] if high else WOOD["normal_pickup"])
+            matching = stock.get(name,0) or stock.get(self.knowledge.wood[name]["product"],0)
+            estimate = Estimate(len(path)-1, self.rules["matching_effort"] if matching else self.rules["other_effort"], self.rules["elevation_risk"]*changes + self.rules["overhead_risk"]*high,
+                                1 if high or log.get("gap") else 2, pickup=self.rules["overhead_pickup"] if high else self.rules["normal_pickup"])
             choices.append((estimate.cost(), p, log, path if high else None))
         return sorted(choices, key=lambda row: row[:2])
 
 
 def history(config):
-    search = WoodSearch()
+    search = WoodSearch(knowledge_for(config))
     path = Path.home()/".local/state/ai_agents/sessions.jsonl"
     if not path.exists():
         return search

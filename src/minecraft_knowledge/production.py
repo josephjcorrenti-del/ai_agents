@@ -1,6 +1,6 @@
-"""Inventory transformations for supported Java 1.21.1 recipes."""
+"""Expand version-specific recipes for one kind of wood."""
 from dataclasses import dataclass
-from .vanilla import PLANK_RECIPES, RECIPES
+from .vanilla import DEFAULT
 
 
 @dataclass(frozen=True)
@@ -11,11 +11,12 @@ class Recipe:
     station: str | None = None
 
 
-def wood_recipes(raw):
-    planks, batch = PLANK_RECIPES[raw]
-    recipes = {planks: Recipe(planks, batch, ((raw, 1),))}
-    for product, rule in RECIPES.items():
-        inputs = tuple((planks if item == "$planks" else item, count)
-                       for item, count in rule["inputs"])
+def wood_recipes(raw, knowledge=None):
+    knowledge = knowledge or DEFAULT
+    wood = knowledge.wood[raw]
+    planks = wood["product"]
+    recipes = {planks: Recipe(planks, wood["made"], ((raw, 1),))}
+    for product, rule in knowledge.recipes.items():
+        inputs = tuple((planks if i["item"] == "$planks" else i["item"], i["count"]) for i in rule["inputs"])
         recipes[product] = Recipe(product, rule["made"], inputs, rule.get("station"))
     return recipes

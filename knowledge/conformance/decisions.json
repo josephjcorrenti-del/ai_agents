@@ -1,0 +1,23 @@
+{
+  "description": "For implementations of the decision machinery. Methods run in list order. The first whose requirements hold is chosen, and an exhausted one stops the task.",
+  "methods": {
+    "near": {"use": "walk", "budget": 1},
+    "far": {"use": "ride", "requires": ["horse"]},
+    "dig": {"use": "dig", "budget": 2},
+    "move": {"use": "walk", "needs_budget_of": "dig"}
+  },
+  "responses": {"go": ["far", "near"], "dig": ["dig"], "again": ["move"]},
+  "cases": [
+    {"name": "requirements filter", "steps": [{"on": "go", "facts": [], "choose": "near"}]},
+    {"name": "order wins", "steps": [{"on": "go", "facts": ["horse"], "choose": "far"}]},
+    {"name": "budget stops", "steps": [{"on": "go", "facts": [], "choose": "near"}, {"on": "go", "facts": [], "exhausted": "near"}]},
+    {"name": "linked budget", "steps": [
+      {"on": "dig", "facts": [], "choose": "dig"}, {"on": "again", "facts": [], "choose": "move"},
+      {"on": "dig", "facts": [], "choose": "dig"}, {"on": "again", "facts": [], "exhausted": "dig"}]},
+    {"name": "unknown situation", "steps": [{"on": "elsewhere", "facts": [], "exhausted": null}]}
+  ],
+  "ranking": [
+    {"candidates": [{"coverage": -10, "steps": 5}, {"coverage": -2, "steps": 1}], "priorities": ["coverage", "steps"], "best": 0},
+    {"candidates": [{"coverage": -10, "steps": 5}, {"coverage": -2, "steps": 1}], "priorities": ["steps", "coverage"], "best": 1}
+  ]
+}

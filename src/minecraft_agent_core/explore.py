@@ -7,13 +7,9 @@ from minecraft_interface.world_map import rebuild
 from .supplies import supported_logs
 from .recall import visible_trunk
 
-from minecraft_knowledge.vanilla import POLICY
+from minecraft_knowledge.vanilla import DEFAULT
 
 from ai_agent_core.choice import rank
-
-EXPLORATION = POLICY["exploration"]
-MAX_LEGS = POLICY["scout_legs"]
-LEG_STEPS = POLICY["leg_steps"]
 
 
 def remembered_cells(config):
@@ -30,29 +26,33 @@ def footprint(x, z):
     return {(x + dx, z + dz) for dx in range(-5, 6) for dz in range(-5, 6)}
 
 
-def clue_score(sample, clues, goal):
+def clue_score(sample, clues, goal, knowledge=None):
     """Reward getting closer to nearby elevated wood, then foliage."""
+    knowledge = knowledge or DEFAULT
+    rules, blocks = knowledge.policy["exploration"], knowledge.blocks
     x, y, z = sample["center"]
     best = 0
     for clue in clues:
         name = clue["name"]
         a, b, c = clue["position"]
         if (any(type(n) is not int for n in (a, b, c)) or
-                not EXPLORATION["clue_min_y"] <= b-y <= EXPLORATION["clue_max_y"] or max(abs(a-x), abs(c-z)) > EXPLORATION["clue_range"]):
+                not rules["clue_min_y"] <= b-y <= rules["clue_max_y"] or max(abs(a-x), abs(c-z)) > rules["clue_range"]):
             continue
-        weight = EXPLORATION["log_weight"] if name.endswith("_log") else EXPLORATION["leaf_weight"] if name.endswith("_leaves") else 0
+        weight = rules["log_weight"] if name in blocks["log"] else rules["leaf_weight"] if name in blocks["leaves"] else 0
         closer = abs(a-x) + abs(c-z) - abs(a-goal[0]) - abs(c-goal[1])
         best = max(best, weight * closer)
     return best
 
 
-def next_route(sample, seen, clues=()):
-    """Prefer canopy clues among routes that reveal new terrain."""
+def next_route(sample, seen, clues=(), knowledge=None):
+    """Rank routes that reveal new terrain by the configured exploration priorities."""
+    knowledge = knowledge or DEFAULT
+    steps, order = knowledge.policy["leg_steps"], knowledge.policy["route_priorities"]["explore"]
     x, _, z = sample["center"]
     known = seen | footprint(x, z)
     options = []
     for goal in footprint(x, z):
-        if abs(goal[0] - x) + abs(goal[1] - z) > LEG_STEPS:
+        if abs(goal[0] - x) + abs(goal[1] - z) > steps:
             continue
         gain = len(footprint(*goal) - known)
         if not gain:
@@ -61,20 +61,23 @@ def next_route(sample, seen, clues=()):
             path = route(sample, goal)
         except ValueError:
             continue
-        if len(path) <= LEG_STEPS + 1:
-            options.append((rank(dict(clue=-clue_score(sample, clues, goal), coverage=-gain, steps=len(path)), POLICY["route_priorities"]["explore"]), goal, path))
+        if len(path) <= steps + 1:
+            metrics = dict(clue=-clue_score(sample, clues, goal, knowledge), coverage=-gain, steps=len(path))
+            options.append((rank(metrics, order), goal, path))
     return min(options)[-1] if options else None
 
 
 class Explore:
-    def __init__(self, command, memory, detect=supported_logs, *, round_trip=False, search=None, limit=MAX_LEGS):
-        self.limit = limit
-        self.vertical = limit > MAX_LEGS and not round_trip
+    def __init__(self, command, memory, detect=None, *, round_trip=False, search=None, limit=None, knowledge=None):
+        self.knowledge = knowledge or DEFAULT
+        short = self.knowledge.policy["scout_legs"]
+        self.limit = limit = short if limit is None else limit
+        self.vertical = limit > short and not round_trip
         self.move_action = "navigate"
         self.search = search
         self.command = command
         self.memory = memory
-        self.detect = detect
+        self.detect = detect or (lambda scan: supported_logs(scan, self.knowledge))
         self.plan = None
         self.expected = None
         self.health = None
@@ -154,7 +157,7 @@ class Explore:
             # Local block data verifies a visible target, never reveals one behind us.
             visible = {(h["name"], tuple(h["position"])) for h in view["hits"]}
             result = dict(result, logs=[h for h in result["logs"]
-                          if visible_trunk(h, visible) and not (self.search and (h.get("depleted") or h.get("obstructed")))])
+                          if visible_trunk(h, visible, self.knowledge) and not (self.search and (h.get("depleted") or h.get("obstructed")))])
         hits = self.detect(result)
         if hits:
             self.report = f"Observed {hits[0]['name']} at {hits[0]['position']}. Origin and reach unverified"
@@ -168,8 +171,8 @@ class Explore:
             if self.search:
                 path, reason = self.search.choose_route(result, seen, elevation=self.vertical)
             else:
-                path = next_route(sample, set(seen), clues)
-                reason = "canopy clue" if path and clue_score(sample, clues, path[-1]) else "new coverage"
+                path = next_route(sample, set(seen), clues, self.knowledge)
+                reason = "canopy clue" if path and clue_score(sample, clues, path[-1], self.knowledge) else "new coverage"
             if path:
                 if result.get("daylight") is not True:
                     raise TaskBlocked("Daylight unconfirmed. No outbound movement")

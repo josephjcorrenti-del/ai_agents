@@ -1,5 +1,7 @@
 'use strict'
 
+const {current} = require('./knowledge.cjs')
+
 function matches(bot, expected, inv = bot.inventory) {
   const counts = new Map()
   for (const {name,count} of inv.items()) counts.set(name,(counts.get(name) || 0)+count)
@@ -10,41 +12,45 @@ function matches(bot, expected, inv = bot.inventory) {
 async function craft(bot, plan, signal) {
   signal.throwIfAborted()
   const {ingredient,used,product,made,before,after,minimumHealth} = plan
-  const knowledge = require('../../src/minecraft_knowledge/data/java-1.21.1.json')
+  const {wood,recipes} = current()
   const input = bot.registry.itemsByName[ingredient]?.id
   const output = bot.registry.itemsByName[product]?.id
-  const plank = knowledge.plank_recipes[ingredient]
-  const rule = Object.hasOwn(knowledge.recipes, product) ? knowledge.recipes[product] : null
-  const pick = rule?.station === 'crafting_table'
-  const wood = Object.values(knowledge.plank_recipes).some(([name]) => name === ingredient)
-  const first = rule?.inputs[0]
-  const valid = plank && plank[0] === product && used === 1 && made === plank[1] ||
-    first && (first[0] === ingredient || first[0] === '$planks' && wood) &&
-    used === first[1] && made === rule.made
+  const plank = Object.hasOwn(wood,ingredient) ? wood[ingredient] : null
+  const rule = Object.hasOwn(recipes,product) ? recipes[product] : null
+  const station = rule?.station
+  const planks = Object.values(wood).map(r => r.product)
+  // The exact inventory change names the wood used for any later plank input.
+  const spent = planks.find(name => (before[name] || 0) > (after[name] || 0))
+  const parts = plank ? [[ingredient,1]] : (rule?.inputs ?? []).map(({item,count},i) =>
+    [item !== '$planks' ? item : i ? spent : planks.includes(ingredient) ? ingredient : null, count])
   if (!input || !output) throw Error('invalid-command')
-  if (plank && plank[0] !== product) throw Error('recipe-unavailable')
-  if (!valid) throw Error('invalid-command')
-  const stickCount = pick ? rule.inputs[1][1] : 0
-  const stickId = pick ? bot.registry.itemsByName.stick.id : null
+  if (plank && plank.product !== product) throw Error('recipe-unavailable')
+  if (!parts.length || parts[0][0] !== ingredient || used !== parts[0][1] || made !== (plank ?? rule).made ||
+      parts.some(([name]) => !bot.registry.itemsByName[name])) throw Error('invalid-command')
+  if (station && station !== 'crafting_table') throw Error('recipe-unavailable')
+  const needs = new Map()
+  for (const [name,n] of parts) {
+    const id = bot.registry.itemsByName[name].id
+    needs.set(id,(needs.get(id) || 0)+n)
+  }
   if (bot.time?.isDay !== true) throw Error('daylight-required')
   if (bot.game.dimension !== 'overworld' || bot.game.gameMode !== 'survival' ||
       !bot.entity.onGround || bot.health < minimumHealth || bot.health <= 0 ||
       bot.currentWindow || bot.inventory.selectedItem || bot.inventory.emptySlotCount() < 1 ||
       !matches(bot,before)) throw Error('craft-blocked')
-  const recipe = bot.recipesFor(output,null,made,pick).find(r =>
-    r.requiresTable === pick && r.result.id === output && r.result.count === made &&
-    r.delta.length === (pick ? 3 : 2) && r.delta.some(d => d.id === input && d.count === -used) &&
-    (!pick || r.delta.some(d => d.id === stickId && d.count === -stickCount)) &&
+  const recipe = bot.recipesFor(output,null,made,!!station).find(r =>
+    r.requiresTable === !!station && r.result.id === output && r.result.count === made &&
+    r.delta.length === needs.size+1 && [...needs].every(([id,n]) => r.delta.some(d => d.id === id && d.count === -n)) &&
     r.delta.some(d => d.id === output && d.count === made))
   if (!recipe) throw Error('recipe-unavailable')
   const health = bot.health
   let inv = bot.inventory
   if (typeof bot._syncWindow !== 'function' || inv.id !== 0) throw Error('craft-blocked')
-  if (pick) {
+  if (station) {
     const {Vec3} = require('vec3')
     const pos = new Vec3(...plan.station)
     const block = bot.blockAt(pos,false)
-    if (block?.name !== 'crafting_table') {
+    if (block?.name !== station) {
       throw Error('station-changed')
     }
 
@@ -58,7 +64,7 @@ async function craft(bot, plan, signal) {
           await bot.lookAt(point,true)
 
           signal.throwIfAborted()
-          if (bot.blockAt(pos,false)?.name !== 'crafting_table') {
+          if (bot.blockAt(pos,false)?.name !== station) {
             throw Error('station-changed')
           }
 
@@ -74,14 +80,18 @@ async function craft(bot, plan, signal) {
     inv = await bot.openBlock(block)
     if (inv.type !== 'minecraft:crafting' || inv.inventoryStart !== 10) throw Error('wrong-window')
   }
-  const width = pick ? 3 : 2
+  const width = station ? 3 : 2
   const grid = Array(width*width).fill(null)
-  if (!recipe.inShape) grid[0] = input
+  if (!recipe.inShape) {
+    const loose = [...needs].flatMap(([id,n]) => Array(n).fill(id))
+    if (loose.length > grid.length) throw Error('recipe-unavailable')
+    loose.forEach((id,i) => { grid[i] = id })
+  }
   else recipe.inShape.forEach((row,y) => row.forEach((cell,x) => {
     if (cell.id !== -1) grid[y*width+x] = cell.id
   }))
-  if (grid.filter(id=>id===input).length !== used ||
-      (pick && grid.filter(id=>id===stickId).length !== stickCount)) throw Error('recipe-unavailable')
+  if ([...needs].some(([id,n]) => grid.filter(v => v === id).length !== n) ||
+      grid.filter(Boolean).length !== [...needs.values()].reduce((a,b) => a+b,0)) throw Error('recipe-unavailable')
   async function sync() {
     await bot._syncWindow(inv)
     signal.throwIfAborted()
@@ -117,7 +127,7 @@ async function craft(bot, plan, signal) {
   await bot.clickWindow(0,0,1)
   await sync()
   if (inv.slots.slice(0,grid.length+1).some(Boolean) || !matches(bot,after,inv)) throw Error('craft-unconfirmed')
-  if (pick) {
+  if (station) {
     await bot.closeWindow(inv)
     await bot._syncWindow(bot.inventory)
     if (!matches(bot,after)) throw Error('craft-unconfirmed')

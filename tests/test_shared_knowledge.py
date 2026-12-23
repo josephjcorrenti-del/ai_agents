@@ -1,13 +1,14 @@
 import unittest
 from unittest.mock import patch
-from minecraft_knowledge.vanilla import resolve, POLICY
+from minecraft_knowledge.resolver import compose, resolve
+from minecraft_knowledge.vanilla import DEFAULT, POLICY
 from minecraft_knowledge.production import wood_recipes
 from minecraft_agent_core.production import production
 
 
 class SharedKnowledgeTests(unittest.TestCase):
     def test_scope(self):
-        self.assertEqual(resolve()['scope']['version'], '1.21.1')
+        self.assertEqual(resolve().version, '1.21.1')
         with self.assertRaises(ValueError):
             resolve('1.20.1')
 
@@ -30,10 +31,9 @@ class SharedKnowledgeTests(unittest.TestCase):
 
     def test_invalid_policy_rejected(self):
         from copy import deepcopy
-        from minecraft_knowledge.vanilla import validate_policy
         for section, key, bad in [('wood', 'overhead_pickup', 2), ('wood', 'cluster_size', 0),
                                   ('route_priorities', 'explore', ['unknown'])]:
             policy = deepcopy(POLICY)
             policy[section][key] = bad
             with self.assertRaises(ValueError):
-                validate_policy(policy)
+                compose(DEFAULT.mechanics, policy, [])

@@ -1,0 +1,214 @@
+"""Resolve mechanics, then default, world and agent policy. Anything invalid stops before use."""
+import json
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+
+from .schema import check
+
+ROOT = Path(__file__).resolve().parents[2] / "knowledge"
+# Overrides cannot raise these, even if a schema file is edited (decision 154).
+CEILINGS = {"objective_max": 4, "leg_steps": 5, "scout_legs": 12, "task_base": 200, "task_per_item": 25, "task_per_gather": 40}
+GATHER_CEILINGS = {"mine": 4, "raised": 4, "adjacent_trunk": 1}
+METHOD_CEILINGS = {"budget": 10, "legs": 12, "excavation_legs": 12, "minimum_legs": 12}
+# Blocks that knowledge must always treat as hazards, and never as usable material.
+FLUIDS = {"water", "lava"}
+REQUIRED_HAZARDS = {"lava", "fire", "soul_fire", "magma_block", "powder_snow"}
+SAFE_GROUPS = ("open", "gravity", "excavation_stable", "exposed_neighbor", "side_cut_neighbor",
+               "loose_neighbor", "stump_soil", "station_floor", "station_wall")
+
+
+def unique(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate knowledge key: {key}")
+        result[key] = value
+    return result
+
+
+def not_a_number(text):
+    raise ValueError(f"Invalid number: {text}")
+
+
+def load(root, name):
+    return json.loads((Path(root) / name).read_text(encoding="utf-8"), object_pairs_hook=unique,
+                      parse_constant=not_a_number)
+
+
+def merge(base, changes):
+    """Objects merge by key. Lists and values replace, so an ordering is always complete."""
+    result = dict(base)
+    for key, value in changes.items():
+        both = isinstance(value, dict) and isinstance(result.get(key), dict)
+        result[key] = merge(result[key], value) if both else value
+    return result
+
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(f"Invalid knowledge: {reason}")
+
+
+def check_mechanics(value):
+    """References and contradictions that a schema cannot express."""
+    recipes, gather, tools, blocks = (value[k] for k in ("recipes", "gather", "tools", "blocks"))
+    planks = {rule["product"] for rule in value["wood"].values()}
+    known = set(recipes) | set(gather) | planks | set(value["wood"])
+    require(value["wood"], "no wood")
+    require(not planks & set(recipes), "a plank recipe is defined twice")
+    for name, rule in recipes.items():
+        for item in rule["inputs"]:
+            require(item["item"] == "$planks" or item["item"] in known, f"{name} needs unknown {item['item']}")
+        require(rule.get("station") is None or rule["station"] in recipes, f"{name} has an unknown station")
+    for item, rule in gather.items():
+        mine = rule["rule"] == "mine"
+        require(mine == ("source" in rule) == ("tool" in rule), f"{item} gather rule is incomplete")
+        require(not mine or rule["tool"] in tools, f"{item} needs an unknown tool class")
+        require(rule["rule"] != "adjacent_trunk" or item in value["wood"], f"{item} is not a known wood")
+        require(rule.get("source", item) not in blocks["hazard"], f"{item} comes from a hazard")
+    for names in tools.values():
+        require(set(names) <= set(recipes), "a tool has no recipe")
+    require(REQUIRED_HAZARDS <= set(blocks["hazard"]), "a required hazard is missing")
+    for group in SAFE_GROUPS:
+        require(not set(blocks[group]) & (set(blocks["hazard"]) | FLUIDS), f"{group} contains a hazard or fluid")
+
+
+def check_policy(value, mechanics):
+    methods = value["methods"]
+    for name, ceiling in CEILINGS.items():
+        require(value[name] <= ceiling, f"{name} exceeds supported capability")
+    for rule, limit in value["gather_limits"].items():
+        require(limit <= GATHER_CEILINGS[rule], f"{rule} limit exceeds supported capability")
+    for name, method in methods.items():
+        for key, ceiling in METHOD_CEILINGS.items():
+            require(method.get(key, 0) <= ceiling, f"{name} {key} exceeds supported capability")
+        require(method.get("needs_budget_of", name) in methods, f"{name} depends on an unknown method")
+        searching = method["use"] in ("search_exposed", "find_wood")
+        require(searching == ("legs" in method), f"{name} has the wrong travel settings")
+        require(method.get("minimum_legs", 0) <= min(method.get("legs", 12), method.get("excavation_legs", 12)),
+                f"{name} minimum exceeds its travel limit")
+    for situation, names in value["responses"].items():
+        require(set(names) <= set(methods), f"{situation} names an unknown method")
+        uses = {methods[name]["use"] for name in names}
+        wood = situation in ("need.adjacent_trunk", "wood.unsuitable")
+        require(uses <= ({"find_wood", "recover"} if wood else
+                         {"cut_exposed", "search_exposed", "excavate", "recover", "pack_station"}), f"{situation} uses an unsuitable method")
+    for key in ("mixed_wood_products", "refuse_mixed_planks"):
+        require(set(value[key]) <= set(mechanics["recipes"]), f"{key} names an unknown recipe")
+    for kind, names in value["tool_preference"].items():
+        require(set(names) == set(mechanics["tools"].get(kind, ())), f"{kind} preference must rank every known tool")
+    exploration = value["exploration"]
+    require(exploration["clue_min_y"] <= exploration["clue_max_y"], "clue height range is reversed")
+
+
+@dataclass(frozen=True)
+class Knowledge:
+    """One resolved view for one agent in one world. Treat it as read-only."""
+    mechanics: dict
+    policy: dict
+
+    @property
+    def version(self):
+        return self.mechanics["scope"]["version"]
+
+    @property
+    def protocol(self):
+        return self.mechanics["protocol"]
+
+    @property
+    def wood(self):
+        return self.mechanics["wood"]
+
+    @property
+    def recipes(self):
+        return self.mechanics["recipes"]
+
+    @property
+    def gather(self):
+        return self.mechanics["gather"]
+
+    @property
+    def tools(self):
+        return self.mechanics["tools"]
+
+    @cached_property
+    def blocks(self):
+        return {name: frozenset(names) for name, names in self.mechanics["blocks"].items()}
+
+    @cached_property
+    def planks(self):
+        return tuple(rule["product"] for rule in self.wood.values())
+
+    def gathered_by(self, rule):
+        return tuple(item for item, entry in self.gather.items() if entry["rule"] == rule)
+
+    @cached_property
+    def tree_logs(self):
+        return frozenset(self.gathered_by("adjacent_trunk"))
+
+    def limit(self, item):
+        return self.policy["gather_limits"][self.gather[item]["rule"]]
+
+    def raw_materials(self, product):
+        """Every gathered item reachable through the recipe tree."""
+        found, queue = set(), [product]
+        while queue:
+            name = queue.pop()
+            if name in found:
+                continue
+            found.add(name)
+            rule = self.recipes.get(name)
+            if rule:
+                queue += [i["item"] for i in rule["inputs"]] + ([rule["station"]] if "station" in rule else [])
+        return found & set(self.gather)
+
+
+def compose(mechanics, policy, overrides, root=ROOT):
+    schemas = {name: load(root, f"schemas/{name}.schema.json") for name in ("mechanics", "policy", "override")}
+    check(mechanics, schemas["mechanics"])
+    check_mechanics(mechanics)
+    check(policy, schemas["policy"])
+    check_policy(policy, mechanics)
+    order = []
+    for override in overrides:
+        check(override, schemas["override"])
+        order.append(override["scope"]["layer"])
+        require(not {"schema_version", "kind", "scope"} & set(override["policy"]), "an override cannot change identity")
+        policy = merge(policy, override["policy"])
+    require(order == [layer for layer in ("world", "agent") if layer in order], "overrides are out of order")
+    check(policy, schemas["policy"])
+    check_policy(policy, mechanics)
+    return Knowledge(mechanics, policy)
+
+
+def supported(root=ROOT):
+    index = load(root, "index.json")
+    check(index, load(root, "schemas/index.schema.json"))
+    return index
+
+
+def override(root, layer, name):
+    if not name.replace("_", "").isalnum() or not name.isascii():
+        raise ValueError("Invalid knowledge identifier")
+    value = load(root, f"{layer}s/{name}.json")
+    require(value.get("scope", {}).get("id") == name and value["scope"].get("layer") == layer, "override scope mismatch")
+    return value
+
+
+def resolve(version=None, *, edition=None, rules=None, world=None, agent=None, root=ROOT):
+    """World overrides are optional. A named agent must have its file."""
+    index = supported(root)
+    scope = dict(index["default"])
+    scope.update({k: v for k, v in dict(version=version, edition=edition, rules=rules).items() if v is not None})
+    entry = next((e for e in index["mechanics"] if e["scope"] == scope), None)
+    if entry is None:
+        raise ValueError(f"Unsupported knowledge scope: {scope}")
+    mechanics = load(root, entry["file"])
+    require(mechanics.get("scope") == scope, "mechanics scope mismatch")
+    layers = []
+    if world is not None and (Path(root) / "worlds" / f"{world}.json").is_file():
+        layers.append(override(root, "world", world))
+    if agent is not None:
+        layers.append(override(root, "agent", agent))
+    return compose(mechanics, load(root, index["policy"]), layers, root)

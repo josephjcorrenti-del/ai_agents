@@ -42,6 +42,9 @@ class Event:
 
 class TaskBlocked(Exception):
     """A known prerequisite is missing. Do not retry automatically."""
+    def __init__(self, detail="", reason=None):
+        super().__init__(detail)
+        self.reason = reason  # Stable code for decisions. The detail is for people.
 
 
 class Retryable(Exception):

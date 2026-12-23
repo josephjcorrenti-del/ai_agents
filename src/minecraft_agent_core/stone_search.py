@@ -3,11 +3,16 @@ from ai_agent_core.choice import rank
 from ai_agent_core.task_core import TaskBlocked
 from .explore import next_route, footprint
 from .gather import mining_plan
-from minecraft_knowledge.vanilla import POLICY
+from minecraft_knowledge.vanilla import DEFAULT
 
 
 class StoneSearch:
-    def __init__(self, command, limit=POLICY["stone_legs"], memory=None, minimum_legs=0):
+    def __init__(self, command, limit=None, memory=None, minimum_legs=0, *, item=None, extended=None, knowledge=None):
+        self.knowledge, self.item = knowledge or DEFAULT, item
+        full = self.knowledge.policy["methods"].get("search", {}).get("legs", 12)
+        limit = full if limit is None else limit
+        # Extended legs use fresh chunk geometry instead of the local survey.
+        self.extended = limit < full if extended is None else extended
         self.command = command
         self.memory = memory
         self.limit = limit
@@ -27,9 +32,9 @@ class StoneSearch:
         _, events = await self.command("resources", {"sweep": True})
         scan = events[-1]["result"]
         try:
-            mining_plan(scan, set())
+            mining_plan(scan, set(), self.item, self.knowledge)
         except TaskBlocked as exc:
-            if "No safe exposed stone" not in str(exc):
+            if exc.reason != "no_target":
                 raise
         else:
             self.found = self.finished = True
@@ -41,9 +46,10 @@ class StoneSearch:
             if tuple(origin) != (x, y, z):
                 raise TaskBlocked("Memory and live position disagree")
             self.seen.update(known)
-        path = chunk_route(scan, self.seen) if self.limit < POLICY["stone_legs"] else next_route(scan["survey"], self.seen)
+        path = (chunk_route(scan, self.seen, self.knowledge) if self.extended else
+                next_route(scan["survey"], self.seen, knowledge=self.knowledge))
         if not path and self.legs < self.minimum_legs:
-            path = relocation_route(scan, self.visited)
+            path = relocation_route(scan, self.visited, self.knowledge)
         self.seen.update(footprint(x, z))
         if self.legs >= self.limit or not path:
             if self.legs < self.minimum_legs:
@@ -53,12 +59,13 @@ class StoneSearch:
         if scan.get("daylight") is not True:
             raise TaskBlocked("Daylight required for stone search")
         self.plan = dict(path=path, y=y, daylightOnly=True,
-                         minimumHealth=events[1]["state"]["health"], extended=self.limit < POLICY["stone_legs"])
+                         minimumHealth=events[1]["state"]["health"], extended=self.extended)
         return f"Searching for stone toward {path[-1]}"
 
 
-def chunk_route(scan, seen):
+def chunk_route(scan, seen, knowledge=None):
     """Use fresh chunk geometry for longer level legs, never stale terrain."""
+    policy = (knowledge or DEFAULT).policy
     from minecraft_interface.plan import grid_route
     from minecraft_interface.world_map import Level, merge_chunk
     sample = scan["survey"]
@@ -70,7 +77,7 @@ def chunk_route(scan, seen):
     options = []
     for goal, cell in level.terrain.items():
         distance = abs(goal[0]-x)+abs(goal[1]-z)
-        if cell != "." or not 1 <= distance <= POLICY["exploration"]["chunk_distance"]:
+        if cell != "." or not 1 <= distance <= policy["exploration"]["chunk_distance"]:
             continue
         gain = len(footprint(*goal)-known)
         if not gain:
@@ -79,13 +86,14 @@ def chunk_route(scan, seen):
             path = grid_route(level.terrain,(x,z),goal)
         except ValueError:
             continue
-        if len(path)<=POLICY["exploration"]["chunk_distance"]+1:
-            options.append((rank(dict(coverage=-gain, steps=len(path)), POLICY["route_priorities"]["chunk"]),goal,path))
-    return min(options)[-1] if options else next_route(sample,seen)
+        if len(path)<=policy["exploration"]["chunk_distance"]+1:
+            options.append((rank(dict(coverage=-gain, steps=len(path)), policy["route_priorities"]["chunk"]),goal,path))
+    return min(options)[-1] if options else next_route(sample,seen,knowledge=knowledge)
 
 
-def relocation_route(scan, visited):
+def relocation_route(scan, visited, knowledge=None):
     """A new work site need not reveal previously unknown terrain."""
+    policy = (knowledge or DEFAULT).policy
     from minecraft_interface.plan import grid_route
     from minecraft_interface.world_map import Level, merge_chunk
     sample = scan["survey"]
@@ -96,12 +104,12 @@ def relocation_route(scan, visited):
     options = []
     for goal, cell in level.terrain.items():
         distance = abs(goal[0]-x)+abs(goal[1]-z)
-        if cell != "." or goal in visited or not 1 <= distance <= POLICY["exploration"]["chunk_distance"]:
+        if cell != "." or goal in visited or not 1 <= distance <= policy["exploration"]["chunk_distance"]:
             continue
         try:
             path = grid_route(level.terrain, (x,z), goal)
         except ValueError:
             continue
-        if len(path) <= POLICY["exploration"]["chunk_distance"]+1:
-            options.append((rank(dict(distance=-distance, steps=len(path)), POLICY["route_priorities"]["relocation"]), goal, path))
+        if len(path) <= policy["exploration"]["chunk_distance"]+1:
+            options.append((rank(dict(distance=-distance, steps=len(path)), policy["route_priorities"]["relocation"]), goal, path))
     return min(options)[-1] if options else None
