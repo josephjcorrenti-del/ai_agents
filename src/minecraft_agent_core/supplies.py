@@ -8,7 +8,7 @@ from ai_agent_core.task_core import Task
 from minecraft_interface.inventory import latest, totals
 from minecraft_interface.resources import approaches
 from minecraft_interface.player import ROOT, validate
-from minecraft_knowledge.vanilla_1_21_1 import PLANK_RECIPES, TABLE_PLANKS
+from minecraft_knowledge.vanilla import PLANK_RECIPES, TABLE_PLANKS
 
 
 def table_plan(stock):

@@ -1,7 +1,7 @@
 """Bounded inventory crafting. Reconcile each mutation before planning another."""
 from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
 from minecraft_interface.inventory import totals
-from minecraft_knowledge.vanilla_1_21_1 import PLANK_RECIPES, TABLE_PLANKS
+from minecraft_knowledge.vanilla import PLANK_RECIPES, TABLE_PLANKS, POLICY, RECIPES
 from .approach import Approach, approach_path
 from .production import production
 from .wood_search import WoodSearch
@@ -33,9 +33,9 @@ class CraftOrder:
         self.excavation_depth = excavation_depth
         self.excavations = 0
         self.recoveries = 0
-        if type(quantity) is not int or not 1 <= quantity <= 4:
+        if type(quantity) is not int or not 1 <= quantity <= POLICY["objective_max"]:
             raise ValueError("Craft target must be 1 to 4")
-        if product not in ("crafting_table", "wooden_pickaxe", "stone_pickaxe", "stick"):
+        if product not in RECIPES:
             raise ValueError("Unsupported craft")
         self.product, self.facilities = product, facilities
         self.station = None
@@ -50,7 +50,7 @@ class CraftOrder:
         if excavation_depth:
             self.actions |= {"excavate"}
         self.run = TaskRun(Task(f"Have at least {quantity} {product} in inventory",
-                                self.actions, 60 + 24 * quantity))
+                                self.actions, POLICY["task_base"] + POLICY["task_per_item"] * quantity))
 
     async def execute(self):
         return await self.run.execute(self.step, lambda: self.done, capabilities=self.actions)
@@ -87,7 +87,7 @@ class CraftOrder:
     def start_search(self):
         self.target = None
         self.phase = "search"
-        self.child = Explore(self.checked, self.memory, detect=self.detect, search=self.search, limit=12)
+        self.child = Explore(self.checked, self.memory, detect=self.detect, search=self.search, limit=POLICY["wood_legs"])
 
     def gather(self):
         self.phase = "gather"
@@ -122,7 +122,7 @@ class CraftOrder:
                     self.phase = "mine"
                     self.child = Gather(self.checked, step.product, 1)
                     return "Need cobblestone. Checking exposed stone and available pickaxes"
-                if self.searches >= (self.quantity + 2 if pick else 1):
+                if self.searches >= (self.quantity + POLICY["wood_extra_searches"] if pick else POLICY["table_searches"]):
                     raise TaskBlocked("Wood search budget reached")
                 self.searches += 1
                 self.start_search()
@@ -168,10 +168,10 @@ class CraftOrder:
             self.gather()
             return "Reached pickup column. Rechecking overhead log"
         if self.phase == "recover":
-            if self.recoveries >= 2:
+            if self.recoveries >= POLICY["recovery_attempts"]:
                 raise TaskBlocked("Recovery budget exhausted")
             self.recoveries += 1
-            _, events = await self.checked("excavate", dict(recover=True, maxDepth=self.excavation_depth, quantity=max(0, 3*self.quantity-self.stock.get("cobblestone",0)) if self.product == "stone_pickaxe" else 0, expectedStock=self.stock, minimumHealth=self.health))
+            _, events = await self.checked("excavate", dict(recover=True, maxDepth=self.excavation_depth, quantity=max(0, dict(RECIPES["stone_pickaxe"]["inputs"])["cobblestone"]*self.quantity-self.stock.get("cobblestone",0)) if self.product == "stone_pickaxe" else 0, expectedStock=self.stock, minimumHealth=self.health))
             result = events[-1]["result"]
             self.expected = totals(result["state"]["inventory"])
             if not result["excavation"].get("recovered"):
@@ -179,7 +179,7 @@ class CraftOrder:
             self.phase = "inspect"
             return "Recovered to open terrain; rechecking inventory"
         if self.phase == "excavate":
-            _, events = await self.checked("excavate", dict(maxDepth=self.excavation_depth, quantity=max(1, 3*self.quantity-self.stock.get("cobblestone",0)), expectedStock=self.stock, minimumHealth=self.health))
+            _, events = await self.checked("excavate", dict(maxDepth=self.excavation_depth, quantity=max(1, dict(RECIPES["stone_pickaxe"]["inputs"])["cobblestone"]*self.quantity-self.stock.get("cobblestone",0)), expectedStock=self.stock, minimumHealth=self.health))
             result = events[-1]["result"]
             self.expected = totals(result["state"]["inventory"])
             if result["excavation"].get("recovered") is False:
@@ -187,10 +187,10 @@ class CraftOrder:
                 self.phase = "recover"
                 return f"Excavation interrupted: {result['excavation']['reason']}; inventory reconciled: {self.stock}"
             if not result["excavation"]["collected"]:
-                if self.excavations >= 3:
+                if self.excavations >= POLICY["excavation_attempts"]:
                     raise TaskBlocked(f"Excavation budget exhausted: {result['excavation']['reason']}")
                 from .stone_search import StoneSearch
-                self.child = StoneSearch(self.checked, limit=3, memory=self.memory, minimum_legs=1)
+                self.child = StoneSearch(self.checked, limit=POLICY["excavation_search_legs"], memory=self.memory, minimum_legs=1)
                 self.stock = self.expected
                 self.phase = "stone-search"
                 return f"Excavation blocked: {result['excavation']['reason']}; exploring another site"
@@ -200,7 +200,7 @@ class CraftOrder:
             detail = await self.child.step()
             if self.child.finished:
                 if not self.child.found:
-                    if self.excavation_depth and self.excavations < 3:
+                    if self.excavation_depth and self.excavations < POLICY["excavation_attempts"]:
                         self.excavations += 1
                         self.phase = "excavate"
                         return "No exposed stone; attempting shallow staircase"
@@ -211,17 +211,17 @@ class CraftOrder:
             detail = await self.child.step()
         except TaskBlocked as exc:
             if (self.phase == "mine" and self.child.phase == "resources"
-                    and "No safe exposed stone" in str(exc) and self.stone_searches < 3):
+                    and "No safe exposed stone" in str(exc) and self.stone_searches < POLICY["stone_search_attempts"]):
                 if self.excavation_depth and getattr(self, "recovery_available", False):
                     self.phase = "recover"
                     return "No local stone; recover before further exploration"
                 from .stone_search import StoneSearch
                 self.stone_searches += 1
-                self.child = StoneSearch(self.checked, limit=3 if self.excavation_depth else 12, memory=self.memory)
+                self.child = StoneSearch(self.checked, limit=POLICY["excavation_search_legs"] if self.excavation_depth else POLICY["stone_legs"], memory=self.memory)
                 self.phase = "stone-search"
                 return "Searching beyond local stone survey"
             if (self.phase != "gather" or self.child.phase != "resources" or
-                    self.alternatives >= 2 or str(exc) not in (
+                    self.alternatives >= POLICY["wood_alternatives"] or str(exc) not in (
                         "Overhead pickup column unavailable",
                         "Need exactly one adjacent matching trunk with a visible harvestable log")):
                 raise

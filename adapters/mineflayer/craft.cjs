@@ -10,17 +10,21 @@ function matches(bot, expected, inv = bot.inventory) {
 async function craft(bot, plan, signal) {
   signal.throwIfAborted()
   const {ingredient,used,product,made,before,after,minimumHealth} = plan
-  const pick = product === 'wooden_pickaxe' || product === 'stone_pickaxe'
-  const sticks = product === 'stick'
+  const knowledge = require('../../src/minecraft_knowledge/data/java-1.21.1.json')
   const input = bot.registry.itemsByName[ingredient]?.id
   const output = bot.registry.itemsByName[product]?.id
-  const table = product === 'crafting_table'
-  const wood = ingredient.endsWith('_planks')
-  const planks = product.endsWith('_planks') && /_(log|stem|block)$/.test(ingredient)
-  if (!input || !output || !(planks && used === 1 && [2,4].includes(made) ||
-      pick && (product === 'stone_pickaxe' ? ingredient === 'cobblestone' : wood) && used === 3 && made === 1 ||
-      wood && (sticks && used === 2 && made === 4 ||
-      table && used === 4 && made === 1))) throw Error('invalid-command')
+  const plank = knowledge.plank_recipes[ingredient]
+  const rule = Object.hasOwn(knowledge.recipes, product) ? knowledge.recipes[product] : null
+  const pick = rule?.station === 'crafting_table'
+  const wood = Object.values(knowledge.plank_recipes).some(([name]) => name === ingredient)
+  const first = rule?.inputs[0]
+  const valid = plank && plank[0] === product && used === 1 && made === plank[1] ||
+    first && (first[0] === ingredient || first[0] === '$planks' && wood) &&
+    used === first[1] && made === rule.made
+  if (!input || !output) throw Error('invalid-command')
+  if (plank && plank[0] !== product) throw Error('recipe-unavailable')
+  if (!valid) throw Error('invalid-command')
+  const stickCount = pick ? rule.inputs[1][1] : 0
   const stickId = pick ? bot.registry.itemsByName.stick.id : null
   if (bot.time?.isDay !== true) throw Error('daylight-required')
   if (bot.game.dimension !== 'overworld' || bot.game.gameMode !== 'survival' ||
@@ -30,7 +34,7 @@ async function craft(bot, plan, signal) {
   const recipe = bot.recipesFor(output,null,made,pick).find(r =>
     r.requiresTable === pick && r.result.id === output && r.result.count === made &&
     r.delta.length === (pick ? 3 : 2) && r.delta.some(d => d.id === input && d.count === -used) &&
-    (!pick || r.delta.some(d => d.id === stickId && d.count === -2)) &&
+    (!pick || r.delta.some(d => d.id === stickId && d.count === -stickCount)) &&
     r.delta.some(d => d.id === output && d.count === made))
   if (!recipe) throw Error('recipe-unavailable')
   const health = bot.health
@@ -77,7 +81,7 @@ async function craft(bot, plan, signal) {
     if (cell.id !== -1) grid[y*width+x] = cell.id
   }))
   if (grid.filter(id=>id===input).length !== used ||
-      (pick && grid.filter(id=>id===stickId).length !== 2)) throw Error('recipe-unavailable')
+      (pick && grid.filter(id=>id===stickId).length !== stickCount)) throw Error('recipe-unavailable')
   async function sync() {
     await bot._syncWindow(inv)
     signal.throwIfAborted()

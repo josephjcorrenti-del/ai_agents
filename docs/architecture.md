@@ -66,3 +66,15 @@ and UI; authorization binds grants to the resolved endpoint, version, world
 and identity. The adapter receives only the existing resolved gameplay payload.
 Server management owns service installation, preflight and graceful shutdown.
 No knowledge or agent capability changes are part of this boundary.
+
+### Shared knowledge extraction: initial implementation
+
+`src/minecraft_knowledge/data/java-1.21.1.json` contains supported vanilla
+recipes and gather rules; `production-policy.json` contains production and
+scouting budgets and ranking priorities. Python resolves the supported scope
+through `minecraft_knowledge.vanilla`; Mineflayer reads the same recipe and
+log definitions. The adapter still checks live registry recipes, inventory,
+health, reach and authorization independently. The planner remains deterministic:
+JSON supplies facts and policy, not executable instructions. Only the existing
+Java 1.21.1 scope is supported; mod, world and personal resolution and further
+behavioral policy extraction remain outstanding.

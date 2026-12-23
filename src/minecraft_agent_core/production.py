@@ -2,7 +2,7 @@
 from collections import Counter
 from dataclasses import dataclass
 from minecraft_knowledge.production import wood_recipes
-from minecraft_knowledge.vanilla_1_21_1 import PLANK_RECIPES, TREE_LOGS
+from minecraft_knowledge.vanilla import PLANK_RECIPES, TREE_LOGS, POLICY, GATHER_RULES
 
 
 @dataclass(frozen=True)
@@ -24,7 +24,7 @@ class Step:
 
 
 def expand(stock, product, target, recipes, available=()):
-    if type(target) is not int or not 1 <= target <= 4 or product not in recipes:
+    if type(target) is not int or not 1 <= target <= POLICY["objective_max"] or product not in recipes:
         raise ValueError("Unsupported production order")
     pool, stations, steps = Counter(stock), set(available), []
 
@@ -60,13 +60,14 @@ def production(stock, product, target, table=False):
     options = []
     for raw in PLANK_RECIPES:
         # Sticks may come from a different species than the pickaxe head.
-        for stick_raw in (PLANK_RECIPES if product == "wooden_pickaxe" else (raw,)):
+        for stick_raw in (PLANK_RECIPES if product in POLICY["mixed_stick_products"] else (raw,)):
             rules = wood_recipes(raw)
             extra = wood_recipes(stick_raw)
             planks = PLANK_RECIPES[stick_raw][0]
             rules.update({planks: extra[planks], "stick": extra["stick"]})
             steps = expand(stock, product, target, rules, {"crafting_table"} if table else ())
             gather = [s.product for s in steps if s.action == "gather"]
-            if all(name in TREE_LOGS or name == "cobblestone" for name in gather):
-                options.append((len(gather), len(steps), steps))
-    return min(options, key=lambda opt: opt[:2])[2]
+            if all(name in GATHER_RULES and (name in TREE_LOGS or GATHER_RULES[name][0] == "mine") for name in gather):
+                metrics = {"gather_count": len(gather), "step_count": len(steps)}
+                options.append((tuple(metrics[k] for k in POLICY["production_priority"]), steps))
+    return min(options, key=lambda opt: opt[0])[1]

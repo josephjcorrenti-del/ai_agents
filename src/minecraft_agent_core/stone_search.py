@@ -2,10 +2,11 @@
 from ai_agent_core.task_core import TaskBlocked
 from .explore import next_route, footprint
 from .gather import mining_plan
+from minecraft_knowledge.vanilla import POLICY
 
 
 class StoneSearch:
-    def __init__(self, command, limit=12, memory=None, minimum_legs=0):
+    def __init__(self, command, limit=POLICY["stone_legs"], memory=None, minimum_legs=0):
         self.command = command
         self.memory = memory
         self.limit = limit
@@ -39,7 +40,7 @@ class StoneSearch:
             if tuple(origin) != (x, y, z):
                 raise TaskBlocked("Memory and live position disagree")
             self.seen.update(known)
-        path = chunk_route(scan, self.seen) if self.limit < 12 else next_route(scan["survey"], self.seen)
+        path = chunk_route(scan, self.seen) if self.limit < POLICY["stone_legs"] else next_route(scan["survey"], self.seen)
         if not path and self.legs < self.minimum_legs:
             path = relocation_route(scan, self.visited)
         self.seen.update(footprint(x, z))
@@ -51,7 +52,7 @@ class StoneSearch:
         if scan.get("daylight") is not True:
             raise TaskBlocked("Daylight required for stone search")
         self.plan = dict(path=path, y=y, daylightOnly=True,
-                         minimumHealth=events[1]["state"]["health"], extended=self.limit < 12)
+                         minimumHealth=events[1]["state"]["health"], extended=self.limit < POLICY["stone_legs"])
         return f"Searching for stone toward {path[-1]}"
 
 

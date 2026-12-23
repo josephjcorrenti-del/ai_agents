@@ -1,6 +1,6 @@
 'use strict'
 const {classify} = require('./terrain.cjs')
-const logs = new Set('oak spruce birch jungle acacia cherry dark_oak mangrove'.split(' ').map(n=>n+'_log'))
+const logs = new Set(Object.keys(require('../../src/minecraft_knowledge/data/java-1.21.1.json').plank_recipes).filter(n=>n.endsWith('_log')))
 const treeLog = name => logs.has(name)
 const dry = b => b?.name?.endsWith('_leaves') && String(b.getProperties?.().waterlogged)==='false'
 

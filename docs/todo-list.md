@@ -199,3 +199,10 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Separate deployment lookups and runtime selection.
 - [x] Provide private migration and generalized user service installation.
 - [x] Validate migrated settings, service lifecycle and live safety on the deployment host.
+
+### Initial shared knowledge extraction
+- [x] Move supported Python recipe and gather definitions into scoped JSON and rename the executable vanilla module.
+- [x] Share recipe and log definitions with the Mineflayer adapter; extract production ranking and search budgets.
+- [ ] Complete policy inventory, schema validation and remaining adapter knowledge extraction.
+- [ ] Verify live production after knowledge extraction on owner account.
+- [ ] Configure and authorize separately licensed Adam account; verify simultaneous owner and Adam connections.

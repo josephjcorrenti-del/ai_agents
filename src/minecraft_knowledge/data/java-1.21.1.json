@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "scope": {
+    "domain": "minecraft",
+    "edition": "java",
+    "version": "1.21.1",
+    "rules": "vanilla"
+  },
+  "plank_recipes": {
+    "oak_log": [
+      "oak_planks",
+      4
+    ],
+    "spruce_log": [
+      "spruce_planks",
+      4
+    ],
+    "birch_log": [
+      "birch_planks",
+      4
+    ],
+    "jungle_log": [
+      "jungle_planks",
+      4
+    ],
+    "acacia_log": [
+      "acacia_planks",
+      4
+    ],
+    "cherry_log": [
+      "cherry_planks",
+      4
+    ],
+    "dark_oak_log": [
+      "dark_oak_planks",
+      4
+    ],
+    "mangrove_log": [
+      "mangrove_planks",
+      4
+    ],
+    "crimson_stem": [
+      "crimson_planks",
+      4
+    ],
+    "warped_stem": [
+      "warped_planks",
+      4
+    ],
+    "bamboo_block": [
+      "bamboo_planks",
+      2
+    ]
+  },
+  "gather_rules": {
+    "cobblestone": [
+      "mine",
+      4
+    ],
+    "sand": [
+      "raised",
+      4
+    ],
+    "red_sand": [
+      "raised",
+      4
+    ],
+    "oak_log": [
+      "adjacent_trunk",
+      1
+    ],
+    "spruce_log": [
+      "adjacent_trunk",
+      1
+    ],
+    "acacia_log": [
+      "adjacent_trunk",
+      1
+    ],
+    "cherry_log": [
+      "adjacent_trunk",
+      1
+    ],
+    "mangrove_log": [
+      "adjacent_trunk",
+      1
+    ],
+    "birch_log": [
+      "adjacent_trunk",
+      1
+    ],
+    "jungle_log": [
+      "adjacent_trunk",
+      1
+    ],
+    "dark_oak_log": [
+      "adjacent_trunk",
+      1
+    ]
+  },
+  "recipes": {
+    "stick": {
+      "made": 4,
+      "inputs": [
+        [
+          "$planks",
+          2
+        ]
+      ]
+    },
+    "crafting_table": {
+      "made": 1,
+      "inputs": [
+        [
+          "$planks",
+          4
+        ]
+      ]
+    },
+    "wooden_pickaxe": {
+      "made": 1,
+      "inputs": [
+        [
+          "$planks",
+          3
+        ],
+        [
+          "stick",
+          2
+        ]
+      ],
+      "station": "crafting_table"
+    },
+    "stone_pickaxe": {
+      "made": 1,
+      "inputs": [
+        [
+          "cobblestone",
+          3
+        ],
+        [
+          "stick",
+          2
+        ]
+      ],
+      "station": "crafting_table"
+    }
+  }
+}

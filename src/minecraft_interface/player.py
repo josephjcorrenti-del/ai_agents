@@ -14,7 +14,7 @@ import fcntl
 from contextlib import contextmanager
 import stat
 
-from minecraft_knowledge.vanilla_1_21_1 import GATHER_RULES
+from minecraft_knowledge.vanilla import GATHER_RULES
 from .server_manager import ensure_ready
 from .inventory import totals
 from .observations import history, observation

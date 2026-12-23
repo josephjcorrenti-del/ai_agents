@@ -7,8 +7,10 @@ from minecraft_interface.world_map import rebuild
 from .supplies import supported_logs
 from .recall import visible_trunk
 
-MAX_LEGS = 2
-LEG_STEPS = 5
+from minecraft_knowledge.vanilla import POLICY
+
+MAX_LEGS = POLICY["scout_legs"]
+LEG_STEPS = POLICY["leg_steps"]
 
 
 def remembered_cells(config):

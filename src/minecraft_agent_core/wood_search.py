@@ -7,7 +7,7 @@ from pathlib import Path
 from ai_agent_core.choice import Estimate
 from ai_agent_core.task_core import TaskBlocked
 from minecraft_interface.plan import route
-from minecraft_knowledge.vanilla_1_21_1 import TREE_LOGS
+from minecraft_knowledge.vanilla import TREE_LOGS
 from .approach import approach_path
 from .landscape import Landscape, potential
 

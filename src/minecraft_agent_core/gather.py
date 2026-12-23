@@ -3,7 +3,7 @@ from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
 from minecraft_interface.inventory import totals
 from minecraft_interface.plan import route
 from minecraft_interface.resources import approaches, count
-from minecraft_knowledge.vanilla_1_21_1 import GATHER_RULES
+from minecraft_knowledge.vanilla import GATHER_RULES
 
 
 def parse_order(words):

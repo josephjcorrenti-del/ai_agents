@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "scope": {
+    "domain": "minecraft",
+    "policy": "production"
+  },
+  "objective_max": 4,
+  "task_base": 60,
+  "task_per_item": 24,
+  "wood_legs": 12,
+  "wood_extra_searches": 2,
+  "table_searches": 1,
+  "stone_legs": 12,
+  "excavation_search_legs": 3,
+  "excavation_attempts": 3,
+  "stone_search_attempts": 3,
+  "recovery_attempts": 2,
+  "wood_alternatives": 2,
+  "scout_legs": 2,
+  "leg_steps": 5,
+  "production_priority": [
+    "gather_count",
+    "step_count"
+  ],
+  "mixed_stick_products": [
+    "wooden_pickaxe"
+  ]
+}
