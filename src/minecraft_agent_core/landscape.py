@@ -3,16 +3,14 @@ from collections import Counter
 from math import atan2, hypot, pi
 
 
+from minecraft_knowledge.vanilla import POLICY
+
+LAND = POLICY["landscape"]
+
+
 def potential(name):
-    if not name:
-        return 0
-    if any(k in name for k in ("forest", "jungle", "taiga", "grove", "wooded")):
-        return 3
-    if any(k in name for k in ("swamp", "savanna", "meadow", "plains")):
-        return 1
-    if any(k in name for k in ("desert", "badlands", "ocean", "beach", "river")):
-        return -1
-    return 0
+    return next((score for token, score in LAND["biome_potential"].items()
+                 if name and token in name), 0)
 
 
 def sector(a,b):
@@ -80,14 +78,14 @@ class Landscape:
             d = hypot(a-center[0],c-center[-1])
             score = potential(name)
             if 3 <= d <= 64 and score > max(0,here):
-                yield (a,c), (score-here)*.85, f"biome toward {name}"
+                yield (a,c), (score-here)*LAND["biome_weight"], f"biome toward {name}"
         for a,y,c in sorted(self.crowns):
             if y == center[1] and 5 < hypot(a-center[0],c-center[2]) <= 64:
-                yield (a,c), 6, "remembered overhead log"
+                yield (a,c), LAND["crown_weight"], "remembered overhead log"
         for p in self.remnants:
             d = hypot(p[0]-center[0],p[2]-center[2])
             if abs(p[1]-center[1])<=1 and (p[1]!=center[1] or d>5) and 0 < d <= 64:
-                yield (p[0],p[2]), 2.7, "remembered stump and crown"
+                yield (p[0],p[2]), LAND["remnant_weight"], "remembered stump and crown"
 
     def adjustment(self,center,goal,hints):
         key = self.key(center,goal)
@@ -97,4 +95,4 @@ class Landscape:
             closer = hypot(a-center[0],c-center[2]) - hypot(a-goal[0],c-goal[1])
             if closer*weight > gain:
                 gain, reason = closer*weight, label
-        return max(0,gain), reason, 1+min(4,misses)*.35
+        return max(0,gain), reason, 1+min(LAND["miss_cap"],misses)*LAND["miss_weight"]

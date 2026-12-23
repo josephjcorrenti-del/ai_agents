@@ -1,5 +1,6 @@
 """Plan batches against a disposable inventory. Only the next action is authorized."""
 from collections import Counter
+from ai_agent_core.choice import rank
 from dataclasses import dataclass
 from minecraft_knowledge.production import wood_recipes
 from minecraft_knowledge.vanilla import PLANK_RECIPES, TREE_LOGS, POLICY, GATHER_RULES
@@ -69,5 +70,5 @@ def production(stock, product, target, table=False):
             gather = [s.product for s in steps if s.action == "gather"]
             if all(name in GATHER_RULES and (name in TREE_LOGS or GATHER_RULES[name][0] == "mine") for name in gather):
                 metrics = {"gather_count": len(gather), "step_count": len(steps)}
-                options.append((tuple(metrics[k] for k in POLICY["production_priority"]), steps))
+                options.append((rank(metrics, POLICY["production_priority"]), steps))
     return min(options, key=lambda opt: opt[0])[1]

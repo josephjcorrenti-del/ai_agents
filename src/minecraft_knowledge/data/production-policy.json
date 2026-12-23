@@ -24,5 +24,75 @@
   ],
   "mixed_stick_products": [
     "wooden_pickaxe"
-  ]
+  ],
+  "route_priorities": {
+    "explore": [
+      "clue",
+      "coverage",
+      "steps"
+    ],
+    "chunk": [
+      "coverage",
+      "steps"
+    ],
+    "relocation": [
+      "distance",
+      "steps"
+    ]
+  },
+  "exploration": {
+    "clue_min_y": -14,
+    "clue_max_y": 16,
+    "clue_range": 25,
+    "log_weight": 2,
+    "leaf_weight": 1,
+    "chunk_distance": 10
+  },
+  "wood": {
+    "climb_limit": 4,
+    "cluster_size": 8,
+    "wood_confidence": 0.95,
+    "foliage_confidence": 0.65,
+    "sparse_confidence": 0.3,
+    "foliage_min_columns": 3,
+    "yield_cap": 4,
+    "yield_divisor": 4,
+    "climb_effort": 5,
+    "climb_risk": 2,
+    "climb_benefit": 5,
+    "vista_benefit": 10,
+    "coverage_divisor": 11,
+    "cluster_weight": 2,
+    "progress_weight": 0.65,
+    "travel_effort": 5,
+    "matching_effort": 3,
+    "other_effort": 5,
+    "elevation_risk": 4,
+    "overhead_risk": 2,
+    "overhead_pickup": 0.75,
+    "normal_pickup": 0.95
+  },
+  "landscape": {
+    "biome_potential": {
+      "forest": 3,
+      "jungle": 3,
+      "taiga": 3,
+      "grove": 3,
+      "wooded": 3,
+      "swamp": 1,
+      "savanna": 1,
+      "meadow": 1,
+      "plains": 1,
+      "desert": -1,
+      "badlands": -1,
+      "ocean": -1,
+      "beach": -1,
+      "river": -1
+    },
+    "biome_weight": 0.85,
+    "crown_weight": 6,
+    "remnant_weight": 2.7,
+    "miss_cap": 4,
+    "miss_weight": 0.35
+  }
 }

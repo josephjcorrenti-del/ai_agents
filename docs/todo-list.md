@@ -206,3 +206,6 @@ Original IDs trace the work to the review. They do not set execution order.
 - [ ] Complete policy inventory, schema validation and remaining adapter knowledge extraction.
 - [ ] Verify live production after knowledge extraction on owner account.
 - [ ] Configure and authorize separately licensed Adam account; verify simultaneous owner and Adam connections.
+- [x] Extract exploration ranking priorities, wood scoring weights and biome preferences; reuse generic candidate ranking.
+- [x] Validate supported policy scope, budgets, ranking keys and numeric ranges.
+- [ ] Complete remaining procedure selection, adapter fact inventory and scoped knowledge resolution.

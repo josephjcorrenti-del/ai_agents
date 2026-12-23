@@ -2,6 +2,11 @@
 from dataclasses import dataclass
 
 
+def rank(metrics, priorities):
+    """Lexicographic preference over already feasible candidates; lower is better."""
+    return tuple(metrics[key] for key in priorities)
+
+
 @dataclass(frozen=True)
 class Estimate:
     travel: float

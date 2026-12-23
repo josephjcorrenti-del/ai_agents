@@ -1,4 +1,5 @@
 """Bounded level exploration for a verified mining approach."""
+from ai_agent_core.choice import rank
 from ai_agent_core.task_core import TaskBlocked
 from .explore import next_route, footprint
 from .gather import mining_plan
@@ -69,7 +70,7 @@ def chunk_route(scan, seen):
     options = []
     for goal, cell in level.terrain.items():
         distance = abs(goal[0]-x)+abs(goal[1]-z)
-        if cell != "." or not 1 <= distance <= 10:
+        if cell != "." or not 1 <= distance <= POLICY["exploration"]["chunk_distance"]:
             continue
         gain = len(footprint(*goal)-known)
         if not gain:
@@ -78,8 +79,8 @@ def chunk_route(scan, seen):
             path = grid_route(level.terrain,(x,z),goal)
         except ValueError:
             continue
-        if len(path)<=11:
-            options.append((-gain,len(path),goal,path))
+        if len(path)<=POLICY["exploration"]["chunk_distance"]+1:
+            options.append((rank(dict(coverage=-gain, steps=len(path)), POLICY["route_priorities"]["chunk"]),goal,path))
     return min(options)[-1] if options else next_route(sample,seen)
 
 
@@ -95,12 +96,12 @@ def relocation_route(scan, visited):
     options = []
     for goal, cell in level.terrain.items():
         distance = abs(goal[0]-x)+abs(goal[1]-z)
-        if cell != "." or goal in visited or not 1 <= distance <= 10:
+        if cell != "." or goal in visited or not 1 <= distance <= POLICY["exploration"]["chunk_distance"]:
             continue
         try:
             path = grid_route(level.terrain, (x,z), goal)
         except ValueError:
             continue
-        if len(path) <= 11:
-            options.append((-distance, len(path), goal, path))
+        if len(path) <= POLICY["exploration"]["chunk_distance"]+1:
+            options.append((rank(dict(distance=-distance, steps=len(path)), POLICY["route_priorities"]["relocation"]), goal, path))
     return min(options)[-1] if options else None

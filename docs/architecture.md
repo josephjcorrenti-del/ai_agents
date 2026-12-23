@@ -78,3 +78,15 @@ health, reach and authorization independently. The planner remains deterministic
 JSON supplies facts and policy, not executable instructions. Only the existing
 Java 1.21.1 scope is supported; mod, world and personal resolution and further
 behavioral policy extraction remain outstanding.
+
+### Decision selection boundary
+
+The domain-independent `ai_agent_core.choice.rank` compares feasible candidates
+using ordered metrics. Minecraft production and level exploration supply metrics;
+production-policy.json supplies priorities, wood confidence/effort weights and
+biome preferences. These preferences do not authorize movement or mutations.
+Live geometry, inventory reconciliation, task state and adapter safety remain
+executable. Policy loading checks scope, budgets, ranking keys and numeric ranges.
+This is deterministic decision support, not an inference provider or a complete
+world/personal knowledge resolver. Remaining hardcoded procedure choices and
+adapter facts require separate inventory and validation.

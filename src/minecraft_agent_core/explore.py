@@ -9,6 +9,9 @@ from .recall import visible_trunk
 
 from minecraft_knowledge.vanilla import POLICY
 
+from ai_agent_core.choice import rank
+
+EXPLORATION = POLICY["exploration"]
 MAX_LEGS = POLICY["scout_legs"]
 LEG_STEPS = POLICY["leg_steps"]
 
@@ -35,9 +38,9 @@ def clue_score(sample, clues, goal):
         name = clue["name"]
         a, b, c = clue["position"]
         if (any(type(n) is not int for n in (a, b, c)) or
-                not -14 <= b-y <= 16 or max(abs(a-x), abs(c-z)) > 25):
+                not EXPLORATION["clue_min_y"] <= b-y <= EXPLORATION["clue_max_y"] or max(abs(a-x), abs(c-z)) > EXPLORATION["clue_range"]):
             continue
-        weight = 2 if name.endswith("_log") else 1 if name.endswith("_leaves") else 0
+        weight = EXPLORATION["log_weight"] if name.endswith("_log") else EXPLORATION["leaf_weight"] if name.endswith("_leaves") else 0
         closer = abs(a-x) + abs(c-z) - abs(a-goal[0]) - abs(c-goal[1])
         best = max(best, weight * closer)
     return best
@@ -59,7 +62,7 @@ def next_route(sample, seen, clues=()):
         except ValueError:
             continue
         if len(path) <= LEG_STEPS + 1:
-            options.append((-clue_score(sample, clues, goal), -gain, len(path), goal, path))
+            options.append((rank(dict(clue=-clue_score(sample, clues, goal), coverage=-gain, steps=len(path)), POLICY["route_priorities"]["explore"]), goal, path))
     return min(options)[-1] if options else None
 
 

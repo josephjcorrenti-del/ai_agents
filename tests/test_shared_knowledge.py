@@ -21,3 +21,19 @@ class SharedKnowledgeTests(unittest.TestCase):
         with patch.dict(POLICY, objective_max=1):
             with self.assertRaises(ValueError):
                 production({}, 'stick', 2)
+
+    def test_ranking_policy_changes_preference(self):
+        from ai_agent_core.choice import rank
+        candidates = [dict(coverage=-10, steps=5), dict(coverage=-2, steps=1)]
+        self.assertEqual(min(candidates, key=lambda c: rank(c, ['coverage', 'steps'])), candidates[0])
+        self.assertEqual(min(candidates, key=lambda c: rank(c, ['steps', 'coverage'])), candidates[1])
+
+    def test_invalid_policy_rejected(self):
+        from copy import deepcopy
+        from minecraft_knowledge.vanilla import validate_policy
+        for section, key, bad in [('wood', 'overhead_pickup', 2), ('wood', 'cluster_size', 0),
+                                  ('route_priorities', 'explore', ['unknown'])]:
+            policy = deepcopy(POLICY)
+            policy[section][key] = bad
+            with self.assertRaises(ValueError):
+                validate_policy(policy)
