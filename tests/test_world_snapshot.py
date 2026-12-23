@@ -21,7 +21,7 @@ class WorldSnapshot(unittest.TestCase):
         (self.world / "session.lock").touch()
 
     def save(self):
-        snapshot(self.world, self.backup, "26.4.1", -9190498017197142049)
+        snapshot(self.world, self.backup, "26.4.1", 12345)
 
     def test_round_trip(self):
         self.save()

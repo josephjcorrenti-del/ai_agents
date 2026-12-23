@@ -1,4 +1,5 @@
 """Reconstruct level maps and preview routes from the local session log."""
+from minecraft_interface.configuration import arguments, from_args
 import argparse
 from collections import Counter
 from dataclasses import dataclass, field
@@ -102,10 +103,10 @@ def main():
     parser.add_argument("--from-block", type=int, nargs=2, metavar=("X", "Z"),
                         help="Preview from a different mapped block on this level")
     parser.add_argument("--dimension", default="overworld")
-    parser.add_argument("--config", type=Path, default=ROOT / "config/mint.json")
+    arguments(parser)
     args = parser.parse_args()
     try:
-        config = json.loads(args.config.read_text())
+        config = from_args(args)
         validate(config)
         with (Path.home() / ".local/state/ai_agents/sessions.jsonl").open() as log:
             level, (x, y, z), stamp, count = rebuild(log, config, args.dimension)

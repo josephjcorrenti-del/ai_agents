@@ -1,4 +1,5 @@
 """Offline travel exercise. No adapter calls or changes to the session log."""
+from minecraft_interface.configuration import arguments, from_args
 import argparse
 import asyncio
 import json
@@ -55,10 +56,10 @@ def main():
     parser.add_argument("x", type=int)
     parser.add_argument("z", type=int)
     parser.add_argument("--obstacle", nargs=2, type=int, metavar=("X", "Z"))
-    parser.add_argument("--config", type=Path, default=ROOT / "config/mint.json")
+    arguments(parser)
     args = parser.parse_args()
     try:
-        config = json.loads(args.config.read_text())
+        config = from_args(args)
         validate(config)
         with (Path.home() / ".local/state/ai_agents/sessions.jsonl").open() as log:
             level, (x, y, z), stamp, _ = rebuild(log, config, "overworld")

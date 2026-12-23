@@ -56,3 +56,13 @@ stop. A fresh observation precedes each action. Stone search uses short level
 routes into unsurveyed terrain, never speculative digging. Reissuing the order
 replans from inventory; it is not durable task resumption. Storage, home return
 and automatic survival recovery remain pending live validation and implementation.
+
+## Deployment configuration
+
+Runtime experiment and player IDs resolve private JSON records through
+`minecraft_interface.configuration`. Servers own endpoints, versions and local
+launcher directories; experiments own world and tuning; players own identity
+and UI; authorization binds grants to the resolved endpoint, version, world
+and identity. The adapter receives only the existing resolved gameplay payload.
+Server management owns service installation, preflight and graceful shutdown.
+No knowledge or agent capability changes are part of this boundary.

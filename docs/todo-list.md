@@ -107,8 +107,8 @@ Original IDs trace the work to the review. They do not set execution order.
 
 ## First playable milestone
 
-- [ ] Connect Adam and Joe to the same unmodified test world.
-- [ ] Accept “Adam, come here” from Joe, walk within two blocks and stop. Test a blocked route and cancellation. No teleporting or operator privileges.
+- [ ] Connect Adam and the owner to the same unmodified test world.
+- [ ] Accept “Adam, come here” from the owner, walk within two blocks and stop. Test a blocked route and cancellation. No teleporting or operator privileges.
 - [ ] Record arrival, failure or cancellation before adding more agents.
 
 ## Presence and home bases
@@ -185,7 +185,7 @@ Original IDs trace the work to the review. They do not set execution order.
 - [ ] Establish shared language-independent JSON schemas and resolution contracts for agents, server/client tools and GUIs.
 - [ ] Rename vanilla_1_21_1.py to vanilla.py; extract all version-specific knowledge into JSON.
 - [ ] Verify JSON-driven behavior and cross-consumer consistency; retain independent authorization and live checks.
-- [ ] Run regression and live validation on Joe's account before switching to Adam_A_Agent.
+- [ ] Run regression and live validation on the owner’s account before switching to the dedicated agent account.
 
 - [ ] Audit hardcoded rules and procedures; move declarative recipes, prerequisites,
   resource properties and learned methods into appropriately scoped JSON knowledge.
@@ -193,3 +193,9 @@ Original IDs trace the work to the review. They do not set execution order.
 - [ ] Persist action outcomes, failure conditions and terrain changes; invalidate affected routes.
 - [ ] Consult persistent knowledge before planning; verify retention across restarts and isolation/reuse across environments.
 - [ ] Remove duplicated declarative rules from executable code; retain execution algorithms in code.
+
+## Configuration refactor
+
+- [x] Separate deployment lookups and runtime selection.
+- [x] Provide private migration and generalized user service installation.
+- [x] Validate migrated settings, service lifecycle and live safety on the deployment host.

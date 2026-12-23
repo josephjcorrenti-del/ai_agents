@@ -1,4 +1,5 @@
-"""Mint player probe. One bounded action per connection, optional temporary sign-in reuse."""
+"""Minecraft player probe. One bounded action per connection, optional temporary sign-in reuse."""
+from minecraft_interface.configuration import arguments, from_args
 import argparse
 import asyncio
 from datetime import datetime, timezone
@@ -14,7 +15,7 @@ from contextlib import contextmanager
 import stat
 
 from minecraft_knowledge.vanilla_1_21_1 import GATHER_RULES
-from .mint_server import ensure_ready
+from .server_manager import ensure_ready
 from .inventory import totals
 from .observations import history, observation
 from .status import query
@@ -185,7 +186,7 @@ def profile_cache(config):
 
 
 def run(args):
-    config = json.loads(args.config.read_text())
+    config = from_args(args)
     if args.ui:
         config["auth_ui"] = args.ui
     validate(config)
@@ -213,8 +214,8 @@ def command_loop(config, cache):
             if len(words) != 3 or words[1] not in {"crafting_table", "stick", "wooden_pickaxe", "stone_pickaxe"} or words[2] not in {"1", "2", "3", "4"}:
                 print("Use create <crafting_table|stick|wooden_pickaxe|stone_pickaxe> N (inventory target 1-4).")
                 continue
-            if (config["host"], config["port"], config["world"]) != ("192.0.2.10", 25566, "experiment_002"):
-                print("Adam trial restricted to experiment_002 on Mint.")
+            if not getattr(config, "trial", False):
+                print("Trial not authorized for this experiment and player.")
                 continue
             asyncio.run(assignment_session(config, cache, " ".join(words), work=True))
             continue
@@ -223,8 +224,8 @@ def command_loop(config, cache):
             print("Use craft <crafting_table|stick|wooden_pickaxe|stone_pickaxe> N with a total inventory target of 1 to 4.")
             continue
         if crafting or words in (["explore", "logs"], ["scout", "logs"], ["revisit", "log"], ["approach", "log"]):
-            if (config["host"], config["port"], config["world"]) != ("192.0.2.10", 25566, "experiment_002"):
-                print("Exploration trial restricted to experiment_002 on Mint.")
+            if not getattr(config, "trial", False):
+                print("Trial not authorized for this experiment and player.")
                 continue
             if asyncio.run(assignment_session(config, cache, " ".join(words))):
                 return 1
@@ -241,8 +242,8 @@ def command_loop(config, cache):
             except ValueError as exc:
                 print(exc)
                 continue
-            if (config["host"], config["port"], config["world"]) != ("192.0.2.10", 25566, "experiment_002"):
-                print("Harvest trial restricted to experiment_002 on port 25566.")
+            if not getattr(config, "trial", False):
+                print("Trial not authorized for this experiment and player.")
                 continue
             if asyncio.run(assignment_session(config, cache, " ".join(words))):
                 return 1
@@ -315,6 +316,8 @@ async def travel(config, cache, goal):
 
 
 async def assignment_session(config, cache, goal, *, work=False):
+    if isinstance(goal, str) and not getattr(config, "trial", False):
+        raise ValueError("Trial not authorized for this experiment and player")
     from dataclasses import asdict
     from minecraft_agent_core.gather import Gather, parse_order
     from ai_agent_core.task_core import State
@@ -517,7 +520,7 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["ready", "inspect", "survey", "resources", "walk", "session"])
-    parser.add_argument("--config", type=Path, default=ROOT / "config/mint.json")
+    arguments(parser)
     parser.add_argument("--direction", choices=["auto", *DIRECTIONS], default="auto")
     parser.add_argument("--ui", choices=["auto", "gui", "terminal"])
     try:

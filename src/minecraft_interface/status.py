@@ -93,11 +93,12 @@ async def query(host, port=25565, timeout=5):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("host")
-    parser.add_argument("--port", default=25565, type=int)
+    from .configuration import arguments, from_args
+    arguments(parser)
     args = parser.parse_args()
     try:
-        result = asyncio.run(query(args.host, args.port))
+        config = from_args(args)
+        result = asyncio.run(query(config["host"], config["port"]))
     except TimeoutError:
         parser.exit(1, "Server status timed out.\n")
     except (OSError, EOFError, ValueError) as exc:

@@ -1,4 +1,5 @@
 """Read-only prerequisite planning for a vanilla crafting table."""
+from minecraft_interface.configuration import arguments, from_args
 import argparse
 import json
 from pathlib import Path
@@ -95,11 +96,11 @@ async def check_table(config, cache, execute):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("goal", choices=["crafting_table"])
-    parser.add_argument("--config", type=Path, default=ROOT / "config/mint.json")
+    arguments(parser)
     parser.add_argument("--dimension", default="overworld")
     args = parser.parse_args()
     try:
-        config = json.loads(args.config.read_text())
+        config = from_args(args)
         validate(config)
         with (Path.home() / ".local/state/ai_agents/sessions.jsonl").open() as log:
             stamp, stock = latest(log, config, args.dimension)

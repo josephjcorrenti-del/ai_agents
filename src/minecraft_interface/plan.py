@@ -1,4 +1,5 @@
 """Preview a level route from a saved survey without contacting Minecraft."""
+from minecraft_interface.configuration import arguments, from_args
 import argparse
 import heapq
 import json
@@ -92,11 +93,11 @@ def main():
     parser.add_argument("z", type=int)
     parser.add_argument("--elevation", action="store_true", help="Preview one-block height changes")
     parser.add_argument("--dimension", default="overworld")
-    parser.add_argument("--config", type=Path, default=ROOT / "config/mint.json")
+    arguments(parser)
     args = parser.parse_args()
     log = Path.home() / ".local/state/ai_agents/sessions.jsonl"
     try:
-        config = json.loads(args.config.read_text())
+        config = from_args(args)
         validate(config)
         stamp, sample = latest_survey(log, config, args.dimension)
         print(f"Offline preview for {config['world']} / {args.dimension} from {stamp}")

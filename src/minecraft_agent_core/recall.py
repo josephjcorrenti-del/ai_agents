@@ -134,10 +134,12 @@ class Revisit:
 
 
 if __name__ == "__main__":
-    from minecraft_interface.player import ROOT, validate
+    import argparse
+    from minecraft_interface.configuration import arguments, from_args
+    parser = argparse.ArgumentParser(description="Offline memory")
+    arguments(parser)
     try:
-        config = json.loads((ROOT / "config/mint.json").read_text())
-        validate(config)
+        config = from_args(parser.parse_args())
         print("Offline memory:", saved_log(config))
     except (OSError, ValueError) as error:
         raise SystemExit(str(error))

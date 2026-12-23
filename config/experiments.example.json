@@ -1,0 +1,14 @@
+{
+  "example": {
+    "server": "example",
+    "world": "example_world",
+    "chunk_memory": {
+      "active_radius": 2,
+      "detailed_radius": 0,
+      "local_radius": 1
+    },
+    "excavation": {
+      "max_depth": 5
+    }
+  }
+}

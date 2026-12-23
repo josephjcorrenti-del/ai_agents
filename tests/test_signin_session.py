@@ -15,10 +15,15 @@ class SignInSession(unittest.TestCase):
         self.enterContext(patch.object(Path, "home", return_value=Path(home.name)))
 
     def session(self, commands, execute, ready=True):
-        args = argparse.Namespace(action="session", config=player.ROOT / "config/mint.json", ui=None)
+        args = argparse.Namespace(action="session", config=player.ROOT / "tests/fixtures/player.json", ui=None)
         terminal = io.StringIO(commands)
         terminal.isatty = lambda: True
-        with (patch.object(player.sys, "stdin", terminal),
+        from minecraft_interface.configuration import Configuration
+        config = Configuration(__import__("json").loads(args.config.read_text()))
+        config._binding = dict(config)
+        config._trial = True
+        with (patch.object(player, "from_args", return_value=config),
+              patch.object(player.sys, "stdin", terminal),
               patch.object(player.select, "select", return_value=([terminal] if ready else [], [], [])),
               patch.object(player, "execute", execute)):
             return player.run(args)

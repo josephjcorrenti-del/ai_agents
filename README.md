@@ -1,6 +1,6 @@
 # AI agents
 
-Phase 0 prepares the development environment. First goal: Adam walks to Joe on an unmodified Minecraft server.
+Phase 0 prepares the development environment. First goal: Adam walks to the owner on an unmodified Minecraft server.
 
 Run `bash scripts/setup.sh` from the checkout on Mint with Python 3.12 and venv support. The script creates .venv, installs the local package in editable mode using pip and runs tests. Pip may fetch setuptools. No server, model or system package is installed.
 
@@ -10,12 +10,12 @@ Start with [TODOs](docs/todo-list.md). Follow [decisions](docs/decisions.md), co
 
 ## Offline Minecraft snapshots on Mint
 
-Stop the server cleanly first. Run `bash scripts/baseline.sh` once for experiment_001. Only creation of /mnt/data/minecraft needs sudo. The script stores a world copy with a SHA-256 inventory and independently compares a restored branch. Seed and version come from the server log. The transient session lock is omitted. This does not back up server settings, credentials or the whitelist.
+Stop the server cleanly first. Run `bash scripts/baseline.sh "$SOURCE_WORLD" "$VERSION" "$WORLD_SEED"` for a stopped world. Only creation of /mnt/data/minecraft needs sudo. The script stores a world copy with a SHA-256 inventory and independently compares a restored branch. Seed and version come from the server log. The transient session lock is omitted. This does not back up server settings, credentials or the whitelist.
 
 For later snapshots use a fresh destination with an existing parent.
 
 ```bash
-.venv/bin/python scripts/world_snapshot.py snapshot "$HOME/minecraft/servers/vanilla-26.4.1/experiment_001" /mnt/data/minecraft/backups/run-02 --version 26.4.1 --seed -9190498017197142049
+.venv/bin/python scripts/world_snapshot.py snapshot "$HOME/minecraft/servers/vanilla-26.4.1/experiment_001" /mnt/data/minecraft/backups/run-02 --version 26.4.1 --seed "$WORLD_SEED"
 .venv/bin/python scripts/world_snapshot.py restore /mnt/data/minecraft/backups/run-02 /mnt/data/minecraft/experiments/run-02-check
 ```
 
@@ -26,10 +26,10 @@ Never launch an unverified copy. Interrupted operations may leave partial direct
 With the server running, use the bound LAN address from Mint.
 
 ```bash
-.venv/bin/python -m minecraft_interface.status 192.0.2.10
+.venv/bin/python -m minecraft_interface.status --experiment "$EXPERIMENT" --player "$PLAYER"
 ```
 
-The optional --port defaults to 25565. This sends one Java Edition status request and an echo ping with a five-second overall timeout. The reported latency covers the echo only. A successful query confirms status connectivity. Login, movement, authentication and two simultaneous players require separate tests. The loopback unit test uses a simulated endpoint.
+The endpoint is resolved from the selected experiment. This sends one Java Edition status request and an echo ping with a five-second overall timeout. The reported latency covers the echo only. A successful query confirms status connectivity. Login, movement, authentication and two simultaneous players require separate tests. The loopback unit test uses a simulated endpoint.
 
 ## One-player test on Mint
 
@@ -37,13 +37,23 @@ Use Node 24 and the editable Python installation. From the repository root run:
 
 ```bash
 bash scripts/check_player.sh
-.venv/bin/python -m minecraft_interface.player inspect
-.venv/bin/python -m minecraft_interface.player walk
+.venv/bin/python -m minecraft_interface.player --experiment "$EXPERIMENT" --player "$PLAYER" inspect
+.venv/bin/python -m minecraft_interface.player --experiment "$EXPERIMENT" --player "$PLAYER" walk
 ```
 
-Each command signs in once. Walk already reports the initial state, so inspect is optional. Disconnect the graphical player first. This controls Joe's existing survival character in experiment_002 and can change its saved position. Choose a safe daylight location with seven clear blocks ahead on flat stone or grass blocks. Stay away from mobs, drops, fluids and other players. The route check covers terrain only. Do not use the baseline world.
+Each command signs in once. Walk already reports the initial state, so inspect is optional. Disconnect the graphical player first. This controls the owner’s existing survival character in experiment_002 and can change its saved position. Choose a safe daylight location with seven clear blocks ahead on flat stone or grass blocks. Stay away from mobs, drops, fluids and other players. The route check covers terrain only. Do not use the baseline world.
 
-Check config/mint.json before connecting. Use --config PATH for a local alternative. Only the configured host and port identify the server. The preflight expects 1.21.1 and protocol 767. Auto mode tries Zenity on a graphical desktop and uses the terminal otherwise. Use --ui terminal if the display is unavailable. Never share device codes or record the sign-in screen. Authentication tokens are retained in a private per-profile directory under ~/.local/state/ai_agents/auth. Session metrics and route observations are appended to ~/.local/state/ai_agents/sessions.jsonl.
+Private configuration uses four JSON files in config/ (or --config-dir):
+servers, experiments, players and authorization. Copy the corresponding
+`.example.json` files only for a new deployment. Examples grant no authority.
+For an existing deployment use `scripts/migrate_configuration.py` with the old
+local JSON, explicit --server, --experiment, --player and --server-directory.
+The migration retains the original and refuses to overwrite existing files.
+Only after confirming the original authorized target and identity, add
+--authorize-trial and --authorize-start as applicable. All player and offline
+planning commands require --experiment and --player. Authentication cache and
+session logs retain their existing locations. Never share device codes.
+
 
 The default route selects the first clear direction in north, east, south, west order. Specify --direction east to restrict travel. The bot checks level footing, clearance and braking room. It releases forward before the target and verifies eight settled physics ticks. Ctrl+C cancels. A blocked route or server correction fails the run. No retry, digging, jumping or teleporting. For no-clear-route, reposition manually and disconnect before retrying.
 
@@ -61,7 +71,7 @@ Older sessions without scans are skipped. History never overrides a live check.
 
 ### Reuse sign-in during a test session
 
-Run `python -m minecraft_interface.player session` in an interactive terminal.
+Run `python -m minecraft_interface.player --experiment "$EXPERIMENT" --player "$PLAYER" session` in an interactive terminal.
 Enter `inspect` twice, one command per prompt. The first command starts Microsoft login.
 The second can reuse the persistent profile cache. Microsoft may require another sign-in.
 Use `walk east` for a bounded walk or `exit` to finish. Each command checks the server,
@@ -70,7 +80,7 @@ The prompt expires after 15 minutes idle. Authentication tokens remain on disk, 
 
 ### Survey nearby terrain
 
-Run `python -m minecraft_interface.player survey` or enter `survey` at the session prompt.
+Run `python -m minecraft_interface.player --experiment "$EXPERIMENT" --player "$PLAYER" survey` or enter `survey` at the session prompt.
 The 11 by 11 map samples loaded columns within five blocks of the player's block.
 North is up. East is right. The center marker hides one cell only on screen.
 Rows and center coordinates are saved in the session log alongside the scoped observation.
@@ -83,7 +93,7 @@ It sends no movement commands. Existing walk checks still apply.
 
 ### Preview a route offline
 
-Run `python -m minecraft_interface.plan 22 -6` with absolute block X and Z.
+Run `python -m minecraft_interface.plan --experiment "$EXPERIMENT" --player "$PLAYER" 22 -6` with absolute block X and Z.
 The command selects the most recent valid successful survey in log order for the
 configured host, port, world, version, username and dimension (default overworld).
 Check the printed timestamp and center. The player may have moved since that scan.
@@ -116,7 +126,7 @@ in scripts/check_bridge.py tests the detour without changing the live world.
 
 ### Block memory and offline map
 
-Run `python -m minecraft_interface.world_map --plan 22 -10` to preview from the last
+Run `python -m minecraft_interface.world_map --experiment "$EXPERIMENT" --player "$PLAYER" --plan 22 -10` to preview from the last
 recorded block. Add `--from-block 13 0` for a hypothetical starting point.
 Both pairs are absolute X/Z coordinates at the last recorded Y level.
 The map rebuilds from successful surveys in sessions.jsonl in append order, scoped
@@ -138,14 +148,14 @@ both columns, headroom and landing support. It releases controls on cancellation
 damage, changed terrain or a server correction. Gravity and momentum still apply.
 Inspect after landing. A new survey is needed before planning from that position.
 
-After surveying, `python -m minecraft_interface.plan 14 -2 --elevation`
+After surveying, `python -m minecraft_interface.plan --experiment "$EXPERIMENT" --player "$PLAYER" 14 -2 --elevation`
 previews possible single-block elevation changes from the latest survey.
 These waypoints require live clearance checks. The normal planner and
 automatic navigation remain level-only.
 
 ### Offline task exercise
 
-Run `python -m minecraft_agent_core.travel 20 -2` after the west ledge return.
+Run `python -m minecraft_agent_core.travel --experiment "$EXPERIMENT" --player "$PLAYER" 20 -2` after the west ledge return.
 Repeat with `--obstacle 18 -2` to place a surprise obstruction in a private copy
 of the merged map. The exercise starts at the last recorded overworld block.
 It attempts at most ten actions including one possible retry, checks the simulated
@@ -154,7 +164,7 @@ sign in, change saved observations or simulate player physics.
 
 ### Live travel task
 
-Inside `python -m minecraft_interface.player session`, enter `travel 20 -2` to request
+Inside `python -m minecraft_interface.player --experiment "$EXPERIMENT" --player "$PLAYER" session`, enter `travel 20 -2` to request
 movement to absolute overworld block X=20, Z=-2. This moves your configured player.
 The task surveys afresh, plans on level ground within that survey, executes at most
 ten steps across up to two routes, then reconnects to inspect arrival. A new login
@@ -189,11 +199,11 @@ Failure after a dig can leave a changed world. Inspect before issuing another ta
 
 ### Inventory and crafting prerequisites
 
-Run `python -m minecraft_interface.player inspect` once after installing this change.
+Run `python -m minecraft_interface.player --experiment "$EXPERIMENT" --player "$PLAYER" inspect` once after installing this change.
 Successful player actions save summed item names and counts in the existing session log.
 A previous red sand delta is insufficient for reconstructing the full inventory.
 
-Run `python -m minecraft_agent_core.supplies crafting_table` offline to generate a
+Run `python -m minecraft_agent_core.supplies --experiment "$EXPERIMENT" --player "$PLAYER" crafting_table` offline to generate a
 dependency chain from the latest matching snapshot. Check the printed timestamp.
 Inventory may have changed in another client. The preview recognizes existing tables,
 mixed vanilla planks, basic logs, Nether stems and bamboo blocks. It omits stripped
@@ -201,32 +211,16 @@ wood and other recipe variants. It assumes a suitable tree must be located when
 supported ingredients run short. It does not locate trees, reserve items, move,
 harvest, or craft. No new dependency or sign-in is required for offline previews.
 
-### Mint server on demand
+### Configured server on demand
 
-Use the Mint desktop login as Joe. Stop any manually started vanilla 1.21.1
-server cleanly before installing. Leave the other server alone.
-Run `bash scripts/install_mint_service.sh` from ~/ai_agents. This installs a
-user service without enabling it at boot or changing linger, credentials,
-firewall or server settings. Requires the existing server, saved world, shell
-launcher and matching server.properties. The unit uses the checkout at ~/ai_agents.
-Review changes there before installation or starting the server.
-
-Run `python -m minecraft_interface.player ready` twice and compare MainPID.
-The first connection refusal for the configured Mint player can trigger systemd.
-Startup is bounded to 120 seconds. Each action checks version and protocol before
-sign-in. The ready command never signs in. Direct game clients and the read-only
-status CLI do not trigger startup. A manually stopped server stays stopped until
-a new request. The server stays up between commands and terminals while the user
-manager runs. With linger off it can stop at logout. Check logs after stopping
-before taking snapshots. There is no interactive server console under this unit.
-
-- Start with `systemctl --user start ai-agents-mint.service`.
-- Stop with `systemctl --user stop ai-agents-mint.service`.
-  The service supervisor (MainPID) sends `save-all flush` and `stop` through the server console and waits for Java to exit. Check the journal for save confirmation.
-- Inspect with `systemctl --user show ai-agents-mint.service -p ActiveState -p MainPID`.
-- Follow logs with `journalctl --user -fu ai-agents-mint.service`.
-- To uninstall, stop the unit, remove ~/.config/systemd/user/ai-agents-mint.service
-  and run `systemctl --user daemon-reload`.
+Stop the old service and any manually started server cleanly. Install the new
+user service using `python scripts/install_server_service.py --experiment "$EXPERIMENT" --player "$PLAYER"`.
+The installer does not start or enable it. Use `ai-agents-$EXPERIMENT-$PLAYER.service`
+with `systemctl --user start`, `stop`, `show` and `journalctl --user -u`.
+The supervisor sends `save-all flush` and `stop` on shutdown. Startup requires
+an explicit bound grant, matching properties, an existing unlocked world and
+an available port. The 120-second readiness limit and protocol check remain.
+Do not run two services for the same server directory.
 
 ### Check crafting table supplies
 
@@ -280,7 +274,7 @@ or respawn run a fresh resources scan before relying on offline memory.
 
 ### Revisit a log
 
-Run `python -m minecraft_agent_core.recall` for the latest supported log seen
+Run `python -m minecraft_agent_core.recall --experiment "$EXPERIMENT" --player "$PLAYER"` for the latest supported log seen
 both locally and in forward vision for the configured player and overworld.
 In a Mint session, `revisit log` checks a fresh level route to the saved viewing
 block and can move up to five steps in daylight. Adam stays there. After travel

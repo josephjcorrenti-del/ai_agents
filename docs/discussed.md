@@ -48,18 +48,24 @@ See todo-list.md for 015–019, 038–039, 052–054, 057 and 060.
 
 ## Technology follow-up
 
-124, 125, 128 and 129 reflect Joe’s explicit choices. Remaining proposals stay open.
+124, 125, 128 and 129 reflect the owner’s explicit choices. Remaining proposals stay open.
 
 - 126–127 Start with asyncio and measure before introducing another concurrency runtime.
-- 130–132 Separate identity, reasoning and presence. Prioritize Steve initially, then visible work near Joe and active projects.
+- 130–132 Separate identity, reasoning and presence. Prioritize Steve initially, then visible work near the owner and active projects.
 - 133–135 Scale with hardware load, protect gameplay responsiveness and preserve physical continuity.
 
-Joe needs no display while offline. Whether the settlement keeps working remains open. The first test uses an external bot. A server mod would violate 129. Test authentication with a distinct entitled profile before assuming any population size. Do not buy accounts or disable authentication during setup.
+the owner needs no display while offline. Whether the settlement keeps working remains open. The first test uses an external bot. A server mod would violate 129. Test authentication with a distinct entitled profile before assuming any population size. Do not buy accounts or disable authentication during setup.
 
 ## Adapter selection · 141
 
 Mint verified status on both 26.4.1 (779) and 1.21.1 (767). The MCProtocolLib d9aedd58 lab client verified the account but repeatedly disconnected before world entry on 779. The server reported signature mismatch. Root cause remains open. Retain experiment_001 and revisit with a compatible release.
 
-On 767 the original Mineflayer 4.39.1 lab probe spawned, remained for 60 seconds and closed at 214.6 MiB peak Node RSS. The tested account was Joe's. This measures one idle process. It does not validate movement, simultaneous identities or capacity. Both worlds reported seed -9190498017197142049.
+On 767 the original Mineflayer 4.39.1 lab probe spawned, remained for 60 seconds and closed at 214.6 MiB peak Node RSS. The tested account was the owner’s. This measures one idle process. It does not validate movement, simultaneous identities or capacity. Both worlds reported the same seed; the value is private.
 
 The initial lab adapter used temporary authentication state. Decision 147 now permits private per-profile persistent authentication caches outside the repository; 122 governs separation of credentials and source. IDs 127 and 130–140 retain proposal status, as does 126 for broader orchestration.
+
+## Resolved deployment discussion
+
+Server management is host-independent; deployment settings and authority are
+separate private lookups. Migration requires explicit owner confirmation of
+grants. Knowledge refactoring remains separate.

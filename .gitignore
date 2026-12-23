@@ -7,3 +7,9 @@ dist/
 .env
 server/
 node_modules/
+
+# Private local configuration and credentials
+config/*.json
+!config/*.example.json
+.env.*
+!.env.example

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-CONSOLE = Path(__file__).resolve().parents[1] / "scripts/mint_console.py"
+CONSOLE = Path(__file__).resolve().parents[1] / "scripts/server_console.py"
 
 
 class MintConsoleTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class MintConsoleTests(unittest.TestCase):
         launcher.write_text("#!/usr/bin/env python3\n" + source)
         launcher.chmod(0o700)
         return subprocess.Popen(
-            [sys.executable, CONSOLE], cwd=self.root, stdout=subprocess.PIPE
+            [sys.executable, "-c", 'import runpy,sys; sys.exit(runpy.run_path(sys.argv[1])["main"]())', str(CONSOLE)], cwd=self.root, stdout=subprocess.PIPE
         )
 
     def test_console_shutdown(self):

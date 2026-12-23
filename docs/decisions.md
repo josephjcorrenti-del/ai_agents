@@ -180,3 +180,10 @@ Stone acquisition may use a verified stationary adjacent foot/head-height cut, n
 | 152 | Resolve knowledge by applicable domain, vanilla rules, edition, version, mods, modpack, world and individual scope. World observations and personal experience supplement rather than override game mechanics. |
 | 153 | Validate knowledge using shared, versioned schemas and consistent resolution contracts. |
 | 154 | Preserve independent authorization and live safety verification regardless of knowledge-driven decisions. Decision 129 continues to govern vanilla experiments. |
+
+## Deployment configuration implementation
+
+Separate server, experiment, player and authorization JSON records. Require
+explicit runtime experiment and player identifiers. Keep local records private;
+examples grant no authority. Bind trial and startup grants to the resolved
+identity and preserve independent live safety checks.

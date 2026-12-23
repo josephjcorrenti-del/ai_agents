@@ -5,7 +5,7 @@ from minecraft_interface.player import ROOT, validate, verify
 
 class PlayerTests(unittest.TestCase):
     def setUp(self):
-        self.config = json.loads((ROOT / "config/mint.json").read_text())
+        self.config = json.loads((ROOT / "tests/fixtures/player.json").read_text())
         self.request = dict(action="walk", direction="auto", blocks=5)
         self.result = dict(movement={"direction": "north"}, state={"position": [0, 64, -4.96]})
         self.events = [{"event": "login"}, {"event": "ready", "state": {"position": [0, 64, 0]}},

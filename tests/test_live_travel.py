@@ -17,7 +17,7 @@ class LiveTravelTests(unittest.IsolatedAsyncioTestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.home = Path(folder.name)
-        self.config = json.loads((player.ROOT / "config/mint.json").read_text())
+        self.config = json.loads((player.ROOT / "tests/fixtures/player.json").read_text())
         self.actions = []
         self.failures = []
         self.arrival = [20.5, 63, -1.5]
