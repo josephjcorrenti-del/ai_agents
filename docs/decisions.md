@@ -104,6 +104,14 @@ Original order retained. Gaps refer to todo-list.md or the consolidation index i
 | 119 | Recover gracefully from interrupted tasks, outages and restarts. |
 | 120 | Isolate experiments from operational environments. |
 
+## Persistence and governance
+
+| ID | Decision |
+|---|---|
+| 121 | Version persistent schemas and support migrations. |
+| 122 | Separate configuration and credentials from application source. |
+| 123 | Preserve historical IDs after consolidation or supersession. |
+
 ## Technology choices confirmed in discussion
 
 | ID | Decision |
@@ -159,3 +167,16 @@ escape digging is authorized yet.
 
 ### Local production before recovery
 Stone acquisition may use a verified stationary adjacent foot/head-height cut, never the player's supporting block. Recheck reach, visibility, neighboring materials and inventory before harvesting. Prefer local production over ascent when safe; a table may occupy a known dead-end alcove only if another walkable exit remains. Escape construction remains a separate capability.
+
+
+## Shared JSON knowledge
+
+| ID | Decision |
+|---|---|
+| 148 | Maintain authoritative, language-independent JSON knowledge shared by agents, server-side tools, client-side tools and GUIs, independently of any adapter or inference service. |
+| 149 | Keep executable knowledge modules version-independent; rename vanilla_1_21_1.py to vanilla.py during the refactor. Store version-specific facts, rules and applicable procedures in JSON. |
+| 150 | Maintain one authoritative definition per knowledge item and scope; do not duplicate declarative knowledge across implementations. |
+| 151 | Separate declarative decision policies and procedures from executable algorithms and capabilities. |
+| 152 | Resolve knowledge by applicable domain, vanilla rules, edition, version, mods, modpack, world and individual scope. World observations and personal experience supplement rather than override game mechanics. |
+| 153 | Validate knowledge using shared, versioned schemas and consistent resolution contracts. |
+| 154 | Preserve independent authorization and live safety verification regardless of knowledge-driven decisions. Decision 129 continues to govern vanilla experiments. |

@@ -1,19 +1,26 @@
 # AI agents · Phase 0 discussion log
 
-Use the latest approved wording as the starting point and retain compatible earlier details. These interpretations remain open for review. A later proposal does not override an approved decision.
+Use the latest approved wording as the starting point and retain compatible earlier details. Unresolved interpretations remain open for review; resolved items are recorded separately. A later proposal does not override an approved decision.
 
 ## Potential conflicts
 
 | IDs | Tension | Proposed interpretation |
 |---|---|---|
 | 005, 013, 020–022 | Retained skill vs current qualification | Keep learned procedures. Reassess eligibility for qualified work when mechanics change. |
-| 034, 046–048, 102, 106 | World isolation vs personal continuity | Carry memories, relationships and techniques forward. Keep coordinates and inventory tied to their source world and dimension. |
 | 042–045, 071–073 | Creating a profession vs extending authority | A new profession may combine existing skills. Grant permissions separately through owner policy. |
 | 057, 060, 104–105 | Temperament rollout vs full type model | Sample attributes from the active model. Initial experiments need only the four temperaments and neutral control. |
 | 106, 109–110 | Stable personality vs development | Preserve the original baseline. Record changes to current attributes separately. |
 | 112–115 | Random newcomers vs qualified staffing | Filter eligible recruitment paths before applying weights. Exclude novices when the role requires qualifications and record the effective probabilities. |
 | 074, 119 | Immediate stop vs recovery | Stop first. Recover recorded state without resuming revoked or suspended work. |
-| 085, 088 | Independent services vs shared inference | Knowledge and environment queries work with the model offline. Route optional model calls through the common interface. |
+
+## Resolved interpretations
+
+| IDs | Tension | Resolution |
+|---|---|---|
+| 034, 046–048, 102, 106 | World isolation vs personal continuity | Retain personal experience and reusable methods; scope environmental facts to their source world and dimension. See 034, 047, 048, 106 and 152. |
+| 085, 088 | Independent services vs shared inference | Knowledge and environment access do not require inference; optional inference uses the common interface. Shared JSON is available independently of agent execution. See 085, 088 and 148. |
+
+The remaining potential conflicts are not newly resolved by the JSON refactor.
 
 ## Consolidation index
 
@@ -35,11 +42,9 @@ Each earlier ID points to its surviving decision. Preserve order until the list 
 
 See todo-list.md for 015–019, 038–039, 052–054, 057 and 060.
 
-## Pending proposals
+## Approved persistence proposals
 
-- 121 Version persistent schemas and support migrations.
-- 122 Separate configuration and credentials from application source.
-- 123 Preserve historical IDs after consolidation or supersession.
+121–123 are now recorded in decisions.md.
 
 ## Technology follow-up
 
@@ -57,4 +62,4 @@ Mint verified status on both 26.4.1 (779) and 1.21.1 (767). The MCProtocolLib d9
 
 On 767 the original Mineflayer 4.39.1 lab probe spawned, remained for 60 seconds and closed at 214.6 MiB peak Node RSS. The tested account was Joe's. This measures one idle process. It does not validate movement, simultaneous identities or capacity. Both worlds reported seed -9190498017197142049.
 
-The adapter uses temporary authentication state, with no persistent credentials in configuration. This does not settle the persistent secrets proposals. IDs 127 and 130–140 retain proposal status, as does 126 for broader orchestration.
+The initial lab adapter used temporary authentication state. Decision 147 now permits private per-profile persistent authentication caches outside the repository; 122 governs separation of credentials and source. IDs 127 and 130–140 retain proposal status, as does 126 for broader orchestration.

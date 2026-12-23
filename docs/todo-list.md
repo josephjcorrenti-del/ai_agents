@@ -176,9 +176,16 @@ Original IDs trace the work to the review. They do not set execution order.
 - [ ] Add safe obstruction clearing or step construction when no verified ascent exists.
 - [ ] Persist entrance and traversed steps across sessions; add full execution simulation.
 - [x] Plan stationary adjacent foot/head stone cuts and allow crafting table in a verified dead-end alcove with another exit.
-- [ ] Live verify adjacent stone pickup and underground crafting; recover separately if needed.
+- [x] Live verify adjacent stone pickup and underground crafting.
+- [ ] Recover to the surface separately.
 
 ## Knowledge architecture refactor (after first stone pickaxe)
+
+- [ ] Complete decision inventory and map each rule to its knowledge scope or executable capability.
+- [ ] Establish shared language-independent JSON schemas and resolution contracts for agents, server/client tools and GUIs.
+- [ ] Rename vanilla_1_21_1.py to vanilla.py; extract all version-specific knowledge into JSON.
+- [ ] Verify JSON-driven behavior and cross-consumer consistency; retain independent authorization and live checks.
+- [ ] Run regression and live validation on Joe's account before switching to Adam_A_Agent.
 
 - [ ] Audit hardcoded rules and procedures; move declarative recipes, prerequisites,
   resource properties and learned methods into appropriately scoped JSON knowledge.
