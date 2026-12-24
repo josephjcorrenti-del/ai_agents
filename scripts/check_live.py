@@ -95,7 +95,7 @@ SCENARIOS = {
         player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, make a stick")])), ["fetching", "fed", "ate", "making", "made"], None),
     "stop on the way to food": (dict(containers={"-14,64,0": dict(bread=2)}, player=dict(at=[2.5, 64, 2.5], script=[
         dict(say="Agent, get food"), dict(say="Agent, stop", after=4)])), ["fetching", "stopped"], None),
-    "zombie while idle": (dict(mobs=[dict(name="zombie", at=[7.5, 64, .5])], player=dict(at=[-20.5, 64, .5], script=[
+    "zombie while idle": (dict(mobs=[dict(name="zombie", at=[7.5, 64, .5], hurts=1)], player=dict(at=[-20.5, 64, .5], script=[
         dict(COME, replies=2)])), None, True),
     "zombie on the way": (dict(mobs=[dict(name="zombie", at=[14.5, 64, 6.5], speed=.05)], player=dict(at=[24.5, 64, .5],
         script=[COME])), None, None),
@@ -105,7 +105,7 @@ SCENARIOS = {
         mobs=[dict(name="zombie", at=[6.5, 64, .5])], player=dict(at=[3.5, 64, 10.5], script=[dict(COME, replies=2)])),
         ["danger", "safe", "coming", "arrived"], True),
     "cornered and losing": (dict(health=12, blocks=wall([(x, z) for x in range(-2, 5) for z in (-2, 2)] + [(-2, z) for z in range(-1, 2)]),
-        mobs=[dict(name="zombie", at=[6.5, 64, .5], health=80, hurts=4)], player=dict(at=[3.5, 64, 10.5])), ["danger", "leaving"], False),
+        mobs=[dict(name="zombie", at=[6.5, 64, .5], health=80, hurts=4, steady=True)], player=dict(at=[3.5, 64, 10.5])), ["danger", "leaving"], False),
     "killed by surprise": (dict(health=7, mobs=[dict(name="zombie", at=[1.8, 64, .5], hurts=4)],
         player=dict(at=[3.5, 64, 10.5])), None, None),
     "calm spider by day": (dict(mobs=[dict(name="spider", at=[6.5, 64, 5.5], hurts=0, speed=0)], player=dict(at=[14.5, 64, .5],

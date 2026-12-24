@@ -182,15 +182,15 @@ function createBot(options) {
   }
 
   // Mobs walk straight at the player on the surface and hit once a second when close.
-  for (const {name,at,health=20,hurts=3,speed=.115} of spec.mobs ?? []) {
+  for (const {name,at,health=20,hurts=3,speed=.115,steady=false} of spec.mobs ?? []) {
     const id = nextId++
-    bot.entities[id] = {id,name,health,hurts,speed,height:name === 'spider' ? .9 : 1.8,position:new Vec3(...at),wait:0,safe:0}
+    bot.entities[id] = {id,name,health,hurts,speed,steady,height:name === 'spider' ? .9 : 1.8,position:new Vec3(...at),wait:0,safe:0}
   }
   bot.attack = mob => {
     ;(spec.fought ??= []).push(mob.name)
     if (mob.safe > 0) return
     mob.safe = 10
-    mob.push = 6 // A hit throws it back about two blocks.
+    if (!mob.steady) mob.push = 6 // A hit throws it back about two blocks.
     mob.health -= bot.heldItem?.name === 'stone_pickaxe' ? 3 : 1
     if (mob.health <= 0) delete bot.entities[mob.id]
   }
