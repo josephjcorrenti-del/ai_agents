@@ -397,6 +397,7 @@
       "additionalProperties": false,
       "required": [
         "climb_limit",
+        "step_detour",
         "cluster_size",
         "wood_confidence",
         "foliage_confidence",
@@ -427,6 +428,11 @@
         "return_memory"
       ],
       "properties": {
+        "step_detour": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
         "climb_limit": {
           "type": "integer",
           "minimum": 1,

@@ -200,7 +200,9 @@ Extraction items from the earlier lists are merged here.
 - [x] Dig a staircase before travelling for stone, mine its walls, and step to a clear spot for a table. Shown through the real adapter in simulated 3D worlds.
 - [x] Recover drops that land out of reach: press against the trunk, walk to the item, or cut another. Found live, shown with simulated item physics.
 - [x] Cut the remaining logs of a tree rooted below the player, dig into a hill instead of along it, and carry the placed table instead of gathering wood for a spare. Found live and in a simulated copy of that tree.
-- [ ] Search for wood across several height changes. Random hillsides with three trees fail about half the time (`scripts/check_full_stack.py zzz --random 24 --trees 3 --hills`).
+- [x] Step down or up toward a tree seen on another level, and keep heading for that tree. Found live on Adam's account, tested on the recorded ground. Random hillsides with three trees rose from 12 to 18 of 24.
+- [ ] Finish hillside orders that still stop: no level table site beside the tree, and drops of two blocks (`scripts/check_full_stack.py zzz --random 24 --trees 3 --hills`).
+- [x] Record why a task failed, such as a kick from the server, instead of only the error type.
 - [ ] Step back from a ledge before planning. Starting within 0.3 blocks of one refuses every route.
 - [x] Place a table on a slope or beside a staircase when two other ways out remain. Found live, tested on the recorded ground.
 - [x] Mine cobblestone live from a staircase and return (2026-12-23, `experiment_002`, 3 cobblestone).
@@ -215,6 +217,7 @@ Extraction items from the earlier lists are merged here.
 
 ## Adam's identity
 
-- [ ] Configure and authorize separately licensed Adam account; verify simultaneous owner and Adam connections.
-- [ ] Set `"agent": "adam"` on Adam's player record so knowledge/agents/adam.json applies.
+- [x] Configure and authorize the separately licensed Adam account. Stone pickaxe made on it 2026-12-23, over two orders. Adam has no permission to start the server.
+- [ ] Verify simultaneous owner and Adam connections. Signing in twice as Adam disconnects the first session, so watch from the owner account.
+- [x] Set `"agent": "adam"` on Adam's player record so knowledge/agents/adam.json applies.
 - [ ] Preserve experiment_002. In a fresh experiment_003, verify `create stone_pickaxe 1` from an empty inventory.

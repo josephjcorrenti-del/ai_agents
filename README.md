@@ -398,7 +398,9 @@ Each crafting order allows up to twelve scouting legs of at most five steps
 alternating with fresh scans. The planner has ten seconds between actions.
 Each search shares a connection. Closing input ends it. The bridge accepts
 scans and daylight-only scouting movements. Up to four legs may each be
-one reversible elevation change. The next scan must verify the landing. Harvest, crafting and their
+one reversible elevation change. The next scan must verify the landing. When a trunk was seen on
+another level, Adam walks to a step that leads there and keeps to that tree until nothing leads
+closer. `wood.step_detour` in the policy limits the extra distance. Harvest, crafting and their
 independent verification still use separate connections. A step event
 reports one completed action. Its elapsed time and peak RSS cover the
 scouting process so far.

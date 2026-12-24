@@ -27,6 +27,9 @@ class WoodSearch:
         self.misses = Counter()
         self.visited = set()
         self.rejected = set()
+        self.trees = {}
+        self.goal = None
+        self.given_up = set()
         self.legs = 0
         self.origin = None
 
@@ -42,10 +45,94 @@ class WoodSearch:
                 self.spent.add(p)
             else:
                 self.spent.discard(p)
+        self.remember_trees(scan, center)
         if not any(h["name"] in self.knowledge.tree_logs and not h.get("depleted") and not h.get("obstructed") for h in scan["logs"]):
             for point, _, _ in self.clusters(scan):
                 if distance(point, center) <= 5:
                     self.misses[point] += 1
+
+    def used(self, x, y, z):
+        return any(abs(y-b) <= self.rules["spent_height"] and distance((x,z), (a,c)) <= self.rules["spent_radius"]
+                   for a,b,c in self.spent | self.rejected)
+
+    def remember_trees(self, scan, center):
+        """Keep the lowest log seen in each trunk, so a tree out of view is not forgotten."""
+        seen = {}
+        for hit in scan["vision"]["hits"]:
+            x, y, z = hit["position"]
+            if hit["name"] in self.knowledge.tree_logs:
+                seen[x,z] = min(y, seen.get((x,z), y))
+        for column, y in self.trees.items():
+            # Standing next to a trunk without seeing it means it is gone.
+            if column not in seen and distance(column, center) > 2:
+                seen[column] = y
+            elif column in seen:
+                seen[column] = min(y, seen[column])
+        self.trees = seen
+
+    def toward_tree(self, scan):
+        """Commit to one seen trunk on another level and give it up only when nothing leads closer."""
+        y = scan["survey"]["center"][1]
+        while True:
+            options = []
+            for (a,c), base in self.trees.items():
+                if (a,c) in self.given_up or self.used(a,base,c) or self.goal not in (None,(a,c)):
+                    continue
+                if base != y:
+                    options += self.steps_toward(scan, (a,c), base)
+                elif self.goal:
+                    options += self.walks_toward(scan, (a,c))
+            if options:
+                _, _, _, self.goal, path = min(options)
+                return path
+            if self.goal is None:
+                return None
+            self.given_up.add(self.goal)
+            self.goal = None
+
+    def walks_toward(self, scan, tree):
+        """Level legs that end closer to a trunk rooted at this height."""
+        x,y,z = scan["survey"]["center"]
+        for x_offset, z_offset in ((i,j) for i in range(-5,6) for j in range(-5,6)):
+            end = x+x_offset, z+z_offset
+            left = distance(end, tree)
+            if left >= distance((x,z), tree) or (end[0],y,end[1]) in self.visited:
+                continue
+            try:
+                path = route(scan["survey"], end)
+            except ValueError:
+                continue
+            if len(path)-1 <= self.steps:
+                yield left, len(path), end, tree, path
+
+    def steps_toward(self, scan, tree, base):
+        """Legs to a one-block step in the direction of the trunk's level. The live check decides."""
+        sample = scan["survey"]
+        x,y,z = sample["center"]
+        if self.land.climbs >= self.rules["climb_limit"]:
+            return
+        rise = 1 if base > y else -1
+        ledges = {tuple(p) for p in (scan.get("landscape") or {}).get("ledges", [])}
+        cells = {(x+i-5, z+j-5): cell for j,row in enumerate(sample["rows"]) for i,cell in enumerate(row)}
+        for landing, cell in cells.items():
+            if cell != ("+" if rise > 0 else "-") or (landing[0],y+rise,landing[1]) in self.visited:
+                continue
+            for dx,dz in ((1,0),(-1,0),(0,1),(0,-1)):
+                stance = landing[0]+dx, landing[1]+dz
+                here = stance == (x,z)
+                if here and (landing[0],y+rise,landing[1]) not in ledges:
+                    continue
+                # Climbing needs clear feet, so a stance among plants does not count.
+                if not here and (cells.get(stance) != "." or (stance[0],y,stance[1]) in self.visited):
+                    continue
+                try:
+                    path = [(x,z)] if here else route(sample, stance)
+                except ValueError:
+                    continue
+                steps = len(path)-1
+                total = steps + 1 + distance(landing, tree)
+                if steps <= self.steps and total <= distance((x,z), tree) + self.rules["step_detour"]:
+                    yield total + abs(base-y), steps, landing, tree, [(x,z),landing] if here else path
 
     def clusters(self, scan):
         # One vote per column. Separate nearby trees from a distant tree line.
@@ -53,7 +140,7 @@ class WoodSearch:
         for hit in scan["vision"]["hits"]:
             x, y, z = hit["position"]
             p = (x, z)
-            if any(abs(y-b) <= self.rules["spent_height"] and distance(p, (a,c)) <= self.rules["spent_radius"] for a,b,c in self.spent | self.rejected):
+            if self.used(x,y,z):
                 continue
             if hit["name"] in self.knowledge.blocks["leaves"] | self.knowledge.blocks["log"]:
                 groups[x//self.rules["cluster_size"],z//self.rules["cluster_size"]].add((x,z,hit["name"] in self.knowledge.tree_logs))
@@ -105,6 +192,9 @@ class WoodSearch:
             back = self.return_leg(scan, self.steps)
             if back:
                 return back, "return toward remembered overhead log"
+            path = self.toward_tree(scan)
+            if path:
+                return path, "a tree on another level"
         known = set(seen) | footprint(x,z)
         clusters = list(self.clusters(scan))
         start = self.origin or sample["center"]
@@ -239,5 +329,6 @@ def history(config):
                 continue
     search.land.previous = None
     search.visited.clear()
+    search.trees.clear()
     search.origin = None
     return search

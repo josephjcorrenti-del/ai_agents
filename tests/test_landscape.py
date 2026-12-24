@@ -52,6 +52,42 @@ class LandscapeTests(unittest.TestCase):
         w.observe(s)
         self.assertLess(w.land.adjustment((0,64,0),(5,0),[])[2],a)
 
+    def test_steps_down_toward_a_trunk_seen_in_a_dip(self):
+        # Rows and logs from a live run that paced along the edge until its budget ran out.
+        w=WoodSearch()
+        s=scan(-1067,70,245)
+        s["survey"]["rows"]=["-??---v???-","-----?-??-?","?--..?-?v--","....p.-?v?-",".....p??v?-","......-?v?-",
+                             "+++.p.?-?--","+#+p..p-v--","#+#ppp.?v-?","+p.p..-?v?v",".pp...?-vvv"]
+        s["vision"]["hits"]=[dict(name="oak_log",position=[-1063,b,251]) for b in (72,69,68)]
+        s["landscape"]["ledges"]=[[-1066,69,245]]
+        w.observe(s)
+        path,reason=w.choose_route(s,set(),elevation=True)
+        self.assertEqual((path,reason),([(-1067,245),(-1066,245)],"a tree on another level"))
+        # An unconfirmed step is not taken.
+        s["landscape"]["ledges"]=[]
+        self.assertNotEqual(w.choose_route(s,set(),elevation=True)[0],path)
+
+    def test_height_change_limit_still_applies_to_seen_trees(self):
+        w=WoodSearch()
+        s=scan()
+        s["survey"]["rows"][5]="......-...."
+        s["vision"]["hits"]=[dict(name="oak_log",position=[4,62,0])]
+        s["landscape"]["ledges"]=[[1,63,0]]
+        w.observe(s)
+        self.assertEqual(w.toward_tree(s),[(0,0),(1,0)])
+        w.land.climbs=w.rules["climb_limit"]
+        self.assertIsNone(w.toward_tree(s))
+
+    def test_seen_tree_is_remembered_until_he_stands_beside_its_place(self):
+        w=WoodSearch()
+        s=scan()
+        s["vision"]["hits"]=[dict(name="oak_log",position=[4,62,0])]
+        w.observe(s)
+        w.observe(scan(-3))
+        self.assertEqual(w.trees,{(4,0):62})
+        w.observe(scan(3))
+        self.assertFalse(w.trees)
+
 
 class ScoutTests(unittest.IsolatedAsyncioTestCase):
     async def test_checked_rise_requires_fresh_arrival(self):

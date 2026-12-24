@@ -65,6 +65,14 @@ SCENARIOS["hillside after two mines, table in hand"] = dict(
                         "p.#....--vv", "---------vv", "vvvv?vvvvvv", "vvvvvvvvvvv", "vvvvvvvvv?-"]),
             "2,63,0": "oak_log", "2,64,0": "oak_log"})
 
+# Copied from a live run: the only tree nearby is half cut and stands in a dip to the east.
+SCENARIOS["tree in a dip"] = dict(
+    start=[.5, 64, .5], trees=[[-9, -9]],
+    blocks={**recorded(["+......-?v?", "++++.p.?-?-", "++#+p..p-v-", "##+#ppp.?v-", "++p.p..-?v?", "..pp...?-vv",
+                        "-?--pvvv-.?", "v???-p----v", "vvvvvvvvvvv", "vvvvvvvvvvv", "vvvvvvvvvvv"]),
+            **{f"5,{y},1": "oak_log" for y in (61, 62, 63, 66)}, "5,64,1": "air", "5,65,1": "air",
+            **{f"{x},67,{z}": "oak_leaves" for x in (4, 5, 6) for z in (0, 1, 2)}})
+
 
 def random_world(seed, wood=7, hills=False):
     """Varied trees, slopes, soil depth, plants and an off-centre start."""

@@ -41,6 +41,14 @@ class TaskTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(step.await_count, 2)
         self.assertEqual(run.retries, 1)
 
+    async def test_failure_keeps_our_reason_but_not_other_error_text(self):
+        for error, detail in ((RuntimeError("harvest unconfirmed (kicked)"), "harvest unconfirmed (kicked)"),
+                              (RuntimeError(), "RuntimeError"), (OSError("private address"), "OSError")):
+            run = TaskRun(Task("Explain", frozenset(), 1))
+            with self.assertRaises(type(error)):
+                await run.execute(AsyncMock(side_effect=error), lambda: False, capabilities=set())
+            self.assertEqual(run.history[-1].detail, detail)
+
     async def test_unexpected_failure(self):
         run = TaskRun(Task("stop", frozenset(), 5, max_retries=2))
         with self.assertRaises(ValueError):

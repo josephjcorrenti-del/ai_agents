@@ -105,5 +105,7 @@ class TaskRun:
             self._record(State.CANCELLED, "Cancelled by caller")
             raise
         except Exception as error:
-            self._record(State.FAILED, type(error).__name__)
+            # Our own stops explain themselves. Other errors may quote private details.
+            explained = isinstance(error, RuntimeError) and str(error)
+            self._record(State.FAILED, explained or type(error).__name__)
             raise

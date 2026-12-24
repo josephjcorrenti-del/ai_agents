@@ -61,6 +61,7 @@
   },
   "wood": {
     "climb_limit": 4,
+    "step_detour": 8,
     "cluster_size": 8,
     "wood_confidence": 0.95,
     "foliage_confidence": 0.65,
