@@ -9,20 +9,24 @@ const request = streaming ? {action:'navigate'} : JSON.parse(fs.readFileSync(0,'
 const saved = require('node:path').join(process.argv[2], 'simulated-position.json')
 function createBot(options) {
   const bot = new EventEmitter()
+  let held = false
   Object.assign(bot, {
     game: {dimension:'overworld'}, username: options.username, health: 20, food: 19,
     entity: {position: new Vec3(0.5, 64, 0.5), onGround: true, yaw:0},
     inventory: {items: () => []},
     waitForTicks: async () => {}, waitForChunksToLoad: async () => {},
-    quit: () => bot.emit('end'), clearControlStates: () => {},
+    quit: () => bot.emit('end'), clearControlStates: () => { held = false },
     blockAt: p => p.y < 64 || (request.obstacle && p.x === 0 && p.z === -1 && p.y === 64) ? {
       name: 'stone', material: 'mineable/pickaxe', transparent: false,
       shapes: [[0,0,0,1,1,1]], boundingBox: 'block', getProperties: () => ({})
     } : {name: 'air'},
     look: async yaw => { bot.entity.yaw = yaw },
     setControlState() {
-      for (let i = 0; i < 40; i++) {
-        if (i < (request.action === 'navigate' ? 5 : 25)) {
+      // Walk while the key is held, slide one tick further, then stand still long enough to settle.
+      held = true
+      for (let i = 0, rest = 0; rest < 12 && i < 80; i++) {
+        if (!held) rest++
+        if (rest < 2) {
           bot.entity.position.x -= Math.sin(bot.entity.yaw) * 0.2
           bot.entity.position.z -= Math.cos(bot.entity.yaw) * 0.2
         }

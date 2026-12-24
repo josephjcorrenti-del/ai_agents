@@ -18,6 +18,18 @@ function footing(bot, middle) {
     classify(bot.blockAt(middle.offset(0,i-1,0), false), layer) !== 'blocked')
 }
 
+// How many of the next steps form a straight run through open, level ground. The lane is
+// three blocks wide and continues past the end, so drift and braking stay on checked blocks.
+function run(bot, from, goals) {
+  const dx = goals[0].x-Math.floor(from.x)-.5, dz = goals[0].z-Math.floor(from.z)-.5
+  const open = (base,ahead) => [-1,0,1].every(side => footing(bot, base.offset(dx*ahead+dz*side,0,dz*ahead+dx*side)))
+  let length = 1
+  if (!open(goals[0],-1) || !open(goals[0],0) || !open(goals[0],1)) return 1
+  while (length < goals.length && goals[length].x-goals[length-1].x === dx && goals[length].z-goals[length-1].z === dz &&
+         open(goals[length],1)) length++
+  return length
+}
+
 // Creep to the middle of the current block. Never leaves that block.
 async function settle(bot, middle, signal) {
   const start = bot.entity.position.clone(), health = bot.health
@@ -94,22 +106,24 @@ async function navigate(bot, plan, signal, halted = () => false) {
     from = goal
   }
   if (creep && !halted()) await settle(bot, middle, signal)
-  const steps = []
-  for (const goal of goals) {
+  let steps = 0, error
+  while (steps < goals.length) {
     signal.throwIfAborted()
-    // Every waypoint is a settled stop, so this is the soonest safe place to be interrupted.
-    if (halted()) return {steps: steps.length, halted: true}
+    // Every run ends in a settled stop on a waypoint, also when it is interrupted.
+    if (halted()) return {steps, halted: true}
     const origin = bot.entity.position.clone()
+    const goal = goals[steps+run(bot, origin, goals.slice(steps))-1]
     const check = () => !bot.entity.onGround || bot.entity.position.y !== y ||
       bot.health < health || blocked(bot, origin, goal) || blocked(bot, bot.entity.position, goal)
     if (bot.health < health) throw Error('health-dropped')
     if (!bot.entity.onGround || origin.y !== y) throw Error('unstable-start')
     const blocker=blocked(bot, origin, goal)
-    if (blocker) return {obstructed: true, steps: steps.length, blocker}
-    const step = await move(bot, goal, signal, check, 'waypoint')
-    steps.push(step.error)
+    if (blocker) return {obstructed: true, steps, blocker}
+    const step = await move(bot, goal, signal, check, 'waypoint', [], halted)
+    steps += Math.max(1, Math.round(step.blocks))
+    error = step.error
   }
-  return {steps: steps.length, error: steps.at(-1)}
+  return {steps, error}
 }
 // Center before a height change, which needs a tighter stance than walking leaves.
 async function center(bot, signal) {

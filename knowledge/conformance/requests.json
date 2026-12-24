@@ -1,5 +1,5 @@
 {
- "description": "A chat line is a request when it starts or ends with the agent's name. Case, punctuation and the word please are ignored. Expect the intent, unknown, or null when the agent was not addressed.",
+ "description": "A chat line is a request when it starts or ends with the agent's name. Case, punctuation and the word please are ignored. Expect the intent, unknown, or null when the agent was not addressed. A make request also gives the recipe, or null when it is not known, and the quantity.",
  "name": "Adam",
  "cases": [
   [
@@ -52,6 +52,66 @@
   ],
   [
    "",
+   null
+  ],
+  [
+   "Adam, make a stone pickaxe",
+   [
+    "make",
+    "stone_pickaxe",
+    1
+   ]
+  ],
+  [
+   "adam please craft two crafting tables!",
+   [
+    "make",
+    "crafting_table",
+    2
+   ]
+  ],
+  [
+   "Make me 3 sticks, Adam",
+   [
+    "make",
+    "stick",
+    3
+   ]
+  ],
+  [
+   "Adam, build a workbench",
+   [
+    "make",
+    "crafting_table",
+    1
+   ]
+  ],
+  [
+   "Adam, make a diamond sword",
+   [
+    "make",
+    null,
+    1
+   ]
+  ],
+  [
+   "Adam make",
+   [
+    "make",
+    null,
+    1
+   ]
+  ],
+  [
+   "Adam, make 9 sticks",
+   [
+    "make",
+    "stick",
+    9
+   ]
+  ],
+  [
+   "make a stick",
    null
   ]
  ]

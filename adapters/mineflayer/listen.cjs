@@ -1,13 +1,13 @@
 'use strict'
 // Hear one authorized player and speak in chat. Meaning is decided by the planner, not here.
 const reach = 64 // Never report a player further away than this.
-const allowance = 200 // Movements permitted after each heard message.
+const allowance = 300 // World actions permitted after each heard message.
 
 function ears(bot, speaker) {
   if (typeof speaker !== 'string' || !/^\w{1,16}$/.test(speaker)) throw Error('invalid-command')
   const player = () => Object.values(bot.players ?? {}).find(p => p.username?.toLowerCase() === speaker.toLowerCase())
   const heard = []
-  let moves = 0, closed = false, wake = null
+  let moves = 0, closed = false, nudged = false, wake = null
   const notify = () => { wake?.() }
   // The server attaches the sender's ID. Names and message text can be imitated.
   bot._client.on('playerChat', ({sender, plainMessage}) => {
@@ -17,7 +17,9 @@ function ears(bot, speaker) {
     notify()
   })
   return {
-    waiting: () => closed || heard.length > 0,
+    waiting: () => closed || nudged || heard.length > 0,
+    // The planner has an order of its own waiting.
+    nudge() { nudged = true; notify() },
     close() { closed = true; notify() },
     // Loaded players only. This is what a nameplate shows, not a line of sight.
     locate() {
@@ -27,13 +29,14 @@ function ears(bot, speaker) {
     },
     async listen(seconds, signal, typed=false) {
       if (!Number.isFinite(seconds) || seconds < 0 || seconds > 30) throw Error('invalid-command')
-      if (seconds && !closed && !heard.length) await new Promise(done => {
+      if (seconds && !closed && !nudged && !heard.length) await new Promise(done => {
         const timer = setTimeout(end,seconds*1000)
         function end() { clearTimeout(timer); wake = null; signal.removeEventListener('abort',end); done() }
         wake = end
         signal.addEventListener('abort',end,{once:true})
       })
       const messages = heard.splice(0)
+      nudged = false
       // The planner's own terminal may give orders too.
       if (messages.length || typed) moves = allowance
       return messages

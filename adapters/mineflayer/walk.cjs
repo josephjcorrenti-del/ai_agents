@@ -74,10 +74,10 @@ async function walk(bot, direction, blocks, signal) {
   return move(bot, goal, signal, check, selected, routes[selected].trial ?? [])
 }
 
-async function move(bot, goal, signal, check, selected, plants = []) {
+async function move(bot, goal, signal, check, selected, plants = [], halted = null) {
   const start = bot.entity.position.clone()
   const initialHealth = bot.health
-  const blocks = distance(start, goal)
+  let blocks = distance(start, goal)
   const dx = (goal.x - start.x) / blocks
   const dz = (goal.z - start.z) / blocks
   await bot.look(Math.atan2(-dx, -dz), 0, true)
@@ -118,6 +118,14 @@ async function move(bot, goal, signal, check, selected, plants = []) {
       if (!Number.isFinite(forward) || !bot.entity.onGround || p.y !== start.y || Math.abs(side) > 0.2 ||
           forward < -0.1 || forward > blocks + 0.25 ||
           check()) return fail('route-changed')
+      if (!braking && halted?.()) {
+        // Shorten the walk to the next block it can still stop on.
+        const rest = Math.max(0, Math.floor(blocks - forward - 0.6))
+        blocks -= rest
+        goal = goal.offset(-dx*rest, 0, -dz*rest)
+        checkpoint = blocks
+        halted = null
+      }
       if (!braking) {
         if (forward >= best + 0.03) {
           best = forward

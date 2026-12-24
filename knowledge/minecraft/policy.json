@@ -120,7 +120,13 @@
     "name": "Agent",
     "phrases": {
       "come": ["come here", "come to me", "come over here", "over here"],
+      "make": ["make", "craft", "create", "build", "make me", "craft me", "build me"],
       "stop": ["stop", "stop there", "wait", "wait there", "stay there", "halt"]
+    },
+    "items": {
+      "ignore": ["a", "an", "the", "some"],
+      "numbers": {"one": 1, "two": 2, "three": 3, "four": 4},
+      "aliases": {"workbench": "crafting_table", "crafting bench": "crafting_table"}
     },
     "replies": {
       "coming": "On my way.",
@@ -133,8 +139,15 @@
       "tired": "That's too far for one walk. Call me again to continue.",
       "dark": "It's too dark to walk safely.",
       "hurt": "I got hurt, so I stopped.",
-      "unknown": "I only know \"come here\" and \"stop\" so far."
+      "making": "On it: {item}.",
+      "made": "Done. I have the {item}.",
+      "have": "I already have that: {item}.",
+      "stuck": "I couldn't finish: {why}.",
+      "busy": "I'm busy. Tell me to stop first.",
+      "cannot": "I can't make that yet. I know: {items}.",
+      "limit": "I can keep at most {limit} of those.",
+      "unknown": "I know \"come here\", \"stop\" and \"make\", like \"make a stone pickaxe\"."
     },
-    "come": {"near": 2, "range": 48, "legs": 60, "refusals": 8}
+    "come": {"near": 2, "range": 48, "leg_steps": 10, "legs": 60, "refusals": 8}
   }
 }

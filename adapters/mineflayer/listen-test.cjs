@@ -42,8 +42,15 @@ test('movement needs a heard message and runs out', async () => {
   assert.throws(() => ear.spend(),/invalid-command/)
   hear({sender:'boss-id',plainMessage:'Adam, come here'})
   await ear.listen(0,signal)
-  for (let i=0;i<200;i++) ear.spend()
+  for (let i=0;i<300;i++) ear.spend()
   assert.throws(() => ear.spend(),/invalid-command/)
+})
+test('a nudge interrupts once and is cleared by listening', async () => {
+  const {ear,signal} = setup()
+  ear.nudge()
+  assert.equal(ear.waiting(),true)
+  assert.deepEqual(await ear.listen(20,signal),[])
+  assert.equal(ear.waiting(),false)
 })
 test('a typed order from the planner allows movement', async () => {
   const {ear,signal} = setup()

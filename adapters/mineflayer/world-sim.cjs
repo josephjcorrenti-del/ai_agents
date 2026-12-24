@@ -185,9 +185,13 @@ function createBot(options) {
     const body = {position:new Vec3(...at)}
     bot.players[name] = {username:name,uuid,entity:body}
     const first = bot.entity.position.clone(), todo = [...script]
+    let waited = 0
     bot.on('physicsTick',() => {
       const next = todo[0]
+      // Optional wait in ticks, counted once the other conditions hold.
       if (!next || bot.entity.position.distanceTo(first) < (next.after ?? 0) || (spec.said?.length ?? 0) < (next.replies ?? 0)) return
+      if (waited++ < (next.wait ?? 0)) return
+      waited = 0
       todo.shift()
       if (next.to) body.position = new Vec3(...next.to)
       if (next.gone) bot.players[name].entity = null

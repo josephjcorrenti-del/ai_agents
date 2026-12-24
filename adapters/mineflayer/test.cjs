@@ -436,6 +436,39 @@ test('creep back from the edge of a drop before walking away or along it', async
     assert.equal(bot.moving(),false)
   }
 })
+async function ticks(bot, travel, each = () => {}) {
+  let done = false, n = 0
+  travel.then(() => { done = true },() => { done = true })
+  while (!done && n < 600) { await Promise.resolve(); await Promise.resolve(); if (!done) { bot.tick(); each(++n) } }
+  return n
+}
+const straight = (from,to) => Array.from({length:from-to+1},(_,i) => [from-i,-2])
+test('open ground is crossed in one run, ground beside a drop block by block', async () => {
+  const used = {}
+  for (const [name,drop] of [['open',99],['beside',-3]]) {
+    const bot = edge(12.5), read = bot.blockAt
+    // Optional drop along the north side of the whole lane.
+    bot.blockAt = p => { const b = p.floored().z === drop && p.y < 63 ? defaultBlock('air') : read(p); b.position = p.floored(); return b }
+    const travel = navigate(bot,{path:straight(12,7),y:63},new AbortController().signal)
+    used[name] = await ticks(bot,travel)
+    assert.equal((await travel).steps,5)
+    assert.ok(Math.abs(bot.entity.position.x-7.5) <= .25)
+  }
+  assert.ok(used.open*2 < used.beside,JSON.stringify(used))
+})
+test('a run ends early at a waypoint when interrupted at any moment', async () => {
+  for (let at=1; at<40; at+=3) {
+    const bot = edge(12.5)
+    let now = 0, seen
+    const travel = navigate(bot,{path:straight(12,7),y:63},new AbortController().signal,() => now >= at)
+    await ticks(bot,travel,n => { now = n; if (n === at) seen = bot.entity.position.x })
+    const {steps,halted} = await travel, x = bot.entity.position.x
+    assert.ok(Math.abs(x-(12.5-steps)) <= .25,`${at}: ${x} after ${steps}`)
+    assert.ok(seen-x <= 2,`${at}: slid ${seen-x}`)
+    assert.equal(halted === true,steps < 5)
+    assert.equal(bot.moving(),false)
+  }
+})
 test('no creeping when the route itself leads over the drop, or the body stands past the edge', async () => {
   const bot = edge(15.8)
   const over = await navigate(bot,{path:[[15,-2],[16,-2]],y:63},new AbortController().signal)

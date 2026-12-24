@@ -33,11 +33,14 @@ function clientFault(error,stage) {
 
 // Refusals that leave the player standing safely. A live session reports them and stays online.
 const soft = ['terrain-obstruction','daylight-required','unsafe-ledge','unstable-start','start-mismatch','route-changed','stalled','outside-tolerance','interrupted','survival-stop',
-  'health-dropped','server-correction','walk-timeout']
+  'health-dropped','server-correction','walk-timeout',
+  'pickup-unconfirmed','harvest-precondition','no-sight','unsafe-target','unsafe-neighbor']
+const talk = ['listen','say','survey','inspect','resources'] // These change nothing in the world.
+const light = ['listen','say','survey','navigate','up','down'] // No inventory change to wait for.
 
 function session(request, createBot, send, exit, nextScout, mode=false) {
-  const work = mode === true, live = mode === 'live'
-  let ear
+  const live = mode === 'live', work = mode === true || live
+  let ear, settled = false
   const {config} = request
   const controller = new AbortController()
   const ui = prompt(config.auth_ui, fail)
@@ -81,15 +84,16 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
     arm(30000, 'world-timeout')
     try {
       await bot.waitForChunksToLoad()
-      await bot.waitForTicks(10)
+      await bot.waitForTicks(live && settled && light.includes(action) ? 2 : 10)
+      settled = true
       if (closing) return
       stage = 'action'
       const moving = ['navigate','up','down'].includes(action)
-      if ((work || (live && moving)) && (bot.health < 10 || bot.food < 8)) return await refuse('survival-stop')
+      if ((mode === true || (live && !talk.includes(action))) && (bot.health < 10 || bot.food < 8)) return await refuse('survival-stop')
       send({event: 'ready', dimension: bot.game?.dimension, state: snapshot(bot), routes: routeReport(bot)})
-      if (live && moving) {
+      if (live && !talk.includes(action)) {
         ear.spend()
-        if (action !== 'navigate') {
+        if (moving && action !== 'navigate') {
           if (ear.waiting()) return await refuse('interrupted')
           await center(bot,controller.signal)
         }
@@ -212,7 +216,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         bot.clearControlStates()
         arm(10000, 'planner-timeout')
         const {rss,heapUsed} = process.memoryUsage()
-        send({event:'step',result,rss_kib:Math.round(rss/1024),heap_kib:Math.round(heapUsed/1024),peak_rss_kib:process.resourceUsage().maxRSS,
+        send({event:'step',result,...(live ? {waiting:ear.waiting()} : {}),rss_kib:Math.round(rss/1024),heap_kib:Math.round(heapUsed/1024),peak_rss_kib:process.resourceUsage().maxRSS,
           elapsed_ms:Math.round(process.uptime()*1000)})
         result = {closed:true}
         const next = await nextScout()
@@ -236,6 +240,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
   if (live) {
     ear = ears(bot,request.speaker)
     nextScout.closed(() => ear.close())
+    nextScout.nudged(() => ear.nudge())
   }
   bot.once('login', () => {
     ui.close()
@@ -261,10 +266,14 @@ async function scoutStream(createBot,send,exit, mode=false) {
   const lines = require('node:readline').createInterface({input:process.stdin,crlfDelay:Infinity})
   const stream = lines[Symbol.asyncIterator]()
   let count = 0
-  let scope, ended = false, onEnd = () => {}
+  let scope, ended = false, onEnd = () => {}, onNudge = () => {}
+  // Read out of turn, so a typed order reaches a walk in progress.
+  const nudge = '{"v":1,"action":"nudge"}'
+  if (live) lines.on('line',line => { if (line === nudge) onNudge() })
   lines.on('close',() => { ended = true; onEnd() })
   async function next() {
-    const {value,done} = await stream.next()
+    let value, done
+    do { ({value,done} = await stream.next()) } while (live && value === nudge)
     if (done) return null
     const req = JSON.parse(value)
     const scan = req.action==='resources' && req.plan?.sweep===true
@@ -276,7 +285,7 @@ async function scoutStream(createBot,send,exit, mode=false) {
     if (live) {
       const identity = JSON.stringify([req.config,req.speaker])
       if (req.v!==1 || (scope && scope!==identity) ||
-          !['inspect','survey','navigate','up','down','listen','say'].includes(req.action)) throw Error('invalid-command')
+          ![...talk,'navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
       scope = identity
     } else if (work) {
       const identity = JSON.stringify(req.config)
@@ -288,6 +297,7 @@ async function scoutStream(createBot,send,exit, mode=false) {
   }
   // Closed input ends a live session at the next safe stop.
   next.closed = callback => { onEnd = callback; if (ended) callback() }
+  next.nudged = callback => { onNudge = callback }
   const first = await next()
   if (!first) return exit()
   session(first,createBot,send,exit,next,mode)

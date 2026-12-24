@@ -111,7 +111,10 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Build “Adam, come here” and “Adam, stop” with phrases and replies in JSON. Hills, ponds, dead ends, strangers, cancellation and 60 random worlds pass in simulation (`scripts/check_live.py`).
 - [x] Walk to the owner and stop on request, live on orders typed in the terminal (2026-12-24, `experiment_003`). His chat replies were accepted by the server.
 - [ ] Accept “Adam, come here” and “Adam, stop” from the owner in the game chat. Test a blocked route live. No teleporting or operator privileges.
-- [ ] Walk smoothly across open, level ground. Keep settling at each block near drops, fluids and height changes.
+- [x] Walk smoothly across open, level ground. Settle at each block near drops, fluids and height changes. Shown with simulated physics.
+- [x] Take “make” orders in chat and keep listening while working. Stop, come and small talk at 30 different moments pass in simulation.
+- [x] Verify smooth walking and “make” orders live, with a stop during work and a later order that reuses the materials (2026-12-24, typed in the terminal).
+- [ ] Add gathering orders in chat, such as “Adam, get three sand”.
 - [x] Record arrival, failure or cancellation before adding more agents.
 
 ## Presence and home bases

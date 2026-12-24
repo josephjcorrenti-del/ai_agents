@@ -650,7 +650,8 @@
         "name",
         "phrases",
         "replies",
-        "come"
+        "come",
+        "items"
       ],
       "properties": {
         "name": {
@@ -662,7 +663,8 @@
           "additionalProperties": false,
           "required": [
             "come",
-            "stop"
+            "stop",
+            "make"
           ],
           "properties": {
             "come": {
@@ -675,6 +677,15 @@
               }
             },
             "stop": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "make": {
               "type": "array",
               "minItems": 1,
               "uniqueItems": true,
@@ -699,7 +710,14 @@
             "tired",
             "dark",
             "hurt",
-            "unknown"
+            "unknown",
+            "making",
+            "made",
+            "have",
+            "stuck",
+            "busy",
+            "cannot",
+            "limit"
           ],
           "properties": {
             "coming": {
@@ -745,6 +763,34 @@
             "unknown": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "making": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "made": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "have": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "stuck": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "busy": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "cannot": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "limit": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
           }
         },
@@ -755,7 +801,8 @@
             "near",
             "range",
             "legs",
-            "refusals"
+            "refusals",
+            "leg_steps"
           ],
           "properties": {
             "near": {
@@ -777,6 +824,53 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 20
+            },
+            "leg_steps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            }
+          }
+        },
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ignore",
+            "numbers",
+            "aliases"
+          ],
+          "properties": {
+            "ignore": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "numbers": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              }
+            },
+            "aliases": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[a-z0-9_]+$"
+              }
             }
           }
         }

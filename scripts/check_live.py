@@ -5,6 +5,7 @@ import io
 import json
 import os
 import random
+import re
 import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
@@ -19,6 +20,7 @@ from minecraft_knowledge.vanilla import DEFAULT
 
 COME = dict(say="Agent, come here")
 START = [.5, 64, .5]
+MEADOW = dict(trees=[[4, 0], [4, 6], [-5, 2], [-3, -6], [1, 9]])
 
 
 def pool(xs, zs, name="water", y=63):
@@ -60,6 +62,24 @@ SCENARIOS = {
     "owner out of range": (dict(player=dict(at=[70.5, 64, .5], script=[COME])), ["unseen"], False),
     "owner leaves on the way": (dict(player=dict(at=[25.5, 64, .5], script=[COME, dict(after=6, gone=True)])),
                                 ["coming", "unseen"], False),
+    "make a stone pickaxe": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Agent, make a stone pickaxe")])), ["making", "made"], None),
+    "already made": (dict(MEADOW, stock=dict(stone_pickaxe=1), player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Agent, make a stone pickaxe")])), ["have"], None),
+    "two of an item": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Agent, make two crafting tables")])), ["making", "made"], None),
+    "unknown item": (dict(player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Agent, make a diamond sword")])), ["cannot"], None),
+    "no wood anywhere": (dict(player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Agent, make a crafting table")])), ["making", "stuck"], None),
+    "stop while working": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Agent, make a stone pickaxe"), dict(say="Agent, stop", replies=1, wait=120)])), ["making", "stopped"], None),
+    "called away from work": (dict(MEADOW, player=dict(at=[10.5, 64, 10.5], script=[
+        dict(say="Agent, make a stone pickaxe"), dict(say="Agent, come here", replies=1, wait=120)])),
+        ["making", "coming", "arrived"], True),
+    "small talk and another order while working": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Agent, make a stone pickaxe"), dict(say="nice weather", replies=1, wait=60),
+        dict(say="Agent, make a stick", replies=1, wait=150)])), ["making", "busy", "made"], None),
     "night falls on the way": (dict(player=dict(at=[25.5, 64, .5], script=[COME, dict(after=6, night=True)])),
                                ["coming", "dark"], False),
 }
@@ -82,6 +102,12 @@ def random_world(seed):
         blocks.update({f"{a},{height(a)+h},{b}": "stone" for h in (1, 2, 3)})
     return dict(grass=r.choice([0, 0, 5, 3]), terraces=slopes, blocks=blocks,
                 player=dict(at=[x+r.random(), height(x)+1, z+r.random()], script=[COME])), ["coming", "arrived"], True
+
+
+def matches(said, replies):
+    """Placeholders in a reply may stand for anything."""
+    return len(said or ()) == len(replies) and all(
+        re.fullmatch(re.sub(r"\\\{\w+\\\}", ".+", re.escape(r)), s) for s, r in zip(said, replies))
 
 
 def run(name):
@@ -115,7 +141,7 @@ def run(name):
     a, b, c = moves[-1] if moves else (a, b, c)
     known = DEFAULT.policy["requests"]["replies"]
     arrived = hypot(a-x, c-z) <= 2 and abs(b-y) <= 1.5
-    good = code == 0 and end.get("said") == [known[r] for r in replies] and arrived == beside
+    good = code == 0 and matches(end.get("said"), [known[r] for r in replies]) and beside in (None, arrived)
     return name, good, end.get("said"), [round(n, 1) for n in end["start"]], text.getvalue()
 
 

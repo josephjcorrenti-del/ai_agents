@@ -218,15 +218,18 @@ Name the player an agent obeys by adding `"commands_from": "PLAYER_ID"` to the a
 grant in the private `config/authorization.json`. Without it he takes no chat orders.
 In a player session run `listen`. The agent stays online until Enter is pressed
 on an empty line. Say orders in the game chat, or type them in the terminal, where the name
-is optional. A typed “stop” takes effect after the current leg of up to five blocks.
+is optional.
 
 - “Adam, come here” walks to within two blocks of that player and stops.
-- “Adam, stop” stops him at the next block.
+- “Adam, make a stone pickaxe” works toward having that many of a known recipe, up to four.
+- “Adam, stop” ends either order. He stops within about two blocks while walking, and between
+  actions while working. He finishes and climbs out of a staircase first. “Come here” also ends work.
 
 He ignores everyone else. The server's sender ID decides, not the displayed name.
 Phrases, replies, range and budget are in `requests` in `knowledge/minecraft/policy.json`.
-He walks in daylight only, over level ground and one-block steps, and does not swim, dig,
-teleport or run commands. Standing online he can be hurt, and he does not defend himself.
+When coming to a player he walks in daylight only, over level ground and one-block steps, and does
+not swim or dig. He never teleports or runs commands. Straight, level stretches with a clear lane
+three blocks wide are walked in one go. Elsewhere he settles on every block. Standing online he can be hurt, and he does not defend himself.
 `scripts/check_live.py` tests orders in simulated worlds.
 
 ### Configured server on demand

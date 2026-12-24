@@ -22,8 +22,12 @@ class Ground:
 
     def observe(self, sample):
         x, y, z = sample["center"]
-        for j, row in enumerate(sample["rows"], -5):
-            for i, symbol in enumerate(row, -5):
+        self.record(sample["rows"], x-5, y, z-5)
+
+    def record(self, rows, x, y, z):
+        """Take in a grid of columns seen from height y, starting at its lowest corner."""
+        for j, row in enumerate(rows):
+            for i, symbol in enumerate(row):
                 cell = x+i, z+j
                 if symbol in HEIGHTS:
                     self.level[cell] = y+HEIGHTS[symbol], symbol == "p"
@@ -96,7 +100,7 @@ class ComeHere:
         self.ground = Ground()
         self.move = None
         self.legs = self.refusals = 0
-        self.near = False
+        self.near = self.announced = False
         self.reason = "blocked"
         actions = frozenset({"survey", "navigate", "up", "down"})
         self.actions = actions
@@ -131,13 +135,17 @@ class ComeHere:
             return f"Arrived at {tuple(floor(n) for n in here)}"
         if self.legs >= self.rules["legs"]:
             raise TaskBlocked("Travel budget reached", "tired")
+        chunk = result.get("chunkSurvey")
+        if chunk:
+            self.ground.record(chunk["rows"], *chunk["origin"])
         self.ground.observe(sample)
         start = tuple(sample["center"])
         # Aim inside the limit, so stopping a little short still counts.
         path, met = self.ground.path(start, speaker, self.rules["near"]-.25, self.rules["range"]+16)
         if path is None:
             raise TaskBlocked("No safe route", "water" if "~" in met else "blocked")
-        if not self.legs and not self.refusals:
+        if not self.announced:
+            self.announced = True
             await self.say("coming")
         self.move = self.leg(start, path, ready["state"]["health"])
         return f"Next: {self.move[0]} toward the owner"
@@ -146,7 +154,7 @@ class ComeHere:
         """The known part of the path, up to the first height change."""
         x, y, z = start
         cells = [(x, z)]
-        for cell, height in path[1:self.knowledge.policy["leg_steps"]+1]:
+        for cell, height in path[1:self.rules["leg_steps"]+1]:
             if self.ground.level.get(cell, (None,))[0] != height:
                 break
             if height != y:
@@ -158,7 +166,7 @@ class ComeHere:
             cells.append(cell)
         if len(cells) == 1:
             raise TaskBlocked("No known ground to walk on", "blocked")
-        return "navigate", dict(path=cells, y=y, minimumHealth=health, daylightOnly=True), cells
+        return "navigate", dict(path=cells, y=y, extended=True, minimumHealth=health, daylightOnly=True), cells
 
     async def walk(self):
         action, plan, cells = self.move
