@@ -9,7 +9,7 @@ from minecraft_interface.plan import LEVEL, route
 from minecraft_interface.player import DIRECTIONS
 from minecraft_knowledge.vanilla import DEFAULT
 from .approach import Approach, approach_path
-from .production import production
+from .production import Step, production
 from .stone_search import StoneSearch
 from .wood_search import WoodSearch
 from .explore import Explore, refused
@@ -94,10 +94,15 @@ class CraftOrder:
         self.excavation_depth = excavation_depth
         if type(quantity) is not int or not 1 <= quantity <= policy["objective_max"]:
             raise ValueError(f"Craft target must be 1 to {policy['objective_max']}")
-        if product not in self.knowledge.recipes:
+        # A raw material counts as extra units, "$log" as any kind of log.
+        self.raw = product == "$log" or product in self.knowledge.gather
+        if product not in self.knowledge.recipes and not self.raw:
             raise ValueError("Unsupported craft")
+        self.members = self.knowledge.tree_logs if product == "$log" else {product}
+        self.base = None if self.raw else 0  # Units held before the order.
         self.product, self.facilities = product, facilities
-        self.uses_station = "station" in self.knowledge.recipes[product]
+        self.recipe = self.knowledge.recipes.get(product, {})
+        self.uses_station = "station" in self.recipe
         self.mined = [i for i in self.knowledge.gathered_by("mine") if i in self.knowledge.raw_materials(product)]
         self.strategy = Strategy(policy["methods"], policy["responses"], budgets={"find_wood": 0})
         self.skills = dict(cut_exposed=self.cut_exposed, search_exposed=self.search_exposed,
@@ -119,16 +124,22 @@ class CraftOrder:
         if excavation_depth:
             self.actions |= {"excavate"}
         budget = policy["task_base"] + policy["task_per_item"] * quantity + policy["task_per_gather"] * self.workload()
-        self.run = TaskRun(Task(f"Have at least {quantity} {product} in inventory",
+        self.run = TaskRun(Task(f"Gather {quantity} more {product}" if self.raw else f"Have at least {quantity} {product} in inventory",
                                 self.actions, min(budget, REQUEST_LIMIT)))
 
     def workload(self):
         """Pickups needed when starting with nothing, tools included."""
         try:
-            steps = production({}, self.product, self.quantity, knowledge=self.knowledge)
+            steps = self.production({}, self.product, self.quantity)
         except ValueError:
             return 0  # Some ingredient cannot be gathered, but it may already be held.
         return sum(step.action == "gather" for step in steps)
+
+    def production(self, stock, product, quantity, *args, **options):
+        if product == "$log":
+            # The search takes the best tree. Its species does not matter here.
+            return [Step("gather", min(self.members), (), 1)] * quantity
+        return production(stock, product, quantity, *args, knowledge=self.knowledge, **options)
 
     async def execute(self):
         return await self.run.execute(self.step, lambda: self.done, capabilities=self.actions)
@@ -169,6 +180,8 @@ class CraftOrder:
     def detect(self, scan):
         center = tuple(scan["survey"]["center"])
         options = self.search.candidates(scan, self.stock)
+        if self.raw and self.members <= self.knowledge.tree_logs:
+            options = [option for option in options if option[2]["name"] in self.members]
         if not options:
             return []
         _, position, log, self.branch_path = options[0]
@@ -177,7 +190,7 @@ class CraftOrder:
 
     # Decisions. JSON orders the alternatives, observed facts decide which apply.
     def facts(self):
-        station = self.knowledge.recipes[self.product].get("station")
+        station = self.recipe.get("station")
         known = dict(excavation=self.excavation_depth, confined=self.confined, fresh_site=self.site not in self.worked,
                      own_station=beside(self.site, self.placed),
                      station_missing=self.can_pack and station and not self.stock.get(station, 0))
@@ -270,7 +283,9 @@ class CraftOrder:
         self.stock = totals(events[1]["state"]["inventory"])
         if self.expected is not None and lost(self.expected, self.stock):
             raise RuntimeError("Inventory changed on reconnect. No further crafting")
-        held = self.stock.get(self.product, 0)
+        held = sum(self.stock.get(name, 0) for name in self.members)
+        self.base = held if self.base is None else self.base
+        held -= self.base
         if held >= self.quantity:
             self.done = True
             return f"Verified {held}/{self.quantity} {self.product} in inventory"
@@ -286,7 +301,7 @@ class CraftOrder:
         if self.fetching:
             self.fetching = False
             path = drop_path(result.get("survey"), result.get("drops", ()),
-                             {*self.knowledge.gather, self.knowledge.recipes[self.product].get("station")})
+                             {*self.knowledge.gather, self.recipe.get("station")})
             if path:
                 self.phase, self.collecting = "navigate", True
                 self.plan = dict(path=path, y=result["survey"]["center"][1], daylightOnly=True, minimumHealth=self.health)
@@ -295,7 +310,11 @@ class CraftOrder:
         if self.packing and self.stock.get(self.packing, 0):
             self.packing = None
         goal = (self.packing, 1) if self.packing else (self.product, self.quantity)
-        steps = production(self.stock, *goal, bool(table), self.knowledge, worn=worn)
+        if self.raw and not self.packing:
+            missing = self.quantity - held
+            steps = self.production({**self.stock, self.product: 0}, self.product, missing, bool(table), worn=worn)
+        else:
+            steps = self.production(self.stock, *goal, bool(table), worn=worn)
         self.planned = {i: self.stock.get(i, 0) + sum(s.action == "gather" and s.product == i for s in steps)
                         for i in self.mined}
         logs = sum(s.action == "gather" and s.product in self.knowledge.tree_logs for s in steps)

@@ -118,9 +118,15 @@ Original IDs trace the work to the review. They do not set execution order.
 
 ## Presence and home bases
 
-- [ ] Add gathering orders in chat, such as “Adam, get three sand”, and bring the result home. Do this with the home base, after survival.
+- [x] Set home, go home, and take gathering orders in chat that end in a chest at home. Shown in simulation (2026-12-24).
+- [x] Verify setting home, gathering two logs, storing them in the home chest, and going home live (2026-12-24, orders typed in the terminal).
+- [ ] Verify gathering sand live. None was in reach on the first attempt.
+- [ ] Make and place a chest when home has none or it is full.
+- [ ] Shelter at home when close enough, and place a permanent table and furnace there.
+- [ ] Bring more than four at a time, and take materials from the home chest for “make” orders.
+- [ ] Search in widening circles instead of one direction when nothing is in sight.
 - [ ] Test a headless planner requesting a survey through an available agent, then releasing the assignment without losing either identity.
-- [ ] Store named sites in world knowledge with dimension, purpose, observed facilities and a verified arrival point. Support assigning and moving home by site ID.
+- [ ] Extend stored sites with several purposes and names. Store named sites in world knowledge with dimension, purpose, observed facilities and a verified arrival point. Support assigning and moving home by site ID.
 - [ ] Test an ocean spawn, a separate farm site, a relocated base and a scouting trip from an outpost. Preserve the trip origin across home changes. Report an unset home without silently choosing spawn.
 - [ ] Compare proposed farm sites against the required active area and the configured world's chunk-loading rules.
 
@@ -156,7 +162,7 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Dig in at dusk and stay sealed until morning, live (2026-12-24).
 - [x] Verify live that he climbs out of the shelter, then comes when called (2026-12-24).
 - [ ] Verify eating, fighting when cornered, and resuming an order after danger or the night live.
-- [ ] Always answer “get food”. He stays silent when he already carries his limit and is not hungry. Say what he carries, and say so when a chest holds nothing he can eat.
+- [x] Always answer “get food”, also when he already carries his limit or a chest holds nothing he can eat.
 - [ ] Look for a chest that is hidden from where he stands, such as behind a furnace or crafting table. Walk around nearby obstacles, or look again from the owner's position.
 - [ ] Come from further away. He refuses beyond 48 blocks or when the server does not show him the owner. Consider going to the last place he saw the owner.
 - [ ] Fetch food from a chest and heal during a long order, not only before it.

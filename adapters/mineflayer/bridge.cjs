@@ -12,7 +12,8 @@ const {survey} = require('./survey.cjs')
 const knowledge = require('./knowledge.cjs')
 const fs = require('node:fs')
 const {prompt} = require('./prompt.cjs')
-const {containers,take,eat} = require('./food.cjs')
+const {seek} = require('./seek.cjs')
+const {containers,take,eat,store} = require('./food.cjs')
 const {watch,fight} = require('./danger.cjs')
 const {sealed,spots,burrow,emerge,evening} = require('./shelter.cjs')
 const {walk, routeReport} = require('./walk.cjs')
@@ -178,6 +179,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
           result.vision.sweep = true
         }
         if (request.plan?.stand) result.confirmedLog = true
+        if (live && request.plan?.seek !== undefined) result.seen = seek(bot,request.plan.seek)
       } else if (action === 'survey') {
         result = {survey: survey(bot), chunkSurvey: require('./survey.cjs').chunkSurvey(bot)}
         if (live) Object.assign(result,{speaker:ear.locate(), containers:containers(bot), threats:guard.nearby(4), spots:evening(bot) ? spots(bot) : []})
@@ -197,6 +199,9 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         if (!urgent()) return await refuse('interrupted')
         const fought = await fight(bot,request.plan,controller.signal)
         result = {fought, state: snapshot(bot)}
+      } else if (action === 'store' && live) {
+        const stored = await store(bot,request.plan,controller.signal)
+        result = {stored, state: snapshot(bot)}
       } else if (action === 'eat' && live) {
         const ate = await eat(bot,request.plan,controller.signal)
         result = {ate, state: snapshot(bot)}
@@ -321,7 +326,7 @@ async function scoutStream(createBot,send,exit, mode=false) {
     if (live) {
       const identity = JSON.stringify([req.config,req.speaker,req.wary,req.farewell])
       if (req.v!==1 || (scope && scope!==identity) ||
-          ![...talk,'take','eat','fight','burrow','emerge','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
+          ![...talk,'take','store','eat','fight','burrow','emerge','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
       scope = identity
     } else if (work) {
       const identity = JSON.stringify(req.config)

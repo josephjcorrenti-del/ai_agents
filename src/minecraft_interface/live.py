@@ -8,9 +8,48 @@ from pathlib import Path
 import sys
 import time
 
-from ai_agent_core.task_core import State
+from functools import partial
+from math import dist as gap, floor
+
+from ai_agent_core.task_core import State, TaskBlocked
 from minecraft_knowledge.vanilla import knowledge_for
+from . import sites
+from .inventory import totals
 from .scout_link import ScoutLink
+
+
+JOBS = ("food", "come", "home", "settle")
+
+
+def plural(name, quantity):
+    name = name.replace("_", " ")
+    mass = name in ("wood", "sand", "red sand", "cobblestone")
+    return name if quantity == 1 else f"{quantity} {name}{'' if mass else 's'}"
+
+
+class Errand:
+    """Material to gather and bring home. Remembers its progress across danger and nights."""
+    def __init__(self, item, quantity, body, knowledge):
+        self.item, self.quantity, self.announced = item, quantity, False
+        self.members = knowledge.tree_logs if item == "$log" else {item}
+        self.name = "log" if item == "$log" else item
+        self.before = self.held(body)
+
+    def held(self, body):
+        return {name: n for name, n in totals(body["inventory"]).items() if name in self.members}
+
+    def gained(self, body):
+        return {name: n - self.before.get(name, 0) for name, n in self.held(body).items() if n > self.before.get(name, 0)}
+
+    def missing(self, body):
+        return self.quantity - sum(self.gained(body).values())
+
+    def label(self, gained):
+        return ", ".join(plural(name, n) if n > 1 else f"1 {plural(name, 1)}" for name, n in gained.items())
+
+
+def is_job(wanted):
+    return isinstance(wanted, (tuple, Errand)) or wanted in JOBS
 
 
 class LiveLink(ScoutLink):
@@ -67,14 +106,15 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     from minecraft_agent_core.come import ComeHere
     from minecraft_agent_core.crafting import CraftOrder
     from minecraft_agent_core.danger import Escape
-    from minecraft_agent_core.explore import SessionTerrain
+    from minecraft_agent_core.explore import SessionTerrain, footprint
+    from minecraft_agent_core.gather import Gather
+    from minecraft_agent_core.stone_search import chunk_route
     from minecraft_agent_core import food
     from minecraft_agent_core.shelter import Shelter
     from minecraft_agent_core.requests import fill, intent
     from minecraft_agent_core.wood_search import history as wood_history
     from . import player
-    from .inventory import totals
-    from .stations import known_containers, nearby_memory
+    from .stations import known_containers, known_material, nearby_memory
 
     if not getattr(config, "trial", False) or not getattr(config, "commander", None):
         raise ValueError("No player is authorized to give this agent orders")
@@ -116,11 +156,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         result = await ask("listen", dict(seconds=0 if lines else seconds, typed=bool(lines)))
         heard = result["heard"]
         body.update(result["state"])
-        wanted = [intent(text, requests, knowledge.recipes) for text in heard]
+        wanted = [intent(text, requests, knowledge.recipes, knowledge.gather) for text in heard]
         for text in lines:
-            found = intent(text, requests, knowledge.recipes)
+            found = intent(text, requests, knowledge.recipes, knowledge.gather)
             named = f"{requests['name']} {text}"
-            wanted.append(found if found not in (None, "unknown") else intent(named, requests, knowledge.recipes))
+            wanted.append(found if found not in (None, "unknown") else intent(named, requests, knowledge.recipes, knowledge.gather))
         return [found for found in wanted if found]
 
     async def execute(order, action, plan):
@@ -161,7 +201,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 for event in order.run.history:
                     print("  " + event.state.value, event.detail, flush=True)
 
-    async def walk(goal=None):
+    async def walk(goal=None, quiet=False, **options):
         """Walk to the owner or a fixed place. Return the finished task and any request that ended it."""
         ending = None
 
@@ -176,10 +216,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             return ending in ("stop", "danger", "night") or bool(ending and goal)
 
         async def announce(reply):
-            if not goal:
+            if not goal and not quiet:
                 await say(reply)
 
-        order = ComeHere(command, stopping, announce, knowledge, goal=goal)
+        order = ComeHere(command, stopping, announce, knowledge, goal=goal, **options)
         return order, await perform(order, f"walk to {goal}" if goal else "come here"), ending
 
     async def come():
@@ -207,7 +247,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if chest is None:
                 break
             tried.add(chest)
-            order, state, ending = await walk(chest)
+            order, state, ending = await walk(chest, food=True)
             if ending := ending or disturbed():
                 if ending == "stop":
                     await say("stopped")
@@ -225,38 +265,26 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     async def feed():
         """The owner asked him to eat or to get food."""
-        ending = None
-        if food.carried(totals(body["inventory"]), diet) < diet["carry"]:
-            ending = await fetch()
-        if not ending and body["hunger"] < food.FULL:
-            await eat()
-        return ending
-
-    async def make(product, quantity):
-        """Return the request that ended the order early, if any."""
-        if product is None:
-            return await say("cannot", items=", ".join(name.replace("_", " ") for name in knowledge.recipes))
-        if quantity > knowledge.policy["objective_max"]:
-            return await say("limit", limit=knowledge.policy["objective_max"])
-        label = product.replace("_", " ") if quantity == 1 else f"{quantity} {product.replace('_', ' ')}s"
-        if food.hungry(body, diet) and not food.choice(totals(body["inventory"]), diet):
-            if ending := await feed():
+        stock = totals(body["inventory"])
+        if food.carried(stock, diet) < diet["carry"]:
+            if ending := await fetch():
                 return ending
-        terrain, started = SessionTerrain(config), False
+        elif body["hunger"] >= food.FULL:
+            await say("stocked", items=", ".join(f"{stock[n]} {n.replace('_', ' ')}" for n in diet["eat"] if stock.get(n)))
+        if body["hunger"] < food.FULL:
+            await eat()
 
+    def guarded(task):
+        """A command that answers the owner, danger and nightfall between actions and on halted walks."""
         async def pause():
             if ending := disturbed() or await attend():
                 raise Interrupted(ending)
 
         async def command(action, plan):
-            nonlocal started
             if typed or link.waiting or disturbed():
                 await pause()
-            if action != "inspect" and not started:
-                started = True
-                await say("making", item=label)
             while True:
-                passed, events = await execute(order, action, plan)
+                passed, events = await execute(task(), action, plan)
                 result = events[-1]["result"]
                 walked = passed and (result.get("movement") or {})
                 if walked and walked.get("halted"):
@@ -267,24 +295,198 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 elif result.get("failure") == "interrupted":
                     await pause()
                 else:
-                    break
+                    return passed, events
+        return command
+
+    async def produce(product, quantity, begin=None):
+        """Make or gather with the production planner. Return the order and its outcome."""
+        terrain, inner = SessionTerrain(config), guarded(lambda: order)
+
+        async def command(action, plan):
+            if action != "inspect" and begin:
+                await begin()
+            passed, events = await inner(action, plan)
             if passed and action == "resources":
                 terrain.observe(events)
             return passed, events
 
         order = CraftOrder(command, terrain, quantity, product, lambda: nearby_memory(config), wood_history(config),
                            excavation_depth=config.get("excavation", {}).get("max_depth", 5), knowledge=knowledge)
-        state = await perform(order, f"make {product} {quantity}")
+        return order, await perform(order, f"make {product} {quantity}")
+
+    def reason(order):
+        return order.run.history[-1].detail.split(". ")[0].rstrip(".")[:75]
+
+    async def stopped(ending):
+        if ending == "stop":
+            await say("stopped")
+        return ending
+
+    async def make(product, quantity):
+        """Return the request that ended the order early, if any."""
+        if product is None:
+            return await say("cannot", items=", ".join(name.replace("_", " ") for name in knowledge.recipes))
+        if quantity > knowledge.policy["objective_max"]:
+            return await say("limit", limit=knowledge.policy["objective_max"])
+        label, started = plural(product, quantity), False
+        if food.hungry(body, diet) and not food.choice(totals(body["inventory"]), diet):
+            if ending := await feed():
+                return ending
+
+        async def begin():
+            nonlocal started
+            if not started:
+                started = True
+                await say("making", item=label)
+
+        order, state = await produce(product, quantity, begin)
         if isinstance(state, Interrupted):
-            if state.following == "stop":
-                await say("stopped")
-            return state.following
+            return await stopped(state.following)
         if state != State.SUCCEEDED and (ending := disturbed()):
             return ending
         if state == State.SUCCEEDED:
             await say("made" if started else "have", item=label)
         else:
-            await say("stuck", why=order.run.history[-1].detail.split(". ")[0].rstrip(".")[:75])
+            await say("stuck", why=reason(order))
+
+    async def go(goal, **options):
+        """Walk to a fixed place. Return whether he arrived and what ended the walk early."""
+        order, state, ending = await walk(goal, **options)
+        arrived = state == State.SUCCEEDED
+        return arrived, None if arrived else ending or disturbed()
+
+    async def go_home():
+        """Return whether he is home and what ended the walk early. Says why when he cannot get there."""
+        rules, site = knowledge.policy["home"], sites.home(config)
+        if site is None:
+            await say("homeless")
+            return False, None
+        arrived, ending = await go(tuple(site["position"]), within=rules["range"], legs=rules["legs"])
+        if not arrived and not ending:
+            await say("lost")
+        return arrived, ending
+
+    async def return_home():
+        if sites.home(config):
+            await say("homeward")
+        arrived, ending = await go_home()
+        if arrived:
+            await say("homecoming")
+        return await stopped(ending)
+
+    async def settle():
+        """Home is where he stands beside the owner, so the arrival point is one he has reached."""
+        order, state, ending = await walk(quiet=True)
+        if state != State.SUCCEEDED:
+            if ending := ending or disturbed():
+                return await stopped(ending)
+            return await say(order.reason if order.reason in requests["replies"] else "blocked")
+        sites.settle(config, [floor(n) for n in body["position"]])
+        await say("settled")
+
+    async def gather_loose(errand):
+        """Dig loose material one block at a time. Return what ended it early, or raise TaskBlocked."""
+        rules, item, name = knowledge.policy["loose"], errand.item, errand.item.replace("_", " ")
+        tried, seen, legs, misses, visits = set(), set(), 0, 0, 0
+        command = guarded(lambda: None)
+        for _ in range(rules["rounds"]):
+            if errand.missing(body) <= 0:
+                return None
+            order = Gather(guarded(lambda: order), item, 1, knowledge=knowledge)
+            state = await perform(order, f"gather {item}")
+            if isinstance(state, Interrupted):
+                return state.following
+            if state == State.SUCCEEDED:
+                continue
+            if ending := disturbed():
+                return ending
+            if order.run.reason != "no_target":
+                misses += 1
+                if misses >= 3:
+                    raise TaskBlocked(reason(order))
+                continue
+            passed, events = await command("resources", dict(seek=item))
+            if not passed:
+                raise TaskBlocked(f"I lost sight of the {name}")
+            scan = events[-1]["result"]
+            spot = next((tuple(p) for p in scan["seen"] if tuple(p) not in tried), None)
+            if spot:
+                tried.add(spot)
+                # Stand beside the block, on the level of its top.
+                _, ending = await go((spot[0], spot[1]+1, spot[2]), near=1.3)
+                if ending:
+                    return ending
+                continue
+            # Somewhere he has seen it before, then unexplored ground.
+            place = food.nearest(nearby_memory(config, partial(known_material, item)), body["position"],
+                                 knowledge.policy["home"]["range"], tried)
+            if place and visits < 3:
+                visits += 1
+                tried.add(place)
+                if gap(place, body["position"]) > 8:
+                    _, ending = await go(place, within=knowledge.policy["home"]["range"])
+                    if ending:
+                        return ending
+                    continue
+            path = legs < rules["legs"] and chunk_route(scan, seen, knowledge)
+            if not path:
+                raise TaskBlocked(f"No {name} in sight")
+            legs += 1
+            x, y, z = scan["survey"]["center"]
+            seen |= footprint(x, z)
+            await command("navigate", dict(path=path, y=y, extended=True, daylightOnly=True,
+                                           minimumHealth=events[1]["state"]["health"]))
+        raise TaskBlocked(f"I spent too long looking for {name}")
+
+    async def deliver(errand):
+        """Take the gathered material home and put it in a chest there."""
+        rules, site = knowledge.policy["home"], sites.home(config)
+        if site is None:
+            return await say("holding", item=errand.label(errand.gained(body)))
+        arrived, ending = await go_home()
+        if not arrived:
+            return await stopped(ending)
+        await execute(None, "survey", None)
+        cargo, tried, home = errand.gained(body), set(), tuple(site["position"])
+        label = errand.label(cargo)
+        for _ in range(diet["chests"]):
+            chest = food.nearest(nearby_memory(config, known_containers), home, rules["radius"], tried)
+            if chest is None:
+                break
+            tried.add(chest)
+            arrived, ending = await go(chest)
+            if ending:
+                return await stopped(ending)
+            if arrived and (await execute(None, "store", dict(position=list(chest), items=errand.gained(body))))[0]:
+                if not errand.gained(body):
+                    return await say("delivered", item=label)
+        await say("chestless", item=errand.label(errand.gained(body)))
+
+    async def run_errand(errand):
+        """Gather what is missing, then bring it home. May be repeated after an interruption."""
+        if not errand.announced:
+            errand.announced = True
+            await say("getting", item=plural(errand.name, errand.quantity))
+        if errand.missing(body) > 0:
+            try:
+                if knowledge.gather.get(errand.item, {}).get("rule") == "raised":
+                    if ending := await gather_loose(errand):
+                        return await stopped(ending)
+                else:
+                    order, state = await produce(errand.item, errand.missing(body))
+                    if isinstance(state, Interrupted):
+                        return await stopped(state.following)
+                    if state != State.SUCCEEDED:
+                        if ending := disturbed():
+                            return ending
+                        raise TaskBlocked(reason(order))
+            except Interrupted as stop:
+                return await stopped(stop.following)
+            except TaskBlocked as exc:
+                await say("stuck", why=exc)
+                if not errand.gained(body):
+                    return None
+        return await deliver(errand)
 
     async def escape():
         nonlocal chased
@@ -343,11 +545,20 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     async def obey(wanted):
         """Carry out one order, and take it up again after danger or the night."""
         nonlocal postponed
+        if isinstance(wanted, tuple) and wanted[0] == "get":
+            _, item, quantity = wanted
+            if item is None:
+                return await say("ungettable")
+            if quantity > knowledge.policy["objective_max"]:
+                return await say("load", limit=knowledge.policy["objective_max"])
+            wanted = Errand(item, quantity, body, knowledge)
         for _ in range(knowledge.policy["danger"]["interruptions"]):
-            if isinstance(wanted, tuple):
+            if isinstance(wanted, Errand):
+                following = await run_errand(wanted)
+            elif isinstance(wanted, tuple):
                 following = await make(*wanted[1:])
             else:
-                following = await (feed() if wanted == "food" else come())
+                following = await dict(food=feed, come=come, home=return_home, settle=settle)[wanted]()
             if following == "come":
                 wanted = "come"
             elif following == "danger":
@@ -381,7 +592,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                         patience = 5
                 if link.sealed or dug_in:
                     for wanted in wishes:
-                        if isinstance(wanted, tuple) or wanted in ("food", "come"):
+                        if is_job(wanted):
                             postponed = wanted
                             await say("tomorrow")
                         elif wanted == "stop":
@@ -397,7 +608,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     complained = True
                     await say("hungry")
             for wanted in wishes:
-                if isinstance(wanted, tuple) or wanted in ("food", "come"):
+                if is_job(wanted):
                     await obey(wanted)
                     finished += 0 if postponed else 1
                 else:

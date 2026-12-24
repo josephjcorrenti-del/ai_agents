@@ -203,3 +203,5 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 165 | An agent may protect itself without an order: eat carried food, move away from danger, fight when cornered, shelter at night and sign out when nearly dead. The adapter confirms the danger, the hour or the enclosure itself before allowing such a move. |
 | 166 | Run from hostile mobs first and fight only when cornered or followed. Never fight a mob that explodes. Signing out is the last resort. |
 | 167 | Take only food from containers, only on the owner's order or before one while hungry. Every known food is listed as eaten or avoided. Raw pork is avoided. |
+| 168 | Refine 144. The owner sets home by calling the agent to the place, so the arrival point is one it has stood on. Earlier homes stay known as sites. Sites are private state, recorded per world, outside Git. |
+| 169 | A gathering order means extra units, not a stock level. It keeps its progress through danger and nights. Only what was gathered for the order goes into a chest at home. |

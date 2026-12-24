@@ -6,7 +6,7 @@ const {aim} = require('./station.cjs')
 const reach = 16
 const most = 16 // Never take more than this at once.
 const edible = name => Object.hasOwn(current().foods,name)
-const count = (bot,name) => bot.inventory.items().filter(i => i.name === name).reduce((n,i) => n+i.count,0)
+const count = (bot,name,window) => (window?.items?.() ?? bot.inventory.items()).filter(i => i.name === name).reduce((n,i) => n+i.count,0)
 
 // Containers in plain sight. One behind a wall or underground is not reported.
 function containers(bot) {
@@ -24,13 +24,12 @@ function containers(bot) {
   return found.slice(0,16)
 }
 
-async function take(bot, {position,wanted,limit}, signal) {
-  if (!Array.isArray(wanted) || !wanted.length || !wanted.every(edible) ||
-      !Number.isInteger(limit) || limit < 1 || limit > most) throw Error('invalid-command')
+// Open a container in reach, use it, and always close it again.
+async function opened(bot, position, signal, use) {
   const pos = new Vec3(...position), block = bot.blockAt(pos,false)
   if (!is('container',block)) throw Error('chest-changed')
   if (bot.currentWindow || bot.inventory.selectedItem || !bot.entity.onGround ||
-      bot.inventory.emptySlotCount() < 2) throw Error('chest-blocked')
+      bot.inventory.emptySlotCount() < 1) throw Error('chest-blocked')
   // A full block on top keeps a chest shut.
   if (block.name === 'chest' && bot.blockAt(pos.offset(0,1,0),false)?.transparent === false) throw Error('chest-blocked')
   const point = aim(bot,pos)
@@ -39,9 +38,18 @@ async function take(bot, {position,wanted,limit}, signal) {
   signal.throwIfAborted()
   let window
   try { window = await bot.openContainer(block) } catch { throw Error('chest-blocked') }
+  try { await use(window) } finally { await bot.closeWindow(window) }
+  await bot._syncWindow(bot.inventory)
+  signal.throwIfAborted()
+}
+
+async function take(bot, {position,wanted,limit}, signal) {
+  if (!Array.isArray(wanted) || !wanted.length || !wanted.every(edible) ||
+      !Number.isInteger(limit) || limit < 1 || limit > most) throw Error('invalid-command')
+  if (bot.inventory.emptySlotCount() < 2) throw Error('chest-blocked')
   const taken = {}
   let left = limit
-  try {
+  await opened(bot,position,signal,async window => {
     for (const name of wanted) {
       const id = bot.registry.itemsByName[name].id
       const held = window.containerItems().filter(i => i.type === id).reduce((n,i) => n+i.count,0)
@@ -52,9 +60,7 @@ async function take(bot, {position,wanted,limit}, signal) {
       taken[name] = amount
       left -= amount
     }
-  } finally { await bot.closeWindow(window) }
-  await bot._syncWindow(bot.inventory)
-  signal.throwIfAborted()
+  })
   return taken
 }
 
@@ -74,4 +80,22 @@ async function eat(bot, {item}, signal) {
   if (bot.food <= hunger || count(bot,item) !== before-1) throw Error('eat-blocked')
   return item
 }
-module.exports = {containers, take, eat}
+// Put exact amounts into a container. The rest stays when it is full.
+async function store(bot, {position,items}, signal) {
+  const wanted = Object.entries(items ?? {})
+  if (!wanted.length || !wanted.every(([name,n]) => Object.hasOwn(bot.registry.itemsByName,name) && Number.isInteger(n) && n > 0) ||
+      wanted.reduce((sum,[,n]) => sum+n,0) > 64) throw Error('invalid-command')
+  const stored = {}
+  await opened(bot,position,signal,async window => {
+    for (const [name,n] of wanted) {
+      const before = count(bot,name,window)
+      if (before < n) throw Error('chest-blocked')
+      signal.throwIfAborted()
+      try { await window.deposit(bot.registry.itemsByName[name].id,null,n) } catch { /* Full. Counted below. */ }
+      const moved = before-count(bot,name,window)
+      if (moved) stored[name] = moved
+    }
+  })
+  return stored
+}
+module.exports = {containers, take, eat, store}

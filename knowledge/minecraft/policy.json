@@ -130,6 +130,8 @@
     "interruptions": 3
   },
   "shelter": {"dusk": 12000, "steps": 12, "attempts": 14, "retry": 60},
+  "home": {"range": 128, "radius": 8, "legs": 90},
+  "loose": {"rounds": 30, "legs": 10},
   "food": {
     "eat": ["cooked_porkchop", "cooked_beef", "cooked_mutton", "cooked_chicken", "cooked_salmon", "bread", "baked_potato", "cooked_cod", "cooked_rabbit", "apple", "carrot", "beef", "mutton"],
     "avoid": ["porkchop", "chicken", "rotten_flesh"],
@@ -144,12 +146,16 @@
     "phrases": {
       "come": ["come here", "come to me", "come over here", "over here"],
       "food": ["eat", "eat something", "get food", "get some food", "get something to eat"],
+      "home": ["go home", "come home", "return home"],
+      "settle": ["this is home", "this is your home", "make this home", "make this your home", "home is here"],
+      "get": ["get", "gather", "collect", "fetch", "bring", "bring home", "get me", "bring me", "mine", "chop"],
       "make": ["make", "craft", "create", "build", "make me", "craft me", "build me"],
       "stop": ["stop", "stop there", "wait", "wait there", "stay there", "halt"]
     },
     "items": {
       "ignore": ["a", "an", "the", "some"],
       "numbers": {"one": 1, "two": 2, "three": 3, "four": 4},
+      "materials": {"wood": "$log", "log": "$log", "wood log": "$log", "stone": "cobblestone", "cobble": "cobblestone"},
       "aliases": {"workbench": "crafting_table", "crafting bench": "crafting_table"}
     },
     "replies": {
@@ -186,7 +192,19 @@
       "morning": "Good morning! I'm coming out.",
       "out": "I got out by myself after all.",
       "buried": "I can't get out of my shelter. Please dig me out.",
-      "unknown": "I know \"come here\", \"stop\", \"get food\" and \"make\", like \"make a stone pickaxe\"."
+      "settled": "Got it. This is home.",
+      "homeless": "I don't have a home yet. Tell me \"this is home\" where you want it.",
+      "homeward": "Heading home.",
+      "homecoming": "I'm home.",
+      "lost": "I can't find a safe way home.",
+      "getting": "I'll get {item}.",
+      "delivered": "I put {item} in the chest at home.",
+      "chestless": "I'm home with {item}, but I can't find a chest with room.",
+      "holding": "I have {item}. I'll keep it until I have a home.",
+      "ungettable": "I can get wood, cobblestone, sand and red sand.",
+      "load": "I can bring at most {limit} at a time.",
+      "stocked": "I already carry food: {items}.",
+      "unknown": "I know: come here, stop, get food, get 3 sand, make a stone pickaxe, this is home, go home."
     },
     "come": {"near": 2, "range": 48, "leg_steps": 10, "legs": 60, "refusals": 8}
   }

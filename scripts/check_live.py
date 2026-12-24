@@ -123,6 +123,34 @@ SCENARIOS = {
         None, None),
     "no ground to dig into": (dict(time=12500, blocks=pool(range(-9, 10), range(-9, 10), "sand"),
         player=dict(at=[8.5, 64, .5], script=[dict(COME, replies=2)])), ["dusk", "exposed", "coming", "arrived"], True),
+    "home and back": (dict(orders=3, player=dict(at=[6.5, 64, 6.5], script=[dict(say="Agent, this is home"),
+        dict(replies=1, to=[24.5, 64, -20.5]), dict(COME, wait=5), dict(say="Agent, go home", replies=3)])),
+        ["settled", "coming", "arrived", "homeward", "homecoming"], None),
+    "no home yet": (dict(player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, go home")])), ["homeless"], None),
+    "sand for the home chest": (dict(orders=2, blocks=pool(range(14, 20), range(-3, 4), "sand"), containers={"-3,64,2": {}},
+        player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, this is home"), dict(say="Agent, get three sand", replies=1)]),
+        chest={"-3,64,2": dict(sand=3)}), ["settled", "getting", "delivered"], None),
+    "sand out of sight": (dict(blocks=pool(range(24, 32), range(-3, 4), "sand"), player=dict(at=[2.5, 64, .5], script=[
+        dict(say="Agent, get two sand")])), ["getting", "holding"], None),
+    "wood for the home chest": (dict(MEADOW, orders=2, stock=dict(oak_log=1), containers={"-3,64,2": dict(beef=1)},
+        player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, this is home"), dict(say="Agent, get two logs", replies=1)]),
+        chest={"-3,64,2": dict(beef=1, oak_log=2)}), ["settled", "getting", "delivered"], None),
+    "cobblestone with nothing in hand": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Agent, get two cobblestone")])), ["getting", "holding"], None),
+    "no sand anywhere": (dict(player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, get sand")])), ["getting", "stuck"], None),
+    "full chest at home": (dict(orders=2, full=True, blocks=pool(range(5, 9), range(-3, 4), "sand"), containers={"-3,64,2": dict(dirt=64)},
+        player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, this is home"), dict(say="Agent, get sand", replies=1)])),
+        ["settled", "getting", "chestless"], None),
+    "night during an errand": (dict(orders=2, blocks=pool(range(14, 20), range(-3, 4), "sand"), containers={"-3,64,2": {}},
+        player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, this is home"), dict(say="Agent, get three sand", replies=1),
+        dict(replies=2, wait=130, time=12100), dict(replies=4, wait=50, time=1000)]), chest={"-3,64,2": dict(sand=3)}),
+        ["settled", "getting", "dusk", "hidden", "morning", "delivered"], None),
+    "sand seen before": (dict(orders=3, start=[40.5, 64, .5], blocks=pool(range(42, 48), range(-3, 4), "sand"),
+        player=dict(at=[38.5, 64, .5], script=[dict(say="Agent, get sand"), dict(replies=2, to=[.5, 64, .5]), dict(COME, wait=5),
+        dict(say="Agent, get sand", replies=4)])), ["getting", "holding", "coming", "arrived", "getting", "holding"], None),
+    "stop an errand": (dict(blocks=pool(range(14, 20), range(-3, 4), "sand"), player=dict(at=[2.5, 64, .5], script=[
+        dict(say="Agent, get three sand"), dict(say="Agent, stop", after=5)])), ["getting", "stopped"], None),
+    "full of food": (dict(stock=dict(bread=5), player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, get food")])), ["stocked"], None),
     "night falls on the way": (dict(player=dict(at=[25.5, 64, .5], script=[COME, dict(after=6, night=True)])),
                                ["coming", "dark"], False),
 }
@@ -196,7 +224,7 @@ def run(name):
         async def limited():
             try:
                 async with asyncio.timeout(50):
-                    return await live.live_session(config, cache, orders=1)
+                    return await live.live_session(config, cache, orders=spec.get("orders", 1))
             except TimeoutError:
                 return "timed out"
 
@@ -213,6 +241,7 @@ def run(name):
     arrived = hypot(a-x, c-z) <= 2 and abs(b-y) <= 1.5
     left = "leaving" in (replies or ()) or name == "killed by surprise" or str(name).startswith("mob ")
     talk = replies is None or matches(end.get("said"), [known[r] for r in replies or ()])
+    talk = talk and all(end["containers"][at] == held for at, held in spec.get("chest", {}).items())
     good = (code == 0 or left) and talk and not end.get("died") and beside in (None, arrived) and "porkchop" not in end.get("eaten", []) \
         and "creeper" not in end.get("fought", [])
     return name, good, end.get("said"), [round(n, 1) for n in end["start"]], text.getvalue()

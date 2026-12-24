@@ -222,6 +222,9 @@ is optional.
 
 - “Adam, come here” walks to within two blocks of that player and stops.
 - “Adam, make a stone pickaxe” works toward having that many of a known recipe, up to four.
+- “Adam, this is home” walks to that player and remembers the place. “Adam, go home” returns there.
+- “Adam, get three sand” gathers up to four extra wood, cobblestone, sand or red sand. With a home set, he
+  brings them back and puts them in a chest within eight blocks of it. Without one, he keeps them.
 - “Adam, get food” takes up to five pieces of food from the nearest chest he has seen, and nothing else.
 - “Adam, stop” ends either order. He stops within about two blocks while walking, and between
   actions while working. He finishes and climbs out of a staircase first. “Come here” also ends work.

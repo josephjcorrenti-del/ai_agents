@@ -33,7 +33,7 @@ def expand(stock, product, target, recipes, available=(), knowledge=None, *, too
     """Generate steps in dependency order. Required tools are prerequisites like any other."""
     knowledge = knowledge or DEFAULT
     limit = knowledge.policy["objective_max"]
-    if type(target) is not int or not 1 <= target <= limit or product not in recipes:
+    if type(target) is not int or not 1 <= target <= limit or product not in recipes and product not in knowledge.gather:
         raise ValueError("Unsupported production order")
     pool, stations, steps = Counter(stock), set(available), []
     usable = {name for name in pool if pool[name] > 0} - set(worn)

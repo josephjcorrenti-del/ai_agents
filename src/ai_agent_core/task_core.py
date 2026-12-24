@@ -57,6 +57,7 @@ class TaskRun:
         self.id = str(uuid4())
         self.steps = 0
         self.retries = 0
+        self.reason = None  # Code of the block that ended the task.
         self._events: list[Event] = []
         self._record(State.PENDING, task.objective)
 
@@ -99,8 +100,9 @@ class TaskRun:
                     continue
                 self._record(State.RUNNING, detail)
             return self._record(State.SUCCEEDED, "Objective verified")
-        except TaskBlocked as reason:
-            return self._record(State.BLOCKED, str(reason))
+        except TaskBlocked as blocked:
+            self.reason = blocked.reason
+            return self._record(State.BLOCKED, str(blocked))
         except asyncio.CancelledError:
             self._record(State.CANCELLED, "Cancelled by caller")
             raise

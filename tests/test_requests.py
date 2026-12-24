@@ -17,7 +17,7 @@ class RequestTests(unittest.TestCase):
         rules = knowledge(agent="adam").policy["requests"]
         self.assertEqual(rules["name"], shared["name"])
         for text, expected in shared["cases"]:
-            found = intent(text, rules, knowledge().recipes)
+            found = intent(text, rules, knowledge().recipes, knowledge().gather)
             self.assertEqual(list(found) if isinstance(found, tuple) else found, expected, text)
 
     def test_only_a_bound_grant_names_who_may_give_orders(self):

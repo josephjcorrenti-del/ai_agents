@@ -28,7 +28,9 @@
     "requests",
     "food",
     "danger",
-    "shelter"
+    "shelter",
+    "home",
+    "loose"
   ],
   "properties": {
     "schema_version": {
@@ -668,7 +670,10 @@
             "come",
             "stop",
             "make",
-            "food"
+            "food",
+            "home",
+            "settle",
+            "get"
           ],
           "properties": {
             "come": {
@@ -699,6 +704,33 @@
               }
             },
             "food": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "home": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "settle": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "get": {
               "type": "array",
               "minItems": 1,
               "uniqueItems": true,
@@ -746,7 +778,19 @@
             "tomorrow",
             "morning",
             "buried",
-            "out"
+            "out",
+            "settled",
+            "homeless",
+            "homeward",
+            "homecoming",
+            "lost",
+            "getting",
+            "delivered",
+            "chestless",
+            "holding",
+            "ungettable",
+            "load",
+            "stocked"
           ],
           "properties": {
             "coming": {
@@ -884,6 +928,54 @@
             "out": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "settled": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "homeless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "homeward": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "homecoming": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "lost": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "getting": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "delivered": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "chestless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "holding": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "ungettable": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "load": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "stocked": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
           }
         },
@@ -931,7 +1023,8 @@
           "required": [
             "ignore",
             "numbers",
-            "aliases"
+            "aliases",
+            "materials"
           ],
           "properties": {
             "ignore": {
@@ -963,6 +1056,17 @@
               "additionalProperties": {
                 "type": "string",
                 "pattern": "^[a-z0-9_]+$"
+              }
+            },
+            "materials": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^(\\$log|[a-z0-9_]+)$"
               }
             }
           }
@@ -1139,6 +1243,52 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 600
+        }
+      }
+    },
+    "home": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "range",
+        "radius",
+        "legs"
+      ],
+      "properties": {
+        "range": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 160
+        },
+        "radius": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "legs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "loose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rounds",
+        "legs"
+      ],
+      "properties": {
+        "rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "legs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
         }
       }
     }

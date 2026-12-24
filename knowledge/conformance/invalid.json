@@ -27,6 +27,8 @@
     {"name": "fighting a creeper", "target": "policy", "path": "danger/fight", "value": ["zombie", "creeper"]},
     {"name": "distance missing for a mob", "target": "policy", "path": "danger/keep", "value": {"zombie": 8}},
     {"name": "dusk after dark", "target": "policy", "path": "shelter/dusk", "value": 14000},
+    {"name": "material that cannot be gathered", "target": "policy", "path": "requests/items/materials", "value": {"gold": "gold_ore"}},
+    {"name": "home beyond reach", "target": "policy", "path": "home/range", "value": 500},
     {"name": "missing lava hazard", "target": "mechanics", "path": "blocks/hazard", "value": ["fire"]},
     {"name": "cuttable hazard", "target": "mechanics", "path": "blocks/excavation_stable", "value": ["stone", "magma_block"]},
     {"name": "fluid as open space", "target": "mechanics", "path": "blocks/open", "value": ["air", "water"]},

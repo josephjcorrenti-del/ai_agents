@@ -112,9 +112,11 @@ def leg(ground, start, path, steps, health):
 
 class ComeHere:
     """Survey, walk the known part of the best route, repeat. Every leg is checked live by the adapter."""
-    def __init__(self, command, attend, say, knowledge=None, *, goal=None):
+    def __init__(self, command, attend, say, knowledge=None, *, goal=None, within=None, near=None, legs=None, food=False):
         self.knowledge = knowledge or DEFAULT
         self.rules = self.knowledge.policy["requests"]["come"]
+        self.rules = dict(self.rules, **{k: v for k, v in dict(range=within, near=near, legs=legs).items() if v})
+        self.food = food  # A walk to food is allowed while very hungry.
         self.command, self.attend, self.say = command, attend, say
         # The middle of a fixed block to stand beside. Without one, follow the owner.
         self.goal = goal and (goal[0]+.5, goal[1], goal[2]+.5)
@@ -175,7 +177,7 @@ class ComeHere:
 
     async def walk(self):
         action, plan, cells = self.move
-        if self.goal:
+        if self.food:
             plan["forFood"] = True
         self.move = None
         passed, events = await self.command(action, plan)

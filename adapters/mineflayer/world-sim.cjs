@@ -168,6 +168,15 @@ function createBot(options) {
         if (!(stock[name] >= count)) throw Error('Simulated chest is short')
         for (let i=0;i<count;i++) gain(name)
         if (!(stock[name] -= count)) delete stock[name]
+      },
+      deposit: async (type,_,count) => {
+        const {name} = data.items[type]
+        if (spec.full) throw Error('Simulated chest is full')
+        for (;count;count--) {
+          const at = slots.findIndex(s => s?.name === name)
+          if (!--slots[at].count) slots[at] = null
+          stock[name] = (stock[name] ?? 0)+1
+        }
       }
     }
     return bot.currentWindow

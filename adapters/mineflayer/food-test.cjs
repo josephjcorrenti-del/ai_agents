@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {Vec3} = require('vec3')
-const {containers, take, eat} = require('./food.cjs')
+const {containers, take, eat, store} = require('./food.cjs')
 const registry = require('minecraft-data')('1.21.1')
 const signal = new AbortController().signal
 
@@ -65,4 +65,19 @@ test('eating is confirmed by hunger and inventory', async () => {
   await assert.rejects(eat(bot,{item:'beef'},signal),/eat-blocked/)
   await assert.rejects(eat(bot,{item:'dirt'},signal),/invalid-command/)
   await assert.rejects(eat(setup({stock:{beef:1},food:20}).bot,{item:'beef'},signal),/eat-blocked/)
+})
+
+test('storing reports what fitted and closes the chest', async () => {
+  const {bot,held,chest,plan} = setup({stock:{dirt:5,beef:2}})
+  const open = bot.openContainer
+  let room = 3
+  bot.openContainer = async () => ({...await open(),deposit:async (id,_,n) => {
+    const item = registry.items[id].name, fits = Math.min(n,room)
+    held[item] -= fits; chest[item] = (chest[item] ?? 0)+fits; room -= fits
+    if (fits < n) throw Error('full')
+  }})
+  assert.deepEqual(await store(bot,{position:plan.position,items:{dirt:5}},signal),{dirt:3})
+  assert.deepEqual([held.dirt,held.beef,chest.dirt,bot.closed],[2,2,3,1])
+  await assert.rejects(store(bot,{position:plan.position,items:{beef:3}},signal),/chest-blocked/)
+  for (const items of [{},{beef:0},{nonsense:1},{beef:65}]) await assert.rejects(store(bot,{position:plan.position,items},signal),/invalid-command/)
 })

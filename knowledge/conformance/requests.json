@@ -125,6 +125,62 @@
   [
    "Adam, please get food",
    "food"
+  ],
+  [
+   "Adam, this is home",
+   "settle"
+  ],
+  [
+   "Adam go home",
+   "home"
+  ],
+  [
+   "Adam, get three sand",
+   [
+    "get",
+    "sand",
+    3
+   ]
+  ],
+  [
+   "Adam, bring me some wood",
+   [
+    "get",
+    "$log",
+    1
+   ]
+  ],
+  [
+   "Adam, get 2 logs",
+   [
+    "get",
+    "$log",
+    2
+   ]
+  ],
+  [
+   "Adam, get 4 oak logs",
+   [
+    "get",
+    "oak_log",
+    4
+   ]
+  ],
+  [
+   "Adam, mine two cobblestone",
+   [
+    "get",
+    "cobblestone",
+    2
+   ]
+  ],
+  [
+   "Adam, get diamonds",
+   [
+    "get",
+    null,
+    1
+   ]
   ]
  ]
 }

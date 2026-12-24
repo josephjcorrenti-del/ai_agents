@@ -114,6 +114,7 @@ function checkPolicy(policy,mechanics) {
     const tools = own(mechanics.tools,kind) ? mechanics.tools[kind] : []
     need(within(names,tools) && within(tools,names),`${kind} preference must rank every known tool`)
   }
+  need(within(Object.values(policy.requests.items.materials),['$log',...Object.keys(mechanics.gather)]),'a material name means something that cannot be gathered')
   const {keep,fight} = policy.danger, {mobs} = mechanics
   need(Object.keys(keep).sort().join() === Object.keys(mobs).sort().join(),'every known mob needs a distance to keep')
   need(fight.every(n => own(mobs,n) && !mobs[n].explodes),'a mob to fight is unknown or explodes')

@@ -12,6 +12,7 @@ CEILINGS = {"objective_max": 4, "leg_steps": 5, "scout_legs": 12, "task_base": 2
 GATHER_CEILINGS = {"mine": 4, "raised": 4, "adjacent_trunk": 1}
 COME_CEILINGS = {"near": 4, "range": 64, "leg_steps": 10, "legs": 100, "refusals": 20}
 FOOD_CEILINGS = {"carry": 16, "chests": 5, "range": 64}
+HOME_CEILINGS = {"range": 160, "radius": 16, "legs": 100}
 DANGER_CEILINGS = {"steps": 10, "legs": 60, "interruptions": 10}
 METHOD_CEILINGS = {"budget": 10, "legs": 12, "excavation_legs": 12, "minimum_legs": 12}
 # Blocks that knowledge must always treat as hazards, and never as usable material.
@@ -103,6 +104,10 @@ def check_policy(value, mechanics):
         require(set(names) == set(mechanics["tools"].get(kind, ())), f"{kind} preference must rank every known tool")
     for key, ceiling in COME_CEILINGS.items():
         require(value["requests"]["come"][key] <= ceiling, f"come {key} exceeds supported capability")
+    for key, ceiling in HOME_CEILINGS.items():
+        require(value["home"][key] <= ceiling, f"home {key} exceeds supported capability")
+    require(set(value["requests"]["items"]["materials"].values()) <= {"$log", *mechanics["gather"]},
+            "a material name means something that cannot be gathered")
     danger, mobs = value["danger"], mechanics["mobs"]
     for key, ceiling in DANGER_CEILINGS.items():
         require(danger[key] <= ceiling, f"danger {key} exceeds supported capability")

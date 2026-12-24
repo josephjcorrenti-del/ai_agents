@@ -142,7 +142,7 @@ class Gather:
                         break
             if not choice:
                 raise TaskBlocked(f"Collected {len(self.collected)}/{self.quantity}. "
-                                  f"No safe raised or adjacent ground {self.item}")
+                                  f"No safe raised or adjacent ground {self.item}", "no_target")
             target, approach = choice["position"], choice["approach"]
             if choice["steps"]:
                 path = route(scan["survey"], approach)

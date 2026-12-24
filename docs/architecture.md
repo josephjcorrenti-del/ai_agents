@@ -54,8 +54,8 @@ order on the selected, authorized experiment. The work stream reuses the existin
 one authenticated connection, with a 300-request ceiling and a health/hunger
 stop. A fresh observation precedes each action. Stone search uses short level
 routes into unsurveyed terrain, never speculative digging. Reissuing the order
-replans from inventory; it is not durable task resumption. Storage, home return
-and live validation of automatic survival remain pending.
+replans from inventory; it is not durable task resumption. Live validation of
+storage, home return and automatic survival remains pending.
 
 ## Deployment configuration
 

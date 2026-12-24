@@ -139,6 +139,10 @@ def verify(request, events, knowledge=None):
                 == events[1]["state"]["position"][1] + result["climbed"])
     if request["action"] == "fight":
         return type(result.get("fought", {}).get("hits")) is int
+    if request["action"] == "store":
+        stored, items = result.get("stored"), request["plan"]["items"]
+        return (isinstance(stored, dict) and all(0 < n <= items.get(name, 0) for name, n in stored.items())
+                and all(count(events[1]["state"], name) - count(result["state"], name) == stored.get(name, 0) for name in items))
     if request["action"] in ("take", "eat"):
         plan, before, after = request["plan"], events[1]["state"], result["state"]
         change = {name: count(after, name) - count(before, name) for name in knowledge.mechanics["foods"]}
