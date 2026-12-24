@@ -130,6 +130,23 @@ def verify(request, events, knowledge=None):
                 and result["movement"]["steps"] == len(path) - 1
                 and (len(path) == 1 and result["state"]["position"][1] == plan["y"]
                      or math.dist(result["state"]["position"], (x + .5, plan["y"], z + .5)) <= .25))
+    if request["action"] == "burrow":
+        return (result.get("sealed") is True and result["state"]["position"][1]
+                == events[1]["state"]["position"][1] - result["depth"])
+    if request["action"] == "emerge":
+        return (result.get("sealed") is False and result["state"]["position"][1]
+                == events[1]["state"]["position"][1] + result["climbed"])
+    if request["action"] == "fight":
+        return type(result.get("fought", {}).get("hits")) is int
+    if request["action"] in ("take", "eat"):
+        plan, before, after = request["plan"], events[1]["state"], result["state"]
+        change = {name: count(after, name) - count(before, name) for name in knowledge.mechanics["foods"]}
+        if request["action"] == "eat":
+            return (result.get("ate") == plan["item"] and after["hunger"] > before["hunger"]
+                    and change.pop(plan["item"]) == -1 and not any(change.values()))
+        taken = result.get("taken")
+        return (isinstance(taken, dict) and set(taken) <= set(plan["wanted"]) and sum(taken.values()) <= plan["limit"]
+                and {name: n for name, n in change.items() if n} == taken)
     if request["action"] == "inspect":
         return result.get("inspected") is True
     direction = result["movement"]["direction"]
@@ -516,6 +533,8 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
     record["observation"] = observation(config, events)
     if passed and "stations" in last["result"]:
         record["stations"] = last["result"]["stations"]
+    if passed and last["result"].get("containers"):
+        record["containers"] = last["result"]["containers"]
     if passed and (action == "survey" or (action == "confirm-harvest" and plan.get("ground"))):
         record["survey"] = last["result"]["survey"]
         if "chunkSurvey" in last["result"]:

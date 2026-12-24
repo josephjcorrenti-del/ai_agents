@@ -25,7 +25,10 @@
     "exploration",
     "wood",
     "landscape",
-    "requests"
+    "requests",
+    "food",
+    "danger",
+    "shelter"
   ],
   "properties": {
     "schema_version": {
@@ -664,7 +667,8 @@
           "required": [
             "come",
             "stop",
-            "make"
+            "make",
+            "food"
           ],
           "properties": {
             "come": {
@@ -686,6 +690,15 @@
               }
             },
             "make": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "food": {
               "type": "array",
               "minItems": 1,
               "uniqueItems": true,
@@ -717,7 +730,22 @@
             "stuck",
             "busy",
             "cannot",
-            "limit"
+            "limit",
+            "fetching",
+            "ate",
+            "fed",
+            "hungry",
+            "foodless",
+            "danger",
+            "safe",
+            "leaving",
+            "risky",
+            "dusk",
+            "hidden",
+            "exposed",
+            "tomorrow",
+            "morning",
+            "buried"
           ],
           "properties": {
             "coming": {
@@ -789,6 +817,66 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "limit": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "fetching": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "ate": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "fed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "hungry": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "foodless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "danger": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "safe": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "leaving": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "risky": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "dusk": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "hidden": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "exposed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "tomorrow": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "morning": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "buried": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
@@ -873,6 +961,179 @@
               }
             }
           }
+        }
+      }
+    },
+    "food": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eat",
+        "avoid",
+        "eat_below",
+        "heal_below",
+        "carry",
+        "chests",
+        "range"
+      ],
+      "properties": {
+        "eat": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          },
+          "minItems": 1
+        },
+        "avoid": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          }
+        },
+        "eat_below": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 19
+        },
+        "heal_below": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 19
+        },
+        "carry": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "chests": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "range": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
+      }
+    },
+    "danger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "keep",
+        "fight",
+        "steps",
+        "legs",
+        "gain",
+        "owner_weight",
+        "step_weight",
+        "leave_below",
+        "leave_range",
+        "interruptions",
+        "chase"
+      ],
+      "properties": {
+        "keep": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+          }
+        },
+        "fight": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          }
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "legs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "gain": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "owner_weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "step_weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "leave_below": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 19
+        },
+        "leave_range": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24
+        },
+        "interruptions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "chase": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        }
+      }
+    },
+    "shelter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dusk",
+        "steps",
+        "attempts",
+        "retry"
+      ],
+      "properties": {
+        "dusk": {
+          "type": "integer",
+          "minimum": 11500,
+          "maximum": 12900
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "retry": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
         }
       }
     }

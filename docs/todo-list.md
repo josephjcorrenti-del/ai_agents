@@ -114,11 +114,11 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Walk smoothly across open, level ground. Settle at each block near drops, fluids and height changes. Shown with simulated physics.
 - [x] Take “make” orders in chat and keep listening while working. Stop, come and small talk at 30 different moments pass in simulation.
 - [x] Verify smooth walking and “make” orders live, with a stop during work and a later order that reuses the materials (2026-12-24, typed in the terminal).
-- [ ] Add gathering orders in chat, such as “Adam, get three sand”.
 - [x] Record arrival, failure or cancellation before adding more agents.
 
 ## Presence and home bases
 
+- [ ] Add gathering orders in chat, such as “Adam, get three sand”, and bring the result home. Do this with the home base, after survival.
 - [ ] Test a headless planner requesting a survey through an available agent, then releasing the assignment without losing either identity.
 - [ ] Store named sites in world knowledge with dimension, purpose, observed facilities and a verified arrival point. Support assigning and moving home by site ID.
 - [ ] Test an ocean spawn, a separate farm site, a relocated base and a scouting trip from an outpost. Preserve the trip origin across home changes. Report an unset home without silently choosing spawn.
@@ -151,7 +151,17 @@ Original IDs trace the work to the review. They do not set execution order.
 
 - [ ] Verify persistent authentication reuse and bounded login failures on Mint.
 - [ ] Chain local navigation plans for long-distance travel, retaining safe return routes; validate 100- and 500-block journeys.
-- [ ] Assess health, hunger and environmental needs, rank urgency, generate corrective tasks and resume interrupted objectives.
+- [x] Eat, fetch food from a seen chest, avoid hostile mobs, shelter at night and resume the interrupted order. Shown in simulation (2026-12-24).
+- [x] Verify live that he takes acceptable food from a chest, leaves raw pork, and gets away from a husk (2026-12-24, orders typed in the terminal).
+- [ ] Verify eating, fighting when cornered, resuming an order after danger, and the night shelter live.
+- [ ] Always answer “get food”. He stays silent when he already carries his limit and is not hungry. Say what he carries, and say so when a chest holds nothing he can eat.
+- [ ] Look for a chest that is hidden from where he stands, such as behind a furnace or crafting table. Walk around nearby obstacles, or look again from the owner's position.
+- [ ] Come from further away. He refuses beyond 48 blocks or when the server does not show him the owner. Consider going to the last place he saw the owner.
+- [ ] Fetch food from a chest and heal during a long order, not only before it.
+- [ ] Find or craft better food: cook raw meat, hunt or farm.
+- [ ] Refill the shelter hole and its steps in the morning.
+- [ ] Avoid a place where a creeper waits, instead of giving up after three attempts.
+- [ ] Rank competing needs by urgency. Assess health, hunger and environmental needs, rank urgency, generate corrective tasks and resume interrupted objectives.
 
 ### Chunk-based environmental memory
 - [x] Define configurable chunk rings and sparse JSON-compatible terrain records.

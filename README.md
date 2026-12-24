@@ -222,6 +222,7 @@ is optional.
 
 - “Adam, come here” walks to within two blocks of that player and stops.
 - “Adam, make a stone pickaxe” works toward having that many of a known recipe, up to four.
+- “Adam, get food” takes up to five pieces of food from the nearest chest he has seen, and nothing else.
 - “Adam, stop” ends either order. He stops within about two blocks while walking, and between
   actions while working. He finishes and climbs out of a staircase first. “Come here” also ends work.
 
@@ -229,8 +230,17 @@ He ignores everyone else. The server's sender ID decides, not the displayed name
 Phrases, replies, range and budget are in `requests` in `knowledge/minecraft/policy.json`.
 When coming to a player he walks in daylight only, over level ground and one-block steps, and does
 not swim or dig. He never teleports or runs commands. Straight, level stretches with a clear lane
-three blocks wide are walked in one go. Elsewhere he settles on every block. Standing online he can be hurt, and he does not defend himself.
+three blocks wide are walked in one go. Elsewhere he settles on every block.
 `scripts/check_live.py` tests orders in simulated worlds.
+
+While he listens, he also looks after himself:
+
+- **Food:** he eats between orders when hungry or hurt. Raw pork, raw chicken and rotten flesh are never eaten.
+- **Danger:** he runs from hostile mobs, toward you when possible, then continues the order. He fights only
+  when cornered or followed, and never fights a creeper. Badly hurt with danger close by, he signs out.
+- **Night:** at dusk he digs a sealed hole three blocks deep, and climbs out in the morning to continue.
+
+Distances, food choices and times are in `knowledge/minecraft/policy.json`.
 
 ### Configured server on demand
 

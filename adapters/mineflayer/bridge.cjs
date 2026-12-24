@@ -12,6 +12,9 @@ const {survey} = require('./survey.cjs')
 const knowledge = require('./knowledge.cjs')
 const fs = require('node:fs')
 const {prompt} = require('./prompt.cjs')
+const {containers,take,eat} = require('./food.cjs')
+const {watch,fight} = require('./danger.cjs')
+const {sealed,spots,burrow,emerge,evening} = require('./shelter.cjs')
 const {walk, routeReport} = require('./walk.cjs')
 
 function snapshot(bot) {
@@ -34,13 +37,14 @@ function clientFault(error,stage) {
 // Refusals that leave the player standing safely. A live session reports them and stays online.
 const soft = ['terrain-obstruction','daylight-required','unsafe-ledge','unstable-start','start-mismatch','route-changed','stalled','outside-tolerance','interrupted','survival-stop',
   'health-dropped','server-correction','walk-timeout',
+  'shelter-blocked','chest-changed','chest-blocked','eat-blocked',
   'pickup-unconfirmed','harvest-precondition','no-sight','unsafe-target','unsafe-neighbor']
 const talk = ['listen','say','survey','inspect','resources'] // These change nothing in the world.
 const light = ['listen','say','survey','navigate','up','down'] // No inventory change to wait for.
 
 function session(request, createBot, send, exit, nextScout, mode=false) {
   const live = mode === 'live', work = mode === true || live
-  let ear, settled = false
+  let ear, guard, settled = false
   const {config} = request
   const controller = new AbortController()
   const ui = prompt(config.auth_ui, fail)
@@ -82,6 +86,11 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
     stage = "spawn"
     if (!verified) return fail('unverified')
     arm(30000, 'world-timeout')
+    // Survival moves need danger that the adapter has seen for itself.
+    const urgent = () => live && request.plan?.danger === true && guard.threatened()
+    // Digging in is allowed without an order, but only when it really is evening.
+    const housing = () => live && (request.action === 'emerge' || evening(bot) && request.plan?.shelter === true)
+    const own = () => urgent() || housing()
     try {
       await bot.waitForChunksToLoad()
       await bot.waitForTicks(live && settled && light.includes(action) ? 2 : 10)
@@ -89,12 +98,15 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
       if (closing) return
       stage = 'action'
       const moving = ['navigate','up','down'].includes(action)
-      if ((mode === true || (live && !talk.includes(action))) && (bot.health < 10 || bot.food < 8)) return await refuse('survival-stop')
+      if ((mode === true || (live && !talk.includes(action) && action !== 'eat' && !own())) &&
+          // Hunger does not stop a walk to food. Low health still does.
+          (bot.health < 10 || (bot.food < 8 && !(live && request.plan?.forFood === true && [...light,'take'].includes(action))))) return await refuse('survival-stop')
       send({event: 'ready', dimension: bot.game?.dimension, state: snapshot(bot), routes: routeReport(bot)})
-      if (live && !talk.includes(action)) {
-        ear.spend()
+      // Eating uses only what the player carries, so it needs no order.
+      if (live && !talk.includes(action) && action !== 'eat') {
+        if (!own()) ear.spend()
         if (moving && action !== 'navigate') {
-          if (ear.waiting()) return await refuse('interrupted')
+          if (ear.waiting() && !own()) return await refuse('interrupted')
           await center(bot,controller.signal)
         }
       }
@@ -140,7 +152,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         result = {movement, state: snapshot(bot)}
       } else if (action === 'navigate') {
         if (request.plan.daylightOnly && bot.time?.isDay !== true) return await refuse('daylight-required')
-        const movement = await navigate(bot, {...request.plan, extended: work && request.plan.extended === true}, controller.signal, live ? ear.waiting : undefined)
+        const movement = await navigate(bot, {...request.plan, extended: work && request.plan.extended === true, hurry: urgent()}, controller.signal, live && !own() ? ear.waiting : undefined)
         if (closing) return
         if (movement.obstructed) {
           bot.clearControlStates()
@@ -168,7 +180,26 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         if (request.plan?.stand) result.confirmedLog = true
       } else if (action === 'survey') {
         result = {survey: survey(bot), chunkSurvey: require('./survey.cjs').chunkSurvey(bot)}
-        if (live) result.speaker = ear.locate()
+        if (live) Object.assign(result,{speaker:ear.locate(), containers:containers(bot), threats:guard.nearby(4), spots:evening(bot) ? spots(bot) : []})
+      } else if (action === 'take' && live) {
+        const taken = await take(bot,request.plan,controller.signal)
+        result = {taken, state: snapshot(bot)}
+      } else if (action === 'burrow' && live) {
+        if (!housing()) return await refuse('interrupted')
+        arm(60000,'action-timeout')
+        await center(bot,controller.signal)
+        result = {depth:await burrow(bot,controller.signal), sealed:sealed(bot), state:snapshot(bot)}
+      } else if (action === 'emerge' && live) {
+        arm(60000,'action-timeout')
+        await center(bot,controller.signal)
+        result = {climbed:await emerge(bot,controller.signal), sealed:sealed(bot), state:snapshot(bot)}
+      } else if (action === 'fight' && live) {
+        if (!urgent()) return await refuse('interrupted')
+        const fought = await fight(bot,request.plan,controller.signal)
+        result = {fought, state: snapshot(bot)}
+      } else if (action === 'eat' && live) {
+        const ate = await eat(bot,request.plan,controller.signal)
+        result = {ate, state: snapshot(bot)}
       } else if (action === 'listen' && live) {
         const seconds = request.plan?.seconds
         arm(45000,'planner-timeout')
@@ -216,7 +247,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         bot.clearControlStates()
         arm(10000, 'planner-timeout')
         const {rss,heapUsed} = process.memoryUsage()
-        send({event:'step',result,...(live ? {waiting:ear.waiting()} : {}),rss_kib:Math.round(rss/1024),heap_kib:Math.round(heapUsed/1024),peak_rss_kib:process.resourceUsage().maxRSS,
+        send({event:'step',result,...(live ? {waiting:ear.waiting(),threats:guard.nearby(),sealed:sealed(bot),time:bot.time?.timeOfDay ?? 0} : {}),rss_kib:Math.round(rss/1024),heap_kib:Math.round(heapUsed/1024),peak_rss_kib:process.resourceUsage().maxRSS,
           elapsed_ms:Math.round(process.uptime()*1000)})
         result = {closed:true}
         const next = await nextScout()
@@ -241,6 +272,11 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
     ear = ears(bot,request.speaker)
     nextScout.closed(() => ear.close())
     nextScout.nudged(() => ear.nudge())
+    guard = watch(bot,request.wary,ear.nudge,() => {
+      if (closing) return
+      try { say(bot,request.farewell) } catch { /* Leaving matters more than saying so. */ }
+      fail('last-resort')
+    })
   }
   bot.once('login', () => {
     ui.close()
@@ -283,9 +319,9 @@ async function scoutStream(createBot,send,exit, mode=false) {
       ['north','south','east','west'].includes(req.direction)
     const move = (walk || ledge) && req.plan.daylightOnly===true && Number.isFinite(req.plan.minimumHealth)
     if (live) {
-      const identity = JSON.stringify([req.config,req.speaker])
+      const identity = JSON.stringify([req.config,req.speaker,req.wary,req.farewell])
       if (req.v!==1 || (scope && scope!==identity) ||
-          ![...talk,'navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
+          ![...talk,'take','eat','fight','burrow','emerge','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
       scope = identity
     } else if (work) {
       const identity = JSON.stringify(req.config)

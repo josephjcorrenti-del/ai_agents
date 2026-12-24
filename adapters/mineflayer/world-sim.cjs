@@ -56,8 +56,8 @@ function createBot(options) {
   const put = (p,name) => { world.changed.set(key(p.x,p.y,p.z),name); cache.delete(key(p.x,p.y,p.z)) }
   const controls = {forward:false,back:false,left:false,right:false,sprint:false,sneak:false,jump:false}
   Object.assign(bot,{
-    version:'1.21.1', registry:data, username:options.username, health:20, food:20, entities:{},
-    game:{dimension:'overworld',gameMode:'survival'}, time:{isDay:true},
+    version:'1.21.1', registry:data, username:options.username, health:spec.health ?? 20, food:spec.food ?? 20, entities:{},
+    game:{dimension:'overworld',gameMode:'survival'}, time:{isDay:(spec.time ?? 0) < 13000,timeOfDay:spec.time ?? 0},
     entity:{position:new Vec3(...spec.start), velocity:new Vec3(0,-.0784,0), onGround:true, yaw:0, pitch:0,
       height:1.8, eyeHeight:1.62, effects:{}, attributes:{}},
     inventory:{}, QUICK_BAR_START:36, blockAt:read,
@@ -120,6 +120,7 @@ function createBot(options) {
   const fall = () => {
     const me = bot.entity.position
     for (const item of Object.values(bot.entities)) {
+      if (item.name !== 'item') continue
       const {position:p,velocity:v} = item
       v.y -= .04
       const hits = (x,y,z) => [-.125,.125].some(a => [-.125,.125].some(b => [0,.25].some(h => solid(x+a,y+h,z+b))))
@@ -155,13 +156,80 @@ function createBot(options) {
     if (!--item.count) slots[held] = null
   }
 
+  // Containers keep their contents between connections.
+  for (const at of Object.keys(spec.containers ?? {})) put(new Vec3(...at.split(',').map(Number)),'chest')
+  bot.openContainer = async block => {
+    const stock = spec.containers[key(block.position.x,block.position.y,block.position.z)]
+    await bot.waitForTicks(2)
+    bot.currentWindow = {
+      containerItems: () => Object.entries(stock).map(([name,count]) => ({name,count,type:data.itemsByName[name].id})),
+      withdraw: async (type,_,count) => {
+        const {name} = data.items[type]
+        if (!(stock[name] >= count)) throw Error('Simulated chest is short')
+        for (let i=0;i<count;i++) gain(name)
+        if (!(stock[name] -= count)) delete stock[name]
+      }
+    }
+    return bot.currentWindow
+  }
+  bot.consume = async () => {
+    if (bot.food >= 20) throw Error('Food is full')
+    await bot.waitForTicks(32)
+    const {foodPoints} = data.foodsByName[bot.heldItem.name]
+    ;(spec.eaten ??= []).push(bot.heldItem.name)
+    if (!--bot.heldItem.count) slots[held] = null
+    bot.food = Math.min(20,bot.food+foodPoints)
+  }
+
+  // Mobs walk straight at the player on the surface and hit once a second when close.
+  for (const {name,at,health=20,hurts=3,speed=.115} of spec.mobs ?? []) {
+    const id = nextId++
+    bot.entities[id] = {id,name,health,hurts,speed,height:name === 'spider' ? .9 : 1.8,position:new Vec3(...at),wait:0,safe:0}
+  }
+  bot.attack = mob => {
+    ;(spec.fought ??= []).push(mob.name)
+    if (mob.safe > 0) return
+    mob.safe = 10
+    mob.push = 6 // A hit throws it back about two blocks.
+    mob.health -= bot.heldItem?.name === 'stone_pickaxe' ? 3 : 1
+    if (mob.health <= 0) delete bot.entities[mob.id]
+  }
+  const prowl = () => {
+    const me = bot.entity.position
+    for (const mob of Object.values(bot.entities)) {
+      if (!mob.speed) continue
+      const p = mob.position, way = me.minus(p), flat = Math.hypot(way.x,way.z)
+      mob.safe--; mob.wait--
+      const pace = mob.push-- > 0 ? -.3 : mob.speed
+      if ((flat > .9 || pace < 0) && flat < 24) for (const [x,z] of [[way.x/flat*pace,0],[0,way.z/flat*pace]]) {
+        const next = [0,1,-1].find(dy => !solid(p.x+x,p.y+dy,p.z+z) && !solid(p.x+x,p.y+dy+1,p.z+z) && solid(p.x+x,p.y+dy-1,p.z+z))
+        if (next !== undefined) { p.x += x; p.z += z; p.y += next }
+      }
+      if (mob.name === 'creeper') {
+        mob.fuse = flat < 3 ? (mob.fuse ?? 0)+1 : 0
+        if (mob.fuse < 30) continue
+        delete bot.entities[mob.id]
+        mob.hurts = 18; mob.wait = 0
+      }
+      if (flat < (mob.name === 'creeper' ? 4 : 1.4) && Math.abs(way.y) < 1.5 && mob.wait <= 0) {
+        mob.wait = 20
+        bot.health = Math.max(0,bot.health-mob.hurts)
+        bot.emit('health')
+        if (!bot.health) { spec.died = true; bot.emit('death') }
+      }
+    }
+  }
+
   const physics = Physics(data,{getBlock:read})
   let open = true
   const tick = () => {
     if (!open) return
     physics.simulatePlayer(new PlayerState(bot,controls),{getBlock:read}).apply(bot)
     fall()
+    prowl()
     bot.emit('physicsTick')
+    // With mobs about, thinking time costs game time: one tick per 10 ms, five times the real pace.
+    if (spec.mobs && bot.listenerCount('physicsTick') <= (spec.player ? 2 : 1)) return void setTimeout(tick,10)
     // Run fast while something is waiting for the game, otherwise idle.
     if (bot.listenerCount('physicsTick')) setImmediate(tick)
     else setTimeout(tick,1)
@@ -171,8 +239,8 @@ function createBot(options) {
     spec.start = bot.entity.position.toArray()
     spec.stock = Object.fromEntries(items().map(i => [i.name,i.count]))
     spec.blocks = Object.fromEntries(world.changed)
-    spec.seed = seed
-    spec.items = Object.values(bot.entities).map(e => [e.item.name,e.position.toArray()])
+    Object.assign(spec,{seed,food:bot.food,health:bot.health})
+    spec.items = Object.values(bot.entities).filter(e => e.name === 'item').map(e => [e.item.name,e.position.toArray()])
     fs.writeFileSync(file,JSON.stringify(spec))
     bot.emit('end')
   }
@@ -196,6 +264,7 @@ function createBot(options) {
       if (next.to) body.position = new Vec3(...next.to)
       if (next.gone) bot.players[name].entity = null
       if (next.night) bot.time.isDay = false
+      if (next.time !== undefined) Object.assign(bot.time,{timeOfDay:next.time,isDay:next.time < 13000})
       if (next.say) bot._client.emit('playerChat',{sender:next.from ?? uuid,plainMessage:next.say})
     })
   }

@@ -1,0 +1,68 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const {Vec3} = require('vec3')
+const {containers, take, eat} = require('./food.cjs')
+const registry = require('minecraft-data')('1.21.1')
+const signal = new AbortController().signal
+
+function setup({chest={}, stock={}, wall=false, lid=false, food=10}={}) {
+  const at = new Vec3(2,64,0), held = {...stock}
+  const name = p => p.equals(at) ? 'chest' : wall && p.x === 1 || lid && p.equals(at.offset(0,1,0)) ? 'stone' : p.y < 64 ? 'stone' : 'air'
+  const blockAt = p => ({name:name(p.floored()),position:p.floored(),transparent:name(p.floored()) !== 'stone'})
+  const list = o => Object.entries(o).filter(([,n]) => n).map(([n,count]) => ({name:n,count,type:registry.itemsByName[n].id}))
+  const bot = {registry,food,opened:0,closed:0,blockAt,currentWindow:null,_syncWindow:async () => {},
+    entity:{position:new Vec3(.5,64,.5),eyeHeight:1.62,onGround:true},
+    inventory:{items:() => list(held),selectedItem:null,emptySlotCount:() => 20},
+    lookAt:async () => {}, waitForTicks:async () => {}, equip:async i => { bot.heldItem = i },
+    consume:async () => { held[bot.heldItem.name]--; bot.food += 3 },
+    world:{raycast(eye,way,range) {
+      for (let d=0;d<=range;d+=.02) { const b = blockAt(eye.plus(way.scaled(d))); if (b.name !== 'air') return b }
+      return null
+    }},
+    openContainer:async () => { bot.opened++; return {containerItems:() => list(chest),withdraw:async (id,_,n) => {
+      const item = registry.items[id].name; chest[item] -= n; held[item] = (held[item] ?? 0)+n
+    }} }, closeWindow:async () => { bot.closed++ }}
+  return {bot,held,chest,plan:{position:[2,64,0],wanted:['cooked_porkchop','beef'],limit:5}}
+}
+test('only wanted food leaves the chest, best first and within the limit', async () => {
+  const {bot,held,chest,plan} = setup({chest:{porkchop:1,beef:9,cooked_porkchop:2,leather:1}})
+  assert.deepEqual(await take(bot,plan,signal),{cooked_porkchop:2,beef:3})
+  assert.deepEqual(held,{cooked_porkchop:2,beef:3})
+  assert.deepEqual(chest,{porkchop:1,beef:6,cooked_porkchop:0,leather:1})
+  assert.equal(bot.closed,1)
+})
+test('anything but food is refused before the chest is opened', async () => {
+  for (const change of [{wanted:['leather']},{wanted:[]},{wanted:['beef','cobblestone']},{limit:17},{limit:0},{limit:1.5}]) {
+    const {bot,plan} = setup({chest:{beef:9}})
+    await assert.rejects(take(bot,{...plan,...change},signal),/invalid-command/)
+    assert.equal(bot.opened,0)
+  }
+})
+test('a hidden, covered or missing chest is not opened', async () => {
+  for (const [options,position,reason] of [[{wall:true},[2,64,0],/chest-blocked/],[{lid:true},[2,64,0],/chest-blocked/],[{},[3,64,0],/chest-changed/]]) {
+    const {bot,plan} = setup(options)
+    await assert.rejects(take(bot,{...plan,position},signal),reason)
+    assert.equal(bot.opened,0)
+  }
+})
+test('the chest is closed when taking fails', async () => {
+  const {bot,plan} = setup({chest:{beef:2}})
+  const open = bot.openContainer
+  bot.openContainer = async () => ({...await open(),withdraw:async () => { throw Error('full') }})
+  await assert.rejects(take(bot,plan,signal))
+  assert.equal(bot.closed,1)
+})
+test('only containers in sight are reported', () => {
+  assert.deepEqual(containers(setup().bot),[[2,64,0]])
+  assert.deepEqual(containers(setup({wall:true}).bot),[])
+})
+test('eating is confirmed by hunger and inventory', async () => {
+  const {bot,held} = setup({stock:{beef:2}})
+  assert.equal(await eat(bot,{item:'beef'},signal),'beef')
+  assert.deepEqual([held.beef,bot.food],[1,13])
+  bot.consume = async () => {}
+  await assert.rejects(eat(bot,{item:'beef'},signal),/eat-blocked/)
+  await assert.rejects(eat(bot,{item:'dirt'},signal),/invalid-command/)
+  await assert.rejects(eat(setup({stock:{beef:1},food:20}).bot,{item:'beef'},signal),/eat-blocked/)
+})

@@ -26,9 +26,25 @@ def known_tables(lines, config):
     return list(known.values())
 
 
-def nearby_memory(config):
+def known_containers(lines, config):
+    """Positions of chests seen in this world, oldest first."""
+    known = {}
+    for line in lines:
+        if '"containers"' not in line:
+            continue
+        try:
+            row = json.loads(line)
+            scope = row["observation"]["scope"]
+            if scope["dimension"] == "overworld" and all(scope[k] == config[k] for k in ("host", "port", "version", "world")):
+                known |= {tuple(p): None for p in row["containers"] if len(p) == 3 and all(type(n) is int for n in p)}
+        except (ValueError, TypeError, KeyError, AttributeError):
+            continue
+    return list(known)
+
+
+def nearby_memory(config, read=known_tables):
     path = Path.home() / ".local/state/ai_agents/sessions.jsonl"
     if not path.exists():
         return []
     with path.open(encoding="utf-8") as log:
-        return known_tables(log, config)
+        return read(log, config)

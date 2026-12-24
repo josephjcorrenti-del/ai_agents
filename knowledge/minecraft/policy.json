@@ -116,10 +116,34 @@
     "memory_range": 64,
     "region_size": 32
   },
+  "danger": {
+    "keep": {"zombie": 8, "husk": 8, "drowned": 10, "zombie_villager": 8, "skeleton": 16, "stray": 16, "bogged": 16, "witch": 12, "pillager": 16, "vindicator": 12, "evoker": 16, "ravager": 16, "phantom": 16, "silverfish": 4, "slime": 6, "vex": 10, "breeze": 16, "guardian": 16, "warden": 24, "creeper": 10, "spider": 8, "cave_spider": 8, "enderman": 6, "zombified_piglin": 6},
+    "fight": ["zombie", "husk", "drowned", "zombie_villager", "skeleton", "stray", "bogged", "spider", "cave_spider", "silverfish", "slime", "vex", "phantom", "zombified_piglin", "enderman", "pillager", "witch", "vindicator"],
+    "steps": 10,
+    "legs": 40,
+    "chase": 6,
+    "gain": 2,
+    "owner_weight": 0.3,
+    "step_weight": 0.2,
+    "leave_below": 6,
+    "leave_range": 8,
+    "interruptions": 3
+  },
+  "shelter": {"dusk": 12000, "steps": 12, "attempts": 14, "retry": 60},
+  "food": {
+    "eat": ["cooked_porkchop", "cooked_beef", "cooked_mutton", "cooked_chicken", "cooked_salmon", "bread", "baked_potato", "cooked_cod", "cooked_rabbit", "apple", "carrot", "beef", "mutton"],
+    "avoid": ["porkchop", "chicken", "rotten_flesh"],
+    "eat_below": 14,
+    "heal_below": 15,
+    "carry": 5,
+    "chests": 3,
+    "range": 48
+  },
   "requests": {
     "name": "Agent",
     "phrases": {
       "come": ["come here", "come to me", "come over here", "over here"],
+      "food": ["eat", "eat something", "get food", "get some food", "get something to eat"],
       "make": ["make", "craft", "create", "build", "make me", "craft me", "build me"],
       "stop": ["stop", "stop there", "wait", "wait there", "stay there", "halt"]
     },
@@ -146,7 +170,22 @@
       "busy": "I'm busy. Tell me to stop first.",
       "cannot": "I can't make that yet. I know: {items}.",
       "limit": "I can keep at most {limit} of those.",
-      "unknown": "I know \"come here\", \"stop\" and \"make\", like \"make a stone pickaxe\"."
+      "fetching": "I'll get some food.",
+      "ate": "I ate some {item}.",
+      "fed": "I have food now: {items}.",
+      "hungry": "I'm hungry and have nothing to eat.",
+      "foodless": "I can't find a chest with food I can eat.",
+      "danger": "There's a {mob}! I'm getting away.",
+      "safe": "I'm safe now.",
+      "leaving": "I'm badly hurt, so I'm signing out to stay alive.",
+      "risky": "It's too dangerous here, so I stopped.",
+      "dusk": "It's getting dark. I'm digging in for the night.",
+      "hidden": "I'm sealed in. See you in the morning.",
+      "exposed": "It's getting dark and I can't dig a shelter here.",
+      "tomorrow": "I'm in my shelter. I'll do that in the morning.",
+      "morning": "Good morning! I'm coming out.",
+      "buried": "I can't get out of my shelter. Please dig me out.",
+      "unknown": "I know \"come here\", \"stop\", \"get food\" and \"make\", like \"make a stone pickaxe\"."
     },
     "come": {"near": 2, "range": 48, "leg_steps": 10, "legs": 60, "refusals": 8}
   }

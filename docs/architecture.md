@@ -55,7 +55,7 @@ one authenticated connection, with a 300-request ceiling and a health/hunger
 stop. A fresh observation precedes each action. Stone search uses short level
 routes into unsurveyed terrain, never speculative digging. Reissuing the order
 replans from inventory; it is not durable task resumption. Storage, home return
-and automatic survival recovery remain pending live validation and implementation.
+and live validation of automatic survival remain pending.
 
 ## Deployment configuration
 

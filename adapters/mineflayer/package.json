@@ -16,7 +16,7 @@
     }
   },
   "scripts": {
-    "test": "node --test test.cjs excavate-test.cjs knowledge-test.cjs listen-test.cjs"
+    "test": "node --test test.cjs excavate-test.cjs knowledge-test.cjs listen-test.cjs food-test.cjs danger-test.cjs shelter-test.cjs"
   },
   "devDependencies": {
     "minecraft-data": "3.120.0",

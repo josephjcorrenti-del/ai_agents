@@ -1,0 +1,76 @@
+'use strict'
+// Notice hostile mobs and hit back when told to. Distances and choices come from the planner.
+const {current} = require('./knowledge.cjs')
+const {sealed} = require('./shelter.cjs')
+const own = (o,k) => Object.hasOwn(o,k)
+const middle = e => e.position.offset(0,(e.height ?? 1.8)/2,0)
+const eye = bot => bot.entity.position.offset(0,bot.entity.eyeHeight || 1.62,0)
+const memory = 30000 // How long an injury counts as recent.
+const critical = 4 // Two hearts.
+
+function sees(bot, entity) {
+  const from = eye(bot), way = middle(entity).minus(from), far = way.norm()
+  // Something this close on the same level is heard, even behind a tree.
+  if (far <= 6 && Math.abs(entity.position.y-bot.entity.position.y) < 2) return true
+  return !bot.world?.raycast(from,way.normalize(),far)
+}
+
+function watch(bot, wary, alarm, dying) {
+  const {mobs} = current()
+  if (wary === null || typeof wary !== 'object' || !Object.entries(wary).every(([name,far]) =>
+    own(mobs,name) && Number.isInteger(far) && far >= 1 && far <= 24)) throw Error('invalid-command')
+  let health = bot.health, hurt = -Infinity, ticks = 0
+  const injured = () => Date.now()-hurt < memory
+  function nearby(margin=0) {
+    if (sealed(bot)) return [] // Nothing outside matters behind solid walls.
+    const here = bot.entity?.position, found = []
+    if (!here) return found
+    for (const e of Object.values(bot.entities ?? {})) {
+      if (e === bot.entity || !e.position || !own(wary,e.name)) continue
+      const distance = e.position.distanceTo(here), {calm} = mobs[e.name]
+      if (distance > wary[e.name]+margin) continue
+      if ((calm === 'always' || calm === 'day' && bot.time?.isDay === true) && !injured()) continue
+      if (!sees(bot,e)) continue
+      found.push({name:e.name,position:[e.position.x,e.position.y,e.position.z].map(n => Math.round(n*10)/10),
+        distance:Math.round(distance*10)/10})
+    }
+    return found.sort((a,b) => a.distance-b.distance).slice(0,8)
+  }
+  bot.on('health',() => {
+    const dropped = bot.health < health
+    health = bot.health
+    if (!dropped) return
+    hurt = Date.now()
+    // Leave at once when nearly dead. There may be no time to ask the planner.
+    if (health > 0 && health <= critical) dying()
+  })
+  bot.on('physicsTick',() => { if (++ticks%5 === 0 && nearby().length) alarm() })
+  return {nearby, threatened: () => injured() || nearby(8).length > 0}
+}
+
+// Stand and hit the nearest listed mob until none is in reach. Never chases.
+async function fight(bot, {foes,weapon,retreat}, signal) {
+  const {mobs,weapons} = current()
+  if (!Array.isArray(foes) || !foes.every(n => own(mobs,n) && !mobs[n].explodes) || !Number.isFinite(retreat) ||
+      weapon !== null && !own(weapons,weapon)) throw Error('invalid-command')
+  const tool = weapon && bot.inventory.items().find(i => i.name === weapon)
+  if (tool) await bot.equip(tool,'hand')
+  const pause = Math.max(10,tool ? weapons[weapon].cooldown : 5) // A mob ignores hits for half a second after one.
+  let hits = 0, ready = 0, quiet = 0
+  for (let tick=0;tick<200 && quiet<20;tick++) {
+    signal.throwIfAborted()
+    if (bot.health <= retreat) break
+    // Standing still beside something about to explode is worse than being hit.
+    if (Object.values(bot.entities).some(e => own(mobs,e.name) && mobs[e.name].explodes && e.position?.distanceTo(bot.entity.position) < 5)) break
+    const target = Object.values(bot.entities).filter(e => e !== bot.entity && foes.includes(e.name) && e.position &&
+      middle(e).distanceTo(eye(bot)) <= 3).sort((a,b) => a.position.distanceTo(bot.entity.position)-b.position.distanceTo(bot.entity.position))[0]
+    if (target) {
+      quiet = 0
+      await bot.lookAt(middle(target),true)
+      if (tick >= ready) { bot.attack(target); hits++; ready = tick+pause }
+    } else quiet++
+    await bot.waitForTicks(1)
+  }
+  return {hits}
+}
+module.exports = {watch, fight}

@@ -80,6 +80,46 @@ SCENARIOS = {
     "small talk and another order while working": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[
         dict(say="Agent, make a stone pickaxe"), dict(say="nice weather", replies=1, wait=60),
         dict(say="Agent, make a stick", replies=1, wait=150)])), ["making", "busy", "made"], None),
+    "food from a chest": (dict(food=12, containers={"9,64,3": dict(porkchop=1, beef=3, cooked_porkchop=2)},
+        player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, get food")])), ["fetching", "fed", "ate"], None),
+    "only raw pork in the chest": (dict(food=12, containers={"9,64,3": dict(porkchop=4)}, player=dict(at=[2.5, 64, 2.5],
+        script=[dict(say="Agent, get food")])), ["fetching", "foodless"], None),
+    "no chest": (dict(player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, get food")])), ["fetching", "foodless"], None),
+    "chest behind a pond": (dict(food=5, containers={"14,64,0": dict(beef=9)}, blocks=pool(range(5, 9), range(-6, 7)),
+        player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, get food")])), ["fetching", "fed", "ate"], None),
+    "eats what he carries": (dict(food=10, stock=dict(bread=2, porkchop=2), player=dict(at=[14.5, 64, 2.5], script=[
+        dict(COME, replies=1)])), ["ate", "coming", "arrived"], True),
+    "hungry with raw pork only": (dict(food=9, stock=dict(porkchop=2), player=dict(at=[14.5, 64, 2.5], script=[
+        dict(COME, replies=1)])), ["hungry", "coming", "arrived"], True),
+    "fetches food before work": (dict(MEADOW, food=6, containers={"-3,64,-2": dict(cooked_beef=2)},
+        player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, make a stick")])), ["fetching", "fed", "ate", "making", "made"], None),
+    "stop on the way to food": (dict(containers={"-14,64,0": dict(bread=2)}, player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Agent, get food"), dict(say="Agent, stop", after=4)])), ["fetching", "stopped"], None),
+    "zombie while idle": (dict(mobs=[dict(name="zombie", at=[7.5, 64, .5])], player=dict(at=[-20.5, 64, .5], script=[
+        dict(COME, replies=2)])), None, True),
+    "zombie on the way": (dict(mobs=[dict(name="zombie", at=[14.5, 64, 6.5], speed=.05)], player=dict(at=[24.5, 64, .5],
+        script=[COME])), None, None),
+    "creeper while working": (dict(MEADOW, mobs=[dict(name="creeper", at=[14.5, 64, 2.5], speed=.08)], player=dict(at=[2.5, 64, 2.5],
+        script=[dict(say="Agent, make a crafting table")])), None, None),
+    "cornered by a zombie": (dict(stock=dict(stone_pickaxe=1), blocks=wall([(x, z) for x in range(-2, 5) for z in (-2, 2)] + [(-2, z) for z in range(-1, 2)]),
+        mobs=[dict(name="zombie", at=[6.5, 64, .5])], player=dict(at=[3.5, 64, 10.5], script=[dict(COME, replies=2)])),
+        ["danger", "safe", "coming", "arrived"], True),
+    "cornered and losing": (dict(health=12, blocks=wall([(x, z) for x in range(-2, 5) for z in (-2, 2)] + [(-2, z) for z in range(-1, 2)]),
+        mobs=[dict(name="zombie", at=[6.5, 64, .5], health=80, hurts=4)], player=dict(at=[3.5, 64, 10.5])), ["danger", "leaving"], False),
+    "killed by surprise": (dict(health=7, mobs=[dict(name="zombie", at=[1.8, 64, .5], hurts=4)],
+        player=dict(at=[3.5, 64, 10.5])), None, None),
+    "calm spider by day": (dict(mobs=[dict(name="spider", at=[6.5, 64, 5.5], hurts=0, speed=0)], player=dict(at=[14.5, 64, .5],
+        script=[COME])), ["coming", "arrived"], True),
+    "night in a shelter": (dict(player=dict(at=[25.5, 64, .5], script=[COME, dict(after=6, time=12100),
+        dict(replies=3, wait=100, time=1000)])), ["coming", "dusk", "hidden", "morning", "coming", "arrived"], True),
+    "night during work": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, make a stone pickaxe"),
+        dict(replies=1, wait=150, time=12100), dict(replies=3, wait=100, time=1000)])),
+        ["making", "dusk", "hidden", "morning", "making", "made"], None),
+    "called at night": (dict(time=12500, mobs=[dict(name="zombie", at=[20.5, 64, .5])], player=dict(at=[9.5, 64, .5], script=[
+        dict(COME, replies=2), dict(replies=3, wait=100, gone=True), dict(replies=3, wait=100, time=1000)])),
+        None, None),
+    "no ground to dig into": (dict(time=12500, blocks=pool(range(-9, 10), range(-9, 10), "sand"),
+        player=dict(at=[8.5, 64, .5], script=[dict(COME, replies=2)])), ["dusk", "exposed", "coming", "arrived"], True),
     "night falls on the way": (dict(player=dict(at=[25.5, 64, .5], script=[COME, dict(after=6, night=True)])),
                                ["coming", "dark"], False),
 }
@@ -104,6 +144,20 @@ def random_world(seed):
                 player=dict(at=[x+r.random(), height(x)+1, z+r.random()], script=[COME])), ["coming", "arrived"], True
 
 
+def hunted_world(seed):
+    """A random world with up to two mobs. He must survive, whatever he manages to do."""
+    spec, _, _ = random_world(seed)
+    r = random.Random(-seed-1)
+    floor = lambda x: 64 + sum(s["rise"] for s in spec["terraces"] if x >= s["from"])
+    spec["mobs"] = []
+    for _ in range(r.randint(1, 2)):
+        x, z = r.randint(-12, 16), r.choice((-1, 1))*r.randint(4, 12)
+        name = r.choice(("zombie", "zombie", "creeper"))
+        spec["mobs"].append(dict(name=name, at=[x+.5, floor(x), z+.5], speed=.1 if name == "creeper" else .115))
+    spec["stock"] = dict(stone_pickaxe=1) if r.random() < .5 else {}
+    return spec, None, None
+
+
 def matches(said, replies):
     """Placeholders in a reply may stand for anything."""
     return len(said or ()) == len(replies) and all(
@@ -111,7 +165,8 @@ def matches(said, replies):
 
 
 def run(name):
-    spec, replies, beside = random_world(name) if isinstance(name, int) else SCENARIOS[name]
+    spec, replies, beside = (random_world(name) if isinstance(name, int) else
+                             hunted_world(int(name[4:])) if name.startswith("mob ") else SCENARIOS[name])
     spec = json.loads(json.dumps(dict(dict(start=START), **spec)))
     spec["player"]["name"] = "owner"
     with tempfile.TemporaryDirectory() as home:
@@ -127,8 +182,11 @@ def run(name):
             return SimpleNamespace(version=DEFAULT.version, protocol=DEFAULT.protocol, latency_ms=0)
 
         async def limited():
-            async with asyncio.timeout(100):
-                return await live.live_session(config, cache, orders=1)
+            try:
+                async with asyncio.timeout(50):
+                    return await live.live_session(config, cache, orders=1)
+            except TimeoutError:
+                return "timed out"
 
         text = io.StringIO()
         with patch.dict(os.environ, HOME=home), patch.object(player, "ensure_ready", ready), \
@@ -137,11 +195,14 @@ def run(name):
             code = asyncio.run(limited())
         end = json.loads((cache / "world.json").read_text())
     (x, y, z), (a, b, c) = end["start"], end["player"]["at"]
-    moves = [s["to"] for s in end["player"]["script"] if "to" in s]
+    moves = [s["to"] for s in end["player"].get("script", ()) if "to" in s]
     a, b, c = moves[-1] if moves else (a, b, c)
     known = DEFAULT.policy["requests"]["replies"]
     arrived = hypot(a-x, c-z) <= 2 and abs(b-y) <= 1.5
-    good = code == 0 and matches(end.get("said"), [known[r] for r in replies]) and beside in (None, arrived)
+    left = "leaving" in (replies or ()) or name == "killed by surprise" or str(name).startswith("mob ")
+    talk = replies is None or matches(end.get("said"), [known[r] for r in replies or ()])
+    good = (code == 0 or left) and talk and not end.get("died") and beside in (None, arrived) and "porkchop" not in end.get("eaten", []) \
+        and "creeper" not in end.get("fought", [])
     return name, good, end.get("said"), [round(n, 1) for n in end["start"]], text.getvalue()
 
 
@@ -149,11 +210,13 @@ def main():
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--random", type=int, default=0, metavar="N")
+    parser.add_argument("--mobs", type=int, default=0, metavar="N")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("only", nargs="?", default="")
     args = parser.parse_args()
     names = [n for n in SCENARIOS if args.only in n] + list(range(args.seed, args.seed+args.random))
+    names += [f"mob {n}" for n in range(args.seed, args.seed+args.mobs)]
     failed = 0
     with ProcessPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as workers:
         for name, good, said, end, text in workers.map(run, names):

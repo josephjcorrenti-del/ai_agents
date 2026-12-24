@@ -12,7 +12,10 @@
     "gather",
     "tools",
     "recipes",
-    "blocks"
+    "blocks",
+    "foods",
+    "mobs",
+    "weapons"
   ],
   "properties": {
     "schema_version": {
@@ -183,7 +186,8 @@
         "stump_soil",
         "station_floor",
         "station_wall",
-        "surveyed_plant"
+        "surveyed_plant",
+        "container"
       ],
       "properties": {
         "log": {
@@ -313,6 +317,81 @@
           },
           "minItems": 1,
           "uniqueItems": true
+        },
+        "container": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "foods": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "points"
+        ],
+        "properties": {
+          "points": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        }
+      }
+    },
+    "mobs": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "calm": {
+            "enum": [
+              "day",
+              "always"
+            ]
+          },
+          "explodes": {
+            "const": true
+          }
+        }
+      }
+    },
+    "weapons": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "damage",
+          "cooldown"
+        ],
+        "properties": {
+          "damage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "cooldown": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          }
         }
       }
     }

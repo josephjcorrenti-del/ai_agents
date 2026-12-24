@@ -11,7 +11,7 @@ class ScoutLink:
         self.process = self.login = None
 
     async def exchange(self, request):
-        async with asyncio.timeout(410 if self.process is None else (130 if request["action"] == "excavate" else 40)):
+        async with asyncio.timeout(410 if self.process is None else (130 if request["action"] in ("excavate", "burrow", "emerge") else 40)):
             if self.process is None:
                 env = {k:v for k,v in os.environ.items() if k not in {"DEBUG","NODE_DEBUG","NODE_OPTIONS"}}
                 self.process = await asyncio.create_subprocess_exec(

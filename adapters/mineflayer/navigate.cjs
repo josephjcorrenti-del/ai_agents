@@ -20,9 +20,10 @@ function footing(bot, middle) {
 
 // How many of the next steps form a straight run through open, level ground. The lane is
 // three blocks wide and continues past the end, so drift and braking stay on checked blocks.
-function run(bot, from, goals) {
+// In danger a single lane has to do. The swept body is still checked on every tick.
+function run(bot, from, goals, hurry) {
   const dx = goals[0].x-Math.floor(from.x)-.5, dz = goals[0].z-Math.floor(from.z)-.5
-  const open = (base,ahead) => [-1,0,1].every(side => footing(bot, base.offset(dx*ahead+dz*side,0,dz*ahead+dx*side)))
+  const open = (base,ahead) => (hurry ? [0] : [-1,0,1]).every(side => footing(bot, base.offset(dx*ahead+dz*side,0,dz*ahead+dx*side)))
   let length = 1
   if (!open(goals[0],-1) || !open(goals[0],0) || !open(goals[0],1)) return 1
   while (length < goals.length && goals[length].x-goals[length-1].x === dx && goals[length].z-goals[length-1].z === dz &&
@@ -112,14 +113,14 @@ async function navigate(bot, plan, signal, halted = () => false) {
     // Every run ends in a settled stop on a waypoint, also when it is interrupted.
     if (halted()) return {steps, halted: true}
     const origin = bot.entity.position.clone()
-    const goal = goals[steps+run(bot, origin, goals.slice(steps))-1]
+    const goal = goals[steps+run(bot, origin, goals.slice(steps), plan.hurry)-1]
     const check = () => !bot.entity.onGround || bot.entity.position.y !== y ||
       bot.health < health || blocked(bot, origin, goal) || blocked(bot, bot.entity.position, goal)
     if (bot.health < health) throw Error('health-dropped')
     if (!bot.entity.onGround || origin.y !== y) throw Error('unstable-start')
     const blocker=blocked(bot, origin, goal)
     if (blocker) return {obstructed: true, steps, blocker}
-    const step = await move(bot, goal, signal, check, 'waypoint', [], halted)
+    const step = await move(bot, goal, signal, check, 'waypoint', [], halted, plan.hurry)
     steps += Math.max(1, Math.round(step.blocks))
     error = step.error
   }

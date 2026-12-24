@@ -200,3 +200,6 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 162 | Refine 154. Capability ceilings, required hazards and live safety checks stay in executable code. Knowledge can narrow them but cannot widen them. |
 | 163 | Refine 031 and 146. A tool needed to gather a material is a prerequisite. The planner derives it from knowledge and orders never name it. |
 | 164 | Refine 154. An agent obeys chat from one player, named by `commands_from` in its bound authorization grant and recognized by the sender ID the server attaches. Phrases and replies live in JSON; chat text is only compared with them. |
+| 165 | An agent may protect itself without an order: eat carried food, move away from danger, fight when cornered, shelter at night and sign out when nearly dead. The adapter confirms the danger, the hour or the enclosure itself before allowing such a move. |
+| 166 | Run from hostile mobs first and fight only when cornered or followed. Never fight a mob that explodes. Signing out is the last resort. |
+| 167 | Take only food from containers, only on the owner's order or before one while hungry. Every known food is listed as eaten or avoided. Raw pork is avoided. |

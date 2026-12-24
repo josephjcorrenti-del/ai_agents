@@ -113,6 +113,18 @@
   [
    "make a stick",
    null
+  ],
+  [
+   "Adam, get some food",
+   "food"
+  ],
+  [
+   "Adam, eat",
+   "food"
+  ],
+  [
+   "Adam, please get food",
+   "food"
   ]
  ]
 }

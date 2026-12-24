@@ -91,12 +91,33 @@ class Ground:
         return None, met
 
 
+def leg(ground, start, path, steps, health):
+    """Action, plan and cells for the known part of a path, up to the first height change. None if unknown."""
+    x, y, z = start
+    cells = [(x, z)]
+    for cell, height in path[1:steps+1]:
+        if ground.level.get(cell, (None,))[0] != height:
+            break
+        if height != y:
+            if len(cells) == 1:
+                way = next(name for name, delta in DIRECTIONS.items() if delta == (cell[0]-x, cell[1]-z))
+                return ("up" if height > y else "down"), dict(
+                    direction=way, start=[x, y, z], minimumHealth=health, daylightOnly=True), [(x, z), cell]
+            break
+        cells.append(cell)
+    if len(cells) == 1:
+        return None
+    return "navigate", dict(path=cells, y=y, extended=True, minimumHealth=health, daylightOnly=True), cells
+
+
 class ComeHere:
     """Survey, walk the known part of the best route, repeat. Every leg is checked live by the adapter."""
-    def __init__(self, command, attend, say, knowledge=None):
+    def __init__(self, command, attend, say, knowledge=None, *, goal=None):
         self.knowledge = knowledge or DEFAULT
         self.rules = self.knowledge.policy["requests"]["come"]
         self.command, self.attend, self.say = command, attend, say
+        # The middle of a fixed block to stand beside. Without one, follow the owner.
+        self.goal = goal and (goal[0]+.5, goal[1], goal[2]+.5)
         self.ground = Ground()
         self.move = None
         self.legs = self.refusals = 0
@@ -104,7 +125,7 @@ class ComeHere:
         self.reason = "blocked"
         actions = frozenset({"survey", "navigate", "up", "down"})
         self.actions = actions
-        self.run = TaskRun(Task(f"Stand within {self.rules['near']} blocks of the owner", actions,
+        self.run = TaskRun(Task(f"Stand within {self.rules['near']} blocks of {goal or 'the owner'}", actions,
                                 2*(self.rules["legs"]+self.rules["refusals"])+4))
 
     async def execute(self):
@@ -126,10 +147,10 @@ class ComeHere:
         ready, result = events[1], events[-1]["result"]
         if ready["dimension"] != "overworld":
             raise TaskBlocked("Only the overworld is supported", "blocked")
-        sample, speaker = result["survey"], (result.get("speaker") or {}).get("position")
+        sample, speaker = result["survey"], self.goal or (result.get("speaker") or {}).get("position")
         x, y, z = here = ready["state"]["position"]
         if not speaker or hypot(speaker[0]-x, speaker[2]-z) > self.rules["range"]:
-            raise TaskBlocked("Owner is not in sight", "unseen")
+            raise TaskBlocked("Too far away" if self.goal else "Owner is not in sight", "unseen")
         if hypot(speaker[0]-x, speaker[2]-z) <= self.rules["near"] and abs(speaker[1]-y) <= STEP:
             self.near = True
             return f"Arrived at {tuple(floor(n) for n in here)}"
@@ -147,29 +168,15 @@ class ComeHere:
         if not self.announced:
             self.announced = True
             await self.say("coming")
-        self.move = self.leg(start, path, ready["state"]["health"])
-        return f"Next: {self.move[0]} toward the owner"
-
-    def leg(self, start, path, health):
-        """The known part of the path, up to the first height change."""
-        x, y, z = start
-        cells = [(x, z)]
-        for cell, height in path[1:self.rules["leg_steps"]+1]:
-            if self.ground.level.get(cell, (None,))[0] != height:
-                break
-            if height != y:
-                if len(cells) == 1:
-                    way = next(name for name, delta in DIRECTIONS.items() if delta == (cell[0]-x, cell[1]-z))
-                    return ("up" if height > y else "down"), dict(
-                        direction=way, start=[x, y, z], minimumHealth=health, daylightOnly=True), [(x, z), cell]
-                break
-            cells.append(cell)
-        if len(cells) == 1:
+        self.move = leg(self.ground, start, path, self.rules["leg_steps"], ready["state"]["health"])
+        if self.move is None:
             raise TaskBlocked("No known ground to walk on", "blocked")
-        return "navigate", dict(path=cells, y=y, extended=True, minimumHealth=health, daylightOnly=True), cells
+        return f"Next: {self.move[0]} toward the owner"
 
     async def walk(self):
         action, plan, cells = self.move
+        if self.goal:
+            plan["forFood"] = True
         self.move = None
         passed, events = await self.command(action, plan)
         result = events[-1]["result"]

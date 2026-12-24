@@ -74,7 +74,7 @@ async function walk(bot, direction, blocks, signal) {
   return move(bot, goal, signal, check, selected, routes[selected].trial ?? [])
 }
 
-async function move(bot, goal, signal, check, selected, plants = [], halted = null) {
+async function move(bot, goal, signal, check, selected, plants = [], halted = null, hurry = false) {
   const start = bot.entity.position.clone()
   const initialHealth = bot.health
   let blocks = distance(start, goal)
@@ -138,7 +138,7 @@ async function move(bot, goal, signal, check, selected, plants = [], halted = nu
       }
       stable = braking && distance(p, last) < 0.002 ? stable + 1 : 0
       last = p.clone()
-      if (stable >= 8) {
+      if (stable >= (hurry ? 2 : 8)) {
         if (checkpoint < blocks) {
           if (Math.abs(forward - checkpoint) > 0.25) return fail('trial-failed')
           trialDistance = forward
