@@ -212,6 +212,23 @@ wood and other recipe variants. It assumes a suitable tree must be located when
 supported ingredients run short. It does not locate trees, reserve items, move,
 harvest, or craft. No new dependency or sign-in is required for offline previews.
 
+### Orders in game chat
+
+Name the player an agent obeys by adding `"commands_from": "PLAYER_ID"` to the agent's
+grant in the private `config/authorization.json`. Without it he takes no chat orders.
+In a player session run `listen`. The agent stays online until Enter is pressed
+on an empty line. Say orders in the game chat, or type them in the terminal, where the name
+is optional. A typed “stop” takes effect after the current leg of up to five blocks.
+
+- “Adam, come here” walks to within two blocks of that player and stops.
+- “Adam, stop” stops him at the next block.
+
+He ignores everyone else. The server's sender ID decides, not the displayed name.
+Phrases, replies, range and budget are in `requests` in `knowledge/minecraft/policy.json`.
+He walks in daylight only, over level ground and one-block steps, and does not swim, dig,
+teleport or run commands. Standing online he can be hurt, and he does not defend himself.
+`scripts/check_live.py` tests orders in simulated worlds.
+
 ### Configured server on demand
 
 Stop the old service and any manually started server cleanly. Install the new

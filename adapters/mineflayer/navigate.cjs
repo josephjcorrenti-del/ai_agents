@@ -56,7 +56,7 @@ async function settle(bot, middle, signal) {
   })
 }
 
-async function navigate(bot, plan, signal) {
+async function navigate(bot, plan, signal, halted = () => false) {
   const {path, y} = plan
   const start = bot.entity.position.clone()
   const health = bot.health
@@ -93,10 +93,12 @@ async function navigate(bot, plan, signal) {
     goals.push(goal)
     from = goal
   }
-  if (creep) await settle(bot, middle, signal)
+  if (creep && !halted()) await settle(bot, middle, signal)
   const steps = []
   for (const goal of goals) {
     signal.throwIfAborted()
+    // Every waypoint is a settled stop, so this is the soonest safe place to be interrupted.
+    if (halted()) return {steps: steps.length, halted: true}
     const origin = bot.entity.position.clone()
     const check = () => !bot.entity.onGround || bot.entity.position.y !== y ||
       bot.health < health || blocked(bot, origin, goal) || blocked(bot, bot.entity.position, goal)
@@ -109,4 +111,10 @@ async function navigate(bot, plan, signal) {
   }
   return {steps: steps.length, error: steps.at(-1)}
 }
-module.exports = {navigate}
+// Center before a height change, which needs a tighter stance than walking leaves.
+async function center(bot, signal) {
+  const middle = bot.entity.position.floored().offset(0.5,0,0.5)
+  const {x,y,z} = bot.entity.position
+  if (y === middle.y && Math.max(Math.abs(x-middle.x),Math.abs(z-middle.z)) > near && footing(bot,middle)) await settle(bot,middle,signal)
+}
+module.exports = {navigate, center}

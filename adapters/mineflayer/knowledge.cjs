@@ -114,6 +114,8 @@ function checkPolicy(policy,mechanics) {
     const tools = own(mechanics.tools,kind) ? mechanics.tools[kind] : []
     need(within(names,tools) && within(tools,names),`${kind} preference must rank every known tool`)
   }
+  const phrases = Object.values(policy.requests.phrases).flat()
+  need(new Set(phrases).size === phrases.length,'a phrase means two things')
   need(policy.exploration.clue_min_y <= policy.exploration.clue_max_y,'clue height range is reversed')
 }
 

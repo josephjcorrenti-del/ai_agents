@@ -115,5 +115,26 @@
     "miss_weight": 0.35,
     "memory_range": 64,
     "region_size": 32
+  },
+  "requests": {
+    "name": "Agent",
+    "phrases": {
+      "come": ["come here", "come to me", "come over here", "over here"],
+      "stop": ["stop", "stop there", "wait", "wait there", "stay there", "halt"]
+    },
+    "replies": {
+      "coming": "On my way.",
+      "arrived": "I'm here.",
+      "stopped": "Stopping here.",
+      "idle": "I'm not going anywhere.",
+      "unseen": "I can't see you from here. Come a bit closer.",
+      "water": "There's water in the way and I can't swim. I can't find a dry route.",
+      "blocked": "I can't find a safe way to you.",
+      "tired": "That's too far for one walk. Call me again to continue.",
+      "dark": "It's too dark to walk safely.",
+      "hurt": "I got hurt, so I stopped.",
+      "unknown": "I only know \"come here\" and \"stop\" so far."
+    },
+    "come": {"near": 2, "range": 48, "legs": 60, "refusals": 8}
   }
 }

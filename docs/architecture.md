@@ -105,6 +105,7 @@ expressions or code. `CraftOrder` supplies the facts and the skills.
 | Block groups: hazards, stable, cuttable, soils, neighbors | Shape, footing, reach, sight and clearance checks: live safety |
 | Which method follows which outcome, and budgets | Skills that carry a method out, and capability ceilings |
 | Exploration, wood and landscape weights | A* and frontier search, 11×11 survey and chunk geometry |
+| Chat phrases, replies, arrival distance and travel budget | Who may give orders, sender ID check, interruption at each waypoint |
 | Tool preference, mixed-wood and mixed-plank rules | Tool wear, enchantment and harvest checks: live safety |
 | Order and gather limits, up to the ceilings | Authorization, health, hunger and daylight stops, 300-request adapter limit |
 

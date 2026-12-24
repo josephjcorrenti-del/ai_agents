@@ -199,3 +199,4 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 161 | Refine 153. Knowledge lives in the top-level `knowledge/` directory. Every language's loader must pass `knowledge/conformance` and refuse invalid data before any connection. |
 | 162 | Refine 154. Capability ceilings, required hazards and live safety checks stay in executable code. Knowledge can narrow them but cannot widen them. |
 | 163 | Refine 031 and 146. A tool needed to gather a material is a prerequisite. The planner derives it from knowledge and orders never name it. |
+| 164 | Refine 154. An agent obeys chat from one player, named by `commands_from` in its bound authorization grant and recognized by the sender ID the server attaches. Phrases and replies live in JSON; chat text is only compared with them. |

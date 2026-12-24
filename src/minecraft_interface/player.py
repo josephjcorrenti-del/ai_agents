@@ -119,13 +119,17 @@ def verify(request, events, knowledge=None):
                 and math.dist(state["position"], goal) <= .18)
     if request["action"] == "navigate":
         plan = request["plan"]
-        x, z = plan["path"][-1]
+        halted = result["movement"].get("halted") is True
+        # An interrupted walk still has to end at a settled waypoint.
+        path = plan["path"][:result["movement"]["steps"]+1] if halted else plan["path"]
+        x, z = path[-1]
         start = events[1]["state"]["position"]
         return (events[1].get("dimension") == "overworld"
                 and [math.floor(start[0]), math.floor(start[2])] == list(plan["path"][0])
                 and start[1] == plan["y"]
-                and result["movement"]["steps"] == len(plan["path"]) - 1
-                and math.dist(result["state"]["position"], (x + .5, plan["y"], z + .5)) <= .25)
+                and result["movement"]["steps"] == len(path) - 1
+                and (len(path) == 1 and result["state"]["position"][1] == plan["y"]
+                     or math.dist(result["state"]["position"], (x + .5, plan["y"], z + .5)) <= .25))
     if request["action"] == "inspect":
         return result.get("inspected") is True
     direction = result["movement"]["direction"]
@@ -218,7 +222,7 @@ def usage(knowledge):
     return (f"create <{products}> <1-{top}>, inspect, survey, resources, explore logs, scout logs, revisit log, "
             f"approach log, check crafting_table, craft <{products}> <1-{top}>, "
             f"gather <{'|'.join(knowledge.gather)}> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, "
-            "walk [north|east|south|west|auto], exit")
+            "walk [north|east|south|west|auto], listen, exit")
 
 
 def command_loop(config, cache):
@@ -242,6 +246,13 @@ def command_loop(config, cache):
                 print("Trial not authorized for this experiment and player.")
                 continue
             asyncio.run(assignment_session(config, cache, " ".join(words), work=True))
+            continue
+        if words == ["listen"]:
+            if not getattr(config, "commander", None):
+                print("No player is authorized to give this agent orders. See commands_from in the README.")
+                continue
+            from .live import until_enter
+            asyncio.run(until_enter(config, cache))
             continue
         crafting = words[:1] == ["craft"]
         if crafting and (error := order_error(words, knowledge)):

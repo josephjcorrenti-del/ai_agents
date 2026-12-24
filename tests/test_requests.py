@@ -1,0 +1,80 @@
+import copy
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from minecraft_agent_core.come import Ground
+from minecraft_agent_core.requests import intent
+from minecraft_interface.configuration import resolve
+from minecraft_interface.player import verify
+from minecraft_knowledge.resolver import ROOT, load, resolve as knowledge
+
+
+class RequestTests(unittest.TestCase):
+    def test_shared_phrase_cases(self):
+        shared = load(ROOT, "conformance/requests.json")
+        rules = knowledge(agent="adam").policy["requests"]
+        self.assertEqual(rules["name"], shared["name"])
+        for text, expected in shared["cases"]:
+            self.assertEqual(intent(text, rules), expected, text)
+
+    def test_only_a_bound_grant_names_who_may_give_orders(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            binding = dict(host="h", port=1, version="1.21.1", world="w", username="bot", server="s")
+            grant = dict(binding=binding, trial=True, commands_from="boss")
+            def write(name, value):
+                (folder / f"{name}.json").write_text(json.dumps(value))
+            write("servers", dict(s=dict(host="h", port=1, version="1.21.1")))
+            write("experiments", dict(e=dict(world="w", server="s")))
+            write("players", dict(bot=dict(username="bot", auth_ui="auto"), boss=dict(username="Boss", auth_ui="auto")))
+            write("authorization", dict(e=dict(bot=grant)))
+            self.assertEqual(resolve(folder, "e", "bot").commander, "Boss")
+            for change in (dict(trial=False), dict(binding=dict(binding, world="other")), dict(commands_from=None)):
+                write("authorization", dict(e=dict(bot=dict(grant, **change))))
+                self.assertIsNone(resolve(folder, "e", "bot").commander)
+            write("authorization", dict(e=dict(bot=dict(grant, commands_from="bot"))))
+            with self.assertRaises(ValueError):
+                resolve(folder, "e", "bot")
+
+    def test_interrupted_walk_must_end_at_its_waypoint(self):
+        request = dict(action="navigate", plan=dict(path=[[0, 0], [1, 0], [2, 0], [3, 0]], y=64))
+        def events(x, steps):
+            return [dict(event="login"), dict(event="ready", dimension="overworld", state=dict(position=[.5, 64, .5])),
+                    dict(event="end", result=dict(movement=dict(steps=steps, halted=True), state=dict(position=[x, 64, .5])))]
+        self.assertTrue(verify(request, events(2.4, 2)))
+        self.assertFalse(verify(request, events(3.4, 2)))
+        whole = copy.deepcopy(events(2.4, 2))
+        whole[-1]["result"]["movement"].pop("halted")
+        self.assertFalse(verify(request, whole))
+
+
+class GroundTests(unittest.TestCase):
+    def sample(self, y=64, **rows):
+        grid = ["..........."]*11
+        for row, text in rows.items():
+            grid[int(row[1:])] = text
+        return dict(center=[0, y, 0], rows=grid)
+
+    def test_fluids_block_from_every_height_but_walls_only_from_below(self):
+        ground = Ground()
+        ground.observe(self.sample(r5=".....~#v..."))
+        self.assertIsNone(ground.enter((0, 0), 70, False))
+        self.assertIsNone(ground.enter((1, 0), 64, False))
+        self.assertIsNotNone(ground.enter((1, 0), 66, False))
+        self.assertIsNone(ground.enter((2, 0), 64, False))
+        self.assertIsNotNone(ground.enter((2, 0), 62, False))
+
+    def test_known_height_survives_a_view_from_another_level(self):
+        ground = Ground()
+        ground.observe(self.sample())
+        ground.observe(self.sample(67, **{f"r{n}": "vvvvvvvvvvv" for n in range(11)}))
+        self.assertEqual(ground.level[1, 0], (64, False))
+
+    def test_unseen_ground_is_marked_uncertain(self):
+        self.assertFalse(Ground().enter((40, 0), 64, False)[2])
+
+
+if __name__ == "__main__":
+    unittest.main()

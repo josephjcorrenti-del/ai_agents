@@ -176,9 +176,28 @@ function createBot(options) {
     fs.writeFileSync(file,JSON.stringify(spec))
     bot.emit('end')
   }
+  // One scripted player who talks and moves, for live sessions.
+  bot._client ??= new EventEmitter()
+  bot.players = {}
+  bot.chat = text => { (spec.said ??= []).push(text) }
+  if (spec.player) {
+    const {name,at,script=[]} = spec.player, uuid = 'owner-id'
+    const body = {position:new Vec3(...at)}
+    bot.players[name] = {username:name,uuid,entity:body}
+    const first = bot.entity.position.clone(), todo = [...script]
+    bot.on('physicsTick',() => {
+      const next = todo[0]
+      if (!next || bot.entity.position.distanceTo(first) < (next.after ?? 0) || (spec.said?.length ?? 0) < (next.replies ?? 0)) return
+      todo.shift()
+      if (next.to) body.position = new Vec3(...next.to)
+      if (next.gone) bot.players[name].entity = null
+      if (next.night) bot.time.isDay = false
+      if (next.say) bot._client.emit('playerChat',{sender:next.from ?? uuid,plainMessage:next.say})
+    })
+  }
   setImmediate(() => { bot.emit('login'); bot.emit('spawn'); tick() })
   return bot
 }
 
-scoutStream(createBot,event => fs.writeSync(1,JSON.stringify({v:1,...event})+'\n'),() => process.exit(0),true)
+scoutStream(createBot,event => fs.writeSync(1,JSON.stringify({v:1,...event})+'\n'),() => process.exit(0),process.argv[3] === '--live' ? 'live' : true)
   .catch(() => process.exit(2))

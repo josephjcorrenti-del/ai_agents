@@ -1,0 +1,50 @@
+'use strict'
+// Hear one authorized player and speak in chat. Meaning is decided by the planner, not here.
+const reach = 64 // Never report a player further away than this.
+const allowance = 200 // Movements permitted after each heard message.
+
+function ears(bot, speaker) {
+  if (typeof speaker !== 'string' || !/^\w{1,16}$/.test(speaker)) throw Error('invalid-command')
+  const player = () => Object.values(bot.players ?? {}).find(p => p.username?.toLowerCase() === speaker.toLowerCase())
+  const heard = []
+  let moves = 0, closed = false, wake = null
+  const notify = () => { wake?.() }
+  // The server attaches the sender's ID. Names and message text can be imitated.
+  bot._client.on('playerChat', ({sender, plainMessage}) => {
+    const uuid = player()?.uuid
+    if (!uuid || sender !== uuid || typeof plainMessage !== 'string' || heard.length >= 10) return
+    heard.push(plainMessage.slice(0,256))
+    notify()
+  })
+  return {
+    waiting: () => closed || heard.length > 0,
+    close() { closed = true; notify() },
+    // Loaded players only. This is what a nameplate shows, not a line of sight.
+    locate() {
+      const known = player(), at = known?.entity?.position
+      const near = at && [at.x,at.y,at.z].every(Number.isFinite) && at.distanceTo(bot.entity.position) <= reach
+      return {online: !!known, position: near ? [at.x,at.y,at.z] : null}
+    },
+    async listen(seconds, signal, typed=false) {
+      if (!Number.isFinite(seconds) || seconds < 0 || seconds > 30) throw Error('invalid-command')
+      if (seconds && !closed && !heard.length) await new Promise(done => {
+        const timer = setTimeout(end,seconds*1000)
+        function end() { clearTimeout(timer); wake = null; signal.removeEventListener('abort',end); done() }
+        wake = end
+        signal.addEventListener('abort',end,{once:true})
+      })
+      const messages = heard.splice(0)
+      // The planner's own terminal may give orders too.
+      if (messages.length || typed) moves = allowance
+      return messages
+    },
+    spend() { if (--moves < 0) throw Error('invalid-command') }
+  }
+}
+
+function say(bot, text) {
+  // A leading slash would run a command.
+  if (typeof text !== 'string' || !/^[A-Za-z0-9"'][ -~]{0,99}$/.test(text)) throw Error('invalid-command')
+  bot.chat(text)
+}
+module.exports = {ears, say}

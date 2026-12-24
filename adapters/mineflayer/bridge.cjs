@@ -5,7 +5,8 @@ const {craft,matches} = require('./craft.cjs')
 const {harvest,dropsNearby} = require('./harvest.cjs')
 const {resources} = require('./resources.cjs')
 const {elevation} = require('./elevation.cjs')
-const {navigate} = require('./navigate.cjs')
+const {navigate,center} = require('./navigate.cjs')
+const {ears,say} = require('./listen.cjs')
 const {safeGround} = require('./ground.cjs')
 const {survey} = require('./survey.cjs')
 const knowledge = require('./knowledge.cjs')
@@ -30,7 +31,13 @@ function clientFault(error,stage) {
   return {failure:'client-error',stage,kind:http ? 'http-'+status : code || 'unknown'}
 }
 
-function session(request, createBot, send, exit, nextScout, work=false) {
+// Refusals that leave the player standing safely. A live session reports them and stays online.
+const soft = ['terrain-obstruction','daylight-required','unsafe-ledge','unstable-start','start-mismatch','route-changed','stalled','outside-tolerance','interrupted','survival-stop',
+  'health-dropped','server-correction','walk-timeout']
+
+function session(request, createBot, send, exit, nextScout, mode=false) {
+  const work = mode === true, live = mode === 'live'
+  let ear
   const {config} = request
   const controller = new AbortController()
   const ui = prompt(config.auth_ui, fail)
@@ -77,8 +84,16 @@ function session(request, createBot, send, exit, nextScout, work=false) {
       await bot.waitForTicks(10)
       if (closing) return
       stage = 'action'
-      if (work && (bot.health < 10 || bot.food < 8)) return fail('survival-stop')
+      const moving = ['navigate','up','down'].includes(action)
+      if ((work || (live && moving)) && (bot.health < 10 || bot.food < 8)) return await refuse('survival-stop')
       send({event: 'ready', dimension: bot.game?.dimension, state: snapshot(bot), routes: routeReport(bot)})
+      if (live && moving) {
+        ear.spend()
+        if (action !== 'navigate') {
+          if (ear.waiting()) return await refuse('interrupted')
+          await center(bot,controller.signal)
+        }
+      }
       if (request.plan?.logPosition) {
         await checkApproach(bot, request.plan)
         if (closing) return
@@ -109,19 +124,19 @@ function session(request, createBot, send, exit, nextScout, work=false) {
           result.survey = survey(bot)
         }
       } else if (action === 'up' || action === 'down') {
-        if (request.plan?.daylightOnly && bot.time?.isDay !== true) return fail('daylight-required')
+        if (request.plan?.daylightOnly && bot.time?.isDay !== true) return await refuse('daylight-required')
         if (nextScout && request.plan?.start) {
           const start = bot.entity.position.floored()
-          if (bot.game.dimension !== 'overworld' || !start.equals(start.clone().set(...request.plan.start))) return fail('start-mismatch')
-          if (bot.entity.position.distanceTo(start.offset(.5,0,.5)) > require('./elevation.cjs').scoutTolerance) return fail('unstable-start')
+          if (bot.game.dimension !== 'overworld' || !start.equals(start.clone().set(...request.plan.start))) return await refuse('start-mismatch')
+          if (bot.entity.position.distanceTo(start.offset(.5,0,.5)) > require('./elevation.cjs').scoutTolerance) return await refuse('unstable-start')
           if (bot.health < request.plan.minimumHealth) return fail('health-dropped')
         }
         const movement = await elevation(bot, action, direction, controller.signal, !!nextScout)
         if (closing) return
         result = {movement, state: snapshot(bot)}
       } else if (action === 'navigate') {
-        if (request.plan.daylightOnly && bot.time?.isDay !== true) return fail('daylight-required')
-        const movement = await navigate(bot, {...request.plan, extended: work && request.plan.extended === true}, controller.signal)
+        if (request.plan.daylightOnly && bot.time?.isDay !== true) return await refuse('daylight-required')
+        const movement = await navigate(bot, {...request.plan, extended: work && request.plan.extended === true}, controller.signal, live ? ear.waiting : undefined)
         if (closing) return
         if (movement.obstructed) {
           bot.clearControlStates()
@@ -149,6 +164,16 @@ function session(request, createBot, send, exit, nextScout, work=false) {
         if (request.plan?.stand) result.confirmedLog = true
       } else if (action === 'survey') {
         result = {survey: survey(bot), chunkSurvey: require('./survey.cjs').chunkSurvey(bot)}
+        if (live) result.speaker = ear.locate()
+      } else if (action === 'listen' && live) {
+        const seconds = request.plan?.seconds
+        arm(45000,'planner-timeout')
+        const heard = await ear.listen(seconds,controller.signal,request.plan.typed===true)
+        if (closing) return
+        result = {heard, speaker: ear.locate(), state: snapshot(bot)}
+      } else if (action === 'say' && live) {
+        say(bot,request.plan?.text)
+        result = {said: true}
       } else if (action === 'inspect') {
         result = {inspected: true}
         if (request.plan?.facilities) {
@@ -164,8 +189,26 @@ function session(request, createBot, send, exit, nextScout, work=false) {
         if (closing) return
         result = {movement, state: snapshot(bot)}
       } else return fail('invalid-command')
+      await advance()
+    } catch (error) {
+      if (live && !closing && soft.includes(error.message)) {
+        try { return await refuse(error.message) } catch { return fail('world-error') }
+      }
+      const known = ['tool-changed','station-changed','placement-blocked','placement-blocked-preconditions','placement-blocked-inventory','placement-blocked-aim','placement-blocked-cursor','placement-blocked-preconditions','placement-blocked-inventory','placement-blocked-aim','placement-blocked-cursor','placement-unconfirmed','wrong-window','craft-input-mismatch','craft-output-mismatch','recipe-unavailable','craft-blocked','craft-unconfirmed','daylight-required','log-changed','harvest-precondition','unsafe-target','unsafe-neighbor','no-sight',
+        'pickup-unconfirmed','harvest-interrupted','block-not-removed','health-dropped', 'stalled', 'trial-failed', 'unstable-start','no-clear-route','route-changed','outside-tolerance',
+        'excavation-precondition','excavation-interrupted','excavation-target-changed','excavation-tool-unavailable','excavation-not-visible','excavation-cut-unconfirmed','excavation-return-unconfirmed','walk-timeout','server-correction','missing-state','start-mismatch','unsafe-ledge','invalid-command']
+      if (!closing) fail((known.includes(error.message) || error.message.startsWith('placement-blocked-cursor-')) ? error.message : 'world-error')
+    }
+  }
+  // Report a refusal. Only a live session continues after one.
+  async function refuse(failure) {
+    if (!live) return fail(failure)
+    result = {failure, state: snapshot(bot)}
+    return advance()
+  }
+  async function advance() {
       if (closing) return
-      if (nextScout && !result.failure) {
+      if (nextScout && (!result.failure || (live && soft.includes(result.failure)))) {
         bot.clearControlStates()
         arm(10000, 'planner-timeout')
         const {rss,heapUsed} = process.memoryUsage()
@@ -180,12 +223,6 @@ function session(request, createBot, send, exit, nextScout, work=false) {
         }
       }
       stop()
-    } catch (error) {
-      const known = ['tool-changed','station-changed','placement-blocked','placement-blocked-preconditions','placement-blocked-inventory','placement-blocked-aim','placement-blocked-cursor','placement-blocked-preconditions','placement-blocked-inventory','placement-blocked-aim','placement-blocked-cursor','placement-unconfirmed','wrong-window','craft-input-mismatch','craft-output-mismatch','recipe-unavailable','craft-blocked','craft-unconfirmed','daylight-required','log-changed','harvest-precondition','unsafe-target','unsafe-neighbor','no-sight',
-        'pickup-unconfirmed','harvest-interrupted','block-not-removed','health-dropped', 'stalled', 'trial-failed', 'unstable-start','no-clear-route','route-changed','outside-tolerance',
-        'excavation-precondition','excavation-interrupted','excavation-target-changed','excavation-tool-unavailable','excavation-not-visible','excavation-cut-unconfirmed','excavation-return-unconfirmed','walk-timeout','server-correction','missing-state','start-mismatch','unsafe-ledge','invalid-command']
-      if (!closing) fail((known.includes(error.message) || error.message.startsWith('placement-blocked-cursor-')) ? error.message : 'world-error')
-    }
   }
   process.once('SIGINT', () => fail('cancelled'))
   process.once('SIGTERM', () => fail('cancelled'))
@@ -196,6 +233,10 @@ function session(request, createBot, send, exit, nextScout, work=false) {
     username: config.username, auth: 'microsoft', profilesFolder: process.argv[2],
     onMsaCode: data => { stage = 'device-code'; arm(360000, 'device-code-timeout'); ui.show(data) }, respawn: false, hideErrors: true})
   require('./scouting.cjs').trackBiomes(bot)
+  if (live) {
+    ear = ears(bot,request.speaker)
+    nextScout.closed(() => ear.close())
+  }
   bot.once('login', () => {
     ui.close()
     if (bot.username.toLowerCase() !== config.username.toLowerCase()) return fail('wrong-profile')
@@ -215,11 +256,13 @@ function session(request, createBot, send, exit, nextScout, work=false) {
   bot.once('end', finish)
 }
 
-async function scoutStream(createBot,send,exit, work=false) {
+async function scoutStream(createBot,send,exit, mode=false) {
+  const work = mode === true, live = mode === 'live'
   const lines = require('node:readline').createInterface({input:process.stdin,crlfDelay:Infinity})
   const stream = lines[Symbol.asyncIterator]()
   let count = 0
-  let scope
+  let scope, ended = false, onEnd = () => {}
+  lines.on('close',() => { ended = true; onEnd() })
   async function next() {
     const {value,done} = await stream.next()
     if (done) return null
@@ -230,7 +273,12 @@ async function scoutStream(createBot,send,exit, work=false) {
       req.plan.start.length===3 && req.plan.start.every(Number.isSafeInteger) &&
       ['north','south','east','west'].includes(req.direction)
     const move = (walk || ledge) && req.plan.daylightOnly===true && Number.isFinite(req.plan.minimumHealth)
-    if (work) {
+    if (live) {
+      const identity = JSON.stringify([req.config,req.speaker])
+      if (req.v!==1 || (scope && scope!==identity) ||
+          !['inspect','survey','navigate','up','down','listen','say'].includes(req.action)) throw Error('invalid-command')
+      scope = identity
+    } else if (work) {
       const identity = JSON.stringify(req.config)
       if (req.v!==1 || ++count>300 || (scope && scope!==identity) ||
           !['inspect','resources','survey','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
@@ -238,9 +286,11 @@ async function scoutStream(createBot,send,exit, work=false) {
     } else if (req.v!==1 || ++count>25 || (count%2 ? !scan : !move)) throw Error('invalid-command')
     return req
   }
+  // Closed input ends a live session at the next safe stop.
+  next.closed = callback => { onEnd = callback; if (ended) callback() }
   const first = await next()
   if (!first) return exit()
-  session(first,createBot,send,exit,next,work)
+  session(first,createBot,send,exit,next,mode)
 }
 
 if (require.main === module) {
@@ -248,8 +298,8 @@ if (require.main === module) {
   const send = event => fs.writeSync(1, JSON.stringify({v: 1, ...event}) + '\n')
   process.stdout.write = () => true
   if (!process.argv[2]) process.exit(2)
-  if (['--scout','--work'].includes(process.argv[3])) {
-    return scoutStream(require('mineflayer').createBot,send,()=>process.exit(0),process.argv[3]==='--work')
+  if (['--scout','--work','--live'].includes(process.argv[3])) {
+    return scoutStream(require('mineflayer').createBot,send,()=>process.exit(0),process.argv[3]==='--live' ? 'live' : process.argv[3]==='--work')
       .catch(()=>process.exit(2))
   }
   const input = fs.readFileSync(0, 'utf8')

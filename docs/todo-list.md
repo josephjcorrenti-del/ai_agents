@@ -108,8 +108,11 @@ Original IDs trace the work to the review. They do not set execution order.
 ## First playable milestone
 
 - [x] Connect Adam and the owner to the same unmodified test world.
-- [ ] Accept “Adam, come here” from the owner, walk within two blocks and stop. Test a blocked route and cancellation. No teleporting or operator privileges.
-- [ ] Record arrival, failure or cancellation before adding more agents.
+- [x] Build “Adam, come here” and “Adam, stop” with phrases and replies in JSON. Hills, ponds, dead ends, strangers, cancellation and 60 random worlds pass in simulation (`scripts/check_live.py`).
+- [x] Walk to the owner and stop on request, live on orders typed in the terminal (2026-12-24, `experiment_003`). His chat replies were accepted by the server.
+- [ ] Accept “Adam, come here” and “Adam, stop” from the owner in the game chat. Test a blocked route live. No teleporting or operator privileges.
+- [ ] Walk smoothly across open, level ground. Keep settling at each block near drops, fluids and height changes.
+- [x] Record arrival, failure or cancellation before adding more agents.
 
 ## Presence and home bases
 

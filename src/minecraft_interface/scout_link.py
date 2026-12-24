@@ -30,7 +30,7 @@ class ScoutLink:
                 kind = event["event"]
                 if event["v"] != 1 or kind not in ("login","ready","step","end"):
                     raise RuntimeError("Invalid scouting event")
-                if self.mode != "--work" or kind == "end":
+                if self.mode == "--scout" or kind == "end":
                     print(json.dumps(event), flush=True)
                 if kind == "login":
                     if events:
@@ -56,7 +56,7 @@ class ScoutLink:
             async with asyncio.timeout(7):
                 tail = await proc.stdout.read()
                 code = await proc.wait()
-            if code or not tail or json.loads(tail).get("result") != {"closed": True}:
+            if code or not tail or json.loads(tail.splitlines()[-1]).get("result") != {"closed": True}:
                 raise RuntimeError("Scouting disconnect unconfirmed")
         finally:
             if proc.returncode is None:

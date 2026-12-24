@@ -10,6 +10,7 @@ class Configuration(dict):
     _binding = None
     _trial = False
     _managed = False
+    _commander = None
 
     def matches(self):
         return self._binding is not None and all(self.get(k) == v for k, v in self._binding.items())
@@ -21,6 +22,11 @@ class Configuration(dict):
     @property
     def managed(self):
         return self._managed and self.matches()
+
+    @property
+    def commander(self):
+        """Username of the one player whose chat requests are obeyed."""
+        return self._commander if self.trial else None
 
 
 def identifier(value):
@@ -78,6 +84,11 @@ def resolve(directory, experiment, player):
     if policy.get("binding") == bound:
         config._binding = {k: v for k, v in bound.items() if k != "server"}
         config._trial = policy.get("trial") is True
+        speaker = policy.get("commands_from")
+        if speaker is not None:
+            config._commander = read(directory, "players")[identifier(speaker)]["username"]
+            if config._commander.casefold() == config["username"].casefold():
+                raise ValueError("An agent cannot take orders from itself")
         config._managed = policy.get("start") is True and config.folder is not None
     return config
 

@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2] / "knowledge"
 # Overrides cannot raise these, even if a schema file is edited (decision 154).
 CEILINGS = {"objective_max": 4, "leg_steps": 5, "scout_legs": 12, "task_base": 200, "task_per_item": 25, "task_per_gather": 40}
 GATHER_CEILINGS = {"mine": 4, "raised": 4, "adjacent_trunk": 1}
+COME_CEILINGS = {"near": 4, "range": 64, "legs": 100, "refusals": 20}
 METHOD_CEILINGS = {"budget": 10, "legs": 12, "excavation_legs": 12, "minimum_legs": 12}
 # Blocks that knowledge must always treat as hazards, and never as usable material.
 FLUIDS = {"water", "lava"}
@@ -98,6 +99,10 @@ def check_policy(value, mechanics):
         require(set(value[key]) <= set(mechanics["recipes"]), f"{key} names an unknown recipe")
     for kind, names in value["tool_preference"].items():
         require(set(names) == set(mechanics["tools"].get(kind, ())), f"{kind} preference must rank every known tool")
+    for key, ceiling in COME_CEILINGS.items():
+        require(value["requests"]["come"][key] <= ceiling, f"come {key} exceeds supported capability")
+    phrases = [text for texts in value["requests"]["phrases"].values() for text in texts]
+    require(len(phrases) == len(set(phrases)), "a phrase means two things")
     exploration = value["exploration"]
     require(exploration["clue_min_y"] <= exploration["clue_max_y"], "clue height range is reversed")
 

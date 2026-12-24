@@ -1,0 +1,58 @@
+{
+ "description": "A chat line is a request when it starts or ends with the agent's name. Case, punctuation and the word please are ignored. Expect the intent, unknown, or null when the agent was not addressed.",
+ "name": "Adam",
+ "cases": [
+  [
+   "Adam, come here",
+   "come"
+  ],
+  [
+   "adam come here!",
+   "come"
+  ],
+  [
+   "Come here, Adam",
+   "come"
+  ],
+  [
+   "ADAM   please come over here.",
+   "come"
+  ],
+  [
+   "Adam, stop",
+   "stop"
+  ],
+  [
+   "Adam wait",
+   "stop"
+  ],
+  [
+   "Adam, dance",
+   "unknown"
+  ],
+  [
+   "Adam",
+   "unknown"
+  ],
+  [
+   "come here",
+   null
+  ],
+  [
+   "Adamant come here",
+   null
+  ],
+  [
+   "I told Adam to come here",
+   null
+  ],
+  [
+   "Adam's come here",
+   null
+  ],
+  [
+   "",
+   null
+  ]
+ ]
+}
