@@ -3,8 +3,9 @@
 const {classify} = require('./terrain.cjs')
 const {is} = require('./knowledge.cjs')
 const {elevation} = require('./elevation.cjs')
-const {tools,sideAim} = require('./mining.cjs')
+const {tools} = require('./mining.cjs')
 const depth = 3
+const highest = 8 // Most steps dug to get out.
 const axes = {north:[0,-1],east:[1,0],south:[0,1],west:[-1,0]}
 const sides = Object.values(axes)
 const read = (bot,p) => bot.blockAt(p,false)
@@ -36,7 +37,8 @@ function spots(bot) {
   return found
 }
 
-async function dig(bot, p, point, signal) {
+// Try several points. A ray along an exact grid line can miss the block it aims at.
+async function dig(bot, p, points, signal) {
   const block = read(bot,p)
   if (open(block)) return
   if (is('needs_pickaxe',block)) {
@@ -44,9 +46,13 @@ async function dig(bot, p, point, signal) {
     if (!tool) throw Error('shelter-blocked')
     await bot.equip(bot.inventory.slots[tool.slot],'hand')
   }
-  await bot.lookAt(point,true)
-  signal.throwIfAborted()
-  if (!stable(bot,p) || !bot.canDigBlock(read(bot,p)) || !bot.blockAtCursor(4)?.position.equals(p)) throw Error('shelter-blocked')
+  let seen = false
+  for (const point of points) {
+    await bot.lookAt(point,true)
+    signal.throwIfAborted()
+    if (seen = !!bot.blockAtCursor(4)?.position.equals(p)) break
+  }
+  if (!seen || !stable(bot,p) || !bot.canDigBlock(read(bot,p))) throw Error('shelter-blocked')
   await bot.dig(read(bot,p),true)
   if (!open(read(bot,p))) throw Error('shelter-blocked')
 }
@@ -66,7 +72,7 @@ async function burrow(bot, signal) {
   for (let d=1;d<=depth;d++) {
     // Look again before every block. The next one down must still rest on something.
     if (!stable(bot,base.offset(0,-d,0)) || !solid(bot,base.offset(0,-d-1,0))) throw Error('shelter-blocked')
-    await dig(bot,base.offset(0,-d,0),base.offset(.5,1-d-.01,.5),signal)
+    await dig(bot,base.offset(0,-d,0),[.5,.4,.6].map(n => base.offset(n,1-d-.01,.5)),signal)
     await land(bot,base.y-d,signal)
   }
   await bot.waitForTicks(10)
@@ -89,33 +95,36 @@ async function burrow(bot, signal) {
 // The steps out of a hole: remove the roof, then climb one block per step in one direction.
 async function emerge(bot, signal) {
   const start = bot.entity.position.floored()
-  const outside = p => sides.filter(([x,z]) => open(read(bot,p.offset(x,0,z))) && open(read(bot,p.offset(x,1,z)))).length >= 3
+  // In the dug steps only the way back is open.
+  const outside = p => sides.filter(([x,z]) => open(read(bot,p.offset(x,0,z))) && open(read(bot,p.offset(x,1,z)))).length >= 2
   if (outside(start)) return 0
   const dry = p => open(read(bot,p)) || stable(bot,p)
   const cuts = (p,[x,z]) => [p.offset(0,2,0),p.offset(x,2,z),p.offset(x,1,z)]
   const safe = (p,way) => classify(read(bot,p.offset(way[0],0,way[1])),'floor') === 'clear' &&
     cuts(p,way).every(q => dry(q) && !is('gravity',read(bot,q.offset(0,1,0))) &&
       [...sides.map(([x,z]) => q.offset(x,0,z)),q.offset(0,1,0)].every(dry))
-  const name = Object.keys(axes).find(n => {
+  // Uphill the surface keeps rising, so take the direction that reaches it soonest.
+  const length = way => {
     let p = start
-    for (let i=0;i<depth;i++) {
-      if (!safe(p,axes[n])) return false
-      p = p.offset(axes[n][0],1,axes[n][1])
-      if (outside(p)) return true
+    for (let n=1;n<=highest && safe(p,way);n++) {
+      p = p.offset(way[0],1,way[1])
+      if (outside(p)) return n
     }
-    return true
-  })
-  if (!name) throw Error('shelter-blocked')
+    return Infinity
+  }
+  const name = Object.keys(axes).sort((a,b) => length(axes[a])-length(axes[b]))[0]
+  if (length(axes[name]) === Infinity) throw Error('shelter-blocked')
   let climbed = 0
-  for (;climbed<depth+1;climbed++) {
+  for (;climbed<highest;climbed++) {
     const p = bot.entity.position.floored()
     if (climbed && outside(p)) break
     if (!safe(p,axes[name])) throw Error('shelter-blocked')
     for (const q of cuts(p,axes[name])) {
       if (open(read(bot,q))) continue
-      const point = q.x === p.x && q.z === p.z ? q.offset(.5,.01,.5) : sideAim(bot,q).point
-      if (!point) throw Error('shelter-blocked')
-      await dig(bot,q,point,signal)
+      const dx = p.x-q.x, dz = p.z-q.z
+      const points = !dx && !dz ? [.5,.4,.6].map(n => q.offset(n,.01,.5)) : [.5,.1,.9].flatMap(h => [.5,.35,.65].map(t =>
+        q.offset(dx ? (dx>0?.99:.01) : t,h,dz ? (dz>0?.99:.01) : t)))
+      await dig(bot,q,points,signal)
     }
     await bot.waitForTicks(10)
     await elevation(bot,'up',name,signal,true)

@@ -184,6 +184,7 @@
       "exposed": "It's getting dark and I can't dig a shelter here.",
       "tomorrow": "I'm in my shelter. I'll do that in the morning.",
       "morning": "Good morning! I'm coming out.",
+      "out": "I got out by myself after all.",
       "buried": "I can't get out of my shelter. Please dig me out.",
       "unknown": "I know \"come here\", \"stop\", \"get food\" and \"make\", like \"make a stone pickaxe\"."
     },

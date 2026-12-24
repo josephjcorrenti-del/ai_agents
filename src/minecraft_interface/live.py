@@ -81,7 +81,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     typed = Lines() if typed is None else typed
     knowledge = knowledge_for(config)
     requests, diet = knowledge.policy["requests"], knowledge.policy["food"]
-    dug_in = buried = False  # In a shelter he has not climbed out of, and whether he has said he is stuck.
+    dug_in, stuck = False, 0  # In a shelter he has not climbed out of, and failed attempts to leave.
     postponed = None  # An order to take up again in the morning.
     exposed = 0  # Rounds to wait after finding no place to dig in.
     chased = 0, 0  # Escape moves so far, and when the last escape ended.
@@ -305,7 +305,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     async def shelter():
         """Dig in for the night. Danger comes first, so an escape may interrupt this."""
-        nonlocal exposed, dug_in, buried
+        nonlocal exposed, dug_in, stuck
         await say("dusk")
 
         async def command(action, plan):
@@ -316,7 +316,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         order = Shelter(command, knowledge)
         state = await perform(order, "shelter")
         if state == State.SUCCEEDED:
-            dug_in, buried = True, False
+            dug_in, stuck = True, 0
             await say("hidden")
         elif not link.threats:
             exposed = knowledge.policy["shelter"]["retry"]
@@ -324,14 +324,16 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     async def morning(wishes):
         """Climb out and add the postponed order to the wishes. Keeps trying after a failure."""
-        nonlocal postponed, exposed, dug_in, buried
-        if not buried:
+        nonlocal postponed, exposed, dug_in, stuck
+        if not stuck:
             await say("morning")
         if not (await execute(None, "emerge", None))[0]:
-            if not buried and not link.threats:
+            stuck += 1
+            if stuck == 3:
                 await say("buried")
-            buried = True
             return False
+        if stuck >= 3:
+            await say("out")
         exposed, dug_in = 0, False
         wanted, postponed = postponed, None
         if wanted:

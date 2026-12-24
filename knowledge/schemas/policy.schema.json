@@ -745,7 +745,8 @@
             "exposed",
             "tomorrow",
             "morning",
-            "buried"
+            "buried",
+            "out"
           ],
           "properties": {
             "coming": {
@@ -877,6 +878,10 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "buried": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "out": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }

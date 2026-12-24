@@ -115,6 +115,9 @@ SCENARIOS = {
     "night during work": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, make a stone pickaxe"),
         dict(replies=1, wait=150, time=12100), dict(replies=3, wait=100, time=1000)])),
         ["making", "dusk", "hidden", "morning", "making", "made"], None),
+    "shelter beside a hill": (dict(time=12500, blocks={"-1,64,-2": "furnace"}, terraces=[
+        dict(axis="x", rise=1, **{"from": x}) for x in range(3, 9)], player=dict(at=[-9.5, 64, .5], script=[
+        dict(replies=2, wait=50, time=1000), dict(COME, replies=3)])), ["dusk", "hidden", "morning", "coming", "arrived"], True),
     "called at night": (dict(time=12500, mobs=[dict(name="zombie", at=[20.5, 64, .5])], player=dict(at=[9.5, 64, .5], script=[
         dict(COME, replies=2), dict(replies=3, wait=100, gone=True), dict(replies=3, wait=100, time=1000)])),
         None, None),
@@ -158,6 +161,14 @@ def hunted_world(seed):
     return spec, None, None
 
 
+def night_world(seed):
+    """Dig in on random ground, climb out, and walk to the player."""
+    spec, _, _ = random_world(seed)
+    spec.update(time=12500)
+    spec["player"]["script"] = [dict(replies=2, wait=20, time=1000), dict(COME, replies=2, wait=2500)]
+    return spec, None, True
+
+
 def matches(said, replies):
     """Placeholders in a reply may stand for anything."""
     return len(said or ()) == len(replies) and all(
@@ -166,7 +177,8 @@ def matches(said, replies):
 
 def run(name):
     spec, replies, beside = (random_world(name) if isinstance(name, int) else
-                             hunted_world(int(name[4:])) if name.startswith("mob ") else SCENARIOS[name])
+                             hunted_world(int(name[4:])) if name.startswith("mob ") else
+                             night_world(int(name[6:])) if name.startswith("night ") and name[6:].isdigit() else SCENARIOS[name])
     spec = json.loads(json.dumps(dict(dict(start=START), **spec)))
     spec["player"]["name"] = "owner"
     with tempfile.TemporaryDirectory() as home:
@@ -211,12 +223,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--random", type=int, default=0, metavar="N")
     parser.add_argument("--mobs", type=int, default=0, metavar="N")
+    parser.add_argument("--nights", type=int, default=0, metavar="N")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("only", nargs="?", default="")
     args = parser.parse_args()
     names = [n for n in SCENARIOS if args.only in n] + list(range(args.seed, args.seed+args.random))
     names += [f"mob {n}" for n in range(args.seed, args.seed+args.mobs)]
+    names += [f"night {n}" for n in range(args.seed, args.seed+args.nights)]
     failed = 0
     with ProcessPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as workers:
         for name, good, said, end, text in workers.map(run, names):

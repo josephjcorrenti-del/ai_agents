@@ -116,7 +116,8 @@ def verify(request, events, knowledge=None):
         state = result["state"]
         return (result["movement"]["change"] == dy and state["position"][1] == y + dy
                 and state["health"] >= events[1]["state"]["health"]
-                and math.dist(state["position"], goal) <= .18)
+                # The same limit as the adapter: the body stays inside the landing block.
+                and max(abs(a - b) for a, b in zip(state["position"], goal)) <= .2)
     if request["action"] == "navigate":
         plan = request["plan"]
         halted = result["movement"].get("halted") is True

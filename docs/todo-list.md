@@ -153,7 +153,9 @@ Original IDs trace the work to the review. They do not set execution order.
 - [ ] Chain local navigation plans for long-distance travel, retaining safe return routes; validate 100- and 500-block journeys.
 - [x] Eat, fetch food from a seen chest, avoid hostile mobs, shelter at night and resume the interrupted order. Shown in simulation (2026-12-24).
 - [x] Verify live that he takes acceptable food from a chest, leaves raw pork, and gets away from a husk (2026-12-24, orders typed in the terminal).
-- [ ] Verify eating, fighting when cornered, resuming an order after danger, and the night shelter live.
+- [x] Dig in at dusk and stay sealed until morning, live (2026-12-24).
+- [x] Verify live that he climbs out of the shelter, then comes when called (2026-12-24).
+- [ ] Verify eating, fighting when cornered, and resuming an order after danger or the night live.
 - [ ] Always answer “get food”. He stays silent when he already carries his limit and is not hungry. Say what he carries, and say so when a chest holds nothing he can eat.
 - [ ] Look for a chest that is hidden from where he stands, such as behind a furnace or crafting table. Walk around nearby obstacles, or look again from the owner's position.
 - [ ] Come from further away. He refuses beyond 48 blocks or when the server does not show him the owner. Consider going to the last place he saw the owner.
