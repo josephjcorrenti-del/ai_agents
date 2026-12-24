@@ -39,6 +39,10 @@ SCENARIOS = {
         terraces=[dict(axis="x", rise=-1, **{"from": x}) for x in (4, 7)],
         blocks={"4,65,0": "air", "4,66,0": "air", "4,68,0": "oak_log",
                 **{f"{x},67,{z}": "air" for x, z in ((3, 0), (5, 0), (4, 1), (4, -1))}}),
+    "start at the edge of a drop": dict(MEADOW, start=[.69, 64, .5], trees=[[-4, 0], [-5, 6], [-3, -6]],
+                                        terraces=[dict(axis="x", rise=-2, **{"from": 1})]),
+    "start at the corner of two drops": dict(MEADOW, ground=62, start=[.69, 64, .31], trees=[[-4, 2], [-5, 7]], terraces=[
+        dict(axis="x", rise=-1, **{"from": 1}), dict(axis="z", rise=1, **{"from": 0})]),
     "table already placed": dict(start=[.42, 64, .55], stock=dict(wooden_pickaxe=1, stick=2),
                                  blocks={"1,64,0": "crafting_table"}),
 }

@@ -23,7 +23,7 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Verify Java 25 separately for 018. Preserve Java 21 for 1.21.1.
 - [x] Verify the read-only status query against the running Mint server.
 - [x] Confirm one authenticated external player on vanilla 1.21.1 in the lab.
-- [ ] Confirm distinct authenticated profiles for concurrent players.
+- [x] Confirm distinct authenticated profiles for concurrent players.
 - [x] Verify authenticated LAN access from Nobara for 053.
 - [x] Restore the 053 baseline independently and verify its contents on Mint.
 - [ ] Measure idle and active server load before scaling.
@@ -107,7 +107,7 @@ Original IDs trace the work to the review. They do not set execution order.
 
 ## First playable milestone
 
-- [ ] Connect Adam and the owner to the same unmodified test world.
+- [x] Connect Adam and the owner to the same unmodified test world.
 - [ ] Accept “Adam, come here” from the owner, walk within two blocks and stop. Test a blocked route and cancellation. No teleporting or operator privileges.
 - [ ] Record arrival, failure or cancellation before adding more agents.
 
@@ -203,7 +203,8 @@ Extraction items from the earlier lists are merged here.
 - [x] Step down or up toward a tree seen on another level, and keep heading for that tree. Found live on Adam's account, tested on the recorded ground. Random hillsides with three trees rose from 12 to 18 of 24.
 - [ ] Finish hillside orders that still stop: no level table site beside the tree, and drops of two blocks (`scripts/check_full_stack.py zzz --random 24 --trees 3 --hills`).
 - [x] Record why a task failed, such as a kick from the server, instead of only the error type.
-- [ ] Step back from a ledge before planning. Starting within 0.3 blocks of one refuses every route.
+- [x] Step back to the middle of the block before walking when the body is at the edge of a drop. Tested in simulation.
+- [ ] Recover when the body hangs so far over an edge that its center is past the block. Every route is still refused there.
 - [x] Place a table on a slope or beside a staircase when two other ways out remain. Found live, tested on the recorded ground.
 - [x] Mine cobblestone live from a staircase and return (2026-12-23, `experiment_002`, 3 cobblestone).
 - [ ] Verify all of these live (crossing plants already worked). Consider returning to a remembered crafting table instead of making another.
@@ -218,6 +219,6 @@ Extraction items from the earlier lists are merged here.
 ## Adam's identity
 
 - [x] Configure and authorize the separately licensed Adam account. Stone pickaxe made on it 2026-12-23, over two orders. Adam has no permission to start the server.
-- [ ] Verify simultaneous owner and Adam connections. Signing in twice as Adam disconnects the first session, so watch from the owner account.
+- [x] Verify simultaneous owner and Adam connections. The owner watched Adam on the server 2026-12-23. Signing in twice as Adam disconnects the first session, so watch from the owner account.
 - [x] Set `"agent": "adam"` on Adam's player record so knowledge/agents/adam.json applies.
 - [ ] Preserve experiment_002. In a fresh experiment_003, verify `create stone_pickaxe 1` from an empty inventory.

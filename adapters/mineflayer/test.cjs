@@ -29,9 +29,9 @@ function field(floor = 'stone', plant = 'air') {
   const physics = Physics(data, {getBlock: bot.blockAt})
   const controls = {forward: false, back:false, left:false, right:false, sprint:false, sneak:false, jump:false}
   bot.look = async yaw => { bot.entity.yaw = yaw }
-  bot.clearControlStates = () => { controls.forward = controls.jump = false }
+  bot.clearControlStates = () => { for (const key in controls) controls[key] = false }
   bot.setControlState = (key, value) => { controls[key] = value }
-  bot.moving = () => controls.forward || controls.jump
+  bot.moving = () => controls.forward || controls.jump || controls.sneak
   bot.tick = () => {
     physics.simulatePlayer(new PlayerState(bot, controls), {getBlock: bot.blockAt}).apply(bot)
     bot.emit('physicsTick')
@@ -407,6 +407,57 @@ test('Mint approach, climb west, then descend east', async () => {
   assert.equal(bot.entity.position.y,64)
   await stepTest(bot,'down','east')
   assert.equal(bot.entity.position.y,63)
+})
+// Ground at x 15 and west of it, a deep drop from x 16 on.
+function edge(x, z=-1.5) {
+  const bot = field()
+  bot.jumpTicks = 0
+  bot.game = {dimension:'overworld'}
+  bot.entity.position.set(x,63,z)
+  bot.blockAt = p => {
+    const cell = p.floored()
+    const b = defaultBlock(cell.y < (cell.x > 15 ? 58 : 63) ? 'stone' : 'air')
+    b.position = cell
+    return b
+  }
+  return bot
+}
+test('creep back from the edge of a drop before walking away or along it', async () => {
+  for (const x of [15.67,15.8,15.98]) for (const path of [[[15,-2],[14,-2],[13,-2]],[[15,-2],[15,-3],[15,-4]]]) {
+    const bot = edge(x), far = []
+    const travel = navigate(bot,{path,y:63},new AbortController().signal)
+    let done = false
+    travel.then(() => { done = true },() => { done = true })
+    for (let i=0; i<400 && !done; i++) { await Promise.resolve(); bot.tick(); far.push(bot.entity.position.x) }
+    await travel
+    assert.equal(bot.entity.position.y,63)
+    assert.ok(Math.max(...far) <= x+0.001)
+    assert.ok(Math.abs(bot.entity.position.x-path.at(-1)[0]-.5) <= .25)
+    assert.equal(bot.moving(),false)
+  }
+})
+test('no creeping when the route itself leads over the drop, or the body stands past the edge', async () => {
+  const bot = edge(15.8)
+  const over = await navigate(bot,{path:[[15,-2],[16,-2]],y:63},new AbortController().signal)
+  assert.equal(over.obstructed,true)
+  assert.equal(over.steps,0)
+  assert.equal(bot.entity.position.x,15.8)
+  const past = edge(16.2)
+  assert.equal((await navigate(past,{path:[[16,-2],[15,-2]],y:63},new AbortController().signal)).obstructed,true)
+  assert.equal(past.moving(),false)
+})
+test('creeping stops on cancellation, damage and server corrections', async () => {
+  for (const reason of ['cancelled','health-dropped','server-correction']) {
+    const bot = edge(15.8), control = new AbortController()
+    const travel = navigate(bot,{path:[[15,-2],[14,-2]],y:63},control.signal)
+    const refused = assert.rejects(travel,new RegExp(reason))
+    await Promise.resolve(); bot.tick(); await Promise.resolve(); bot.tick()
+    if (reason === 'cancelled') control.abort()
+    else if (reason === 'server-correction') bot.emit('forcedMove')
+    else { bot.health--; bot.tick() }
+    await refused
+    assert.equal(bot.moving(),false)
+  }
 })
 test('reject low ceilings, missing landing and excessive drops', async () => {
   for (const action of ['up','down']) {
