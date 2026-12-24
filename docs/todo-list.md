@@ -139,7 +139,7 @@ Original IDs trace the work to the review. They do not set execution order.
 
 ## Adam MVP execution trial
 
-- [ ] Verify `create stone_pickaxe 1` on Mint: one connected work order, bounded exposed-stone search, confirmed pickups and stone pickaxe inventory target.
+- [x] Verify `create stone_pickaxe 1` on Mint: one connected work order, bounded exposed-stone search, confirmed pickups and stone pickaxe inventory target.
 - [ ] Extend objective execution to persistent home, return routes, chest storage and supply targets.
 - [ ] Add safe excavation, tool replacement, survival recovery and interruption persistence.
 
@@ -189,7 +189,7 @@ Extraction items from the earlier lists are merged here.
 - [x] Resolve default, world and agent policy. Validate with shared schemas in Python and JavaScript, and share conformance cases for later languages.
 - [x] Add a recipe, change exploration, vary agents and select a world's production method through JSON alone, shown by tests.
 - [x] Plan required tools as prerequisites and carry a crafting table before travelling, shown in simulation from an empty inventory.
-- [x] Verify live production after knowledge extraction on the owner's account, before switching to the agent account. Stone pickaxe made 2026-12-23, over several orders and with fixes between them. One uninterrupted order from an empty inventory is still open below.
+- [x] Verify live production after knowledge extraction on the owner's account, before switching to the agent account. Stone pickaxe made 2026-12-23, over several orders and with fixes between them. One uninterrupted order from an empty inventory followed on 2026-12-24.
 - [ ] Add mod and modpack mechanics scopes when 017 or 019 needs them.
 - [ ] Add a Java loader against knowledge/conformance when the first Java consumer starts.
 - [ ] Let adapter-side excavation follow the agent's tool preference. It currently uses the least valuable tool first.
@@ -221,4 +221,4 @@ Extraction items from the earlier lists are merged here.
 - [x] Configure and authorize the separately licensed Adam account. Stone pickaxe made on it 2026-12-23, over two orders. Adam has no permission to start the server.
 - [x] Verify simultaneous owner and Adam connections. The owner watched Adam on the server 2026-12-23. Signing in twice as Adam disconnects the first session, so watch from the owner account.
 - [x] Set `"agent": "adam"` on Adam's player record so knowledge/agents/adam.json applies.
-- [ ] Preserve experiment_002. In a fresh experiment_003, verify `create stone_pickaxe 1` from an empty inventory.
+- [x] Preserve experiment_002. In a fresh experiment_003, verify `create stone_pickaxe 1` from an empty inventory. Done 2026-12-24 on Adam's account, one uninterrupted order in a swamp.
