@@ -112,6 +112,7 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Walk to the owner and stop on request, live on orders typed in the terminal (2026-12-24, `experiment_003`). His chat replies were accepted by the server.
 - [ ] Accept “Adam, come here” and “Adam, stop” from the owner in the game chat. Test a blocked route live. No teleporting or operator privileges.
 - [x] Walk smoothly across open, level ground. Settle at each block near drops, fluids and height changes. Shown with simulated physics.
+- [ ] Verify the faster walking live. Replayed on the mapped terrain of `experiment_003`, the route of 2026-12-24 takes 175 instead of 310 seconds of game time.
 - [x] Take “make” orders in chat and keep listening while working. Stop, come and small talk at 30 different moments pass in simulation.
 - [x] Verify smooth walking and “make” orders live, with a stop during work and a later order that reuses the materials (2026-12-24, typed in the terminal).
 - [x] Record arrival, failure or cancellation before adding more agents.
@@ -123,8 +124,38 @@ Original IDs trace the work to the review. They do not set execution order.
 - [ ] Verify gathering sand live. None was in reach on the first attempt.
 - [ ] Make and place a chest when home has none or it is full.
 - [ ] Shelter at home when close enough, and place a permanent table and furnace there.
-- [ ] Bring more than four at a time, and take materials from the home chest for “make” orders.
-- [ ] Search in widening circles instead of one direction when nothing is in sight.
+- [x] Take materials from the home chest for “make” orders.
+- [ ] Bring more than four at a time.
+- [x] Search in a widening pattern around home when nothing is in sight. Shown in simulation (2026-12-24).
+- [x] Plan “make a bed” with Caesar, check the chests with Hermione, and send Adam to search and hunt. Shown in simulation (2026-12-24).
+- [x] Verify making a bed, the search pattern and hunting live. A white bed was made on 2026-12-25.
+- [x] Let headless explorers choose the search triangles, starting close to home and skipping known ground. Shown in simulation (2026-12-24).
+- [x] Take on a lone ordinary mob when healthy and armed. Shown in simulation (2026-12-24).
+- [ ] Verify a fight with a lone zombie live. The explorers directed a long trip on 2026-12-25.
+- [x] Use a cold furnace that holds only fuel, and look in the chests when the owner says something is there. Shown in simulation (2026-12-24).
+- [x] Let the explorers chart the island, then swim out over open water, land elsewhere and come back. Shown in simulation (2026-12-24).
+- [x] Make the planner and the safety check agree about slopes under trees, cross ice, keep away from waterfalls and pits, and find the way home by the map. Shown on a copy of the real island (2026-12-24): no refused steps at the places where he got stuck live.
+- [x] Chart one side only, such as “explore east”. Shown in simulation (2026-12-25).
+- [x] Walk over farmland and paths, and swim to an owner across or out on the water. Shown in simulation and on a copy of the real island (2026-12-25).
+- [ ] Verify live: farmland, and “come here” across the lake south of home.
+- [x] Swim out on request (“explore the sea”) and get off ledges at the water. A first swim of 8 blocks to an islet worked live on 2026-12-25.
+- [ ] Verify live: a swim to other land and back home.
+- [ ] Get out of a pit without help, by digging a step.
+- [ ] Verify live: the furnace with a log in it, and the chest hint. Charting the island worked on 2026-12-25. The simulation has no currents, kelp or drowned.
+- [ ] Consider boats for longer voyages. Their movement is not simulated yet.
+- [ ] Choose a server mod for the explorers Magellan, Columbus, Cortés and Buzz Aldrin, on a separate modded test server (174). They take the same search assignments as Adam.
+- [x] Let Caesar plan every “make” order, iron tools included, with ore search and smelting. Shown in simulation (2026-12-24).
+- [x] Plan routes on a map of the seen chunks, kept between sessions. Shown on a private copy of the real terrain around home.
+- [x] Learn from plants, water, drops and leaves, and keep the lessons.
+- [x] Say where he is when stuck. Remember open orders and hand them out again when he is idle.
+- [x] Verify the atlas, swimming, task memory and an iron sword live (2026-12-24 and 2026-12-25).
+- [ ] Mine for ore that does not show at the surface.
+- [ ] Survive more encounters by day. In harsh random worlds with one or two mobs next to him he dies in about one of eleven (`scripts/check_live.py zzz --mobs 160 --seed 200`).
+- [ ] Use the atlas for running from danger and choosing a shelter.
+- [ ] Place the bed at home and sleep in it instead of digging in.
+- [x] Remember where animals were seen across sessions, with the time of the sighting.
+- [ ] Pick up logs and other drops he missed before leaving. One was left behind live on 2026-12-24.
+- [x] Make a better weapon before hunting when he carries the materials. Get sheep down from trees, and visit up to eight places where he has seen one before searching. Shown in simulation (2026-12-24).
 - [ ] Test a headless planner requesting a survey through an available agent, then releasing the assignment without losing either identity.
 - [ ] Extend stored sites with several purposes and names. Store named sites in world knowledge with dimension, purpose, observed facilities and a verified arrival point. Support assigning and moving home by site ID.
 - [ ] Test an ocean spawn, a separate farm site, a relocated base and a scouting trip from an outpost. Preserve the trip origin across home changes. Report an unset home without silently choosing spawn.

@@ -276,7 +276,7 @@ test('survey preserves position and orients east and north at negative Z', () =>
   assert.equal(position.z, -1.47)
 })
 
-const {navigate} = require('./navigate.cjs')
+const {navigate, center} = require('./navigate.cjs')
 const beachPlan = {y: 63, path: [[18,-2],[18,-3],[19,-3],[19,-4],[20,-4],[21,-4],[22,-4],[22,-5],[22,-6]]}
 function beachBot() {
   const bot = field('red_sand')
@@ -405,6 +405,8 @@ test('Mint approach, climb west, then descend east', async () => {
   await approaching
   await stepTest(bot,'up','west')
   assert.equal(bot.entity.position.y,64)
+  // The bridge centers before every height change.
+  await ticks(bot,center(bot,new AbortController().signal))
   await stepTest(bot,'down','east')
   assert.equal(bot.entity.position.y,63)
 })
@@ -464,10 +466,66 @@ test('a run ends early at a waypoint when interrupted at any moment', async () =
     await ticks(bot,travel,n => { now = n; if (n === at) seen = bot.entity.position.x })
     const {steps,halted} = await travel, x = bot.entity.position.x
     assert.ok(Math.abs(x-(12.5-steps)) <= .25,`${at}: ${x} after ${steps}`)
-    assert.ok(seen-x <= 2,`${at}: slid ${seen-x}`)
+    assert.ok(seen === undefined || seen-x <= 2,`${at}: slid ${seen-x}`) // It may have arrived before.
     assert.equal(halted === true,steps < 5)
     assert.equal(bot.moving(),false)
   }
+})
+// Level ground at y 63, with some columns changed: a height for the ground, or the name of a block at foot height.
+function patch(changes) {
+  const bot = edge(12.5), read = bot.blockAt
+  bot.blockAt = p => {
+    const cell = p.floored(), change = changes[cell.x+','+cell.z]
+    if (change === undefined && cell.x <= 15) return read(p)
+    const name = change === undefined || typeof change === 'number' ? (cell.y < (change ?? 63) ? 'stone' : 'air')
+      : cell.y === 63 ? change : cell.y < 63 ? 'stone' : 'air'
+    const b = defaultBlock(name)
+    b.position = cell
+    return b
+  }
+  return bot
+}
+const stairs = [[12,-2],[11,-2],[11,-3],[10,-3],[10,-4],[9,-4],[9,-5],[8,-5],[8,-6]]
+async function crossing(bot, path, halted) {
+  const travel = navigate(bot,{path,y:63},new AbortController().signal,halted)
+  let lowest = 63
+  const used = await ticks(bot,travel,() => { lowest = Math.min(lowest,bot.entity.position.y) })
+  assert.equal(bot.moving(),false)
+  assert.equal(lowest,63)
+  return {used,result:await travel}
+}
+test('a staircase over open ground is cut short, but not over a hole or water in between', async () => {
+  const open = await crossing(patch({}),stairs)
+  assert.equal(open.result.steps,8)
+  assert.ok(open.used < 50,String(open.used))
+  for (const change of [50,'water','lava']) {
+    // Beside the staircase, inside the corners he would cut.
+    const bot = patch({'12,-3':change,'11,-4':change,'10,-5':change,'9,-6':change}), kept = await crossing(bot,stairs)
+    assert.equal(kept.result.steps,8)
+    assert.ok(kept.used > open.used*2,change+' '+kept.used)
+    assert.ok(bot.entity.position.distanceTo(new Vec3(8.5,63,-5.5)) <= .25)
+  }
+})
+test('a slanting run ends at a waypoint when interrupted at any moment', async () => {
+  for (let at=1; at<50; at+=2) {
+    const bot = patch({})
+    let now = 0
+    bot.on('physicsTick',() => { now++ })
+    const {result:{steps,halted}} = await crossing(bot,stairs,() => now >= at), [x,z] = stairs[steps]
+    assert.ok(bot.entity.position.distanceTo(new Vec3(x+.5,63,z+.5)) <= .25,`${at}: ${bot.entity.position} after ${steps}`)
+    assert.ok(halted === true || steps === 8)
+  }
+})
+test('walls, steps and low leaves beside the way do not slow a run, drops and fluids do', async () => {
+  const lane = change => patch(Object.fromEntries(straight(12,7).map(([x]) => [x+',-3',change])))
+  const plain = (await crossing(patch({}),straight(12,7))).used
+  for (const change of [64,62,'oak_leaves','oak_log']) assert.equal((await crossing(lane(change),straight(12,7))).used,plain,String(change))
+  for (const change of [61,50,'water','lava','cactus','magma_block']) {
+    assert.ok((await crossing(lane(change),straight(12,7))).used > plain*1.5,String(change))
+  }
+})
+test('stepping down works from every place he may start on', async () => {
+  for (let offset=-.145; offset<.15; offset+=.005) await stepTest(ledge(-1,0,false,offset),'down','west')
 })
 test('no creeping when the route itself leads over the drop, or the body stands past the edge', async () => {
   const bot = edge(15.8)
@@ -1130,7 +1188,7 @@ test('biomes use loaded samples only and report reversible ledges', () => {
   assert.ok(result.samples.every(s=>s.z<=10))
   assert.deepEqual(result.ledges,[[16,64,-2]])
   const before=bot.blockAt
-  bot.blockAt=p=>p.y===66 ? defaultBlock('stone') : before(p)
+  bot.blockAt=p=>p.y===65 ? defaultBlock('stone') : before(p)
   assert.deepEqual(landscape(bot).ledges,[])
 })
 

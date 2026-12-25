@@ -15,7 +15,10 @@
     "blocks",
     "foods",
     "mobs",
-    "weapons"
+    "weapons",
+    "families",
+    "pens",
+    "sights"
   ],
   "properties": {
     "schema_version": {
@@ -94,7 +97,8 @@
             "enum": [
               "mine",
               "raised",
-              "adjacent_trunk"
+              "adjacent_trunk",
+              "hunt"
             ]
           },
           "source": {
@@ -102,6 +106,14 @@
           },
           "tool": {
             "$ref": "#/$defs/name"
+          },
+          "animal": {
+            "$ref": "#/$defs/name"
+          },
+          "color": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 15
           }
         }
       }
@@ -163,6 +175,9 @@
           },
           "station": {
             "$ref": "#/$defs/name"
+          },
+          "smelt": {
+            "const": true
           }
         }
       }
@@ -176,6 +191,9 @@
         "open",
         "hazard",
         "hazardous_plant",
+        "slippery",
+        "sunken",
+        "trampled",
         "unsafe_floor",
         "gravity",
         "excavation_stable",
@@ -187,7 +205,8 @@
         "station_floor",
         "station_wall",
         "surveyed_plant",
-        "container"
+        "container",
+        "thin"
       ],
       "properties": {
         "log": {
@@ -223,6 +242,30 @@
           "uniqueItems": true
         },
         "hazardous_plant": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "slippery": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "sunken": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "trampled": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/name"
@@ -325,6 +368,14 @@
           },
           "minItems": 1,
           "uniqueItems": true
+        },
+        "thin": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1,
+          "uniqueItems": true
         }
       }
     },
@@ -393,6 +444,37 @@
             "maximum": 60
           }
         }
+      }
+    },
+    "families": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "$ref": "#/$defs/name"
+        }
+      }
+    },
+    "pens": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^_[a-z_]+$"
+      }
+    },
+    "sights": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/name"
       }
     }
   },

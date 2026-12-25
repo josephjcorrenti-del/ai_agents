@@ -48,20 +48,24 @@ function watch(bot, wary, alarm, dying) {
   return {nearby, threatened: () => injured() || nearby(8).length > 0}
 }
 
-// Stand and hit the nearest listed mob until none is in reach. Never chases.
-async function fight(bot, {foes,weapon,retreat}, signal) {
+// Stand and hit the nearest listed mob until none has been in reach for `patience` ticks. Never chases.
+// With `alone`, a second mob close by ends it, and a creeper from further away.
+async function fight(bot, {foes,weapon,retreat,patience=20,alone=false}, signal) {
   const {mobs,weapons} = current()
   if (!Array.isArray(foes) || !foes.every(n => own(mobs,n) && !mobs[n].explodes) || !Number.isFinite(retreat) ||
+      !Number.isInteger(patience) || patience < 20 || patience > 100 || typeof alone !== 'boolean' ||
       weapon !== null && !own(weapons,weapon)) throw Error('invalid-command')
   const tool = weapon && bot.inventory.items().find(i => i.name === weapon)
   if (tool) await bot.equip(tool,'hand')
   const pause = Math.max(10,tool ? weapons[weapon].cooldown : 5) // A mob ignores hits for half a second after one.
   let hits = 0, ready = 0, quiet = 0
-  for (let tick=0;tick<200 && quiet<20;tick++) {
+  for (let tick=0;tick<200 && quiet<(hits ? 20 : patience);tick++) {
     signal.throwIfAborted()
     if (bot.health <= retreat) break
     // Standing still beside something about to explode is worse than being hit.
     if (Object.values(bot.entities).some(e => own(mobs,e.name) && mobs[e.name].explodes && e.position?.distanceTo(bot.entity.position) < 5)) break
+    if (alone && Object.values(bot.entities).filter(e => e !== bot.entity && own(mobs,e.name) && mobs[e.name].calm !== 'always' &&
+      e.position?.distanceTo(bot.entity.position) < (mobs[e.name].explodes ? 12 : 8)).some((e,i) => i > 0 || mobs[e.name].explodes)) break
     const target = Object.values(bot.entities).filter(e => e !== bot.entity && foes.includes(e.name) && e.position &&
       middle(e).distanceTo(eye(bot)) <= 3).sort((a,b) => a.position.distanceTo(bot.entity.position)-b.position.distanceTo(bot.entity.position))[0]
     if (target) {

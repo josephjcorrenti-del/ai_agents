@@ -8,8 +8,8 @@ from minecraft_knowledge.vanilla import DEFAULT
 
 def parse_order(words, knowledge=None):
     knowledge = knowledge or DEFAULT
-    if len(words) != 3 or words[0] != "gather" or words[1] not in knowledge.gather:
-        raise ValueError("Use gather <resource> <quantity>. Available: " + ", ".join(knowledge.gather))
+    if len(words) != 3 or words[0] != "gather" or words[1] not in knowledge.blocks_gathered:
+        raise ValueError("Use gather <resource> <quantity>. Available: " + ", ".join(knowledge.blocks_gathered))
     item, number = words[1:]
     limit = knowledge.limit(item)
     if number not in {str(n) for n in range(1, limit + 1)}:
@@ -48,8 +48,8 @@ def mining_plan(scan, collected, item=None, knowledge=None):
     usable = [t for t in mining.get("tools", []) if t["remaining"] > 1 and t.get("name", order[0]) in order]
     tool = min(usable, key=lambda t: order.index(t.get("name", order[0])), default=None)
     if not tool:
-        names = " or ".join(name.removesuffix("_"+kind) for name in knowledge.tools[kind])
-        raise TaskBlocked(f"Need an unenchanted {names} {kind} with at least two uses left", "tool_missing")
+        names = " or ".join(name.removesuffix("_pickaxe") for name in knowledge.tools[kind])
+        raise TaskBlocked(f"Need an unenchanted {names} pickaxe with at least two uses left", "tool_missing")
     sample = scan["survey"]
     x,y,z = sample["center"]
     options = []

@@ -33,7 +33,7 @@ def expand(stock, product, target, recipes, available=(), knowledge=None, *, too
     """Generate steps in dependency order. Required tools are prerequisites like any other."""
     knowledge = knowledge or DEFAULT
     limit = knowledge.policy["objective_max"]
-    if type(target) is not int or not 1 <= target <= limit or product not in recipes and product not in knowledge.gather:
+    if type(target) is not int or not 1 <= target <= limit or product not in recipes and product not in knowledge.gather and product not in knowledge.planks:
         raise ValueError("Unsupported production order")
     pool, stations, steps = Counter(stock), set(available), []
     usable = {name for name in pool if pool[name] > 0} - set(worn)
@@ -92,13 +92,16 @@ def tool_orders(preference):
         yield {kind: [first] + [t for t in preference[kind] if t != first] for kind, first in zip(kinds, firsts)}
 
 
-def production(stock, product, target, table=False, knowledge=None, *, worn=()):
+def production(stock, product, target, table=False, knowledge=None, *, worn=(),
+               sources=("mine", "adjacent_trunk")):
     """Compare wood sources and tools. A table in the world counts as an available station."""
     knowledge = knowledge or DEFAULT
     policy, gather = knowledge.policy, knowledge.gather
-    stations = {"crafting_table"} if table else ()
+    stations = set(table) if isinstance(table, (set, frozenset)) else {"crafting_table"} if table else ()
     options = []
     for raw in knowledge.wood:
+        if product in knowledge.planks and product != knowledge.wood[raw]["product"]:
+            continue
         # Intermediate wood parts may come from a different species than the product.
         for part_raw in (knowledge.wood if product in policy["mixed_wood_products"] else (raw,)):
             rules, parts = wood_recipes(raw, knowledge), wood_recipes(part_raw, knowledge)
@@ -110,8 +113,8 @@ def production(stock, product, target, table=False, knowledge=None, *, worn=()):
             for tools in tool_orders(policy["tool_preference"]):
                 steps = expand(stock, product, target, rules, stations, knowledge, tools=tools, worn=worn)
                 wanted = [s.product for s in steps if s.action == "gather"]
-                # Loose blocks are gathered on request only, never as an unplanned prerequisite.
-                if all(name in gather and gather[name]["rule"] != "raised" for name in wanted):
+                # Loose blocks and animals are gathered on request only, never as an unplanned prerequisite.
+                if all(name in gather and gather[name]["rule"] in {*sources, gather.get(product, {}).get("rule")} for name in wanted):
                     metrics = {"gather_count": len(wanted), "step_count": len(steps)}
                     options.append((rank(metrics, policy["production_priority"]), steps))
     if not options:

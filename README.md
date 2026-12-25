@@ -221,26 +221,68 @@ on an empty line. Say orders in the game chat, or type them in the terminal, whe
 is optional.
 
 - “Adam, come here” walks to within two blocks of that player and stops.
-- “Adam, make a stone pickaxe” works toward having that many of a known recipe, up to four.
+- “Adam, make an iron sword” works for every known recipe, up to four of an item. Hermione has the chests at
+  home checked, Caesar works out what is missing, and Adam gathers, hunts, smelts and crafts, one step at a time.
 - “Adam, this is home” walks to that player and remembers the place. “Adam, go home” returns there.
-- “Adam, get three sand” gathers up to four extra wood, cobblestone, sand or red sand. With a home set, he
+- “Adam, get three sand” gathers up to four extra wood, cobblestone, sand, coal or iron ore. With a home set, he
   brings them back and puts them in a chest within eight blocks of it. Without one, he keeps them.
+- “Adam, make a bed” works the same way. Caesar picks the colour, and Adam hunts sheep for the wool. He spares
+  lambs and animals that are named or near a fence. He cuts the natural leaves under a sheep in a tree, and first
+  makes a better weapon if he carries everything for it. Every “make” order starts with
+  that weapon. Caesar and Hermione speak through Adam, and you may
+  address them by name.
+- Before each count, Caesar has Adam put the wool and planks he carries into a chest at home,
+  and his logs too when he has fewer planks than a bed needs.
+- “Hermione, what do we have?” checks the chests at home and lists what is there and what Adam carries.
+- He finds iron and coal only where they show at the surface or in an open cave. He does not dig mines for them.
+- When something is not in sight he first visits places where he has seen it, then searches in triangles around home: 32 blocks out, 32 sideways,
+  straight back, in every direction, then 64, 100, 200 and so on up to 400. Four explorers without a body
+  direct this: Magellan north, Columbus east, Cortes south and Buzz west. They skip ground that is already on the
+  map, unless animals may have come since or an ore could only be seen from closer. After a long walk without
+  success he stops and says so. Ask again and he goes on from there, also after a restart when he has a home.
+- “Adam, come here” also works from a field, from a village path, from across the water and out on the water. He
+  swims over in daylight when no short way around is known. In the water he waits 20 seconds beside you, then goes ashore.
+- “Adam, explore” or “Magellan, chart the island” charts the land first: the explorers send him along the edge of
+  what is known, up to 400 blocks from home. Then he swims out, to land in sight first, otherwise up to 128 blocks
+  in each direction, and back when there is only water. He starts swimming only in the morning or around noon,
+  healthy and fed. New land is charted too. “Go home” brings him back over the water. When his actions run out he
+  says so and goes on by himself later. “Stop” out on the water brings him to land first.
+- “Adam, explore east” (or any direction that has an explorer) charts only that side of home, including the water
+  there. While he is busy, say “stop” first. An earlier “explore” stays on the list for later.
+- “Adam, explore the sea” or “Adam, go swimming” skips the land. He swims to the nearest place he has not tried and
+  back, then he is done.
+- “Caesar, there is raw iron in the chest” sends him to look in the chests at home at once. An open order that can
+  now be finished goes first.
+- He may use a furnace that holds nothing but fuel. He smelts with his own planks and puts that fuel back.
 - “Adam, get food” takes up to five pieces of food from the nearest chest he has seen, and nothing else.
-- “Adam, stop” ends either order. He stops within about two blocks while walking, and between
-  actions while working. He finishes and climbs out of a staircase first. “Come here” also ends work.
+- “Caesar, what are you working on?” lists open orders. “Adam, where are you?” and “Hermione, where is iron?”
+  answer with coordinates. When he is stuck or gives up, he says where he is without being asked.
+- “Stop” and “continue” also work without a name. “Adam, what are you doing?” lists open orders too.
+- “Adam, stop” ends any order. He stops within about two blocks while walking, and between
+  actions while working. He finishes and climbs out of a staircase first. “Come here” interrupts work.
+- Caesar remembers an order until it is done, also after a restart. When Adam has been idle for 45 seconds he
+  gets it back. After a failure Caesar waits longer each time, and after five attempts he sets it aside.
+  “Stop” pauses it, “continue” resumes it and “forget it” drops it. Without a word from you he resumes at
+  most five times.
 
 He ignores everyone else. The server's sender ID decides, not the displayed name.
 Phrases, replies, range and budget are in `requests` in `knowledge/minecraft/policy.json`.
-When coming to a player he walks in daylight only, over level ground and one-block steps, and does
-not swim or dig. He never teleports or runs commands. Straight, level stretches with a clear lane
+He walks in daylight only. He plans on a map of what he has seen: every column in his own chunk and the ones
+around it, every fourth column two chunks away. The map is kept between sessions. On the way he may drop two
+blocks where he can get out again, cross ice, swim short stretches of still water in a straight line, and cut
+natural leaves. He starts with three
+blocks of water and doubles that when it works, up to twelve. What worked, failed or hurt is remembered,
+and he says so the first time. The map, lessons and orders are private files under
+`~/.local/state/ai_agents`. He never teleports or runs commands. Straight, level stretches with a clear lane
 three blocks wide are walked in one go. Elsewhere he settles on every block.
 `scripts/check_live.py` tests orders in simulated worlds.
 
 While he listens, he also looks after himself:
 
 - **Food:** he eats between orders when hungry or hurt. Raw pork, raw chicken and rotten flesh are never eaten.
-- **Danger:** he runs from hostile mobs, toward you when possible, then continues the order. He fights only
-  when cornered or followed, and never fights a creeper. Badly hurt with danger close by, he signs out.
+- **Danger:** he runs from hostile mobs, toward you when possible, then continues the order. With a
+  sword or axe and at least 14 health he stands and fights a lone zombie, husk, spider, silverfish or slime. He
+  fights others only when cornered or followed, and never a creeper. Badly hurt with danger close by, he signs out.
 - **Night:** at dusk he digs a sealed hole three blocks deep, and climbs out in the morning to continue.
 
 Distances, food choices and times are in `knowledge/minecraft/policy.json`.

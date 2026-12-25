@@ -48,6 +48,11 @@ def validate(config):
         raise ValueError("Missing host, username or world")
 
 
+def valid_contents(value):
+    return (isinstance(value, dict) and 1 <= len(value.get("blocks", ())) <= 2 and isinstance(value.get("items"), dict)
+            and all(type(n) is int and n > 0 for n in value["items"].values()))
+
+
 def verify(request, events, knowledge=None):
     knowledge = knowledge or DEFAULT
     if not events or events[-1]["event"] != "end":
@@ -58,7 +63,7 @@ def verify(request, events, knowledge=None):
     if [e["event"] for e in events] != ["login", "ready", "end"]:
         raise ValueError("Incomplete session")
     if request["action"] in ("craft", "place", "reclaim"):
-        if request["action"] == "place":
+        if request["action"] == "place" and request["plan"].get("item", "crafting_table") == "crafting_table":
             table = result.get("table") or {}
             if not table.get("reachable") or table.get("position") != request["plan"]["position"]:
                 return False
@@ -110,7 +115,7 @@ def verify(request, events, knowledge=None):
             result.get("survey"), events[1]["state"]["position"])
     if request["action"] in ("up", "down"):
         dx, dz = DIRECTIONS[request["direction"]]
-        dy = 1 if request["action"] == "up" else -1
+        dy = 1 if request["action"] == "up" else -request["plan"].get("depth", 1) if request.get("plan") else -1
         x, y, z = events[1]["state"]["position"]
         goal = (math.floor(x) + dx + .5, y + dy, math.floor(z) + dz + .5)
         state = result["state"]
@@ -118,6 +123,23 @@ def verify(request, events, knowledge=None):
                 and state["health"] >= events[1]["state"]["health"]
                 # The same limit as the adapter: the body stays inside the landing block.
                 and max(abs(a - b) for a, b in zip(state["position"], goal)) <= .2)
+    if request["action"] == "swim":
+        if request["plan"].get("ashore"):
+            return result["movement"].get("ashore") is True and result["state"]["position"][1] % 1 == 0
+        plan, (dx, dz) = request["plan"], DIRECTIONS[request["direction"]]
+        x, y, z = plan["start"]
+        far = plan["cells"]+1
+        return (result["state"]["health"] >= events[1]["state"]["health"]
+                and math.dist(result["state"]["position"], (x+dx*far+.5, y+plan["rise"], z+dz*far+.5)) <= .3)
+    if request["action"] == "cross":
+        x, _, z = result["state"]["position"]
+        a, b = result["movement"]["to"]
+        return result["movement"].get("afloat") is True and math.hypot(x-a-.5, z-b-.5) <= 1.5
+    if request["action"] == "glide":
+        x, y, z = result["state"]["position"]
+        a, b, c = request["plan"]["path"][result["movement"]["completed"]]
+        # Farmland and paths are a sixteenth lower.
+        return y in (b, b-1/16) and math.hypot(x-a-.5, z-c-.5) <= .3
     if request["action"] == "navigate":
         plan = request["plan"]
         halted = result["movement"].get("halted") is True
@@ -139,6 +161,23 @@ def verify(request, events, knowledge=None):
                 == events[1]["state"]["position"][1] + result["climbed"])
     if request["action"] == "fight":
         return type(result.get("fought", {}).get("hits")) is int
+    if request["action"] == "smelt":
+        plan, (before, after) = request["plan"], (events[1]["state"], result["state"])
+        made = count(after, plan["product"]) - count(before, plan["product"])
+        return (0 < made <= plan["quantity"] and after["health"] >= before["health"]
+                and count(before, knowledge.recipes[plan["product"]]["inputs"][0]["item"]) - made
+                == count(after, knowledge.recipes[plan["product"]]["inputs"][0]["item"]))
+    if request["action"] in ("trim", "shake"):
+        return type(result.get("cut")) is int and all(name in knowledge.mechanics["blocks"]["leaves"] for name in result.get("leaves", ()))
+    if request["action"] == "look":
+        return valid_contents(result.get("contents"))
+    if request["action"] == "strike":
+        struck = result.get("struck", {})
+        return type(struck.get("hits")) is int and type(struck.get("killed")) is bool and isinstance(struck.get("drops"), list)
+    if request["action"] == "withdraw":
+        got, items = result.get("withdrawn"), request["plan"]["items"]
+        return (isinstance(got, dict) and all(0 < n <= items.get(name, 0) for name, n in got.items())
+                and all(count(result["state"], name) - count(events[1]["state"], name) == got.get(name, 0) for name in items))
     if request["action"] == "store":
         stored, items = result.get("stored"), request["plan"]["items"]
         return (isinstance(stored, dict) and all(0 < n <= items.get(name, 0) for name, n in stored.items())
@@ -243,7 +282,7 @@ def usage(knowledge):
     products = "|".join(knowledge.recipes)
     return (f"create <{products}> <1-{top}>, inspect, survey, resources, explore logs, scout logs, revisit log, "
             f"approach log, check crafting_table, craft <{products}> <1-{top}>, "
-            f"gather <{'|'.join(knowledge.gather)}> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, "
+            f"gather <{'|'.join(knowledge.blocks_gathered)}> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, "
             "walk [north|east|south|west|auto], listen, exit")
 
 
@@ -525,7 +564,7 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
         record[f"{item}_count"] = count(last["result"].get("state", events[1]["state"]), item)
     if task_id is not None:
         record["task_id"] = task_id
-    if action in ("navigate", "walk", "up", "down"):
+    if action in ("navigate", "walk", "up", "down", "swim"):
         record["arrival"] = last["result"].get("state", {}).get("position")
     if plan is not None:
         record["plan"] = {k: v for k, v in plan.items() if k != "facilities"}
@@ -538,6 +577,8 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
     record["observation"] = observation(config, events)
     if passed and "stations" in last["result"]:
         record["stations"] = last["result"]["stations"]
+    if passed and valid_contents(last["result"].get("contents")):
+        record["contents"] = last["result"]["contents"]
     if passed and last["result"].get("containers"):
         record["containers"] = last["result"]["containers"]
     if passed and (action == "survey" or (action == "confirm-harvest" and plan.get("ground"))):
@@ -562,7 +603,8 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
         else:
             scan = record["resources"]
             print(f"Survey {scan['survey']['center']}: {len(scan.get('mining', {}).get('cuts', []))} exposed mining candidates")
-    seen, changes = history(path, record["observation"])
+    # Reads the whole journal, for the person at the terminal. A live session shows nothing of it and must not wait.
+    seen, changes = (True, []) if getattr(link, "mode", None) == "--live" else history(path, record["observation"])
     if changes is not None:
         print("Route changes since last scan here:", ", ".join(changes) or "none")
     elif seen:

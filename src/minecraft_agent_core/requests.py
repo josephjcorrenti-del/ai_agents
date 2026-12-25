@@ -6,19 +6,30 @@ def words(text):
     return re.sub(r"[^a-z0-9' ]+", " ", text.lower()).split()
 
 
-VERBS = ("get", "make")
+VERBS = ("get", "make", "find")
 
 
-def intent(text, requests, recipes=(), materials=()):
+def intent(text, requests, recipes=(), materials=(), directions=()):
     """Return a phrase key, (verb, item or None, quantity), "unknown", or None when not addressed."""
     said, name = words(text), requests["name"].lower()
     if name not in (said[:1] + said[-1:]):
-        return None
+        # Short words to someone at work need no name.
+        phrase = " ".join(word for word in said if word != "please")
+        return next((key for key in ("stop", "resume") if phrase in requests["phrases"][key]), None)
     rest = [word for word in (said[1:] if said[0] == name else said[:-1]) if word != "please"]
     phrase, rules = " ".join(rest), requests["items"]
     for key, phrases in requests["phrases"].items():
-        if key not in VERBS and phrase in phrases:
+        if key not in (*VERBS, "stored", "toward") and phrase in phrases:
             return key
+    for direction in directions:
+        if phrase in [fill(text, direction=direction) for text in requests["phrases"]["toward"]]:
+            return "chart", direction, 1
+    # "There is raw iron in the chest" is worth a look, whatever comes in between.
+    if {"chest", "chests"} & set(rest) and key_of(phrase, requests["phrases"]["stored"]):
+        lead = key_of(phrase, requests["phrases"]["stored"])
+        middle = rest[len(lead.split()):]
+        middle = middle[:middle.index("in")] if "in" in middle else []
+        return "hint", item(middle, rules, [*materials, *recipes], rules["materials"] | rules["aliases"])[0], 1
     # The longest verb wins, so "make me" is not read as making a "me".
     verbs = [(verb.split(), key) for key in VERBS for verb in requests["phrases"][key]]
     verb, key = max(((v, k) for v, k in verbs if rest[:len(v)] == v), key=lambda pair: len(pair[0]), default=((), None))
@@ -26,6 +37,11 @@ def intent(text, requests, recipes=(), materials=()):
         return "unknown"
     known, aliases = (recipes, rules["aliases"]) if key == "make" else (materials, rules["materials"])
     return (key, *item(rest[len(verb):], rules, known, aliases))
+
+
+def key_of(phrase, openings):
+    """The longest of these openings the phrase starts with."""
+    return max((o for o in openings if (phrase + " ").startswith(o + " ")), key=len, default=None)
 
 
 def item(rest, rules, known, aliases):

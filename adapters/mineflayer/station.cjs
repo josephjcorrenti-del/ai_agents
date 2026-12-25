@@ -48,6 +48,13 @@ function site(bot,p,roomy=false) {
   })
 }
 
+// A free place for something other than the table.
+function freeSpot(bot) {
+  const here = bot.entity.position.floored()
+  const p = [true,false].flatMap(roomy=>dirs.map(([x,z])=>here.offset(x,0,z)).filter(p=>site(bot,p,roomy)))[0]
+  return p ? coords(p) : null
+}
+
 function stations(bot, hints=[]) {
   const here = bot.entity.position.floored()
   const records = []
@@ -70,18 +77,19 @@ function stations(bot, hints=[]) {
 }
 
 async function place(bot,plan,signal,matches) {
-  const pos = new Vec3(...plan.position)
+  const pos = new Vec3(...plan.position), name = plan.item ?? 'crafting_table'
+  if (!['crafting_table','furnace','chest'].includes(name)) throw Error('invalid-command')
   const check = () => {
     signal.throwIfAborted()
     if (bot.time?.isDay !== true) throw Error('daylight-required')
     if (bot.game.dimension !== 'overworld' || bot.game.gameMode !== 'survival' ||
         !bot.entity.onGround || bot.health < plan.minimumHealth || !matches(bot,plan.before) ||
-        bot.currentWindow || bot.inventory.selectedItem || !site(bot,pos) || stations(bot).table) {
+        bot.currentWindow || bot.inventory.selectedItem || !site(bot,pos) || name === 'crafting_table' && stations(bot).table) {
       throw Error('placement-blocked-preconditions')
     }
   }
   check()
-  const item = bot.inventory.items().find(i=>i.name==='crafting_table')
+  const item = bot.inventory.items().find(i=>i.name===name)
   if (!item) throw Error('placement-blocked-inventory')
   await bot.equip(item,'hand')
   const faces = [
@@ -137,15 +145,16 @@ async function place(bot,plan,signal,matches) {
   if (!support) throw Error('placement-blocked-aim')
 
   check()
-  if (bot.heldItem?.name !== 'crafting_table') {
+  if (bot.heldItem?.name !== name) {
     throw Error('placement-blocked-cursor-held-item')
   }
 
   await bot.placeBlock(read(bot,support),placementFace)
   await bot._syncWindow(bot.inventory)
-  if (read(bot,pos)?.name !== 'crafting_table' || !matches(bot,plan.after) || !visible(bot,pos)) {
+  if (read(bot,pos)?.name !== name || !matches(bot,plan.after) || !visible(bot,pos)) {
     throw Error('placement-unconfirmed')
   }
+  if (name !== 'crafting_table') return
   placed.set(bot,(placed.get(bot) ?? new Set()).add(coords(pos).join()))
 }
 
@@ -178,4 +187,4 @@ async function reclaim(bot,plan,signal,matches) {
   if (!matches(bot,plan.after)) throw Error('pickup-unconfirmed')
 }
 
-module.exports = {stations,place,reclaim,visible,site,aim}
+module.exports = {stations,freeSpot,place,reclaim,visible,site,aim}

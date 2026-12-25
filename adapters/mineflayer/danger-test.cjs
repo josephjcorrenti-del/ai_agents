@@ -63,6 +63,30 @@ test('a fight ends when a creeper comes close', async () => {
   await fight(bot,{foes:['zombie'],weapon:null,retreat:6},signal)
   assert.equal(bot.hits.length,0)
 })
+test('he waits for a mob on its way, but not forever', async () => {
+  const plan = {foes:['zombie'],weapon:null,retreat:6}
+  for (const [patience,struck] of [[100,true],[20,false]]) {
+    const {bot} = setup('zombie',[7,64,0])
+    let ticks = 0
+    bot.waitForTicks = async () => { ticks++; bot.entities[1].position.x = Math.max(1.5,7-ticks*.1) }
+    await fight(bot,{...plan,patience},signal)
+    assert.equal(bot.hits.length > 0,struck)
+  }
+  const {bot} = setup('zombie',[7,64,0])
+  let ticks = 0
+  bot.waitForTicks = async () => { ticks++ }
+  await fight(bot,{...plan,patience:100},signal)
+  assert.equal(ticks,100)
+  for (const bad of [{patience:101},{patience:5},{patience:'50'},{alone:1}]) await assert.rejects(fight(bot,{...plan,...bad},signal),/invalid-command/)
+})
+test('a duel ends when a second mob or a creeper comes close', async () => {
+  for (const [name,alone,struck,far=4] of [['creeper',true,false,11],['creeper',true,true,13],['zombie',true,true,9],['zombie',true,false],['zombie',false,true],['enderman',true,true],['creeper',true,false]]) {
+    const {bot} = setup('zombie',[1.5,64,0])
+    bot.entities[2] = {id:2,name,height:1.8,position:new Vec3(far,64,0)}
+    await fight(bot,{foes:['zombie'],weapon:null,retreat:6,patience:100,alone},signal)
+    assert.equal(bot.hits.length > 0,struck)
+  }
+})
 test('unknown mobs and wild distances are refused', () => {
   for (const wary of [null,{cow:8},{zombie:99},{zombie:'8'}]) assert.throws(() => watch(new EventEmitter(),wary),/invalid-command/)
 })

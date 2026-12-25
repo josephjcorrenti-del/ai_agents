@@ -9,6 +9,7 @@ import re
 import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from math import hypot
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,6 +17,7 @@ from unittest.mock import patch
 
 from minecraft_interface import live, player
 from minecraft_interface.configuration import Configuration
+from minecraft_knowledge.resolver import merge
 from minecraft_knowledge.vanilla import DEFAULT
 
 COME = dict(say="Agent, come here")
@@ -30,6 +32,12 @@ def pool(xs, zs, name="water", y=63):
 def wall(cells, height=3):
     return {f"{x},{y},{z}": "stone" for x, z in cells for y in range(64, 64+height)}
 
+
+NEARBY = dict(expedition=dict(local=[], step=24, rings=1, hop=12))
+ISLAND = dict(chart=dict(out=64, view=3))
+EAGER = dict(NEARBY, campaign=dict(idle_seconds=5, retry_seconds=5, tries=2))
+SEARCHING, SAILING = "searching", "sailing"
+ORE = {f"{x},64,{z}": "iron_ore" for x, z in ((10, -3), (13, -5), (11, 5))}
 
 # Expected replies, then whether he must end up beside the player.
 SCENARIOS = {
@@ -55,31 +63,49 @@ SCENARIOS = {
     "out of a dead end": (dict(player=dict(at=[16.5, 64, .5], script=[COME]), blocks=wall(
         [(9, z) for z in range(-6, 7)] + [(x, z) for x in range(2, 9) for z in (-6, 6)])), ["coming", "arrived"], True),
     "island": (dict(player=dict(at=[16.5, 64, .5], script=[COME]), blocks=pool(
+        [*range(-9, -3), *range(4, 10)], range(-9, 10)) | pool(range(-9, 10), [*range(-9, -3), *range(4, 10)])),
+        ["swimming", "coming", "arrived"], True),
+    "swims a moat": (dict(player=dict(at=[16.5, 64, .5], script=[COME]), blocks=pool(
         [*range(-6, -3), *range(4, 7)], range(-6, 7)) | pool(range(-6, 7), [*range(-6, -3), *range(4, 7)])),
-        ["water"], False),
+        ["coming", "learned_swim", "arrived"], True),
+    "swims further once he knows how": (dict(player=dict(at=[24.5, 64, .5], script=[COME]), orders=2, blocks=pool(
+        range(4, 7), range(-40, 41)) | pool(range(28, 34), range(-40, 41)), **{}) | dict(player=dict(at=[24.5, 64, .5], script=[
+        COME, dict(replies=3, to=[40.5, 64, .5]), dict(COME, wait=5)])), ["coming", "learned_swim", "arrived", "coming", "arrived"], True),
+    "gets out of deep water": (dict(start=[.5, 62, .5], player=dict(at=[14.5, 64, .5], script=[COME]), blocks={
+        f"{x},{y},{z}": "water" for x in range(-5, 6) for z in range(-5, 6) for y in (60, 61, 62, 63)}),
+        None, True),
+    "drops two blocks": (dict(ground=66, start=[.5, 67, .5], player=dict(at=[14.5, 65, .5], script=[COME]), terraces=[
+        dict(axis="x", rise=-2, **{"from": 5})]), ["coming", "learned_drop", "arrived"], True),
+    "through large ferns": (dict(player=dict(at=[14.5, 64, .5], script=[COME]), blocks={
+        f"{x},64,{z}": "large_fern" for x in range(4, 9) for z in range(-24, 25)}), ["coming", "learned_plant", "arrived"], True),
+    "through low leaves": (dict(player=dict(at=[14.5, 64, .5], script=[COME]), blocks={
+        f"6,{y},{z}": "oak_leaves" for z in range(-24, 25) for y in (64, 65)}), ["coming", "learned_leaves", "arrived"], True),
+    "up a grassy bank": (dict(player=dict(at=[14.5, 66, .5], script=[COME]), blocks={f"{x},{y},{z}": "short_grass"
+        for x, y in ((5, 65), (6, 65), (8, 66), (9, 66)) for z in range(-24, 25)}, terraces=[
+        dict(axis="x", rise=1, **{"from": x}) for x in (5, 8)]), None, True),
     "owner on a tower": (dict(player=dict(at=[8.5, 70, .5], script=[COME]), blocks={
-        f"8,{y},0": "stone" for y in range(64, 70)}), ["coming", "blocked"], False),
+        f"8,{y},0": "stone" for y in range(64, 70)}), ["blocked"], False),
     "owner out of range": (dict(player=dict(at=[70.5, 64, .5], script=[COME])), ["unseen"], False),
     "owner leaves on the way": (dict(player=dict(at=[25.5, 64, .5], script=[COME, dict(after=6, gone=True)])),
                                 ["coming", "unseen"], False),
     "make a stone pickaxe": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[
-        dict(say="Agent, make a stone pickaxe")])), ["making", "made"], None),
+        dict(say="Agent, make a stone pickaxe")])), ["Caesar needs", "made"], None),
     "already made": (dict(MEADOW, stock=dict(stone_pickaxe=1), player=dict(at=[2.5, 64, 2.5], script=[
         dict(say="Agent, make a stone pickaxe")])), ["have"], None),
     "two of an item": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[
-        dict(say="Agent, make two crafting tables")])), ["making", "made"], None),
+        dict(say="Agent, make two crafting tables")])), ["Caesar needs", "made"], None),
     "unknown item": (dict(player=dict(at=[2.5, 64, 2.5], script=[
         dict(say="Agent, make a diamond sword")])), ["cannot"], None),
-    "no wood anywhere": (dict(player=dict(at=[2.5, 64, 2.5], script=[
-        dict(say="Agent, make a crafting table")])), ["making", "stuck"], None),
+    "no wood anywhere": (dict(policy=NEARBY, player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Agent, make a crafting table")])), ["Caesar needs", "searching*", "nowhere"], None),
     "stop while working": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[
-        dict(say="Agent, make a stone pickaxe"), dict(say="Agent, stop", replies=1, wait=120)])), ["making", "stopped"], None),
+        dict(say="Agent, make a stone pickaxe"), dict(say="Agent, stop", replies=1, wait=120)])), ["Caesar needs", "stopped"], None),
     "called away from work": (dict(MEADOW, player=dict(at=[10.5, 64, 10.5], script=[
         dict(say="Agent, make a stone pickaxe"), dict(say="Agent, come here", replies=1, wait=120)])),
-        ["making", "coming", "arrived"], True),
+        ["Caesar needs", "coming", "arrived"], True),
     "small talk and another order while working": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[
         dict(say="Agent, make a stone pickaxe"), dict(say="nice weather", replies=1, wait=60),
-        dict(say="Agent, make a stick", replies=1, wait=150)])), ["making", "busy", "made"], None),
+        dict(say="Agent, make a stick", replies=1, wait=150)])), ["Caesar needs", "busy", "made"], None),
     "food from a chest": (dict(food=12, containers={"9,64,3": dict(porkchop=1, beef=3, cooked_porkchop=2)},
         player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, get food")])), ["fetching", "fed", "ate"], None),
     "only raw pork in the chest": (dict(food=12, containers={"9,64,3": dict(porkchop=4)}, player=dict(at=[2.5, 64, 2.5],
@@ -92,7 +118,7 @@ SCENARIOS = {
     "hungry with raw pork only": (dict(food=9, stock=dict(porkchop=2), player=dict(at=[14.5, 64, 2.5], script=[
         dict(COME, replies=1)])), ["hungry", "coming", "arrived"], True),
     "fetches food before work": (dict(MEADOW, food=6, containers={"-3,64,-2": dict(cooked_beef=2)},
-        player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, make a stick")])), ["fetching", "fed", "ate", "making", "made"], None),
+        player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, make a stick")])), ["fetching", "fed", "ate", "Caesar needs", "made"], None),
     "stop on the way to food": (dict(containers={"-14,64,0": dict(bread=2)}, player=dict(at=[2.5, 64, 2.5], script=[
         dict(say="Agent, get food"), dict(say="Agent, stop", after=4)])), ["fetching", "stopped"], None),
     "zombie while idle": (dict(mobs=[dict(name="zombie", at=[7.5, 64, .5], hurts=1)], player=dict(at=[-20.5, 64, .5], script=[
@@ -108,13 +134,20 @@ SCENARIOS = {
         mobs=[dict(name="zombie", at=[6.5, 64, .5], health=80, hurts=4, steady=True)], player=dict(at=[3.5, 64, 10.5])), ["danger", "leaving"], False),
     "killed by surprise": (dict(health=7, mobs=[dict(name="zombie", at=[1.8, 64, .5], hurts=4)],
         player=dict(at=[3.5, 64, 10.5])), None, None),
+    "takes on a lone zombie": (dict(stock=dict(stone_sword=1), mobs=[dict(name="zombie", at=[7.5, 64, .5])], player=dict(at=[-20.5, 64, .5],
+        script=[dict(COME, replies=2)])), ["fighting", "safe", "coming", "arrived"], True),
+    "runs from two zombies": (dict(stock=dict(stone_sword=1), mobs=[dict(name="zombie", at=[7.5, 64, z], speed=.05) for z in (-1.5, 2.5)],
+        player=dict(at=[-20.5, 64, .5], script=[dict(COME, replies=2)])), ["danger", "safe", "coming", "arrived"], True),
+    "gives up on a zombie behind a wall": (dict(stock=dict(stone_sword=1), blocks=wall([(x, z) for x in range(4, 9) for z in range(-2, 3)
+        if x in (4, 8) or z in (-2, 2)], 2), mobs=[dict(name="zombie", at=[6.5, 64, .5])], player=dict(at=[-20.5, 64, .5],
+        script=[dict(COME, replies=2)])), None, True),
     "calm spider by day": (dict(mobs=[dict(name="spider", at=[6.5, 64, 5.5], hurts=0, speed=0)], player=dict(at=[14.5, 64, .5],
         script=[COME])), ["coming", "arrived"], True),
     "night in a shelter": (dict(player=dict(at=[25.5, 64, .5], script=[COME, dict(after=6, time=12100),
         dict(replies=3, wait=100, time=1000)])), ["coming", "dusk", "hidden", "morning", "coming", "arrived"], True),
     "night during work": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, make a stone pickaxe"),
         dict(replies=1, wait=150, time=12100), dict(replies=3, wait=100, time=1000)])),
-        ["making", "dusk", "hidden", "morning", "making", "made"], None),
+        ["Caesar needs", "dusk", "hidden", "morning", "made"], None),
     "shelter beside a hill": (dict(time=12500, blocks={"-1,64,-2": "furnace"}, terraces=[
         dict(axis="x", rise=1, **{"from": x}) for x in range(3, 9)], player=dict(at=[-9.5, 64, .5], script=[
         dict(replies=2, wait=50, time=1000), dict(COME, replies=3)])), ["dusk", "hidden", "morning", "coming", "arrived"], True),
@@ -137,7 +170,7 @@ SCENARIOS = {
         chest={"-3,64,2": dict(beef=1, oak_log=2)}), ["settled", "getting", "delivered"], None),
     "cobblestone with nothing in hand": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[
         dict(say="Agent, get two cobblestone")])), ["getting", "holding"], None),
-    "no sand anywhere": (dict(player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, get sand")])), ["getting", "stuck"], None),
+    "no sand anywhere": (dict(policy=NEARBY, player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, get sand")])), ["getting", "searching*", "nowhere"], None),
     "full chest at home": (dict(orders=2, full=True, blocks=pool(range(5, 9), range(-3, 4), "sand"), containers={"-3,64,2": dict(dirt=64)},
         player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, this is home"), dict(say="Agent, get sand", replies=1)])),
         ["settled", "getting", "chestless"], None),
@@ -148,8 +181,123 @@ SCENARIOS = {
     "sand seen before": (dict(orders=3, start=[40.5, 64, .5], blocks=pool(range(42, 48), range(-3, 4), "sand"),
         player=dict(at=[38.5, 64, .5], script=[dict(say="Agent, get sand"), dict(replies=2, to=[.5, 64, .5]), dict(COME, wait=5),
         dict(say="Agent, get sand", replies=4)])), ["getting", "holding", "coming", "arrived", "getting", "holding"], None),
+    "bed from sheep in sight": (dict(MEADOW, animals=[dict(at=[x+.5, 64, 12.5]) for x in (-3, 0, 5)], player=dict(
+        at=[2.5, 64, 2.5], script=[dict(say="Agent, make a bed")]), holds="white_bed"), None, None),
+    "bed from the home chest": (dict(orders=2, containers={"-3,64,2": dict(white_wool=2, black_wool=3, oak_log=5)},
+        player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, this is home"), dict(say="Caesar, make a bed", replies=1)]),
+        chest={"-3,64,2": dict(white_wool=2, oak_log=3)}, holds="black_bed"),
+        ["settled", "Hermione counting", "Caesar supplied", "withdrew", "made"], None),
+    "wool goes back before the count": (dict(MEADOW, orders=2, stock=dict(white_wool=1), containers={"-3,64,2": dict(white_wool=2)},
+        player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, this is home"), dict(say="Agent, make a bed", replies=1)]),
+        chest={"-3,64,2": {}}, holds="white_bed"),
+        ["settled", "Caesar return", "returned", "Caesar needs", "withdrew", "made"], None),
+    "planks go back and logs stay": (dict(orders=2, stock=dict(oak_planks=70, oak_log=2, beef=1), containers={"-3,64,2": {}},
+        player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, this is home"), dict(say="Agent, what do we have", replies=1)]),
+        chest={"-3,64,2": dict(oak_planks=70)}), ["settled", "Caesar return", "returned", "Hermione counting", "Hermione owned"], None),
+    "logs go back when planks are short": (dict(orders=2, stock=dict(oak_planks=2, oak_log=2), containers={"-3,64,2": {}},
+        player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, this is home"), dict(say="Agent, what do we have", replies=1)]),
+        chest={"-3,64,2": dict(oak_planks=2, oak_log=2)}), ["settled", "Caesar return", "returned", "Hermione counting", "Hermione owned"], None),
+    "wool back into a full chest": (dict(orders=2, full=True, stock=dict(white_wool=1), containers={"-3,64,2": dict(dirt=64)},
+        player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, this is home"), dict(say="Hermione, what do we have?", replies=1)])),
+        ["settled", "Caesar return", "Hermione counting", "Hermione owned"], None),
+    "what do we have": (dict(orders=2, containers={"-3,64,2": dict(beef=2)}, stock=dict(oak_log=1), player=dict(at=[2.5, 64, .5],
+        script=[dict(say="Agent, this is home"), dict(say="Hermione, what do we have?", replies=1)])),
+        ["settled", "Caesar return", "returned", "Hermione counting", "Hermione owned"], None),
+    "sheep beyond the horizon": (dict(MEADOW, orders=2, seconds=100, animals=[dict(at=[x+.5, 64, -80.5], color=15) for x in (-3, 0, 5)],
+        policy=dict(expedition=dict(local=[32], step=60)), player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, this is home"),
+        dict(say="Agent, make a bed", replies=1)]), holds="black_bed"), None, None),
+    "sheep on a local ring": (dict(MEADOW, orders=2, seconds=100, animals=[dict(at=[x+.5, 64, -58.5]) for x in (-3, 0, 5)],
+        player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, this is home"), dict(say="Agent, make a bed", replies=1)]),
+        holds="white_bed"), None, None),
+    "no sheep anywhere": (dict(policy=NEARBY, player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, get wool")])),
+        ["getting", "searching*", "nowhere"], None),
+    "a long search pauses and goes on": (dict(orders=2, policy=dict(NEARBY, expedition=dict(NEARBY["expedition"], step=40, actions=45)),
+        player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, get wool"), dict(say="Agent, get wool", replies=4)])),
+        ["getting", "searching*", "weary", "getting", "searching*", "weary"], None),
+    "a search goes on after a restart": (dict(orders=2, seconds=100, policy=dict(NEARBY, expedition=dict(NEARBY["expedition"], step=40, actions=45)),
+        player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, this is home"), dict(say="Agent, get wool", replies=1)]),
+        later=[dict(say="Agent, get wool")]), ["settled", "getting", "searching*", "weary", "getting", "searching*", "weary"], None),
+    "a sheep in a tree": (dict(animals=[dict(at=[12.5, 67, .5])], blocks={f"{x},{y},{z}": "oak_leaves" for x in range(11, 14)
+        for z in range(-1, 2) for y in (65, 66)}, player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, get wool")]),
+        holds="white_wool"), None, None),
+    "a sword before the hunt": (dict(stock=dict(cobblestone=2, stick=1, crafting_table=1, stone_pickaxe=1), animals=[dict(at=[12.5, 64, .5])],
+        player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, get wool")]), holds="stone_sword"), ["getting", "arming", "holding"], None),
+    "sheep seen before": (dict(orders=3, animals=[dict(at=[62.5, 64, .5]), dict(at=[63.5, 64, 2.5])], player=dict(at=[44.5, 64, .5],
+        script=[COME, dict(replies=2, to=[.5, 64, .5]), dict(COME, wait=5), dict(say="Agent, get wool", replies=4)])),
+        ["coming", "arrived", "coming", "arrived", "getting", "holding"], None),
+    "stop a hunt": (dict(animals=[dict(at=[20.5, 64, .5])], player=dict(at=[2.5, 64, .5], script=[
+        dict(say="Agent, get two wool"), dict(say="Agent, stop", after=4)])), ["getting", "stopped"], None),
+    "night during a bed": (dict(MEADOW, animals=[dict(at=[x+.5, 64, 22.5]) for x in (-3, 0, 5)], player=dict(at=[2.5, 64, 2.5],
+        script=[dict(say="Agent, make a bed"), dict(after=8, time=12100), dict(replies=3, wait=50, time=1000)]), holds="white_bed"),
+        None, None),
+    "sheep in a pen are left alone": (dict(policy=NEARBY, animals=[dict(at=[9.5, 64, .5])], blocks={
+        f"{x},64,{z}": "oak_fence" for x in range(7, 13) for z in range(-2, 4) if x in (7, 12) or z in (-2, 3)},
+        player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, get wool")])), ["getting", "searching*", "nowhere"], None),
     "stop an errand": (dict(blocks=pool(range(14, 20), range(-3, 4), "sand"), player=dict(at=[2.5, 64, .5], script=[
         dict(say="Agent, get three sand"), dict(say="Agent, stop", after=5)])), ["getting", "stopped"], None),
+    "make an iron sword": (dict(MEADOW, seconds=100, blocks=ORE, player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Agent, make an iron sword")]), holds="iron_sword"), None, None),
+    "iron sword from the home chest": (dict(MEADOW, orders=2, containers={"-3,64,2": dict(iron_ingot=2, stick=1, oak_log=2)}, player=dict(
+        at=[2.5, 64, .5], script=[dict(say="Agent, this is home"), dict(say="Caesar, make an iron sword", replies=1)]), holds="iron_sword"),
+        ["settled", "Hermione counting", "Caesar supplied", "withdrew", "made"], None),
+    "a log left in the furnace": (dict(MEADOW, orders=2, containers={"-3,64,2": dict(raw_iron=2, stick=1, oak_planks=2)}, blocks={"3,64,-3": "furnace"},
+        furnace=dict(fuel=dict(name="spruce_log", count=1)), player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, this is home"),
+        dict(say="Caesar, make an iron sword", replies=1)]), holds="iron_sword"), None, None),
+    "iron put in the chest during another order": (dict(MEADOW, orders=2, seconds=100, containers={"-3,64,2": dict(iron_ingot=1, stick=1, oak_log=2)},
+        policy=dict(expedition=dict(NEARBY["expedition"], step=60)), player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, this is home"),
+        dict(say="Agent, get wool", replies=1), dict(put=dict(iron_ingot=3), replies=3, wait=80), dict(say="Magellan, there are iron ingots in the chest"),
+        dict(say="Agent, stop", replies=6)])), ["settled", "getting", "searching*", "checking", "Hermione counting", "searching*", "stopped"], None),
+    "a lone island": (dict(sea=[[-26, 30, -22, 18]], policy=ISLAND, seconds=100, player=dict(at=[2.5, 64, .5],
+        script=[dict(say="Magellan, chart the island")])), ["Caesar charted", "sailing*", "Caesar beyond"], None),
+    "only the side asked for": (dict(sea=[[-26, 30, -22, 18]], policy=ISLAND, seconds=100, player=dict(at=[2.5, 64, .5],
+        script=[dict(say="Agent, explore the east")])), ["Columbus sailing", "turning", "Columbus charted_side"], None),
+    "land across the water": (dict(sea=[[-26, 30, -22, 18], [74, 100, -10, 14]], policy=ISLAND, orders=2, seconds=100, player=dict(at=[2.5, 64, .5],
+        script=[dict(say="Agent, this is home"), dict(say="Agent, explore", replies=1)])), "landfall", None),
+    "over a frozen lake": (dict(blocks={f"{x},63,{z}": "ice" for x in range(4, 26) for z in range(-45, 46)}, player=dict(at=[30.5, 64, .5],
+        script=[dict(say="Agent, come here")])), ["coming", "arrived"], True),
+    "over a field": (dict(blocks={f"{x},{y},{z}": name for x in range(4, 26) for z in range(-45, 46) for y, name in ((63, "farmland"), (64, "wheat"))},
+        player=dict(at=[30.5, 64, .5], script=[dict(say="Agent, come here")])), ["coming", "arrived"], True),
+    "the owner stands in a field": (dict(blocks={f"{x},{y},{z}": name for x in range(8, 21) for z in range(-6, 7) for y, name in ((63, "farmland"), (64, "wheat"))},
+        player=dict(at=[14.5, 63.9375, .5], script=[dict(say="Agent, come here")])), ["coming", "arrived"], True),
+    "walled in, with the sea around": (dict(sea=[[-26, 60, -22, 18]], policy=ISLAND, blocks={f"{x},{y},{z}": "stone" for x in range(10, 15)
+        for z in range(-2, 3) for y in (64, 65, 66) if x in (10, 14) or z in (-2, 2)}, player=dict(at=[12.5, 64, .5], script=[dict(say="Agent, come here")])),
+        ["blocked"], None),
+    "the owner is across the water": (dict(sea=[[-26, 30, -22, 18], [44, 70, -22, 18]], policy=ISLAND, seconds=60, player=dict(at=[46.5, 64, .5],
+        script=[dict(say="Agent, come here")])), ["swimming", "arrived"], True),
+    "the owner is in the water": (dict(sea=[[-26, 30, -22, 18]], policy=ISLAND, seconds=60, player=dict(at=[42.5, 62.6, .5],
+        script=[dict(say="Agent, come here")])), ["swimming", "arrived"], None),
+    "back to land after a swim to the owner": (dict(sea=[[-26, 30, -22, 18]], policy=ISLAND, orders=2, seconds=80, player=dict(at=[42.5, 62.6, .5],
+        script=[dict(say="Agent, come here"), dict(to=[20.5, 64, .5], say="Agent, come here", replies=2)])),
+        ["swimming", "arrived", "ashore", "coming", "arrived"], True),
+    "up a step under low leaves": (dict(terraces=[dict(axis="x", **{"from": 6}, rise=1)], blocks={f"{x},{y},{z}": "oak_leaves" for x in (4, 5, 6) for y in (66, 67)
+        for z in range(-40, 41)}, player=dict(at=[12.5, 65, .5], script=[dict(say="Agent, come here")])), ["coming", "learned_leaves", "arrived"], True),
+    "straight to the sea": (dict(sea=[[-150, 30, -90, 90], [54, 80, -10, 14]], policy=dict(chart=dict(out=64, view=3)), seconds=100, player=dict(at=[2.5, 64, .5],
+        script=[dict(say="Agent, this is home"), dict(say="Agent, explore the sea", replies=1)]), orders=2), ["settled", "Columbus sighted_land", "landfall", "returning", "swum"], None),
+    "stop out on the water": (dict(sea=[[-26, 30, -22, 18]], policy=ISLAND, seconds=100, player=dict(at=[2.5, 64, .5],
+        script=[dict(say="Agent, explore"), dict(say="Agent, stop", after=52)])), ["Caesar charted", "sailing*", "ashore", "stopped"], None),
+    "signed in on the water": (dict(sea=[[-26, 30, -22, 18]], policy=ISLAND, start=[70.5, 63, .5], seconds=100, player=dict(at=[72.5, 64, .5],
+        script=[dict(say="Agent, explore"), dict(say="Agent, stop", replies=2)])), ["ashore", "Caesar charted", "sailing*", "stopped"], None),
+    "too late to swim out": (dict(sea=[[-26, 30, -22, 18]], policy=ISLAND, time=9000, player=dict(at=[2.5, 64, .5],
+        script=[dict(say="Agent, explore")])), ["Caesar charted", "sailing*", "stuck"], None),
+    "charting goes on after a restart": (dict(sea=[[-150, 150, -90, 90]], policy=dict(chart=dict(view=3), expedition=dict(actions=60)), seconds=100,
+        player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, explore")]), later=[dict(say="Agent, explore")]), "charting_on", None),
+    "no iron anywhere": (dict(MEADOW, policy=NEARBY, seconds=100, stock=dict(stone_pickaxe=1), player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Agent, make an iron sword")])), ["Caesar needs", "searching*", "nowhere"], None),
+    "where are you": (dict(player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, where are you?")])), ["whereabouts"], None),
+    "the planner hands an order out again": (dict(orders=2, policy=dict(EAGER, expedition=dict(NEARBY["expedition"], step=40, actions=45)),
+        player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, get wool")])),
+        ["getting", "searching*", "weary", "Caesar reassigned", "getting", "searching*", "weary", "Caesar aside"], None),
+    "stop pauses and continue resumes": (dict(orders=2, policy=EAGER, blocks=pool(range(14, 20), range(-3, 4), "sand"), player=dict(
+        at=[2.5, 64, .5], script=[dict(say="Agent, get three sand"), dict(say="Agent, stop", after=5), dict(say="Agent, continue", replies=2, wait=150)])),
+        ["getting", "stopped", "Caesar reassigned", "getting", "holding"], None),
+    "called away and back to work": (dict(MEADOW, orders=2, policy=EAGER, player=dict(at=[10.5, 64, 10.5], script=[
+        dict(say="Agent, make a stone pickaxe"), dict(say="Agent, come here", replies=1, wait=120)])),
+        ["Caesar needs", "coming", "arrived", "Caesar reassigned", "Caesar needs", "made"], None),
+    "forget it": (dict(orders=2, blocks=pool(range(14, 20), range(-3, 4), "sand"), player=dict(at=[2.5, 64, .5], script=[
+        dict(say="Agent, get three sand"), dict(say="Agent, forget it", after=5), dict(say="Caesar, what are you working on?", replies=3)])),
+        ["getting", "forgotten", "stopped", "Caesar nothing"], None),
+    "where is the sand": (dict(orders=2, blocks=pool(range(5, 9), range(-3, 4), "sand"), player=dict(at=[2.5, 64, .5], script=[
+        dict(say="Agent, get sand"), dict(say="Hermione, where is sand?", replies=2)])), ["getting", "holding", "Hermione spotted"], None),
     "full of food": (dict(stock=dict(bread=5), player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, get food")])), ["stocked"], None),
     "night falls on the way": (dict(player=dict(at=[25.5, 64, .5], script=[COME, dict(after=6, night=True)])),
                                ["coming", "dark"], False),
@@ -189,6 +337,12 @@ def hunted_world(seed):
     return spec, None, None
 
 
+def armed_world(seed):
+    """The same world and mobs, but he carries a sword."""
+    spec, _, _ = hunted_world(seed)
+    return dict(spec, stock=dict(stone_sword=1)), None, None
+
+
 def night_world(seed):
     """Dig in on random ground, climb out, and walk to the player."""
     spec, _, _ = random_world(seed)
@@ -197,8 +351,39 @@ def night_world(seed):
     return spec, None, True
 
 
+def expected(reply, known):
+    """A reply key, or who says it and the key. Every search is announced by one of the explorers, at least once."""
+    if reply == "searching*":
+        return SEARCHING
+    if reply == "sailing*":
+        return SAILING
+    by, _, key = reply.rpartition(" ")
+    return (by and by+": ") + known[key]
+
+
+def hunt_world(seed):
+    """Make a bed on random ground, with sheep of several colours around and some mobs."""
+    spec, _, _ = random_world(seed)
+    r = random.Random(7*seed+1)
+    floor = lambda x: 64 + sum(t["rise"] for t in spec["terraces"] if x >= t["from"])
+    spots = [(r.randint(-24, 24), r.choice((-1, 1))*r.randint(8, 24)) for _ in range(r.randint(5, 8))]
+    spec["animals"] = [dict(at=[x+.5, floor(x), z+.5], color=r.choice((0, 0, 15))) for x, z in spots]
+    spec["stock"] = dict(oak_log=2) | (dict(stone_pickaxe=1) if r.random() < .5 else {})
+    spec["player"]["script"] = [dict(say="Agent, make a bed")]
+    spec.update(seed=seed+1, policy=NEARBY)
+    return spec, None, None
+
+
 def matches(said, replies):
     """Placeholders in a reply may stand for anything."""
+    if SAILING in replies:  # Out, and back again, in every direction.
+        trip = re.compile(r"(Magellan|Columbus|Cortes|Buzz): The land here is charted\..+|No land out here\..+")
+        said = [SAILING if trip.fullmatch(line) else line for line in said or ()]
+        said = [line for i, line in enumerate(said) if line != SAILING or said[i-1:i] != [SAILING]]
+    if SEARCHING in replies:
+        guide = re.compile(r"(Magellan|Columbus|Cortes|Buzz): Looking for .+")
+        said = [SEARCHING if guide.fullmatch(line) else line for line in said or ()]
+        said = [line for i, line in enumerate(said) if line != SEARCHING or said[i-1:i] != [SEARCHING]]
     return len(said or ()) == len(replies) and all(
         re.fullmatch(re.sub(r"\\\{\w+\\\}", ".+", re.escape(r)), s) for s, r in zip(said, replies))
 
@@ -206,6 +391,8 @@ def matches(said, replies):
 def run(name):
     spec, replies, beside = (random_world(name) if isinstance(name, int) else
                              hunted_world(int(name[4:])) if name.startswith("mob ") else
+                             armed_world(int(name[6:])) if name.startswith("armed ") else
+                             hunt_world(int(name[5:])) if name.startswith("hunt ") and name[5:].isdigit() else
                              night_world(int(name[6:])) if name.startswith("night ") and name[6:].isdigit() else SCENARIOS[name])
     spec = json.loads(json.dumps(dict(dict(start=START), **spec)))
     spec["player"]["name"] = "owner"
@@ -215,7 +402,7 @@ def run(name):
         (cache / "world.json").write_text(json.dumps(spec))
         config = Configuration(host="127.0.0.1", port=25565, version=DEFAULT.version, world="simulation",
                                username="fixture", auth_ui="terminal")
-        config.knowledge = DEFAULT
+        config.knowledge = replace(DEFAULT, policy=merge(DEFAULT.policy, spec.get("policy", {})))
         config._binding, config._trial, config._commander = dict(config), True, "owner"
 
         async def ready(*_):
@@ -223,7 +410,7 @@ def run(name):
 
         async def limited():
             try:
-                async with asyncio.timeout(50):
+                async with asyncio.timeout(spec.get("seconds", 50)):
                     return await live.live_session(config, cache, orders=spec.get("orders", 1))
             except TimeoutError:
                 return "timed out"
@@ -233,15 +420,42 @@ def run(name):
                 patch.object(player, "BRIDGE", player.BRIDGE.with_name("world-sim.cjs")), \
                 contextlib.redirect_stdout(text):
             code = asyncio.run(limited())
+            if later := spec.get("later"):  # Sign out, and go on in a new session with the same files.
+                left_off = json.loads((cache / "world.json").read_text())
+                left_off["player"]["script"] = later
+                (cache / "world.json").write_text(json.dumps(left_off))
+                spec["orders"] = 1
+                code = code or asyncio.run(limited())
         end = json.loads((cache / "world.json").read_text())
     (x, y, z), (a, b, c) = end["start"], end["player"]["at"]
     moves = [s["to"] for s in end["player"].get("script", ()) if "to" in s]
     a, b, c = moves[-1] if moves else (a, b, c)
     known = DEFAULT.policy["requests"]["replies"]
     arrived = hypot(a-x, c-z) <= 2 and abs(b-y) <= 1.5
-    left = "leaving" in (replies or ()) or name == "killed by surprise" or str(name).startswith("mob ")
-    talk = replies is None or matches(end.get("said"), [known[r] for r in replies or ()])
+    left = "leaving" in (replies or ()) or name == "killed by surprise" or str(name).startswith(("mob ", "armed "))
+    said = end.get("said") or []
+    # After every reply about trouble he must add where he is. That line is left out of the comparison.
+    place = re.compile(r"I'm at -?\d+ -?\d+ -?\d+\.")
+    troubles = [i for i, line in enumerate(said) if any(matches([line], [known[r]]) for r in DEFAULT.policy["requests"]["located"])]
+    placed = all(place.fullmatch((said+[""])[i+1]) for i in troubles)
+    told = [line for i, line in enumerate(said) if not (place.fullmatch(line) and i-1 in troubles)]
+    if name not in SCENARIOS:  # What he learns on random ground depends on the ground.
+        told = [line for line in told if not any(matches([line], [text]) for key, text in known.items() if key.startswith("learned_"))]
+    if replies == "charting_on":  # Twice, and with every direction left to one of the explorers.
+        talk, replies = placed and told.count(known["charting_on"]) == 2 and any(" I'm charting the " in line for line in told), None
+    elif replies == "landfall":  # Over the water, a look around, and home again.
+        shore = [any(known[r] in line for line in told) for r in ("landfall", "returning", "beyond")]
+        talk, replies = placed and all(shore) and -27 <= x <= 31 and y >= 64, None
+    else:
+        talk = placed and (replies is None or matches(told, [expected(r, known) for r in replies or ()]))
     talk = talk and all(end["containers"][at] == held for at, held in spec.get("chest", {}).items())
+    talk = talk and end.get("furnace") == spec.get("furnace")
+    talk = talk and spec.get("holds", "white_bed") in {**end["stock"], **({} if "holds" in spec else {"white_bed": 1})}
+    if str(name).startswith("hunt "):
+        # A colour may be out of reach, but he must say how it ended.
+        talk = any(item.endswith("_bed") for item in end["stock"])
+        wool = sum(n for item, n in end["stock"].items() if item.endswith("_wool")) + 3*talk
+        text.write(f"\nHunted {len(end.get('hunted', ()))}, wool won {wool}, sheep left {len(end['animals'])}, on the ground {end['items']}\n")
     good = (code == 0 or left) and talk and not end.get("died") and beside in (None, arrived) and "porkchop" not in end.get("eaten", []) \
         and "creeper" not in end.get("fought", [])
     return name, good, end.get("said"), [round(n, 1) for n in end["start"]], text.getvalue()
@@ -252,22 +466,31 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--random", type=int, default=0, metavar="N")
     parser.add_argument("--mobs", type=int, default=0, metavar="N")
+    parser.add_argument("--armed", type=int, default=0, metavar="N")
     parser.add_argument("--nights", type=int, default=0, metavar="N")
+    parser.add_argument("--hunts", type=int, default=0, metavar="N")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("only", nargs="?", default="")
     args = parser.parse_args()
     names = [n for n in SCENARIOS if args.only in n] + list(range(args.seed, args.seed+args.random))
     names += [f"mob {n}" for n in range(args.seed, args.seed+args.mobs)]
+    names += [f"armed {n}" for n in range(args.seed, args.seed+args.armed)]
     names += [f"night {n}" for n in range(args.seed, args.seed+args.nights)]
-    failed = 0
-    with ProcessPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as workers:
+    names += [f"hunt {n}" for n in range(args.seed, args.seed+args.hunts)]
+    failed = tired = 0
+    with ProcessPoolExecutor(max_workers=min(10, os.cpu_count() or 1)) as workers:
         for name, good, said, end, text in workers.map(run, names):
-            failed += not good
+            # A herd can outrun him until his actions are used up. Rarely, and only if he says so.
+            weary = str(name).startswith("hunt ") and not good and "Ask me again" in " ".join((said or [])[-2:])
+            tired += weary
+            failed += not good and not weary
             print("PASS" if good else "FAIL", name, said, end, flush=True)
             if args.verbose or not good:
                 print("    " + text.replace("\n", "\n    "), flush=True)
-    sys.exit(bool(failed))
+    if tired:
+        print(f"{tired} of {args.hunts} hunts ended without a bed because his actions were used up")
+    sys.exit(bool(failed) or tired > max(1, args.hunts//10))
 
 
 if __name__ == "__main__":

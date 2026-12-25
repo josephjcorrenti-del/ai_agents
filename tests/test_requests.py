@@ -14,11 +14,17 @@ from minecraft_knowledge.resolver import ROOT, load, resolve as knowledge
 class RequestTests(unittest.TestCase):
     def test_shared_phrase_cases(self):
         shared = load(ROOT, "conformance/requests.json")
-        rules = knowledge(agent="adam").policy["requests"]
+        policy = knowledge(agent="adam").policy
+        rules, directions = policy["requests"], policy["council"]["explorers"]
         self.assertEqual(rules["name"], shared["name"])
         for text, expected in shared["cases"]:
-            found = intent(text, rules, knowledge().recipes, knowledge().gather)
+            found = intent(text, rules, knowledge().recipes, knowledge().gather, directions)
             self.assertEqual(list(found) if isinstance(found, tuple) else found, expected, text)
+
+    def test_directions_come_from_the_list_of_explorers(self):
+        rules = knowledge(agent="adam").policy["requests"]
+        self.assertEqual(intent("Adam, explore the northeast", rules, directions=["northeast"]), ("chart", "northeast", 1))
+        self.assertEqual(intent("Adam, explore east", rules, directions=["northeast"]), "unknown")
 
     def test_only_a_bound_grant_names_who_may_give_orders(self):
         with tempfile.TemporaryDirectory() as folder:

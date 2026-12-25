@@ -30,7 +30,14 @@
     "danger",
     "shelter",
     "home",
-    "loose"
+    "loose",
+    "council",
+    "campaign",
+    "hunt",
+    "expedition",
+    "campaign_priority",
+    "travel",
+    "chart"
   ],
   "properties": {
     "schema_version": {
@@ -81,7 +88,8 @@
       "required": [
         "mine",
         "raised",
-        "adjacent_trunk"
+        "adjacent_trunk",
+        "hunt"
       ],
       "properties": {
         "mine": {
@@ -98,6 +106,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 1
+        },
+        "hunt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
         }
       }
     },
@@ -656,7 +669,8 @@
         "phrases",
         "replies",
         "come",
-        "items"
+        "items",
+        "located"
       ],
       "properties": {
         "name": {
@@ -673,7 +687,17 @@
             "food",
             "home",
             "settle",
-            "get"
+            "get",
+            "stock",
+            "tasks",
+            "resume",
+            "forget",
+            "where",
+            "find",
+            "chart",
+            "stored",
+            "toward",
+            "sea"
           ],
           "properties": {
             "come": {
@@ -738,6 +762,96 @@
                 "type": "string",
                 "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
               }
+            },
+            "stock": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "tasks": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "resume": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "forget": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "where": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "find": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "chart": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "stored": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9']+( [a-z0-9']+)*$"
+              }
+            },
+            "toward": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)* \\{direction\\}$"
+              }
+            },
+            "sea": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
             }
           }
         },
@@ -756,7 +870,6 @@
             "dark",
             "hurt",
             "unknown",
-            "making",
             "made",
             "have",
             "stuck",
@@ -769,6 +882,7 @@
             "hungry",
             "foodless",
             "danger",
+            "fighting",
             "safe",
             "leaving",
             "risky",
@@ -790,7 +904,50 @@
             "holding",
             "ungettable",
             "load",
-            "stocked"
+            "stocked",
+            "counting",
+            "owned",
+            "bare",
+            "needs",
+            "supplied",
+            "withdrew",
+            "searching",
+            "sighted",
+            "weary",
+            "nowhere",
+            "return",
+            "returned",
+            "learned_swim",
+            "learned_drop",
+            "learned_plant",
+            "whereabouts",
+            "reassigned",
+            "aside",
+            "pending",
+            "nothing",
+            "paused",
+            "forgotten",
+            "resting",
+            "charting",
+            "charted",
+            "sighted_land",
+            "sailing",
+            "landfall",
+            "turning",
+            "returning",
+            "beyond",
+            "ashore",
+            "checking",
+            "charting_on",
+            "spotted",
+            "unspotted",
+            "smelting",
+            "learned_leaves",
+            "arming",
+            "treed",
+            "charted_side",
+            "swimming",
+            "swum"
           ],
           "properties": {
             "coming": {
@@ -834,10 +991,6 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "unknown": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
-            },
-            "making": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
@@ -976,6 +1129,182 @@
             "stocked": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "counting": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "owned": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "bare": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "needs": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "supplied": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "withdrew": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "searching": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "sighted": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "weary": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "nowhere": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "return": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "returned": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "learned_swim": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "learned_drop": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "learned_plant": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "whereabouts": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "reassigned": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aside": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "pending": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "nothing": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "paused": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "forgotten": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "resting": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "charting": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "charted": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "sighted_land": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "sailing": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "landfall": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "turning": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "returning": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "beyond": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "ashore": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "checking": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "charting_on": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "spotted": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unspotted": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "smelting": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "learned_leaves": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "arming": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "treed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "fighting": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "charted_side": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "swimming": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "swum": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
           }
         },
@@ -1055,7 +1384,7 @@
               },
               "additionalProperties": {
                 "type": "string",
-                "pattern": "^[a-z0-9_]+$"
+                "pattern": "^\\$?[a-z0-9_]+$"
               }
             },
             "materials": {
@@ -1066,9 +1395,17 @@
               },
               "additionalProperties": {
                 "type": "string",
-                "pattern": "^(\\$log|[a-z0-9_]+)$"
+                "pattern": "^\\$?[a-z0-9_]+$"
               }
             }
+          }
+        },
+        "located": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z_]+$"
           }
         }
       }
@@ -1144,7 +1481,8 @@
         "leave_below",
         "leave_range",
         "interruptions",
-        "chase"
+        "chase",
+        "engage"
       ],
       "properties": {
         "keep": {
@@ -1211,6 +1549,47 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 60
+        },
+        "engage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "foes",
+            "health",
+            "damage",
+            "alone",
+            "patience"
+          ],
+          "properties": {
+            "foes": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9_]+$"
+              }
+            },
+            "health": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 20
+            },
+            "damage": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "alone": {
+              "type": "integer",
+              "minimum": 8,
+              "maximum": 24
+            },
+            "patience": {
+              "type": "integer",
+              "minimum": 20,
+              "maximum": 100
+            }
+          }
         }
       }
     },
@@ -1276,19 +1655,343 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "rounds",
-        "legs"
+        "rounds"
       ],
       "properties": {
         "rounds": {
           "type": "integer",
           "minimum": 1,
           "maximum": 60
+        }
+      }
+    },
+    "council": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planner",
+        "keeper",
+        "explorers"
+      ],
+      "properties": {
+        "planner": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]+$"
         },
-        "legs": {
+        "keeper": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]+$"
+        },
+        "explorers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "north",
+            "east",
+            "south",
+            "west"
+          ],
+          "properties": {
+            "north": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_]+$"
+            },
+            "east": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_]+$"
+            },
+            "south": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_]+$"
+            },
+            "west": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_]+$"
+            }
+          }
+        }
+      }
+    },
+    "campaign": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rounds",
+        "fresh_minutes",
+        "return_for",
+        "idle_seconds",
+        "retry_seconds",
+        "tries"
+      ],
+      "properties": {
+        "rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40
+        },
+        "fresh_minutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1440
+        },
+        "return_for": {
+          "type": "string",
+          "pattern": "^\\$?[a-z0-9_]+$"
+        },
+        "idle_seconds": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 3600
+        },
+        "retry_seconds": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 3600
+        },
+        "tries": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        }
+      }
+    },
+    "hunt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rounds",
+        "misses"
+      ],
+      "properties": {
+        "rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "misses": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        }
+      }
+    },
+    "expedition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step",
+        "rings",
+        "directions",
+        "turns",
+        "hop",
+        "near",
+        "misses",
+        "actions",
+        "interruptions",
+        "remembered",
+        "local",
+        "fresh_minutes",
+        "priority"
+      ],
+      "properties": {
+        "step": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 100
+        },
+        "rings": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "directions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "north",
+              "east",
+              "south",
+              "west"
+            ]
+          }
+        },
+        "turns": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "left",
+              "right"
+            ]
+          }
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 48
+        },
+        "near": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 12
+        },
+        "misses": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "actions": {
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 280
+        },
+        "interruptions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "remembered": {
           "type": "integer",
           "minimum": 0,
           "maximum": 20
+        },
+        "local": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 16,
+            "maximum": 99
+          }
+        },
+        "fresh_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
+        },
+        "priority": {
+          "type": "array",
+          "minItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "started",
+              "size",
+              "seen",
+              "walk"
+            ]
+          }
+        }
+      }
+    },
+    "campaign_priority": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "unseen",
+          "hunt_count",
+          "gather_count",
+          "step_count",
+          "preference"
+        ]
+      }
+    },
+    "chart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reach",
+        "view",
+        "hop",
+        "near",
+        "misses",
+        "out",
+        "leg",
+        "health",
+        "hunger",
+        "daylight"
+      ],
+      "properties": {
+        "reach": {
+          "type": "integer",
+          "minimum": 32,
+          "maximum": 600
+        },
+        "view": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 6
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 48
+        },
+        "near": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 12
+        },
+        "misses": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "out": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 160
+        },
+        "leg": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 28
+        },
+        "health": {
+          "type": "integer",
+          "minimum": 12,
+          "maximum": 20
+        },
+        "hunger": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 20
+        },
+        "daylight": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 10000
+        }
+      }
+    },
+    "travel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "first_swim",
+        "swim",
+        "drop"
+      ],
+      "properties": {
+        "first_swim": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "swim": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "drop": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
         }
       }
     }

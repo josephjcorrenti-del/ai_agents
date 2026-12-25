@@ -1,28 +1,36 @@
 'use strict'
 const {classify} = require('./terrain.cjs')
+const {is} = require('./knowledge.cjs')
 const overshoot = 0.2 // Keeps the 0.6 wide body inside the landing cell.
 const axes = {west: [-1,0], east: [1,0], north: [0,-1], south: [0,1]}
 
+// A jumping head reaches just into the fourth block above the lower floor. Something solid and harmless there only
+// cuts the jump short, and he still gets a fifth of a block above the step.
+const bump = block => block?.boundingBox === 'block' && !is('hazard',block) && !is('gravity',block)
+
 function clear(bot, start, end, up) {
-  // A jumping player's head can enter the fourth block above the lower floor.
   const top = start.y + (up ? 3 : 1)
   for (const base of [start, end]) {
     if (classify(bot.blockAt(base.offset(0,-1,0), false), 'floor') !== 'clear') return false
     for (let y = base.y; y <= top; y++) {
-      if (classify(bot.blockAt(base.offset(0,y-base.y,0), false), 'feet') === 'blocked') return false
+      const block = bot.blockAt(base.offset(0,y-base.y,0), false)
+      if (classify(block,'feet') === 'blocked' && !(up && y === top && bump(block))) return false
     }
   }
   return true
 }
 
-async function elevation(bot, action, direction, signal, pickup = false) {
+// `rest` is how many ticks he must stand still at the end. While digging, the longer rest lets drops reach him.
+async function elevation(bot, action, direction, signal, pickup = false, depth = 1, rest = 6) {
   if (!Object.hasOwn(axes, direction) || !['up','down'].includes(action)) throw Error('invalid-command')
+  // Three blocks still do no harm in the game. Two leaves a margin.
+  if (![1,2].includes(depth) || depth === 2 && action === 'up') throw Error('invalid-command')
   signal.throwIfAborted()
   const [dx,dz] = axes[direction]
   const up = action === 'up'
   const initial = bot.entity.position.clone()
   const start = initial.floored()
-  const end = start.offset(dx, up ? 1 : -1, dz)
+  const end = start.offset(dx, up ? 1 : -depth, dz)
   const goal = end.offset(0.5,0,0.5)
   // Pickup descent must remain climbable in reverse.
   const routeClear = () => pickup && !up ? clear(bot,end,start,true) : clear(bot,start,end,up)
@@ -69,13 +77,14 @@ async function elevation(bot, action, direction, signal, pickup = false) {
       if (up && ticks === 1) bot.setControlState('jump',false)
 
       if (!up && !braking) bot.setControlState("forward",ticks % 4 === 0)
-      if (!braking && remaining <= (up ? 0.40 : 0.19)) {
+      // From 0.2 on nothing holds him up any more, and another push would carry him too far.
+      if (!braking && remaining <= (up ? 0.40 : 0.199)) {
         bot.clearControlStates()
         braking = true
       }
       stable = braking && bot.entity.onGround && p.distanceTo(previous) < 0.002 ? stable+1 : 0
       previous = p.clone()
-      if (stable >= 6) finish(p.y === end.y && Math.max(Math.abs(p.x-goal.x),Math.abs(p.z-goal.z)) <= overshoot ? null : 'outside-tolerance')
+      if (stable >= rest) finish(p.y === end.y && Math.max(Math.abs(p.x-goal.x),Math.abs(p.z-goal.z)) <= overshoot ? null : 'outside-tolerance')
     }
     bot.on('health',damage)
     bot.on('forcedMove',corrected)
@@ -85,4 +94,4 @@ async function elevation(bot, action, direction, signal, pickup = false) {
     bot.setControlState('forward',true)
   })
 }
-module.exports = {elevation, clear, scoutTolerance: 0.16}
+module.exports = {elevation, clear, bump, scoutTolerance: 0.16}

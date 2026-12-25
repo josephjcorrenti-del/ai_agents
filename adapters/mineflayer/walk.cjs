@@ -74,7 +74,8 @@ async function walk(bot, direction, blocks, signal) {
   return move(bot, goal, signal, check, selected, routes[selected].trial ?? [])
 }
 
-async function move(bot, goal, signal, check, selected, plants = [], halted = null, hurry = false) {
+// Interrupted, it stops at a whole number of blocks, or with `loose` as soon as it can.
+async function move(bot, goal, signal, check, selected, plants = [], halted = null, hurry = false, loose = false) {
   const start = bot.entity.position.clone()
   const initialHealth = bot.health
   let blocks = distance(start, goal)
@@ -90,6 +91,7 @@ async function move(bot, goal, signal, check, selected, plants = [], halted = nu
     let best = 0
     let stalled = 0
     let braking = false
+    let cut = false
     let stable = 0
     let last = start
     const timeout = setTimeout(() => fail('walk-timeout'), 8000)
@@ -118,6 +120,11 @@ async function move(bot, goal, signal, check, selected, plants = [], halted = nu
       if (!Number.isFinite(forward) || !bot.entity.onGround || p.y !== start.y || Math.abs(side) > 0.2 ||
           forward < -0.1 || forward > blocks + 0.25 ||
           check()) return fail('route-changed')
+      if (!braking && loose && halted?.()) {
+        bot.clearControlStates()
+        braking = cut = true
+        checkpoint = blocks
+      }
       if (!braking && halted?.()) {
         // Shorten the walk to the next block it can still stop on.
         const rest = Math.max(0, Math.floor(blocks - forward - 0.6))
@@ -138,7 +145,7 @@ async function move(bot, goal, signal, check, selected, plants = [], halted = nu
       }
       stable = braking && distance(p, last) < 0.002 ? stable + 1 : 0
       last = p.clone()
-      if (stable >= (hurry ? 2 : 8)) {
+      if (stable >= (hurry ? 2 : 3)) {
         if (checkpoint < blocks) {
           if (Math.abs(forward - checkpoint) > 0.25) return fail('trial-failed')
           trialDistance = forward
@@ -148,9 +155,9 @@ async function move(bot, goal, signal, check, selected, plants = [], halted = nu
           bot.setControlState('forward', true)
           return
         }
-        if (distance(p, goal) > 0.25) return fail('outside-tolerance')
+        if (!cut && distance(p, goal) > 0.25) return fail('outside-tolerance')
         cleanup()
-        resolve({direction: selected, plants, trialDistance, blocks: distance(p, start), error: distance(p, goal)})
+        resolve({direction: selected, plants, trialDistance, cut, blocks: distance(p, start), error: distance(p, goal)})
       }
     }
     signal.addEventListener('abort', cancel, {once: true})

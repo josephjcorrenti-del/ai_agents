@@ -69,7 +69,10 @@ function check(value, schema, root=schema, at='$') {
 function need(ok,reason) { if (!ok) throw Error(`Invalid knowledge: ${reason}`) }
 const within = (part,whole) => part.every(v => whole.includes(v))
 
-function checkMechanics({wood,recipes,gather,tools,blocks}) {
+const families = (mechanics,source) => Object.entries(mechanics.families)
+  .filter(([,members]) => within(members,Object.keys(mechanics[source]))).map(([name]) => '$'+name)
+
+function checkMechanics({wood,recipes,gather,tools,blocks,families}) {
   const products = Object.keys(recipes)
   const planks = Object.values(wood).map(r => r.product)
   const known = [...products,...Object.keys(gather),...planks,...Object.keys(wood)]
@@ -83,8 +86,12 @@ function checkMechanics({wood,recipes,gather,tools,blocks}) {
     const mine = rule.rule === 'mine'
     need(mine === own(rule,'source') && mine === own(rule,'tool'),`${item} gather rule is incomplete`)
     need(!mine || own(tools,rule.tool),`${item} needs an unknown tool class`)
+    need((rule.rule === 'hunt') === own(rule,'animal'),`${item} hunting rule is incomplete`)
     need(rule.rule !== 'adjacent_trunk' || own(wood,item),`${item} is not a known wood`)
     need(!blocks.hazard.includes(rule.source ?? item),`${item} comes from a hazard`)
+  }
+  for (const [name,members] of Object.entries(families)) {
+    need(within(members,products) || within(members,Object.keys(gather)),`family ${name} mixes or names unknown items`)
   }
   for (const names of Object.values(tools)) need(within(names,products),'a tool has no recipe')
   need(within(REQUIRED_HAZARDS,blocks.hazard),'a required hazard is missing')
@@ -114,15 +121,23 @@ function checkPolicy(policy,mechanics) {
     const tools = own(mechanics.tools,kind) ? mechanics.tools[kind] : []
     need(within(names,tools) && within(tools,names),`${kind} preference must rank every known tool`)
   }
-  need(within(Object.values(policy.requests.items.materials),['$log',...Object.keys(mechanics.gather)]),'a material name means something that cannot be gathered')
+  need(within(Object.values(policy.requests.items.materials),['$log',...Object.keys(mechanics.gather),...families(mechanics,'gather')]),'a material name means something that cannot be gathered')
+  need([...Object.keys(mechanics.recipes),...families(mechanics,'recipes')].includes(policy.campaign.return_for),'materials are returned for an unknown recipe')
+  need(within(policy.requests.located,Object.keys(policy.requests.replies)),'a located reply is unknown')
+  need(policy.chart.daylight >= 25*policy.chart.out,'a voyage would not be over by nightfall')
   const {keep,fight} = policy.danger, {mobs} = mechanics
   need(Object.keys(keep).sort().join() === Object.keys(mobs).sort().join(),'every known mob needs a distance to keep')
   need(fight.every(n => own(mobs,n) && !mobs[n].explodes),'a mob to fight is unknown or explodes')
+  const {engage,leave_below} = policy.danger, {local,step} = policy.expedition, explorers = Object.values(policy.council.explorers)
+  need(within(engage.foes,fight),'a mob to take on is not one to fight')
+  need(engage.health > leave_below,'a fight would start too badly hurt')
+  need(local.every((size,i) => size < (local[i+1] ?? step)),'local rings do not widen towards the first long one')
+  need(new Set(explorers).size === explorers.length,'one explorer has two directions')
   const {eat,avoid} = policy.food
   need([...eat,...avoid].sort().join() === Object.keys(mechanics.foods).sort().join(),'every known food is either eaten or avoided')
   const phrases = Object.values(policy.requests.phrases).flat()
   need(new Set(phrases).size === phrases.length,'a phrase means two things')
-  need(within(Object.values(policy.requests.items.aliases),Object.keys(mechanics.recipes)),'an alias names an unknown recipe')
+  need(within(Object.values(policy.requests.items.aliases),[...Object.keys(mechanics.recipes),...families(mechanics,'recipes')]),'an alias names an unknown recipe')
   need(policy.exploration.clue_min_y <= policy.exploration.clue_max_y,'clue height range is reversed')
 }
 

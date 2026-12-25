@@ -3,7 +3,7 @@ from math import floor
 
 
 def valid_survey(sample, position):
-    if not isinstance(sample, dict) or sample.get("center") != [floor(n) for n in position]:
+    if not isinstance(sample, dict) or sample.get("center") != [floor(n+up) for n, up in zip(position, (0, .07, 0))]:  # Farmland is a little lower.
         return False
     rows = sample.get("rows")
     return (isinstance(rows, list) and len(rows) == 11

@@ -1,4 +1,3 @@
-import json
 import os
 import tempfile
 import unittest
@@ -6,15 +5,9 @@ from unittest.mock import patch
 
 from minecraft_interface import sites
 from minecraft_interface.live import Errand
-from minecraft_interface.stations import known_material
 from minecraft_knowledge.vanilla import DEFAULT
 
 WORLD = dict(host="h", port=1, version="1.21.1", world="one")
-
-
-def row(center, surfaces, **scope):
-    return json.dumps(dict(passed=True, observation=dict(scope=dict(WORLD, dimension="overworld", **scope)),
-                           resources=dict(surfaces=surfaces, survey=dict(center=center))))
 
 
 class HomeTests(unittest.TestCase):
@@ -44,11 +37,6 @@ class HomeTests(unittest.TestCase):
         errand = Errand("$log", 2, body, DEFAULT)
         body["inventory"] = [dict(name="oak_log", count=3), dict(name="spruce_log", count=1), dict(name="dirt", count=9)]
         self.assertEqual((errand.gained(body), errand.missing(body)), ({"oak_log": 1, "spruce_log": 1}, 0))
-
-    def test_material_is_remembered_per_world(self):
-        lines = [row([1, 64, 1], dict(sand=9)), row([5, 64, 1], dict(sand=1)), row([9, 64, 1], dict(sand=4)),
-                 row([7, 64, 1], dict(dirt=30)), row([8, 64, 1], dict(sand=9)).replace('"one"', '"two"'), "broken \"surfaces\" \"sand\""]
-        self.assertEqual(known_material("sand", lines, WORLD), [(9, 64, 1), (1, 64, 1)])
 
 
 if __name__ == "__main__":

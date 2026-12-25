@@ -205,3 +205,43 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 167 | Take only food from containers, only on the owner's order or before one while hungry. Every known food is listed as eaten or avoided. Raw pork is avoided. |
 | 168 | Refine 144. The owner sets home by calling the agent to the place, so the arrival point is one it has stood on. Earlier homes stay known as sites. Sites are private state, recorded per world, outside Git. |
 | 169 | A gathering order means extra units, not a stock level. It keeps its progress through danger and nights. Only what was gathered for the order goes into a chest at home. |
+| 170 | Caesar is the planner and Hermione the keeper of records. Following 142 and 143, neither has a body. Each has its own agent knowledge file and speaks through the agent who carries out the work. |
+| 171 | A campaign is planned again after every assignment, from what is carried, what the chests at home held when last opened, and what has been sighted. |
+| 172 | Searches cover both sides of every direction before going further out. Progress is kept until sign-out. The adapter's limit on actions per order is not raised for them. |
+| 173 | Hunt only for an order that needs it. Spare young, named and fenced animals. |
+| 174 | Explorers will be Magellan, Columbus, Cortés and Buzz Aldrin. Following 129, a server mod that gives them bodies belongs on a separate modded test server, not in a vanilla experiment. |
+| 175 | Before a count at home, the agent puts the carried ingredients of the goal into a chest there. Logs go back only when it carries too few planks of one kind for the recipe. |
+| 176 | An agent plans routes on an atlas of what it has seen, by chunk: exact columns in its own chunk and one ring around it, a coarse grid two rings out. It surveys again after every leg. The atlas is private state per world, and the adapter still checks every step live. |
+| 177 | Experience is kept per agent and adds to the rules of the game. It can make an agent more careful, or bolder within the limits in policy JSON and the ceilings in code. It never overrides a safety check. |
+| 178 | Swimming in a straight line over still water, a drop of two blocks and cutting natural leaves are allowed on a journey. Leaves placed by a player are never cut. |
+| 179 | Caesar keeps every order until it is done, set aside or dropped, across restarts. An idle agent gets its order back. The adapter allows five such resumptions per heard message, each with the usual limit on actions. |
+| 180 | Every “make” order runs as a campaign. Products differ only in knowledge JSON. |
+| 181 | An agent that stops because of trouble says where it is. |
+| 182 | Smelting uses only an empty furnace. An agent never takes or adds anything in a furnace someone else is using. |
+| 183 | Make a better weapon before a hunt only from what is carried and not needed for the goal. Never gather for it. |
+| 184 | Refine 173 and 178. Natural leaves may be cut from under an animal that is hunted, so that it comes down. |
+| 185 | Refine 172 and 174. Until they have bodies, the explorers work headless like Caesar and Hermione. Magellan looks north, Columbus east, Cortes south and Buzz west. Each keeps the progress of its own triangles, and Adam walks the one that is nearest and least known. |
+| 186 | Refine 172. A search starts with small triangles around home and widens. Ground already on the map is skipped: for animals only when seen lately, for ores only when an agent stood in that chunk. Progress around home is kept across sign-outs. |
+| 187 | Refine 166. An agent takes on a lone ordinary mob when it is healthy and carries a sword or axe. It waits for the mob instead of chasing it, and runs when hurt, outnumbered or facing a creeper, an archer or a stronger mob. |
+| 188 | Refine 183. The better weapon is made at the start of any “make” order, under the same limits. |
+| 189 | Refine 176. On charted ground an agent makes up to three moves of a planned route between surveys. It looks around at once after a refusal, where the chart ends, or when it follows a player. The adapter still checks every step live. |
+| 190 | An agent crosses level ground in one slanting run instead of stopping at every corner. Walls and steps of one block beside the way do not slow it. Fluids, hazards and deeper drops still do. It walks and does not sprint, because sprinting costs food. |
+| 191 | A live session never reads the whole session journal between actions. |
+| 192 | Refine 182. An agent may use a cold furnace that holds nothing but fuel. It takes that fuel out, smelts with its own planks and puts the fuel back, also when it is interrupted. A furnace with anything in its input or output is left alone. The agent says why it could not use a furnace. |
+| 193 | When the owner says that something is in the chest, the agent looks in the chests at home at once, also in the middle of an order. An open order that can now be finished goes first. |
+| 194 | The explorers chart on the owner's order. They send the agent along the edge of the known land until no land within reach borders on unseen ground. The chart, the places nobody could reach and the way back are private state per world. |
+| 195 | Refine 178. Once the land is charted, the agent may swim over open water: to land in sight first, otherwise straight out in each direction up to a limit in policy JSON. It starts only healthy, fed and with enough daylight, turns back when no land appears, and remembers each crossing so that it can go home. Every leg is checked on loaded water. No boats yet. |
+| 196 | An agent out on the water goes to land before it stops, comes or shelters. |
+| 197 | Refine 176. The map also records low ceilings, ice and drops too deep to see the bottom of. A step up or down needs a third free block over its lower side: an agent goes around, or cuts natural leaves there. A solid block one higher only cuts the jump short and is no obstacle. |
+| 198 | A refused step no longer counts against a walk once the agent has come nearer to its goal. |
+| 199 | An agent may cross ice by steering against its slide. It goes only as far as nothing beside the way is harmful or deep. |
+| 200 | Refine 178. An agent drops two blocks only where it can climb back up or where there is too much ground for a pit. |
+| 201 | Refine 195. An agent swims no closer than three blocks to a current or an open edge, because the sea may spill into a ravine. It looks for the way home on the map, not in its memory of the trip. |
+| 202 | "Stop" and "continue" from the owner need no name. |
+| 203 | Movement is tested on a copy of the real world as well as on made-up ground. The copy is private and never the live files. |
+| 204 | The owner may ask to chart one side only. The directions come from the list of explorers in shared knowledge, not from the code. The side is seen from home. The side asked for last goes first, and other charting orders wait for it. |
+| 205 | Farmland and dirt paths are ground, crossed with the same careful steering as ice. An agent never drops onto farmland, because a fall can trample it, and prefers a way around when that is as short. |
+| 206 | Refine 195. Called from across the water, an agent swims over when no short way around is known, also to an owner in the water. After 20 seconds beside them, or for any order or danger, it makes for land. |
+| 207 | An agent names water as the reason only when water is what stopped it nearest to the goal. Water seen from afar counts as water, not as unknown ground. |
+| 208 | The owner may send an agent straight to the sea. It makes one trip to the land it can reach first and back, whatever is left to chart. |
+| 209 | Refine 206. An agent leaves the water only where it can walk on from the bank, and swims away from a ledge that leads nowhere. Land across even narrow water or up a cliff is not land it can walk to. |

@@ -80,15 +80,15 @@ const order = (product,ingredient,used,before,after) =>
 const run = (bot,plan) => craft(bot,plan,new AbortController().signal)
 
 test('new recipes craft after a JSON change only', async t => {
-  const furnace = order('furnace','cobblestone',8,{cobblestone:9},{cobblestone:1,furnace:1})
-  await assert.rejects(run(smith({cobblestone:9}),furnace),/invalid-command/)
+  const furnace = order('stone_hoe','cobblestone',2,{cobblestone:3,stick:2},{cobblestone:1,stone_hoe:1})
+  await assert.rejects(run(smith({cobblestone:3,stick:2}),furnace),/invalid-command/)
   const root = copy(t)
   edit(root,'minecraft/java-1.21.1.json',m => {
-    m.recipes.furnace = {made:1,inputs:[{item:'cobblestone',count:8}],station:'crafting_table'}
+    m.recipes.stone_hoe = {made:1,inputs:[{item:'cobblestone',count:2},{item:'stick',count:2}],station:'crafting_table'}
     m.recipes.wooden_axe = {made:1,inputs:[{item:'$planks',count:3},{item:'stick',count:2}],station:'crafting_table'}
   })
   knowledge.use({root})
-  let bot = smith({cobblestone:9})
+  let bot = smith({cobblestone:3,stick:2})
   await run(bot,furnace)
   assert.equal(bot.crafts,1)
   bot = smith({birch_planks:3,stick:2})

@@ -1,4 +1,4 @@
-"""Get away from hostile mobs over known ground, and fight only when there is no way out."""
+"""Take on a lone mob when the odds are good. Otherwise get away over known ground, and fight only when there is no way out."""
 from collections import deque
 from math import hypot
 
@@ -58,12 +58,25 @@ def weapon(stock, weapons):
     return max(held, key=lambda n: (weapons[n]["damage"]/max(10, weapons[n]["cooldown"]), n), default=None)
 
 
+def winnable(threats, health, stock, rules, weapons, mobs):
+    """Whether to stand and fight: one ordinary mob, good health and a real weapon in the pack."""
+    engage = rules["engage"]
+    if not threats or sum(t["distance"] <= engage["alone"] for t in threats) != 1 or threats[0]["name"] not in engage["foes"]:
+        return False
+    if any("explodes" in mobs[t["name"]] for t in threats):
+        return False  # It would walk up while he stands and fights.
+    held = weapon(stock, weapons)
+    return health >= engage["health"] and held is not None and weapons[held]["damage"] >= engage["damage"]
+
+
 class Escape:
-    """Survey, run, repeat until nothing hostile is near. `leave` is set when signing out is the only way."""
+    """Survey, fight or run, repeat until nothing hostile is near. `leave` is set when signing out is the only way."""
     def __init__(self, command, knowledge, moves=0):
         self.command, self.rules, self.weapons = command, knowledge.policy["danger"], knowledge.mechanics["weapons"]
+        self.mobs = knowledge.mechanics["mobs"]
         self.ground = Ground()
         self.leave = self.safe = False
+        self.missed = False  # Stood ready for a mob that never came within reach.
         self.moves = moves  # Includes earlier escapes from what may be the same mob.
         self.run = TaskRun(Task("Get away from danger", ACTIONS, self.rules["legs"]+2))
 
@@ -88,6 +101,10 @@ class Escape:
         self.ground.observe(result["survey"])
         start = tuple(result["survey"]["center"])
         owner = (result.get("speaker") or {}).get("position")
+        if not self.missed and winnable(threats, state["health"], totals(state["inventory"]), self.rules, self.weapons, self.mobs):
+            hits = await self.fight(state, patience=self.rules["engage"]["patience"], alone=True)
+            self.missed = not hits
+            return f"Took on a {near['name']}. Landed {hits} hits"
         # Running does not help against something that keeps up. One at a time, it can be fought.
         chased = (self.moves >= self.rules["chase"] and near["name"] in self.rules["fight"]
                   and near["distance"] <= 5 and sum(t["distance"] <= 8 for t in threats) == 1)
@@ -109,9 +126,13 @@ class Escape:
             if near["distance"] > 4:
                 return f"{action} refused ({failure})"
         # Cornered, or the way out just failed with the mob right here.
+        hits = await self.fight(state)
+        return f"{'Chased' if chased else 'Cornered'} by a {near['name']}. Landed {hits} hits"
+
+    async def fight(self, state, **options):
         passed, events = await self.command("fight", dict(
             danger=True, foes=self.rules["fight"], weapon=weapon(totals(state["inventory"]), self.weapons),
-            retreat=self.rules["leave_below"]))
+            retreat=self.rules["leave_below"], **options))
         if not passed:
             raise RuntimeError(f"fight stopped ({events[-1]['result'].get('failure')})")
-        return f"{'Chased' if chased else 'Cornered'} by a {near['name']}. Landed {events[-1]['result']['fought']['hits']} hits"
+        return events[-1]["result"]["fought"]["hits"]

@@ -96,7 +96,7 @@ class CraftOrder:
             raise ValueError(f"Craft target must be 1 to {policy['objective_max']}")
         # A raw material counts as extra units, "$log" as any kind of log.
         self.raw = product == "$log" or product in self.knowledge.gather
-        if product not in self.knowledge.recipes and not self.raw:
+        if product not in self.knowledge.recipes and not self.raw and product not in self.knowledge.planks:
             raise ValueError("Unsupported craft")
         self.members = self.knowledge.tree_logs if product == "$log" else {product}
         self.base = None if self.raw else 0  # Units held before the order.
@@ -321,6 +321,10 @@ class CraftOrder:
         self.strategy.budgets["find_wood"] = max(
             self.strategy.budgets["find_wood"],
             self.strategy.used["find_wood"] + logs + self.knowledge.policy["wood_extra_searches"] * bool(logs))
+        for step in steps:
+            # The campaign searches for ore and smelts. This order only knows the table and what is close by.
+            if self.knowledge.recipes.get(step.product, {}).get("smelt") or step.action == "gather" and self.knowledge.ore(step.product):
+                raise TaskBlocked(f"{step.product} needs a search or a furnace. Ask for it in chat")
         step = steps[0]
         if self.confined and step.action == "gather" and step.product in self.knowledge.tree_logs:
             return self.respond("start.confined", "Wood needed above ground")

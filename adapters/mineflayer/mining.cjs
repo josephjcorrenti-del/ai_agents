@@ -52,7 +52,8 @@ function exposed(bot,p,source) {
 // A stationary side cut may expose stone without consuming the player's floor.
 // Sample the exposed face, not only the block center. A low side face can
 // be visible beneath an overhanging block even when its center is hidden.
-function sideAim(bot,p) {
+// `refused` lists points that turned out to show another block, as happens along an edge.
+function sideAim(bot,p,refused=[]) {
   const eye=bot.entity.position.offset(0,bot.entity.eyeHeight || 1.62,0)
   const base=bot.entity.position.floored()
   const dx=base.x-p.x, dz=base.z-p.z
@@ -62,6 +63,7 @@ function sideAim(bot,p) {
   }
   let hit=null, reachable=false
   for (const point of points) {
+    if (refused.some(r=>r.equals(point))) continue
     const delta=point.minus(eye)
     if (delta.norm()>4) continue
     reachable=true

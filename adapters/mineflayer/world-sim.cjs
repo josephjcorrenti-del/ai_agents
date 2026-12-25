@@ -9,11 +9,13 @@ const {Physics, PlayerState} = require('prismarine-physics')
 const data = require('minecraft-data')('1.21.1')
 const Block = require('prismarine-block')('1.21.1')
 const WorldSync = require('prismarine-world/src/worldsync')
+const {current} = require('./knowledge.cjs')
+const {savedWorld} = require('./saved-world.cjs')
 const {scoutStream} = require('./bridge.cjs')
 
 const file = path.join(process.argv[2],'world.json')
 const spec = JSON.parse(fs.readFileSync(file))
-const drops = {stone:'cobblestone',grass_block:'dirt'}
+const drops = {stone:'cobblestone',grass_block:'dirt',iron_ore:'raw_iron',coal_ore:'coal'}
 const key = (x,y,z) => x+','+y+','+z
 
 // Ground is grass over dirt over stone. Terraces raise it from a given X or Z onward.
@@ -29,9 +31,17 @@ function terrain() {
     for (let y=base;y<base+5;y++) changed.set(key(x,y,z),'oak_log')
   }
   for (const [at,name] of Object.entries(spec.blocks ?? {})) changed.set(at,name)
+  // A copy of a saved world, without its air.
+  const saved = spec.saved && JSON.parse(fs.readFileSync(spec.saved))
   const name = (x,y,z) => {
     const known = changed.get(key(x,y,z))
     if (known) return known
+    if (saved) return saved[key(x,y,z)] ?? (y < 50 ? 'stone' : 'air')
+    // With `sea`, the listed rectangles are land and everything else is water three blocks deep.
+    if (spec.sea && !spec.sea.some(([a,b,c,d]) => x >= a && x <= b && z >= c && z <= d)) {
+      const level = spec.ground ?? 63
+      return y > level ? 'air' : y > level-3 ? 'water' : 'dirt'
+    }
     const top = height(x,z)
     if (y > top) return y === top+1 && spec.grass && (x*7+z*13)%spec.grass === 0 ? 'short_grass' : 'air'
     return y === top ? 'grass_block' : y > top-(spec.dirt ?? 3)-1 ? 'dirt' : 'stone'
@@ -40,14 +50,24 @@ function terrain() {
 }
 
 function createBot(options) {
-  const world = terrain(), cache = new Map(), bot = new EventEmitter()
+  const world = terrain(), real = spec.region && savedWorld(spec.region), cache = new Map(), bot = new EventEmitter()
   bot.setMaxListeners(0)
   const read = p => {
     const {x,y,z} = p.floored(), at = key(x,y,z)
     let block = cache.get(at)
+    if (!block && real && !world.changed.has(at)) {
+      // As on a server, only chunks within the view distance are there.
+      const here = bot.entity.position
+      if (Math.max(Math.abs((x >> 4)-(here.x >> 4)),Math.abs((z >> 4)-(here.z >> 4))) > 10) return null
+      const state = real(x,y,z)
+      if (state === null) return null
+      block = Block.fromStateId(state,0)
+      block.position = new Vec3(x,y,z)
+      cache.set(at,block)
+    }
     if (!block) {
-      block = Block.fromStateId(world.name(x,y,z) === 'oak_leaves'
-        ? data.blocksByName.oak_leaves.maxStateId : data.blocksByName[world.name(x,y,z)].defaultState,0)
+      block = Block.fromStateId(world.name(x,y,z).endsWith('_leaves')
+        ? data.blocksByName[world.name(x,y,z)].maxStateId : data.blocksByName[world.name(x,y,z)].defaultState,0)
       block.position = new Vec3(x,y,z)
       cache.set(at,block)
     }
@@ -106,7 +126,7 @@ function createBot(options) {
   // sideways and half a block vertically after ten ticks.
   let seed = (spec.seed ?? 1)+1, nextId = 1
   const random = () => { seed = (seed*48271)%2147483647; return seed/2147483647 }
-  const solid = (x,y,z) => read(new Vec3(x,y,z)).boundingBox === 'block'
+  const solid = (x,y,z) => read(new Vec3(x,y,z))?.boundingBox !== 'empty' // Nothing falls where the world is not loaded.
   const drop = (at,name) => {
     const id = nextId++
     bot.entities[id] = {id, name:'item', age:0, item:{name,count:1},
@@ -181,6 +201,27 @@ function createBot(options) {
     }
     return bot.currentWindow
   }
+  bot.openFurnace = async () => {
+    const cell = {input:null,fuel:spec.furnace?.fuel ?? null,output:null}
+    const typed = item => item && {...item,type:data.itemsByName[item.name].id}
+    let cooked = 0
+    const burn = () => {
+      if (!cell.input || !cell.fuel && cooked%300 === 0) return
+      if (cooked%300 === 0 && !--cell.fuel.count) cell.fuel = null
+      if (++cooked%200) return
+      cell.output = {name:'iron_ingot',count:(cell.output?.count ?? 0)+1}
+      if (!--cell.input.count) cell.input = null
+    }
+    bot.on('physicsTick',burn)
+    const put = slot => async (type,_,n) => {
+      const {name} = data.items[type]
+      for (let i=0;i<n;i++) { const at = slots.findIndex(s => s?.name === name); if (!--slots[at].count) slots[at] = null }
+      cell[slot] = {name,count:n}
+    }
+    const take = slot => async () => { for (let i=0;i<cell[slot].count;i++) gain(cell[slot].name); cell[slot] = null }
+    return {inputItem:() => cell.input,fuelItem:() => typed(cell.fuel),outputItem:() => cell.output,close:() => { bot.off('physicsTick',burn); if (spec.furnace) spec.furnace.fuel = cell.fuel },
+      putFuel:put('fuel'),putInput:put('input'),takeOutput:take('output'),takeInput:take('input'),takeFuel:take('fuel')}
+  }
   bot.consume = async () => {
     if (bot.food >= 20) throw Error('Food is full')
     await bot.waitForTicks(32)
@@ -195,12 +236,47 @@ function createBot(options) {
     const id = nextId++
     bot.entities[id] = {id,name,health,hurts,speed,steady,height:name === 'spider' ? .9 : 1.8,position:new Vec3(...at),wait:0,safe:0}
   }
+  // Animals wander about, and run when hit.
+  for (const {name='sheep',at,color=0} of spec.animals ?? []) {
+    const id = nextId++
+    bot.entities[id] = {id,name,color,health:8,height:1.3,position:new Vec3(...at),safe:0,panic:0,stroll:0,metadata:{17:color}}
+  }
+  const graze = () => {
+    for (const e of Object.values(bot.entities)) {
+      if (e.name !== 'sheep') continue
+      e.safe--
+      if (![-.44,.44].some(a => [-.44,.44].some(b => solid(e.position.x+a,e.position.y-.05,e.position.z+b)))) { e.position.y -= .25; continue }
+      const p = e.position, away = p.minus(bot.entity.position), flat = Math.hypot(away.x,away.z) || 1
+      // As in the game: a stroll every few seconds, and five seconds of panic after a hit.
+      if (e.panic-- > 0) { if (e.panic%25 === 0) e.turn = Math.atan2(away.z,away.x)+(random()-.5)*3 }
+      else if (e.stroll-- <= 0) { e.turn = null; if (random() < 1/120) { e.turn = random()*6.3; e.stroll = 60 } }
+      const pace = e.panic > 0 ? .2 : .08
+      const [x,z] = e.turn ? [Math.cos(e.turn)*pace,Math.sin(e.turn)*pace] : [0,0]
+      for (const [a,b] of [[x,0],[0,z]]) {
+        const next = [0,1,-1].find(dy => !solid(p.x+a,p.y+dy,p.z+b) && !read(new Vec3(p.x+a,p.y+dy-1,p.z+b)).name.endsWith('_fence') && solid(p.x+a,p.y+dy-1,p.z+b))
+        if (next !== undefined) { p.x += a; p.z += b; p.y += next }
+      }
+    }
+  }
   bot.attack = mob => {
+    if (mob.name === 'sheep') {
+      if (mob.safe > 0) return
+      mob.safe = 10; mob.panic = 100
+      mob.health -= current().weapons[bot.heldItem?.name]?.damage ?? 1
+      ;(spec.weapons ??= []).push(bot.heldItem?.name ?? 'hand')
+      if (mob.health > 0) return
+      delete bot.entities[mob.id]
+      ;(spec.hunted ??= []).push(mob.color)
+      const coat = {0:'white',8:'light_gray',7:'gray',15:'black',12:'brown',6:'pink'}[mob.color]
+      drop(mob.position.offset(-.5,0,-.5),coat+'_wool')
+      bot.emit('entityDead',mob)
+      return
+    }
     ;(spec.fought ??= []).push(mob.name)
     if (mob.safe > 0) return
     mob.safe = 10
     if (!mob.steady) mob.push = 6 // A hit throws it back about two blocks.
-    mob.health -= bot.heldItem?.name === 'stone_pickaxe' ? 3 : 1
+    mob.health -= current().weapons[bot.heldItem?.name]?.damage ?? 1
     if (mob.health <= 0) delete bot.entities[mob.id]
   }
   const prowl = () => {
@@ -231,14 +307,29 @@ function createBot(options) {
 
   const physics = Physics(data,{getBlock:read})
   let open = true
+  const embedded = () => {
+    const {x,y,z} = bot.entity.position
+    return [-.29,.29].some(a => [-.29,.29].some(b => [.01,1,1.79].some(h => {
+      const block = read(new Vec3(x+a,y+h,z+b))
+      return block?.boundingBox === 'block' && block.shapes.length === 1 && block.shapes[0].join() === '0,0,0,1,1,1'
+    })))
+  }
   const tick = () => {
     if (!open) return
+    const before = bot.entity.position.clone(), free = !embedded()
     physics.simulatePlayer(new PlayerState(bot,controls),{getBlock:read}).apply(bot)
+    if (free && embedded()) {
+      // Rounding in the physics can let him slip into a block. A server puts him back.
+      bot.entity.position.update(before)
+      bot.entity.velocity.set(0,0,0)
+      bot.emit('forcedMove')
+    }
     fall()
     prowl()
+    graze()
     bot.emit('physicsTick')
     // With mobs about, thinking time costs game time: one tick per 10 ms, five times the real pace.
-    if (spec.mobs && bot.listenerCount('physicsTick') <= (spec.player ? 2 : 1)) return void setTimeout(tick,10)
+    if ((spec.mobs || spec.animals?.length) && bot.listenerCount('physicsTick') <= (spec.player ? 2 : 1)) return void setTimeout(tick,10)
     // Run fast while something is waiting for the game, otherwise idle.
     if (bot.listenerCount('physicsTick')) setImmediate(tick)
     else setTimeout(tick,1)
@@ -249,6 +340,7 @@ function createBot(options) {
     spec.stock = Object.fromEntries(items().map(i => [i.name,i.count]))
     spec.blocks = Object.fromEntries(world.changed)
     Object.assign(spec,{seed,food:bot.food,health:bot.health})
+    spec.animals = Object.values(bot.entities).filter(e => e.name === 'sheep').map(e => ({at:e.position.toArray(),color:e.color}))
     spec.items = Object.values(bot.entities).filter(e => e.name === 'item').map(e => [e.item.name,e.position.toArray()])
     fs.writeFileSync(file,JSON.stringify(spec))
     bot.emit('end')
@@ -270,6 +362,7 @@ function createBot(options) {
       if (waited++ < (next.wait ?? 0)) return
       waited = 0
       todo.shift()
+      if (next.put) for (const [name,n] of Object.entries(next.put)) Object.values(spec.containers)[0][name] = (Object.values(spec.containers)[0][name] ?? 0)+n
       if (next.to) body.position = new Vec3(...next.to)
       if (next.gone) bot.players[name].entity = null
       if (next.night) bot.time.isDay = false

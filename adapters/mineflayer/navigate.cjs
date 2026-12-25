@@ -1,6 +1,7 @@
 'use strict'
 const {move, firstBlocker} = require('./walk.cjs')
 const {classify} = require('./terrain.cjs')
+const {is} = require('./knowledge.cjs')
 const near = 0.1 // Close enough to the middle to keep the body inside its own block.
 
 // Reject the entire plan before moving if any leg is already obstructed.
@@ -18,17 +19,43 @@ function footing(bot, middle) {
     classify(bot.blockAt(middle.offset(0,i-1,0), false), layer) !== 'blocked')
 }
 
-// How many of the next steps form a straight run through open, level ground. The lane is
-// three blocks wide and continues past the end, so drift and braking stay on checked blocks.
+// Beside the way, a wall or a step of one block down does no harm either. Fluids, hazards and deeper drops do.
+function harmless(bot, middle) {
+  if (footing(bot, middle)) return true
+  const [below,floor,feet,head] = [-2,-1,0,1].map(y => bot.blockAt(middle.offset(0,y,0), false))
+  if ([below,floor,feet,head].some(b => !b || is('hazard',b))) return false
+  if (feet.boundingBox === 'block' || head.boundingBox === 'block') return true // No room for the body.
+  return floor.name === 'air' && classify(below,'floor') === 'clear' && classify(feet,'feet') !== 'blocked' && classify(head,'head') !== 'blocked'
+}
+
+// How many of the next steps form a straight run over level ground. The lanes on both sides and
+// one block past the end must be harmless, so drift and braking stay on checked blocks.
 // In danger a single lane has to do. The swept body is still checked on every tick.
 function run(bot, from, goals, hurry) {
   const dx = goals[0].x-Math.floor(from.x)-.5, dz = goals[0].z-Math.floor(from.z)-.5
-  const open = (base,ahead) => (hurry ? [0] : [-1,0,1]).every(side => footing(bot, base.offset(dx*ahead+dz*side,0,dz*ahead+dx*side)))
+  const open = (base,ahead) => (hurry ? [0] : [-1,0,1]).every(side => harmless(bot, base.offset(dx*ahead+dz*side,0,dz*ahead+dx*side)))
   let length = 1
   if (!open(goals[0],-1) || !open(goals[0],0) || !open(goals[0],1)) return 1
   while (length < goals.length && goals[length].x-goals[length-1].x === dx && goals[length].z-goals[length-1].z === dz &&
          open(goals[length],1)) length++
   return length
+}
+
+// How many of the next steps a slanting line may replace. Everything between here and there, and one block past
+// the end, must be level and sound or, at the edge, harmless, and the line stays within a block of the planned path.
+function slant(bot, from, goals) {
+  for (let count=goals.length;count>1;count--) {
+    const goal = goals[count-1], dx = goal.x-from.x, dz = goal.z-from.z, far = Math.hypot(dx,dz)
+    const x = Math.floor(goal.x)-Math.floor(from.x), z = Math.floor(goal.z)-Math.floor(from.z)
+    if (!x || !z || goals.slice(0,count).some(p => Math.abs((p.x-from.x)*dz-(p.z-from.z)*dx) > far)) continue
+    let sound = true
+    for (let i=0;sound && i<=Math.abs(x)+1;i++) for (let j=0;sound && j<=Math.abs(z)+1;j++) {
+      sound = (i && j ? footing : harmless)(bot, goal.offset(Math.sign(x)*(1-i),0,Math.sign(z)*(1-j)))
+    }
+    // From an uneven stance the body may touch what lies beside the start.
+    if (sound && !blocked(bot, from, goal)) return count
+  }
+  return 1
 }
 
 // Creep to the middle of the current block. Never leaves that block.
@@ -83,7 +110,7 @@ async function navigate(bot, plan, signal, halted = () => false) {
     throw Error('start-mismatch')
   }
   if (plan.minimumHealth !== undefined && health < plan.minimumHealth) throw Error('health-dropped')
-  const goals = []
+  const goals = [], plants = new Set()
   const middle = start.clone()
   middle.set(x + 0.5, y, z + 0.5)
   const off = Math.max(Math.abs(start.x-middle.x), Math.abs(start.z-middle.z))
@@ -103,6 +130,10 @@ async function navigate(bot, plan, signal, halted = () => false) {
       creep = !blocker
     }
     if (blocker) return {obstructed: true, steps: 0, blocker}
+    for (const h of [0,1]) {
+      const block = bot.blockAt(goal.offset(0,h,0),false)
+      if (classify(block,h ? 'head' : 'feet') === 'trial') plants.add(block.name)
+    }
     goals.push(goal)
     from = goal
   }
@@ -113,18 +144,28 @@ async function navigate(bot, plan, signal, halted = () => false) {
     // Every run ends in a settled stop on a waypoint, also when it is interrupted.
     if (halted()) return {steps, halted: true}
     const origin = bot.entity.position.clone()
-    const goal = goals[steps+run(bot, origin, goals.slice(steps), plan.hurry)-1]
+    const ahead = goals.slice(steps), straight = run(bot, origin, ahead, plan.hurry), across = slant(bot, origin, ahead)
+    const slanted = across > straight, count = Math.max(across,straight), goal = ahead[count-1]
     const check = () => !bot.entity.onGround || bot.entity.position.y !== y ||
       bot.health < health || blocked(bot, origin, goal) || blocked(bot, bot.entity.position, goal)
     if (bot.health < health) throw Error('health-dropped')
     if (!bot.entity.onGround || origin.y !== y) throw Error('unstable-start')
     const blocker=blocked(bot, origin, goal)
     if (blocker) return {obstructed: true, steps, blocker}
-    const step = await move(bot, goal, signal, check, 'waypoint', [], halted, plan.hurry)
-    steps += Math.max(1, Math.round(step.blocks))
+    const step = await move(bot, goal, signal, check, 'waypoint', [], halted, plan.hurry, slanted)
     error = step.error
+    if (step.cut) {
+      // Between waypoints. Go to the nearest one, over ground that has been checked.
+      const at = bot.entity.position, off = p => Math.hypot(p.x-at.x,p.z-at.z)
+      const index = ahead.slice(0,count).reduce((best,p,i) => off(p) < off(ahead[best]) ? i : best,0), stop = ahead[index]
+      const back = () => bot.health < health || blocked(bot, bot.entity.position, stop)
+      if (off(stop) >= .5) await move(bot, stop, signal, back, 'waypoint')
+      else if (off(stop) > near) await settle(bot, stop, signal)
+      return {steps:steps+index+1, halted: true}
+    }
+    steps += slanted ? count : Math.max(1, Math.round(step.blocks))
   }
-  return {steps, error}
+  return {steps, error, plants:[...plants]}
 }
 // Center before a height change, which needs a tighter stance than walking leaves.
 async function center(bot, signal) {

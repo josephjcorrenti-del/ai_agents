@@ -2,12 +2,13 @@
 // Hear one authorized player and speak in chat. Meaning is decided by the planner, not here.
 const reach = 64 // Never report a player further away than this.
 const allowance = 300 // World actions permitted after each heard message.
+const renewals = 5 // How often the planner may go on with a remembered order before the owner speaks again.
 
 function ears(bot, speaker) {
   if (typeof speaker !== 'string' || !/^\w{1,16}$/.test(speaker)) throw Error('invalid-command')
   const player = () => Object.values(bot.players ?? {}).find(p => p.username?.toLowerCase() === speaker.toLowerCase())
   const heard = []
-  let moves = 0, closed = false, nudged = false, wake = null
+  let moves = 0, left = renewals, closed = false, nudged = false, wake = null
   const notify = () => { wake?.() }
   // The server attaches the sender's ID. Names and message text can be imitated.
   bot._client.on('playerChat', ({sender, plainMessage}) => {
@@ -38,8 +39,14 @@ function ears(bot, speaker) {
       const messages = heard.splice(0)
       nudged = false
       // The planner's own terminal may give orders too.
-      if (messages.length || typed) moves = allowance
+      if (messages.length || typed) { moves = allowance; left = renewals }
       return messages
+    },
+    renew() {
+      if (left <= 0) return false
+      left--
+      moves = allowance
+      return true
     },
     spend() { if (--moves < 0) throw Error('invalid-command') }
   }

@@ -110,14 +110,15 @@ class Files(unittest.TestCase):
 
     def test_new_recipes_need_only_json(self):
         def recipes(value):
-            value["recipes"]["furnace"] = dict(made=1, inputs=[dict(item="cobblestone", count=8)], station="crafting_table")
+            value["recipes"]["stone_hoe"] = dict(made=1, station="crafting_table",
+                                                 inputs=[dict(item="cobblestone", count=2), dict(item="stick", count=2)])
             value["recipes"]["wooden_axe"] = dict(made=1, station="crafting_table",
                                                   inputs=[dict(item="$planks", count=3), dict(item="stick", count=2)])
         self.edit("minecraft/java-1.21.1.json", recipes)
         knowledge = resolve(root=self.root)
-        self.assertIsNone(player.order_error(["create", "furnace", "1"], knowledge))
-        self.assertIsNotNone(player.order_error(["create", "furnace", "1"], DEFAULT))
-        for product in ("furnace", "wooden_axe"):
+        self.assertIsNone(player.order_error(["create", "stone_hoe", "1"], knowledge))
+        self.assertIsNotNone(player.order_error(["create", "stone_hoe", "1"], DEFAULT))
+        for product in ("stone_hoe", "wooden_axe"):
             sim, task = play(product, knowledge, trees=GROVE, digs=[4, 4])
             self.assertEqual(sim.stock[product], 1, task.run.history[-1])
 

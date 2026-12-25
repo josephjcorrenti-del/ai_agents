@@ -1,5 +1,5 @@
 {
- "description": "A chat line is a request when it starts or ends with the agent's name. Case, punctuation and the word please are ignored. Expect the intent, unknown, or null when the agent was not addressed. A make request also gives the recipe, or null when it is not known, and the quantity.",
+ "description": "A chat line is a request when it starts or ends with the agent's name. Case, punctuation and the word please are ignored. Stop and continue also work without the name. Expect the intent, unknown, or null when the agent was not addressed. A make request also gives the recipe, or null when it is not known, and the quantity.",
  "name": "Adam",
  "cases": [
   [
@@ -37,6 +37,26 @@
   [
    "come here",
    null
+  ],
+  [
+   "continue",
+   "resume"
+  ],
+  [
+   "Stop!",
+   "stop"
+  ],
+  [
+   "please continue",
+   "resume"
+  ],
+  [
+   "stop that creeper",
+   null
+  ],
+  [
+   "what are you doing Adam?",
+   "tasks"
   ],
   [
    "Adamant come here",
@@ -181,6 +201,110 @@
     null,
     1
    ]
+  ],
+  [
+   "Adam, make a bed",
+   [
+    "make",
+    "$bed",
+    1
+   ]
+  ],
+  [
+   "Adam, make a white bed",
+   [
+    "make",
+    "white_bed",
+    1
+   ]
+  ],
+  [
+   "Adam, get 3 wool",
+   [
+    "get",
+    "$wool",
+    3
+   ]
+  ],
+  [
+   "Adam, what do we have?",
+   "stock"
+  ],
+  [
+   "Adam, make an iron sword",
+   [
+    "make",
+    "iron_sword",
+    1
+   ]
+  ],
+  [
+   "Adam, continue",
+   "resume"
+  ],
+  [
+   "Adam, what are you working on?",
+   "tasks"
+  ],
+  [
+   "Adam, where are you?",
+   "where"
+  ],
+  [
+   "Hermione, where is iron?",
+   null
+  ],
+  [
+   "Adam, where is iron?",
+   [
+    "find",
+    "raw_iron",
+    1
+   ]
+  ],
+  [
+   "Adam, forget it",
+   "forget"
+  ],
+  [
+   "Adam, explore",
+   "chart"
+  ],
+  [
+   "Adam, explore east",
+   [
+    "chart",
+    "east",
+    1
+   ]
+  ],
+  [
+   "Please explore the south, Adam",
+   [
+    "chart",
+    "south",
+    1
+   ]
+  ],
+  [
+   "Adam, explore up",
+   "unknown"
+  ],
+  [
+   "Adam, explore direction",
+   "unknown"
+  ],
+  [
+   "explore east",
+   null
+  ],
+  [
+   "Adam, explore the sea",
+   "sea"
+  ],
+  [
+   "Adam, go swimming",
+   "sea"
   ]
  ]
 }

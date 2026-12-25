@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "kind": "override",
+  "scope": {"domain": "minecraft", "layer": "agent", "id": "magellan"},
+  "policy": {"requests": {"name": "Magellan"}}
+}

@@ -21,3 +21,11 @@ test('tall or capped gravity column is rejected',()=>{
   assert.equal(stepPlan(field(70),start,'north'),null)
   assert.equal(stepPlan(field(66,'stone'),start,'north'),null)
 })
+
+test('a point that shows another block is not aimed at again',() => {
+  const {sideAim} = require('./mining.cjs'), {Vec3} = require('vec3')
+  const p = new Vec3(0,64,-1)
+  const bot = {entity:{position:new Vec3(.5,64,.5),eyeHeight:1.62},blockAt:() => null,world:{raycast:() => ({position:p})}}
+  const first = sideAim(bot,p).point, second = sideAim(bot,p,[first]).point
+  assert.ok(first && second && !first.equals(second))
+})

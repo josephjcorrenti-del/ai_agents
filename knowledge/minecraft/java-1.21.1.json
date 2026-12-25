@@ -18,6 +18,14 @@
   },
   "gather": {
     "cobblestone": {"rule": "mine", "source": "stone", "tool": "pickaxe"},
+    "raw_iron": {"rule": "mine", "source": "iron_ore", "tool": "hard_pickaxe"},
+    "coal": {"rule": "mine", "source": "coal_ore", "tool": "pickaxe"},
+    "white_wool": {"rule": "hunt", "animal": "sheep", "color": 0},
+    "light_gray_wool": {"rule": "hunt", "animal": "sheep", "color": 8},
+    "gray_wool": {"rule": "hunt", "animal": "sheep", "color": 7},
+    "black_wool": {"rule": "hunt", "animal": "sheep", "color": 15},
+    "brown_wool": {"rule": "hunt", "animal": "sheep", "color": 12},
+    "pink_wool": {"rule": "hunt", "animal": "sheep", "color": 6},
     "sand": {"rule": "raised"},
     "red_sand": {"rule": "raised"},
     "oak_log": {"rule": "adjacent_trunk"},
@@ -29,7 +37,7 @@
     "jungle_log": {"rule": "adjacent_trunk"},
     "dark_oak_log": {"rule": "adjacent_trunk"}
   },
-  "tools": {"pickaxe": ["wooden_pickaxe", "stone_pickaxe"]},
+  "tools": {"pickaxe": ["wooden_pickaxe", "stone_pickaxe"], "hard_pickaxe": ["stone_pickaxe"]},
   "foods": {
     "cooked_porkchop": {"points": 8},
     "cooked_beef": {"points": 8},
@@ -84,7 +92,28 @@
     "wooden_pickaxe": {"damage": 2, "cooldown": 17},
     "stone_pickaxe": {"damage": 3, "cooldown": 17}
   },
+  "families": {
+    "bed": ["white_bed", "light_gray_bed", "gray_bed", "black_bed", "brown_bed", "pink_bed"],
+    "wool": ["white_wool", "light_gray_wool", "gray_wool", "black_wool", "brown_wool", "pink_wool"]
+  },
+  "sights": ["iron_ore", "coal_ore", "copper_ore", "gold_ore", "lapis_ore", "redstone_ore", "diamond_ore", "emerald_ore", "chest", "barrel", "furnace", "crafting_table"],
+  "pens": ["_fence", "_fence_gate", "_wall"],
   "recipes": {
+    "iron_ingot": {"made": 1, "inputs": [{"item": "raw_iron", "count": 1}, {"item": "$planks", "count": 1}], "station": "furnace", "smelt": true},
+    "furnace": {"made": 1, "inputs": [{"item": "cobblestone", "count": 8}], "station": "crafting_table"},
+    "chest": {"made": 1, "inputs": [{"item": "$planks", "count": 8}], "station": "crafting_table"},
+    "iron_sword": {"made": 1, "inputs": [{"item": "iron_ingot", "count": 2}, {"item": "stick", "count": 1}], "station": "crafting_table"},
+    "iron_pickaxe": {"made": 1, "inputs": [{"item": "iron_ingot", "count": 3}, {"item": "stick", "count": 2}], "station": "crafting_table"},
+    "stone_sword": {"made": 1, "inputs": [{"item": "cobblestone", "count": 2}, {"item": "stick", "count": 1}], "station": "crafting_table"},
+    "wooden_sword": {"made": 1, "inputs": [{"item": "$planks", "count": 2}, {"item": "stick", "count": 1}], "station": "crafting_table"},
+    "stone_axe": {"made": 1, "inputs": [{"item": "cobblestone", "count": 3}, {"item": "stick", "count": 2}], "station": "crafting_table"},
+    "torch": {"made": 4, "inputs": [{"item": "coal", "count": 1}, {"item": "stick", "count": 1}]},
+    "white_bed": {"made": 1, "inputs": [{"item": "white_wool", "count": 3}, {"item": "$planks", "count": 3}], "station": "crafting_table"},
+    "light_gray_bed": {"made": 1, "inputs": [{"item": "light_gray_wool", "count": 3}, {"item": "$planks", "count": 3}], "station": "crafting_table"},
+    "gray_bed": {"made": 1, "inputs": [{"item": "gray_wool", "count": 3}, {"item": "$planks", "count": 3}], "station": "crafting_table"},
+    "black_bed": {"made": 1, "inputs": [{"item": "black_wool", "count": 3}, {"item": "$planks", "count": 3}], "station": "crafting_table"},
+    "brown_bed": {"made": 1, "inputs": [{"item": "brown_wool", "count": 3}, {"item": "$planks", "count": 3}], "station": "crafting_table"},
+    "pink_bed": {"made": 1, "inputs": [{"item": "pink_wool", "count": 3}, {"item": "$planks", "count": 3}], "station": "crafting_table"},
     "stick": {"made": 4, "inputs": [{"item": "$planks", "count": 2}]},
     "crafting_table": {"made": 1, "inputs": [{"item": "$planks", "count": 4}]},
     "wooden_pickaxe": {
@@ -110,11 +139,15 @@
       "flowering_azalea_leaves", "jungle_leaves", "mangrove_leaves", "oak_leaves", "spruce_leaves"
     ],
     "open": ["air", "cave_air"],
+    "thin": ["snow"],
     "hazard": [
       "lava", "fire", "soul_fire", "magma_block", "cactus", "sweet_berry_bush", "wither_rose",
       "powder_snow", "campfire", "soul_campfire"
     ],
     "hazardous_plant": ["sweet_berry_bush", "wither_rose"],
+    "slippery": ["ice", "packed_ice", "blue_ice"],
+    "sunken": ["farmland", "dirt_path"],
+    "trampled": ["farmland"],
     "unsafe_floor": [
       "magma_block", "blue_ice", "packed_ice", "ice", "frosted_ice", "redstone_ore",
       "deepslate_redstone_ore", "suspicious_sand", "suspicious_gravel", "soul_sand", "slime_block",

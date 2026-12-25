@@ -15,7 +15,9 @@ function supportsWalking(block) {
   return ['mineable/shovel', 'mineable/pickaxe', 'mineable/axe'].includes(block.material)
 }
 
+// A plant or a single layer of snow, which has no body.
 function canProbe(block) {
+  if (is('thin',block)) return block.boundingBox === 'empty' && block.shapes?.length === 0
   return block?.material?.split(';').includes('plant') &&
     !is('hazardous_plant',block) &&
     block.boundingBox === 'empty' && block.shapes?.length === 0 &&
@@ -27,4 +29,7 @@ function classify(block, layer) {
   if (is('open',block)) return 'clear'
   return canProbe(block) ? 'trial' : 'blocked'
 }
-module.exports = {classify}
+// Farmland and paths are a sixteenth lower than a full block. Feet on them belong to the block above.
+const sunken = block => is('sunken',block) && block.boundingBox === 'block'
+const stand = bot => bot.entity.position.offset(0,.07,0).floored()
+module.exports = {classify, sunken, stand}

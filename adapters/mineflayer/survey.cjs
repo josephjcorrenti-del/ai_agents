@@ -1,5 +1,5 @@
 'use strict'
-const {classify} = require('./terrain.cjs')
+const {classify, stand} = require('./terrain.cjs')
 
 const {is} = require('./knowledge.cjs')
 const solid = block => classify(block, 'floor') === 'clear'
@@ -35,7 +35,7 @@ function column(read) {
 }
 
 function survey(bot) {
-  const center = bot.entity.position.floored()
+  const center = stand(bot)
   const rows = []
   for (let z = -5; z <= 5; z++) {
     let row = ''
@@ -48,7 +48,7 @@ function survey(bot) {
 }
 
 function chunkSurvey(bot) {
-  const center=bot.entity.position.floored()
+  const center=stand(bot)
   const x=Math.floor(center.x/16)*16, z=Math.floor(center.z/16)*16
   const rows=[]
   for(let j=0;j<16;j++) {

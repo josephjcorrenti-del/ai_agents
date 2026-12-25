@@ -89,11 +89,13 @@ async function excavate(bot, plan, signal) {
       if (b?.name!==source || !bot.canDigBlock(b)) continue
       const neighbors=[p.offset(0,1,0),p.offset(0,-1,0),...Object.values(axes).map(([a,c])=>p.offset(a,0,c))]
       if (!neighbors.every(q=>dry(bot.blockAt(q,false)))) continue
-      const tool=tools(bot).find(t=>t.remaining>1), aim=sideAim(bot,p)
+      const tool=tools(bot).find(t=>t.remaining>1), refused=[]
+      let aim=sideAim(bot,p)
       if (!tool) return
       if (!aim.point) continue
       await bot.equip(bot.inventory.slots[tool.slot],'hand')
       await bot.lookAt(aim.point,true)
+      while (!bot.blockAtCursor(4)?.position.equals(p) && refused.push(aim.point) < 5 && (aim=sideAim(bot,p,refused)).point) await bot.lookAt(aim.point,true)
       check()
       if (!b.canHarvest(bot.heldItem.type) || !bot.blockAtCursor(4)?.position.equals(p) || bot.blockAt(p,false)?.name!==source) continue
       const stop=()=>bot.stopDigging()

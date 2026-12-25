@@ -9,10 +9,16 @@ from .schema import check
 ROOT = Path(__file__).resolve().parents[2] / "knowledge"
 # Overrides cannot raise these, even if a schema file is edited (decision 154).
 CEILINGS = {"objective_max": 4, "leg_steps": 5, "scout_legs": 12, "task_base": 200, "task_per_item": 25, "task_per_gather": 40}
-GATHER_CEILINGS = {"mine": 4, "raised": 4, "adjacent_trunk": 1}
+GATHER_CEILINGS = {"mine": 4, "raised": 4, "adjacent_trunk": 1, "hunt": 4}
 COME_CEILINGS = {"near": 4, "range": 64, "leg_steps": 10, "legs": 100, "refusals": 20}
 FOOD_CEILINGS = {"carry": 16, "chests": 5, "range": 64}
 HOME_CEILINGS = {"range": 160, "radius": 16, "legs": 100}
+EXPEDITION_CEILINGS = {"step": 100, "rings": 4, "hop": 48, "actions": 280, "interruptions": 10}
+ENGAGE_CEILINGS = {"patience": 100}
+ENGAGE_HEALTH = 10  # No knowledge may start a fight below this.
+TRAVEL_CEILINGS = {"first_swim": 16, "swim": 16, "drop": 2}
+CHART_CEILINGS = {"reach": 600, "view": 6, "hop": 48, "out": 160, "leg": 28}
+CHART_HEALTH, CHART_HUNGER = 12, 10  # Nobody swims out in worse shape than this.
 DANGER_CEILINGS = {"steps": 10, "legs": 60, "interruptions": 10}
 METHOD_CEILINGS = {"budget": 10, "legs": 12, "excavation_legs": 12, "minimum_legs": 12}
 # Blocks that knowledge must always treat as hazards, and never as usable material.
@@ -69,13 +75,21 @@ def check_mechanics(value):
         mine = rule["rule"] == "mine"
         require(mine == ("source" in rule) == ("tool" in rule), f"{item} gather rule is incomplete")
         require(not mine or rule["tool"] in tools, f"{item} needs an unknown tool class")
+        require((rule["rule"] == "hunt") == ("animal" in rule), f"{item} hunting rule is incomplete")
         require(rule["rule"] != "adjacent_trunk" or item in value["wood"], f"{item} is not a known wood")
         require(rule.get("source", item) not in blocks["hazard"], f"{item} comes from a hazard")
+    for name, members in value["families"].items():
+        require(set(members) <= set(recipes) or set(members) <= set(gather), f"family {name} mixes or names unknown items")
     for names in tools.values():
         require(set(names) <= set(recipes), "a tool has no recipe")
     require(REQUIRED_HAZARDS <= set(blocks["hazard"]), "a required hazard is missing")
     for group in SAFE_GROUPS:
         require(not set(blocks[group]) & (set(blocks["hazard"]) | FLUIDS), f"{group} contains a hazard or fluid")
+
+
+def families(mechanics, source):
+    """Names such as "$bed" for any member of a family."""
+    return {f"${name}" for name, members in mechanics["families"].items() if set(members) <= set(mechanics[source])}
 
 
 def check_policy(value, mechanics):
@@ -106,21 +120,42 @@ def check_policy(value, mechanics):
         require(value["requests"]["come"][key] <= ceiling, f"come {key} exceeds supported capability")
     for key, ceiling in HOME_CEILINGS.items():
         require(value["home"][key] <= ceiling, f"home {key} exceeds supported capability")
-    require(set(value["requests"]["items"]["materials"].values()) <= {"$log", *mechanics["gather"]},
+    require(set(value["requests"]["items"]["materials"].values()) <= {"$log", *mechanics["gather"], *families(mechanics, "gather")},
             "a material name means something that cannot be gathered")
+    for key, ceiling in EXPEDITION_CEILINGS.items():
+        require(value["expedition"][key] <= ceiling, f"expedition {key} exceeds supported capability")
+    require(value["campaign"]["return_for"] in {*mechanics["recipes"], *families(mechanics, "recipes")},
+            "materials are returned for an unknown recipe")
+    for key, ceiling in TRAVEL_CEILINGS.items():
+        require(value["travel"][key] <= ceiling, f"travel {key} exceeds supported capability")
+    chart = value["chart"]
+    for key, ceiling in CHART_CEILINGS.items():
+        require(chart[key] <= ceiling, f"chart {key} exceeds supported capability")
+    require(chart["health"] >= CHART_HEALTH and chart["hunger"] >= CHART_HUNGER, "a voyage would start too weak")
+    # He swims about two blocks a second, there and back.
+    require(chart["daylight"] >= 25*chart["out"], "a voyage would not be over by nightfall")
+    require(set(value["requests"]["located"]) <= set(value["requests"]["replies"]), "a located reply is unknown")
     danger, mobs = value["danger"], mechanics["mobs"]
     for key, ceiling in DANGER_CEILINGS.items():
         require(danger[key] <= ceiling, f"danger {key} exceeds supported capability")
     require(set(danger["keep"]) == set(mobs), "every known mob needs a distance to keep")
     require(all(name in mobs and "explodes" not in mobs[name] for name in danger["fight"]),
             "a mob to fight is unknown or explodes")
+    engage = danger["engage"]
+    require(set(engage["foes"]) <= set(danger["fight"]), "a mob to take on is not one to fight")
+    require(engage["health"] >= ENGAGE_HEALTH and engage["health"] > danger["leave_below"], "a fight would start too badly hurt")
+    for key, ceiling in ENGAGE_CEILINGS.items():
+        require(engage[key] <= ceiling, f"engage {key} exceeds supported capability")
+    local, explorers = value["expedition"]["local"], list(value["council"]["explorers"].values())
+    require(local == sorted(local) and all(size < value["expedition"]["step"] for size in local), "local rings do not widen towards the first long one")
+    require(len(set(explorers)) == len(explorers), "one explorer has two directions")
     food = value["food"]
     for key, ceiling in FOOD_CEILINGS.items():
         require(food[key] <= ceiling, f"food {key} exceeds supported capability")
     require(sorted(food["eat"]+food["avoid"]) == sorted(mechanics["foods"]), "every known food is either eaten or avoided")
     phrases = [text for texts in value["requests"]["phrases"].values() for text in texts]
     require(len(phrases) == len(set(phrases)), "a phrase means two things")
-    require(set(value["requests"]["items"]["aliases"].values()) <= set(mechanics["recipes"]), "an alias names an unknown recipe")
+    require(set(value["requests"]["items"]["aliases"].values()) <= {*mechanics["recipes"], *families(mechanics, "recipes")}, "an alias names an unknown recipe")
     exploration = value["exploration"]
     require(exploration["clue_min_y"] <= exploration["clue_max_y"], "clue height range is reversed")
 
@@ -167,8 +202,24 @@ class Knowledge:
         return tuple(item for item, entry in self.gather.items() if entry["rule"] == rule)
 
     @cached_property
+    def blocks_gathered(self):
+        """Items dug out of the ground or cut from trees, unlike those from animals."""
+        return tuple(item for item, entry in self.gather.items() if entry["rule"] != "hunt")
+
+    @cached_property
     def tree_logs(self):
         return frozenset(self.gathered_by("adjacent_trunk"))
+
+    def ore(self, item):
+        """The block an item is mined from when that has to be searched for, else None."""
+        source = self.gather.get(item, {}).get("source")
+        return source if source in self.mechanics["sights"] else None
+
+    def members(self, name):
+        """The items a name like "$bed" stands for, preferred first."""
+        if name == "$log":
+            return tuple(self.gathered_by("adjacent_trunk"))
+        return tuple(self.mechanics["families"][name[1:]]) if name.startswith("$") else (name,)
 
     def limit(self, item):
         return self.policy["gather_limits"][self.gather[item]["rule"]]
