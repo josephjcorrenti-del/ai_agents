@@ -2,13 +2,13 @@
 
 Original IDs trace the work to the review. They do not set execution order.
 
-- [ ] 015 Introduce specialization and delegation in vanilla.
+- [x] 015 Introduce specialization and delegation in vanilla. Caesar plans, Hermione keeps the stores and four explorers direct Adam, live since 2026-12-25.
 - [ ] 016 Introduce RedstoneEngineer first among technical specialists (Edison).
 - [ ] 017 Introduce Magician in modded Minecraft (Merlin).
 - [ ] 018 Target current vanilla first, then vanilla 1.21.1.
 - [ ] 019 Verify version independence before adding mods.
 - [ ] 038 Introduce Warrior (Beowulf).
-- [ ] 039 Introduce LogisticsSpecialist (Hermione).
+- [x] 039 Introduce LogisticsSpecialist (Hermione). Without a body for now: she checks the chests at home and says what is missing.
 - [x] 052 Set up Mint as primary development host.
 - [x] 053 Host a private dedicated Minecraft server on Mint.
 - [ ] 054 Use Nobara as the primary GPU inference host.
@@ -98,7 +98,7 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Verify automatic pickup from a one-block cut and return to the starting block on Mint.
 - [x] Verify a ground cut, retained footing, visible depression and inventory after reconnect.
 - [x] Verify gather sand 1 on ordinary sand, keeping red sand distinct. Test unsupported requests, quantity limits and interrupted collection without duplicate digs.
-- [ ] Verify craft crafting_table 1 from a live oak search through confirmed inventory.
+- [x] Verify craft crafting_table 1 from a live oak search through confirmed inventory. Part of the stone pickaxe order from an empty inventory (2026-12-24).
 - [x] Verify the first table from four existing oak planks and a repeat with the table held.
 - [x] Verify craft crafting_table 2 with one table and one oak log, then repeat without consuming more supplies.
 - [x] Craft four oak planks and a crafting table from the verified log. Confirm each inventory change before continuing.
@@ -112,7 +112,7 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Walk to the owner and stop on request, live on orders typed in the terminal (2026-12-24, `experiment_003`). His chat replies were accepted by the server.
 - [ ] Accept “Adam, come here” and “Adam, stop” from the owner in the game chat. Test a blocked route live. No teleporting or operator privileges.
 - [x] Walk smoothly across open, level ground. Settle at each block near drops, fluids and height changes. Shown with simulated physics.
-- [ ] Verify the faster walking live. Replayed on the mapped terrain of `experiment_003`, the route of 2026-12-24 takes 175 instead of 310 seconds of game time.
+- [x] Verify the faster walking live. Straight stretches went from 1.2 to 2.5 blocks a second (2026-12-25).
 - [x] Take “make” orders in chat and keep listening while working. Stop, come and small talk at 30 different moments pass in simulation.
 - [x] Verify smooth walking and “make” orders live, with a stop during work and a later order that reuses the materials (2026-12-24, typed in the terminal).
 - [x] Record arrival, failure or cancellation before adding more agents.
@@ -139,7 +139,7 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Walk over farmland and paths, and swim to an owner across or out on the water. Shown in simulation and on a copy of the real island (2026-12-25).
 - [ ] Verify live: farmland, and “come here” across the lake south of home.
 - [x] Swim out on request (“explore the sea”) and get off ledges at the water. A first swim of 8 blocks to an islet worked live on 2026-12-25.
-- [ ] Verify live: a swim to other land and back home.
+- [x] Verify live: a swim to other land and back. He swam to islets east of home and back to the mainland on 2026-12-25, with a detour that is now fixed.
 - [ ] Get out of a pit without help, by digging a step.
 - [ ] Verify live: the furnace with a log in it, and the chest hint. Charting the island worked on 2026-12-25. The simulation has no currents, kelp or drowned.
 - [ ] Consider boats for longer voyages. Their movement is not simulated yet.
@@ -156,7 +156,7 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Remember where animals were seen across sessions, with the time of the sighting.
 - [ ] Pick up logs and other drops he missed before leaving. One was left behind live on 2026-12-24.
 - [x] Make a better weapon before hunting when he carries the materials. Get sheep down from trees, and visit up to eight places where he has seen one before searching. Shown in simulation (2026-12-24).
-- [ ] Test a headless planner requesting a survey through an available agent, then releasing the assignment without losing either identity.
+- [x] Test a headless planner requesting a survey through an available agent, then releasing the assignment without losing either identity. The explorers sent Adam charting, and Caesar kept, resumed and closed his orders, live (2026-12-25).
 - [ ] Extend stored sites with several purposes and names. Store named sites in world knowledge with dimension, purpose, observed facilities and a verified arrival point. Support assigning and moving home by site ID.
 - [ ] Test an ocean spawn, a separate farm site, a relocated base and a scouting trip from an outpost. Preserve the trip origin across home changes. Report an unset home without silently choosing spawn.
 - [ ] Compare proposed farm sites against the required active area and the configured world's chunk-loading rules.
@@ -187,12 +187,13 @@ Original IDs trace the work to the review. They do not set execution order.
 - [ ] Add safe excavation, tool replacement, survival recovery and interruption persistence.
 
 - [ ] Verify persistent authentication reuse and bounded login failures on Mint.
-- [ ] Chain local navigation plans for long-distance travel, retaining safe return routes; validate 100- and 500-block journeys.
+- [x] Chain local navigation plans for long-distance travel, retaining safe return routes; validate 100- and 500-block journeys. Live on 2026-12-25 he went 384 blocks from home and walked 640 blocks back.
 - [x] Eat, fetch food from a seen chest, avoid hostile mobs, shelter at night and resume the interrupted order. Shown in simulation (2026-12-24).
 - [x] Verify live that he takes acceptable food from a chest, leaves raw pork, and gets away from a husk (2026-12-24, orders typed in the terminal).
 - [x] Dig in at dusk and stay sealed until morning, live (2026-12-24).
 - [x] Verify live that he climbs out of the shelter, then comes when called (2026-12-24).
-- [ ] Verify eating, fighting when cornered, and resuming an order after danger or the night live.
+- [x] Verify eating, and resuming an order after danger and after the night, live (2026-12-25).
+- [ ] Verify fighting when cornered live.
 - [x] Always answer “get food”, also when he already carries his limit or a chest holds nothing he can eat.
 - [ ] Look for a chest that is hidden from where he stands, such as behind a furnace or crafting table. Walk around nearby obstacles, or look again from the owner's position.
 - [ ] Come from further away. He refuses beyond 48 blocks or when the server does not show him the owner. Consider going to the last place he saw the owner.
@@ -205,9 +206,9 @@ Original IDs trace the work to the review. They do not set execution order.
 ### Chunk-based environmental memory
 - [x] Define configurable chunk rings and sparse JSON-compatible terrain records.
 - [x] Restrict exploration's remembered terrain view to the active chunk radius.
-- [ ] Incrementally maintain chunk records from verified observations without replaying the entire session log.
+- [x] Incrementally maintain chunk records from verified observations without replaying the entire session log.
 - [ ] Apply detail tiers to survey observations and reuse them in stone exploration.
-- [ ] Chain longer verified local routes and implement chunk-level strategic navigation.
+- [x] Chain longer verified local routes and implement strategic navigation on the chart of seen chunks.
 - [x] Implement bounded safe staircase excavation with a configurable depth (default five), verified exit and inventory.
 
 ### Chunk and shallow excavation follow-up
@@ -217,7 +218,7 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Add bounded staircase fallback and inventory reconciliation for create objectives.
 - [x] Verify live excavation, return and stone pickaxe production (2026-12-23, `experiment_002`).
 - [ ] Bound retained historical terrain memory, implement ring-specific observation detail and full rolling chunk cache.
-- [ ] Generalize extended navigation to other objectives and verify long-distance journeys.
+- [x] Generalize extended navigation to other objectives and verify long-distance journeys (2026-12-25).
 
 - [ ] Live verify bounded excavation/site retries and inspect rejection diagnostics; retain conservative falling-sand roof checks until safe clearing is verified.
 
