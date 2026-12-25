@@ -246,3 +246,12 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 208 | The owner may send an agent straight to the sea. It makes one trip to the land it can reach first and back, whatever is left to chart. |
 | 209 | Refine 206. An agent leaves the water only where it can walk on from the bank, and swims away from a ledge that leads nowhere. Land across even narrow water or up a cliff is not land it can walk to. |
 | 210 | Refine 195. Out on the water an agent makes only for land that water leads to, not for the nearest land on the map. After four legs without getting nearer it turns back, and then goes ashore anywhere. |
+| 211 | Crops are data: the block, the age at which it is ripe, its seed and soil, or how much of the stalk stays. An agent cuts only ripe plants, plants bare farmland again and leaves the foot of sugar cane standing. It works only on fields near home, and stores the harvest and spare seeds there. |
+| 212 | Farm work is asked for, one round at a time. Seeds come from the chests at home when a field is bare. He does not make farmland, since that needs a hoe. |
+| 213 | A log set in the ground or cut down to its last block is floor. A standing trunk is not. |
+| 214 | A bare place in a field belongs to the plant within three blocks of it, else to any crop there is seed for. |
+| 215 | With a home and no orders, an agent makes itself useful. The planner proposes only from what is already known: put surplus away, look after the farm, replace a missing tool, refill a low stock. Kinds, order, stocks and pauses are data. Nothing is chosen that digs up the ground around home. |
+| 216 | Work an agent chose itself ends at once for any order. After “stop” it waits until it is told to continue. The adapter's limit stays: five pieces of work without a word from the owner. |
+| 217 | The session command that brings an agent into the world is called `join`. |
+| 218 | Refine 213. The world is walkable unless known to do harm. Knowledge names the few blocks that hurt, trap or carry an agent away, not the ones it may use. Any other whole block is floor, and anything without a body can be walked through. |
+| 219 | Refine 190. Farmland, slabs and other solid ground beside the way do not slow an agent. A route over mixed ground is walked in one go. |

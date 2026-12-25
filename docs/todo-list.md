@@ -122,6 +122,17 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Set home, go home, and take gathering orders in chat that end in a chest at home. Shown in simulation (2026-12-24).
 - [x] Verify setting home, gathering two logs, storing them in the home chest, and going home live (2026-12-24, orders typed in the terminal).
 - [ ] Verify gathering sand live. None was in reach on the first attempt.
+- [x] Work on the wheat and sugar cane farms: cut what is ripe, plant again, bring the harvest home. Shown in simulation and on a copy of the real island (2026-12-25).
+- [x] Verify the wheat and sugar cane farms live. He cut and planted wheat, cut sugar cane and stored both at home (2026-12-25, `experiment_003`).
+- [x] Walk on any whole block that does no harm, and at full pace beside farmland. Shown in simulation (2026-12-25).
+- [ ] Verify the quicker farm walking live.
+- [ ] Walk on slabs and stairs.
+- [x] Look after the farms without being asked. Shown in simulation (2026-12-25).
+- [x] Walk over logs set in the ground, such as the frame of the wheat field, where he was stuck live. Grow carrots and potatoes. Shown in simulation (2026-12-25).
+- [x] Find useful work without orders: farm, put things away, replace a tool, refill wood and coal. Shown in simulation (2026-12-25).
+- [ ] Verify live: work he chooses himself, and that an order ends it.
+- [ ] More ideas: cook or bake food, light up home, replant trees, clear dropped items.
+- [ ] Make a hoe and extend a field. Bake bread from the wheat.
 - [ ] Make and place a chest when home has none or it is full.
 - [ ] Shelter at home when close enough, and place a permanent table and furnace there.
 - [x] Take materials from the home chest for “make” orders.

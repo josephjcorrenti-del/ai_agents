@@ -175,6 +175,19 @@
   },
   "home": {"range": 128, "radius": 8, "legs": 90},
   "loose": {"rounds": 30},
+  "initiative": {
+    "idle_seconds": 60,
+    "check_minutes": 20,
+    "every_minutes": 20,
+    "rest_minutes": 45,
+    "priority": ["tidy", "farm", "tool", "stock"],
+    "clutter": 8,
+    "keep": {"crafting_table": 1, "dirt": 8, "torch": 16},
+    "tools": ["stone_pickaxe", "iron_sword"],
+    "stocks": {"$log": 16, "coal": 8},
+    "names": {"tidy": "put things away", "farm": "work on the farm", "tool": "make {item}", "stock": "get more {item}"}
+  },
+  "farm": {"range": 64, "rounds": 60, "search": 32},
   "food": {
     "eat": ["cooked_porkchop", "cooked_beef", "cooked_mutton", "cooked_chicken", "cooked_salmon", "bread", "baked_potato", "cooked_cod", "cooked_rabbit", "apple", "carrot", "beef", "mutton"],
     "avoid": ["porkchop", "chicken", "rotten_flesh"],
@@ -202,6 +215,12 @@
       "stop": ["stop", "stop there", "wait", "wait there", "stay there", "halt"],
       "chart": ["chart the island", "chart this island", "map the island", "explore", "explore the island", "explore the world", "go exploring", "chart the island and beyond"],
       "sea": ["explore the sea", "explore the ocean", "explore the water", "explore the islands", "swim", "go swimming", "swim out", "go for a swim"],
+      "busy": ["make yourself useful", "do something useful", "do your own thing", "find something to do", "keep busy", "help out"],
+      "rest": ["take a break", "wait for orders", "wait for me", "relax", "have a rest"],
+      "ideas": ["any ideas", "what could you do", "what can you do", "what should we do", "what needs doing", "what is there to do"],
+      "tidy": ["tidy up", "put your things away", "empty your pockets", "store your things", "unload"],
+      "farm": ["work on the farm", "work the farm", "work on the farms", "tend the farm", "tend the farms", "farm", "go farming", "harvest", "harvest the crops", "harvest the farm"],
+      "field": ["work on the {crop} farm", "work the {crop} farm", "tend the {crop} farm", "tend the {crop}", "farm {crop}", "farm the {crop}", "harvest {crop}", "harvest the {crop}", "harvest the {crop} farm", "get {crop}", "get the {crop}", "get some {crop}", "plant {crop}", "plant the {crop}"],
       "toward": ["explore {direction}", "explore the {direction}", "explore to the {direction}", "go exploring {direction}", "chart {direction}", "chart the {direction}"],
       "stored": ["there is", "there are", "there's", "i put", "i left", "we have", "you have", "you will find", "look", "check", "what is", "what's"]
     },
@@ -209,7 +228,8 @@
       "ignore": ["a", "an", "the", "some"],
       "numbers": {"one": 1, "two": 2, "three": 3, "four": 4},
       "materials": {"wood": "$log", "log": "$log", "wood log": "$log", "wool": "$wool", "sheep": "$wool", "iron": "raw_iron", "iron ore": "raw_iron", "coal ore": "coal", "stone": "cobblestone", "cobble": "cobblestone"},
-      "aliases": {"bed": "$bed", "workbench": "crafting_table", "crafting bench": "crafting_table"}
+      "aliases": {"bed": "$bed", "workbench": "crafting_table", "crafting bench": "crafting_table"},
+      "crops": {"wheat": "wheat", "carrots": "carrot", "carrot": "carrot", "potatoes": "potato", "potato": "potato", "sugar cane": "sugar_cane", "sugarcane": "sugar_cane", "cane": "sugar_cane"}
     },
     "replies": {
       "coming": "On my way.",
@@ -298,9 +318,22 @@
       "swum": "That was my swim. Ask again and I'll try the next place.",
       "ashore": "I'm in the water. I'll get to land first.",
       "charting_on": "That's enough for one go. I'll chart the rest later.",
+      "self_starting": "All right, I'll find something useful to do.",
+      "waiting": "All right, I'll wait for orders.",
+      "idea_farm": "Nobody has looked at the farm for a while. See to it, Adam.",
+      "idea_tidy": "You carry more than you need. Put it in the chest, Adam.",
+      "idea_tool": "You have no {item}, but we have what it takes. Make one, Adam.",
+      "idea_stock": "We only have {items} in store. Get some more, Adam.",
+      "could": "I could do this: {items}.",
+      "idealess": "I can't think of anything useful right now.",
+      "tidied": "I have nothing to put away.",
+      "farming": "I'll work on the {item}.",
+      "farmed": "Done with the {item}: {n} cut, {size} planted.",
+      "unripe": "Nothing to do on the {item} yet. {n} still growing.",
+      "fieldless": "I can't find any {item} near home.",
       "checking": "Thanks, I'll look in the chest.",
       "stocked": "I already carry food: {items}.",
-      "unknown": "I know: come here, stop, get food, make a bed, what do we have, explore east, this is home, go home."
+      "unknown": "I know: come here, stop, get food, make a bed, take stock, explore east, harvest wheat, go home."
     },
     "located": ["stuck", "lost", "blocked", "water", "tired", "weary", "nowhere", "buried", "exposed", "risky", "chestless"],
     "come": {"near": 2, "range": 48, "leg_steps": 10, "legs": 60, "refusals": 8}

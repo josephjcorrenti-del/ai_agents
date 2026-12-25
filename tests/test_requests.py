@@ -18,7 +18,7 @@ class RequestTests(unittest.TestCase):
         rules, directions = policy["requests"], policy["council"]["explorers"]
         self.assertEqual(rules["name"], shared["name"])
         for text, expected in shared["cases"]:
-            found = intent(text, rules, knowledge().recipes, knowledge().gather, directions)
+            found = intent(text, rules, knowledge().recipes, knowledge().gather, directions, knowledge().mechanics["crops"])
             self.assertEqual(list(found) if isinstance(found, tuple) else found, expected, text)
 
     def test_directions_come_from_the_list_of_explorers(self):

@@ -61,7 +61,7 @@ For an independent check, run the Minecraft server console command `list` before
 
 ### Route observations
 
-The 1.21.1 adapter checks floor collision shape, material, state and known hazards.
+Any whole block carries Adam unless `unsafe_floor` or `hazard` in the knowledge names it. Slabs and stairs are not floor yet.
 A clear floor does not guarantee a clear route. The adapter still checks feet and head clearance.
 
 Each scan with a known dimension records the starting coordinates and route reports locally.
@@ -216,7 +216,7 @@ harvest, or craft. No new dependency or sign-in is required for offline previews
 
 Name the player an agent obeys by adding `"commands_from": "PLAYER_ID"` to the agent's
 grant in the private `config/authorization.json`. Without it he takes no chat orders.
-In a player session run `listen`. The agent stays online until Enter is pressed
+In a player session run `join`. The agent stays online until Enter is pressed
 on an empty line. Say orders in the game chat, or type them in the terminal, where the name
 is optional.
 
@@ -251,6 +251,13 @@ is optional.
   there. While he is busy, say “stop” first. An earlier “explore” stays on the list for later.
 - “Adam, explore the sea” or “Adam, go swimming” skips the land. He swims to the nearest place he has not tried and
   back, then he is done.
+- “Adam, work on the farm” tends every field near home. “Adam, harvest the wheat” or “Adam, work on the sugar cane farm”
+  tends one. He cuts what is ripe, plants again with seeds he finds or takes from the chest, and stores the harvest at home.
+  It knows wheat, carrots, potatoes and sugar cane.
+- With a home and nothing to do for a minute, he finds work himself: putting away what he does not need, the farm, a missing
+  tool, or wood and coal when the chests run low. “Adam, any ideas?” lists what he would do, “Adam, make yourself useful”
+  starts at once, and “Adam, take a break” or “stop” makes him wait. Any order of yours ends work he chose himself.
+  After five pieces of such work he waits until you say something. The rules are under `initiative` in `policy.json`.
 - “Caesar, there is raw iron in the chest” sends him to look in the chests at home at once. An open order that can
   now be finished goes first.
 - He may use a furnace that holds nothing but fuel. He smelts with his own planks and puts that fuel back.
@@ -274,7 +281,8 @@ natural leaves. He starts with three
 blocks of water and doubles that when it works, up to twelve. What worked, failed or hurt is remembered,
 and he says so the first time. The map, lessons and orders are private files under
 `~/.local/state/ai_agents`. He never teleports or runs commands. Straight, level stretches with a clear lane
-three blocks wide are walked in one go. Elsewhere he settles on every block.
+three blocks wide are walked in one go, also beside farmland and slabs. Next to fluids, hazards and deep drops he
+settles on every block.
 `scripts/check_live.py` tests orders in simulated worlds.
 
 While he listens, he also looks after himself:

@@ -1,27 +1,23 @@
 'use strict'
 
-// Shape alone misses harmful blocks. Knowledge names those, geometry rules stay here.
+// He may try whatever has the right shape. Knowledge names only what does harm.
 const {is} = require('./knowledge.cjs')
 const fullCube = [0, 0, 0, 1, 1, 1]
 
+const dry = block => String(block.getProperties?.()?.waterlogged) !== 'true'
+
+// Any whole block will do that is not known to do harm. Leaves are cut, not climbed.
 function supportsWalking(block) {
-  if (!block || is('unsafe_floor',block) || is('hazard',block) || block.transparent !== false ||
-      block.boundingBox !== 'block' || block.shapes?.length !== 1) return false
+  if (!block || is('unsafe_floor',block) || is('hazard',block) || is('leaves',block) || block.boundingBox !== 'block' ||
+      block.shapes?.length !== 1 || !dry(block)) return false
   const shape = block.shapes[0]
-  if (shape.length !== 6 || !fullCube.every((v, i) => shape[i] === v)) return false
-  // Reject mechanisms and unrecognized states, including waterlogging.
-  const props = block.getProperties?.()
-  if (!props || Object.keys(props).some(key => key !== 'snowy' && !(key === 'axis' && block.name === 'deepslate'))) return false
-  return ['mineable/shovel', 'mineable/pickaxe', 'mineable/axe'].includes(block.material)
+  return shape.length === 6 && fullCube.every((v, i) => shape[i] === v)
 }
 
-// A plant or a single layer of snow, which has no body.
+// Anything without a body can be walked through, such as plants, torches and rails. A single layer of snow has none either.
 function canProbe(block) {
-  if (is('thin',block)) return block.boundingBox === 'empty' && block.shapes?.length === 0
-  return block?.material?.split(';').includes('plant') &&
-    !is('hazardous_plant',block) &&
-    block.boundingBox === 'empty' && block.shapes?.length === 0 &&
-    String(block.getProperties?.().waterlogged) !== 'true'
+  return !!block && block.boundingBox === 'empty' && block.shapes?.length === 0 && dry(block) &&
+    !['hazard','hazardous_plant','impassable'].some(group => is(group,block))
 }
 
 function classify(block, layer) {

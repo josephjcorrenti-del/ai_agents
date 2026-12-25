@@ -225,10 +225,16 @@ test('the original floor set and other plain surfaces remain walkable', () => {
   }
 })
 
+test('any whole block will do that does no harm', () => {
+  for (const name of ['redstone_ore','piston','tnt','suspicious_sand','spruce_log','oak_wood','white_wool','glass','iron_ore',
+    'white_glazed_terracotta','furnace','hay_block','pumpkin']) assert.equal(classify(defaultBlock(name), 'floor'), 'clear', name)
+  for (const name of ['torch','rail','oak_sign','stone_button','white_banner']) assert.equal(classify(defaultBlock(name), 'feet'), 'trial', name)
+  for (const name of ['cobweb','nether_portal','tripwire','fire','kelp','water','sweet_berry_bush']) assert.equal(classify(defaultBlock(name), 'feet'), 'blocked', name)
+})
+
 test('unloaded, partial, hazardous and special surfaces stay blocked', () => {
   for (const name of ['water','air','lava','cactus','magma_block','campfire','powder_snow',
-    'slime_block','honey_block','ice','packed_ice','blue_ice','oak_slab','soul_sand',
-    'redstone_ore','piston','tnt','suspicious_sand']) {
+    'slime_block','honey_block','ice','packed_ice','blue_ice','oak_slab','soul_sand','oak_leaves']) {
     assert.equal(classify(defaultBlock(name), 'floor'), 'blocked', name)
   }
   assert.equal(classify(null, 'floor'), 'blocked')

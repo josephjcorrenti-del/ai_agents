@@ -66,8 +66,8 @@ function createBot(options) {
       cache.set(at,block)
     }
     if (!block) {
-      block = Block.fromStateId(world.name(x,y,z).endsWith('_leaves')
-        ? data.blocksByName[world.name(x,y,z)].maxStateId : data.blocksByName[world.name(x,y,z)].defaultState,0)
+      const [name,age] = world.name(x,y,z).split(':'), kind = data.blocksByName[name] // An age may follow, as in wheat:7.
+      block = Block.fromStateId(age ? kind.minStateId+Number(age) : name.endsWith('_leaves') ? kind.maxStateId : kind.defaultState,0)
       block.position = new Vec3(x,y,z)
       cache.set(at,block)
     }
@@ -160,8 +160,20 @@ function createBot(options) {
       }
     }
   }
+  const planted = {wheat_seeds:'wheat',carrot:'carrots',potato:'potatoes'}
+  const yielded = {wheat:['wheat','wheat_seeds'],carrots:['carrot','carrot','carrot'],potatoes:['potato','potato','potato']}
   bot.dig = async block => {
-    if (!bot.canDigBlock(block) || !bot.blockAtCursor(5)?.position.equals(block.position)) throw Error('Simulated dig out of sight')
+    if (!bot.canDigBlock(block) || block.shapes.length && !bot.blockAtCursor(5)?.position.equals(block.position)) throw Error('Simulated dig out of sight')
+    if (yielded[block.name] || block.name === 'sugar_cane') {
+      await bot.waitForTicks(1)
+      if (yielded[block.name]) {
+        put(block.position,'air')
+        for (const name of Number(block.getProperties().age) === 7 ? yielded[block.name] : yielded[block.name].slice(-1)) drop(block.position,name)
+      }
+      // A stalk breaks from the cut upwards.
+      else for (let p=block.position; read(p).name === 'sugar_cane'; p=p.offset(0,1,0)) { put(p,'air'); drop(p,'sugar_cane') }
+      return
+    }
     const tool = bot.heldItem, yields = block.canHarvest(tool?.type ?? null)
     await bot.waitForTicks(5)
     put(block.position,'air')
@@ -172,7 +184,8 @@ function createBot(options) {
   }
   bot.placeBlock = async (block,face) => {
     const item = bot.heldItem
-    put(block.position.plus(face),item.name)
+    if (planted[item.name] && (block.name !== 'farmland' || read(block.position.plus(face)).name !== 'air')) throw Error('Simulated planting refused')
+    put(block.position.plus(face),planted[item.name] ? planted[item.name]+':0' : item.name)
     if (!--item.count) slots[held] = null
   }
 

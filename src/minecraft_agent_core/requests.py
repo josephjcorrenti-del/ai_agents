@@ -9,7 +9,7 @@ def words(text):
 VERBS = ("get", "make", "find")
 
 
-def intent(text, requests, recipes=(), materials=(), directions=()):
+def intent(text, requests, recipes=(), materials=(), directions=(), crops=()):
     """Return a phrase key, (verb, item or None, quantity), "unknown", or None when not addressed."""
     said, name = words(text), requests["name"].lower()
     if name not in (said[:1] + said[-1:]):
@@ -19,11 +19,14 @@ def intent(text, requests, recipes=(), materials=(), directions=()):
     rest = [word for word in (said[1:] if said[0] == name else said[:-1]) if word != "please"]
     phrase, rules = " ".join(rest), requests["items"]
     for key, phrases in requests["phrases"].items():
-        if key not in (*VERBS, "stored", "toward") and phrase in phrases:
+        if key not in (*VERBS, "stored", "toward", "field") and phrase in phrases:
             return key
     for direction in directions:
         if phrase in [fill(text, direction=direction) for text in requests["phrases"]["toward"]]:
             return "chart", direction, 1
+    for word, crop in rules["crops"].items():
+        if crop in crops and phrase in [fill(text, crop=word) for text in requests["phrases"]["field"]]:
+            return "farm", crop, 1
     # "There is raw iron in the chest" is worth a look, whatever comes in between.
     if {"chest", "chests"} & set(rest) and key_of(phrase, requests["phrases"]["stored"]):
         lead = key_of(phrase, requests["phrases"]["stored"])

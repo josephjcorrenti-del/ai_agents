@@ -16,6 +16,7 @@ HOME_CEILINGS = {"range": 160, "radius": 16, "legs": 100}
 EXPEDITION_CEILINGS = {"step": 100, "rings": 4, "hop": 48, "actions": 280, "interruptions": 10}
 ENGAGE_CEILINGS = {"patience": 100}
 ENGAGE_HEALTH = 10  # No knowledge may start a fight below this.
+FARM_CEILINGS = {"range": 96, "rounds": 100, "search": 100}
 TRAVEL_CEILINGS = {"first_swim": 16, "swim": 16, "drop": 2}
 CHART_CEILINGS = {"reach": 600, "view": 6, "hop": 48, "out": 160, "leg": 28}
 CHART_HEALTH, CHART_HUNGER = 12, 10  # Nobody swims out in worse shape than this.
@@ -80,6 +81,9 @@ def check_mechanics(value):
         require(rule.get("source", item) not in blocks["hazard"], f"{item} comes from a hazard")
     for name, members in value["families"].items():
         require(set(members) <= set(recipes) or set(members) <= set(gather), f"family {name} mixes or names unknown items")
+    for name, crop in value["crops"].items():
+        require(("ripe" in crop) == ("seed" in crop) == ("soil" in crop) != ("keep" in crop), f"crop {name} is incomplete")
+        require(not {crop["block"], crop.get("soil")} & (set(blocks["hazard"]) | FLUIDS), f"crop {name} grows on or as a hazard")
     for names in tools.values():
         require(set(names) <= set(recipes), "a tool has no recipe")
     require(REQUIRED_HAZARDS <= set(blocks["hazard"]), "a required hazard is missing")
@@ -128,6 +132,12 @@ def check_policy(value, mechanics):
             "materials are returned for an unknown recipe")
     for key, ceiling in TRAVEL_CEILINGS.items():
         require(value["travel"][key] <= ceiling, f"travel {key} exceeds supported capability")
+    for key, ceiling in FARM_CEILINGS.items():
+        require(value["farm"][key] <= ceiling, f"farm {key} exceeds supported capability")
+    require(set(value["requests"]["items"]["crops"].values()) <= set(mechanics["crops"]), "a crop name means something that is not grown")
+    initiative = value["initiative"]
+    require(set(initiative["tools"]) <= set(mechanics["recipes"]), "a tool to have on hand has no recipe")
+    require(set(initiative["stocks"]) <= {"$log", *mechanics["gather"], *families(mechanics, "gather")}, "a stock to keep cannot be gathered")
     chart = value["chart"]
     for key, ceiling in CHART_CEILINGS.items():
         require(chart[key] <= ceiling, f"chart {key} exceeds supported capability")

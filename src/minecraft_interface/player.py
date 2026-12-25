@@ -167,6 +167,10 @@ def verify(request, events, knowledge=None):
         return (0 < made <= plan["quantity"] and after["health"] >= before["health"]
                 and count(before, knowledge.recipes[plan["product"]]["inputs"][0]["item"]) - made
                 == count(after, knowledge.recipes[plan["product"]]["inputs"][0]["item"]))
+    if request["action"] == "tend":
+        tended = result.get("tended", {})
+        return (all(type(tended.get(key)) is int and 0 <= tended[key] <= len(request["plan"]["targets"]) for key in ("cut", "planted"))
+                and result["state"]["health"] >= events[1]["state"]["health"])
     if request["action"] in ("trim", "shake"):
         return type(result.get("cut")) is int and all(name in knowledge.mechanics["blocks"]["leaves"] for name in result.get("leaves", ()))
     if request["action"] == "look":
@@ -283,7 +287,7 @@ def usage(knowledge):
     return (f"create <{products}> <1-{top}>, inspect, survey, resources, explore logs, scout logs, revisit log, "
             f"approach log, check crafting_table, craft <{products}> <1-{top}>, "
             f"gather <{'|'.join(knowledge.blocks_gathered)}> <quantity>, travel X Z, navigate X Z, up DIR, down DIR, "
-            "walk [north|east|south|west|auto], listen, exit")
+            "walk [north|east|south|west|auto], join, exit")
 
 
 def command_loop(config, cache):
@@ -308,7 +312,7 @@ def command_loop(config, cache):
                 continue
             asyncio.run(assignment_session(config, cache, " ".join(words), work=True))
             continue
-        if words == ["listen"]:
+        if words == ["join"]:
             if not getattr(config, "commander", None):
                 print("No player is authorized to give this agent orders. See commands_from in the README.")
                 continue

@@ -1,0 +1,55 @@
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from minecraft_agent_core.farm import claim
+from minecraft_agent_core.initiative import Diary, ideas, surplus
+from minecraft_knowledge.vanilla import DEFAULT
+
+EQUIPPED = dict(stone_pickaxe=1, iron_sword=1)
+FULL = {"oak_log": 16, "coal": 8}
+
+
+def found(carried=EQUIPPED, stored=FULL, farms=False, diary=None, craft=lambda name: True):
+    return [i.key for i in ideas(carried, stored, farms, DEFAULT, diary or Diary(), craft)]
+
+
+class InitiativeTests(unittest.TestCase):
+    def test_nothing_to_do_when_all_is_well(self):
+        self.assertEqual(found(), [])
+
+    def test_each_kind_has_its_reason(self):
+        self.assertEqual(found(farms=True), ["farm"])
+        self.assertEqual(found(dict(EQUIPPED, dirt=30)), ["tidy"])
+        self.assertEqual(found(dict(iron_sword=1)), ["tool stone_pickaxe"])
+        self.assertEqual(found(dict(iron_sword=1), craft=lambda name: False), [])
+        self.assertEqual(found(stored=dict(oak_log=9, spruce_log=7)), ["stock coal"])
+
+    def test_the_lowest_stock_comes_first(self):
+        self.assertEqual(found(stored=dict(oak_log=12, coal=1)), ["stock coal", "stock $log"])
+
+    def test_keeps_what_he_needs_on_him(self):
+        self.assertEqual(surplus(dict(EQUIPPED, white_bed=1, crafting_table=3, dirt=5, beef=3, egg=1), DEFAULT), dict(crafting_table=2, egg=1))
+
+    def test_an_idea_rests_after_it_was_tried_also_after_a_restart(self):
+        now = datetime.now(timezone.utc)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "diary.json"
+            Diary(path).rest("farm", 20)
+            diary = Diary(path)
+            self.assertEqual(found(farms=True, diary=diary), [])
+            self.assertFalse(diary.rests("farm", now+timedelta(minutes=21)))
+            path.write_text("[]")
+            self.assertEqual(Diary(path).due, {})
+
+    def test_a_bare_place_belongs_to_the_plant_beside_it(self):
+        crops = DEFAULT.mechanics["crops"]
+        view = dict(fields=dict(wheat=dict(ripe=[], growing=[[0, 64, 0]])), bare=dict(farmland=[[1, 64, 0], [20, 64, 0]]))
+        self.assertEqual(claim(view, "wheat", crops)["bare"], [[1, 64, 0], [20, 64, 0]])
+        self.assertEqual(claim(view, "carrot", crops)["bare"], [[20, 64, 0]])
+        self.assertEqual(claim(view, "sugar_cane", crops)["bare"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -31,6 +31,8 @@
     "shelter",
     "home",
     "loose",
+    "initiative",
+    "farm",
     "council",
     "campaign",
     "hunt",
@@ -697,7 +699,13 @@
             "chart",
             "stored",
             "toward",
-            "sea"
+            "sea",
+            "busy",
+            "rest",
+            "ideas",
+            "tidy",
+            "farm",
+            "field"
           ],
           "properties": {
             "come": {
@@ -844,6 +852,60 @@
                 "pattern": "^[a-z0-9]+( [a-z0-9]+)* \\{direction\\}$"
               }
             },
+            "busy": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "rest": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "ideas": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "tidy": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "farm": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "field": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)* \\{crop\\}( [a-z0-9]+)*$"
+              }
+            },
             "sea": {
               "type": "array",
               "minItems": 1,
@@ -939,6 +1001,19 @@
             "ashore",
             "checking",
             "charting_on",
+            "self_starting",
+            "waiting",
+            "idea_farm",
+            "idea_tidy",
+            "idea_tool",
+            "idea_stock",
+            "could",
+            "idealess",
+            "tidied",
+            "farming",
+            "farmed",
+            "unripe",
+            "fieldless",
             "spotted",
             "unspotted",
             "smelting",
@@ -1262,6 +1337,58 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
+            "self_starting": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "waiting": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "idea_farm": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "idea_tidy": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "idea_tool": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "idea_stock": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "could": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "idealess": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "tidied": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "farming": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "farmed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unripe": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "fieldless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
             "charting_on": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
@@ -1353,7 +1480,8 @@
             "ignore",
             "numbers",
             "aliases",
-            "materials"
+            "materials",
+            "crops"
           ],
           "properties": {
             "ignore": {
@@ -1385,6 +1513,17 @@
               "additionalProperties": {
                 "type": "string",
                 "pattern": "^\\$?[a-z0-9_]+$"
+              }
+            },
+            "crops": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[a-z0-9_]+$"
               }
             },
             "materials": {
@@ -1648,6 +1787,146 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 100
+        }
+      }
+    },
+    "farm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "range",
+        "rounds",
+        "search"
+      ],
+      "properties": {
+        "range": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 96
+        },
+        "rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "search": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "initiative": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "idle_seconds",
+        "check_minutes",
+        "every_minutes",
+        "rest_minutes",
+        "priority",
+        "clutter",
+        "keep",
+        "tools",
+        "stocks",
+        "names"
+      ],
+      "properties": {
+        "names": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tidy",
+            "farm",
+            "tool",
+            "stock"
+          ],
+          "properties": {
+            "tidy": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
+            },
+            "farm": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
+            },
+            "tool": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
+            },
+            "stock": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
+            }
+          }
+        },
+        "idle_seconds": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 3600
+        },
+        "check_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
+        },
+        "every_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
+        },
+        "rest_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
+        },
+        "priority": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 4,
+          "items": {
+            "enum": [
+              "tidy",
+              "farm",
+              "tool",
+              "stock"
+            ]
+          }
+        },
+        "clutter": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "keep": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          }
+        },
+        "tools": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        },
+        "stocks": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^\\$?[a-z0-9_]+$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          }
         }
       }
     },

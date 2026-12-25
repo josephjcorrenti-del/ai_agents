@@ -25,7 +25,8 @@ function ground(read, y, span=24) {
       let base = h
       while (base > y-span && !is('open',read(base-1)) && (is('log',read(base-1)) || is('leaves',read(base-1)))) base--
       if (is('open',read(base-1))) { h = base; continue } // A branch, not a trunk.
-      return [base,'#',block.name]
+      // One that lies in the ground or was cut down to the last block can be walked over.
+      if (!is('open',read(h+1)) || base !== h && (block.getProperties?.()?.axis ?? 'y') === 'y') return [base,'#',block.name]
     }
     const ice = icy(block)
     const low = sunken(block)

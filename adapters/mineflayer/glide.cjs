@@ -15,6 +15,9 @@ function lane(bot, path) {
   const at = (p,dx,dy,dz) => bot.blockAt(p.offset(dx,dy,dz),false)
   const alone = (p,next) => {
     if (!firm(at(p,0,-1,0)) || [0,1].some(h => classify(at(p,0,h,0),'feet') === 'blocked')) return false
+    // The small rise off a lowered block needs a third free block over the next one, unless something hangs over him already.
+    if (next?.y === p.y && sunken(at(p,0,-1,0)) && !sunken(at(next,0,-1,0)) &&
+        at(next,0,2,0)?.boundingBox === 'block' && at(p,0,2,0)?.boundingBox !== 'block') return false
     if (next && next.y !== p.y) {
       if (next.y < p.y && is('trampled',at(next,0,-1,0))) return false // A fall would ruin it.
       const low = next.y > p.y ? p : next, rising = next.y > p.y
@@ -68,7 +71,7 @@ async function glide(bot, plan, signal, waiting=() => false) {
       while (!halt && next && ahead < path.length-1 && ahead < next+3 && path[ahead+1].y === goal.y && along(ahead,ahead+1) === along(next-1,next)) ahead++
       const last = halt || next === path.length-1, aim = path[ahead], dx = aim.x+.5-p.x, dz = aim.z+.5-p.z, left = Math.hypot(dx,dz)
       const floor = bot.blockAt(new Vec3(p.x,p.y-.5,p.z).floored(),false), climb = goal.y > p.y+.1
-      const speed = climb ? .15 : Math.min(.2,left*(icy(floor) ? .1 : .4))
+      const speed = climb ? .15 : Math.min(.2,Math.max(last || icy(floor) ? 0 : .15,left*(icy(floor) ? .1 : .4)))
       const wantX = left ? dx/left*speed-v.x : 0, wantZ = left ? dz/left*speed-v.z : 0
       const landed = last && bot.entity.onGround && level(next) && beside(goal) < .14 && Math.hypot(v.x,v.z) < .012
       calm = landed ? calm+1 : 0

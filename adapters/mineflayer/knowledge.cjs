@@ -72,7 +72,7 @@ const within = (part,whole) => part.every(v => whole.includes(v))
 const families = (mechanics,source) => Object.entries(mechanics.families)
   .filter(([,members]) => within(members,Object.keys(mechanics[source]))).map(([name]) => '$'+name)
 
-function checkMechanics({wood,recipes,gather,tools,blocks,families}) {
+function checkMechanics({wood,recipes,gather,tools,blocks,families,crops}) {
   const products = Object.keys(recipes)
   const planks = Object.values(wood).map(r => r.product)
   const known = [...products,...Object.keys(gather),...planks,...Object.keys(wood)]
@@ -92,6 +92,11 @@ function checkMechanics({wood,recipes,gather,tools,blocks,families}) {
   }
   for (const [name,members] of Object.entries(families)) {
     need(within(members,products) || within(members,Object.keys(gather)),`family ${name} mixes or names unknown items`)
+  }
+  for (const [name,crop] of Object.entries(crops)) {
+    const sown = own(crop,'seed')
+    need(sown === own(crop,'ripe') && sown === own(crop,'soil') && sown !== own(crop,'keep'),`crop ${name} is incomplete`)
+    need(![crop.block,crop.soil].some(b => blocks.hazard.includes(b) || FLUIDS.includes(b)),`crop ${name} grows on or as a hazard`)
   }
   for (const names of Object.values(tools)) need(within(names,products),'a tool has no recipe')
   need(within(REQUIRED_HAZARDS,blocks.hazard),'a required hazard is missing')
@@ -122,6 +127,9 @@ function checkPolicy(policy,mechanics) {
     need(within(names,tools) && within(tools,names),`${kind} preference must rank every known tool`)
   }
   need(within(Object.values(policy.requests.items.materials),['$log',...Object.keys(mechanics.gather),...families(mechanics,'gather')]),'a material name means something that cannot be gathered')
+  need(within(policy.initiative.tools,Object.keys(mechanics.recipes)),'a tool to have on hand has no recipe')
+  need(within(Object.keys(policy.initiative.stocks),['$log',...Object.keys(mechanics.gather),...families(mechanics,'gather')]),'a stock to keep cannot be gathered')
+  need(within(Object.values(policy.requests.items.crops),Object.keys(mechanics.crops)),'a crop name means something that is not grown')
   need([...Object.keys(mechanics.recipes),...families(mechanics,'recipes')].includes(policy.campaign.return_for),'materials are returned for an unknown recipe')
   need(within(policy.requests.located,Object.keys(policy.requests.replies)),'a located reply is unknown')
   need(policy.chart.daylight >= 25*policy.chart.out,'a voyage would not be over by nightfall')

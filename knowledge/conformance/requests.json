@@ -305,6 +305,18 @@
   [
    "Adam, go swimming",
    "sea"
-  ]
+  ],
+  ["Adam, work on the farm", "farm"],
+  ["Adam, harvest the wheat", ["farm", "wheat", 1]],
+  ["Adam, work on the wheat farm", ["farm", "wheat", 1]],
+  ["Adam, work on the sugar cane farm", ["farm", "sugar_cane", 1]],
+  ["harvest the sugarcane please Adam", ["farm", "sugar_cane", 1]],
+  ["Adam, get wheat", ["farm", "wheat", 1]],
+  ["Adam, harvest the carrots", ["farm", "carrot", 1]],
+  ["Adam, make yourself useful", "busy"],
+  ["Adam, take a break", "rest"],
+  ["Adam, any ideas?", "ideas"],
+  ["Adam, tidy up", "tidy"],
+  ["Adam, harvest the corn", "unknown"]
  ]
 }

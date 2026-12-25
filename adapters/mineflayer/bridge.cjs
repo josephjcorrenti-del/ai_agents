@@ -19,6 +19,7 @@ const {trim} = require('./trim.cjs')
 const {glide} = require('./glide.cjs')
 const {swim,cross,afloat} = require('./swim.cjs')
 const {seek} = require('./seek.cjs')
+const {fields,tend} = require('./crops.cjs')
 const {herd,strike,shake} = require('./hunt.cjs')
 const {containers,take,eat,store,withdraw,look} = require('./food.cjs')
 const {watch,fight} = require('./danger.cjs')
@@ -190,7 +191,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         if (live && request.plan?.seek !== undefined) result.seen = seek(bot,request.plan.seek)
       } else if (action === 'survey') {
         result = {survey: survey(bot), chunkSurvey: require('./survey.cjs').chunkSurvey(bot)}
-        if (live) Object.assign(result,{speaker:ear.locate(), containers:containers(bot), animals:herd(bot), site:freeSpot(bot), afloat:afloat(bot), atlas:chart(Math.min(6,Math.max(2,Math.floor(request.plan?.view) || 2))), threats:guard.nearby(4), spots:evening(bot) ? spots(bot) : []})
+        if (live) Object.assign(result,{speaker:ear.locate(), containers:containers(bot), animals:herd(bot), site:freeSpot(bot), afloat:afloat(bot), atlas:chart(Math.min(6,Math.max(2,Math.floor(request.plan?.view) || 2))), threats:guard.nearby(4), spots:evening(bot) ? spots(bot) : [], ...(request.plan?.fields === true ? fields(bot) : {})})
       } else if (action === 'take' && live) {
         const report = {}, taken = await take(bot,request.plan,controller.signal,report)
         result = {taken, ...report, state: snapshot(bot)}
@@ -224,6 +225,11 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
       } else if (action === 'shake' && live) {
         const shaken = await shake(bot,request.plan,controller.signal,() => ear.waiting() || guard.threatened())
         result = {...shaken, state: snapshot(bot)}
+      } else if (action === 'tend' && live) {
+        if (bot.time?.isDay !== true) return await refuse('daylight-required')
+        arm(60000,'action-timeout')
+        const tended = await tend(bot,request.plan,controller.signal,() => ear.waiting() || guard.threatened())
+        result = {tended, state: snapshot(bot)}
       } else if (action === 'trim' && live) {
         const trimmed = await trim(bot,request.plan,controller.signal)
         result = {...trimmed, state: snapshot(bot)}
@@ -376,7 +382,7 @@ async function scoutStream(createBot,send,exit, mode=false) {
     if (live) {
       const identity = JSON.stringify([req.config,req.speaker,req.wary,req.farewell])
       if (req.v!==1 || (scope && scope!==identity) ||
-          ![...talk,'take','store','withdraw','look','strike','swim','cross','glide','trim','shake','smelt','eat','fight','burrow','emerge','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
+          ![...talk,'take','store','withdraw','look','strike','swim','cross','glide','trim','shake','tend','smelt','eat','fight','burrow','emerge','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
       scope = identity
     } else if (work) {
       const identity = JSON.stringify(req.config)

@@ -203,7 +203,7 @@ def leg(ground, start, path, steps, health):
         for cell, height in path[1:GLIDE+1]:
             (a, b), before = way[-1]
             if (not ground.known(cell, height) or ground.leafy(cell, height) or abs(height-before) > 1 or abs(cell[0]-a) + abs(cell[1]-b) > 1
-                    or ground.headroom((a, b), before, cell, height) or not (ground.steered(cell) or ground.steered((a, b)))):
+                    or ground.headroom((a, b), before, cell, height)):
                 break
             way.append((cell, height))
         if len(way) > 1:

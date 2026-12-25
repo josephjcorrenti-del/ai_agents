@@ -144,6 +144,12 @@ test('farmland and paths are ground, but nothing drops onto farmland', () => {
   assert.equal(lane(world({'0,64,0':'stone','1,63,0':'farmland'}),way),1)
   assert.equal(lane(world({'0,64,0':'stone','1,63,0':'dirt_path'}),way),3)
 })
+test('the small rise off farmland is refused under a low ceiling', () => {
+  const field = {'0,63,0':'farmland','1,63,0':'spruce_log'}, way = [new Vec3(0,64,0),new Vec3(1,64,0)]
+  assert.equal(lane(world(field),way),2)
+  assert.equal(lane(world({...field,'1,66,0':'spruce_leaves'}),way),1)
+  assert.equal(lane(world({...field,'0,66,0':'spruce_leaves','1,66,0':'spruce_leaves'}),way),2)
+})
 test('he climbs out where he can walk on, not onto a ledge', () => {
   const sea = {}
   for (let x=-20;x<=6;x++) for (let z=-20;z<=20;z++) for (const y of [63,62]) sea[`${x},${y},${z}`] = 'water'

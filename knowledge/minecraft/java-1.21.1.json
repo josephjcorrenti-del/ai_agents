@@ -96,6 +96,12 @@
     "bed": ["white_bed", "light_gray_bed", "gray_bed", "black_bed", "brown_bed", "pink_bed"],
     "wool": ["white_wool", "light_gray_wool", "gray_wool", "black_wool", "brown_wool", "pink_wool"]
   },
+  "crops": {
+    "wheat": {"block": "wheat", "ripe": 7, "seed": "wheat_seeds", "soil": "farmland"},
+    "carrot": {"block": "carrots", "ripe": 7, "seed": "carrot", "soil": "farmland"},
+    "potato": {"block": "potatoes", "ripe": 7, "seed": "potato", "soil": "farmland"},
+    "sugar_cane": {"block": "sugar_cane", "keep": 1}
+  },
   "sights": ["iron_ore", "coal_ore", "copper_ore", "gold_ore", "lapis_ore", "redstone_ore", "diamond_ore", "emerald_ore", "chest", "barrel", "furnace", "crafting_table"],
   "pens": ["_fence", "_fence_gate", "_wall"],
   "recipes": {
@@ -148,11 +154,8 @@
     "slippery": ["ice", "packed_ice", "blue_ice"],
     "sunken": ["farmland", "dirt_path"],
     "trampled": ["farmland"],
-    "unsafe_floor": [
-      "magma_block", "blue_ice", "packed_ice", "ice", "frosted_ice", "redstone_ore",
-      "deepslate_redstone_ore", "suspicious_sand", "suspicious_gravel", "soul_sand", "slime_block",
-      "honey_block", "powder_snow", "tnt"
-    ],
+    "unsafe_floor": ["magma_block", "blue_ice", "packed_ice", "ice", "frosted_ice", "slime_block", "honey_block", "powder_snow"],
+    "impassable": ["water", "lava", "bubble_column", "kelp", "kelp_plant", "seagrass", "tall_seagrass", "cobweb", "nether_portal", "end_portal", "end_gateway", "tripwire", "moving_piston"],
     "gravity": ["sand", "red_sand"],
     "excavation_stable": [
       "stone", "sandstone", "red_sandstone", "dirt", "grass_block", "granite", "andesite", "diorite"

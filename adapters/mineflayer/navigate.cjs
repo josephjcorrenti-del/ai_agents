@@ -25,6 +25,8 @@ function harmless(bot, middle) {
   const [below,floor,feet,head] = [-2,-1,0,1].map(y => bot.blockAt(middle.offset(0,y,0), false))
   if ([below,floor,feet,head].some(b => !b || is('hazard',b))) return false
   if (feet.boundingBox === 'block' || head.boundingBox === 'block') return true // No room for the body.
+  if (classify(feet,'feet') === 'blocked' || classify(head,'head') === 'blocked') return false
+  if (floor.boundingBox === 'block') return true // Farmland, a slab or anything else that holds him.
   return floor.name === 'air' && classify(below,'floor') === 'clear' && classify(feet,'feet') !== 'blocked' && classify(head,'head') !== 'blocked'
 }
 
