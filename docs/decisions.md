@@ -245,3 +245,4 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 207 | An agent names water as the reason only when water is what stopped it nearest to the goal. Water seen from afar counts as water, not as unknown ground. |
 | 208 | The owner may send an agent straight to the sea. It makes one trip to the land it can reach first and back, whatever is left to chart. |
 | 209 | Refine 206. An agent leaves the water only where it can walk on from the bank, and swims away from a ledge that leads nowhere. Land across even narrow water or up a cliff is not land it can walk to. |
+| 210 | Refine 195. Out on the water an agent makes only for land that water leads to, not for the nearest land on the map. After four legs without getting nearer it turns back, and then goes ashore anywhere. |

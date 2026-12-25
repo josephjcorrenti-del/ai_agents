@@ -154,6 +154,30 @@ class VoyageTests(unittest.TestCase):
         voyage = Voyage(command, chart, land, (20, 64, 0), target=target, heading="east", late=lambda: late, ending=ending, tell=tell)
         return asyncio.run(voyage.execute()), said, max(seen, default=20)
 
+    def test_only_land_the_water_leads_to_is_in_sight(self):
+        class Plateau(Land):
+            def kind(self, x, z):
+                return "!" if 60 <= x <= 90 and abs(z) <= 30 and not (70 <= x <= 80 and abs(z) <= 12) else super().kind(x, z)
+        chart, ground = chart_of(Plateau((-20, 20, -20, 20), (70, 80, -12, 12)))
+        self.assertIsNone(chart.sight((40, 63, 0), ground))
+        chart, ground = chart_of(Land((-20, 20, -20, 20), (70, 80, -12, 12)))
+        self.assertIsNotNone(chart.sight((40, 63, 0), ground))
+
+    def test_gives_up_when_it_gets_no_nearer(self):
+        chart, ground = chart_of(Land((-20, 20, -20, 20)))
+        legs = []
+
+        async def command(action, plan):
+            if action == "survey":
+                spot = [30, 63, 8*(len(legs) % 2)]  # Back and forth before the same shore.
+                return True, [{}, dict(state=dict(position=spot)), dict(result=dict(afloat=True))]
+            legs.append(action)
+            return action == "swim" or len(legs) % 3 > 0, [dict(result=dict(failure="no-water-route"))]
+
+        voyage = Voyage(command, chart, Land((-20, 20, -20, 20)), (20, 64, 0), target=(20, 0))
+        self.assertEqual(asyncio.run(voyage.execute()), "back")
+        self.assertLess(len(legs), 30)
+
     def test_turns_back_when_there_is_only_water(self):
         outcome, said, far = self.sail(Land((-20, 20, -20, 20), known=12))
         self.assertEqual((outcome, said), ("back", ["turning"]))

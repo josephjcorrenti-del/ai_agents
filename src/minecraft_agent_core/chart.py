@@ -236,12 +236,20 @@ class Chart:
         return min(options)[1:] if options else None
 
     def sight(self, here, ground):
-        """Land seen from out on the water, nearest first, that is not the land he left."""
-        (x, z), seen = cell_of(here), set()
-        for cell in sorted((c for c, kind in self.cells.items() if kind == "land" and c not in ground and hypot(c[0]-x, c[1]-z)*GRID <= 96),
-                           key=lambda c: hypot(c[0]-x, c[1]-z)):
-            if self.other(cell, ground, seen):
-                return cell
+        """Land to be reached over the water from out here, nearest first, that is not the land he left."""
+        start, seen = cell_of(here), set()
+        far, queue = {start: 0}, deque([start])
+        while queue:
+            cell = queue.popleft()
+            for side in around(cell):
+                if side in far or side in seen or far[cell]*GRID >= 96:
+                    continue
+                kind = self.cells.get(side)
+                if kind == "water":
+                    far[side] = far[cell]+1
+                    queue.append(side)
+                elif kind == "land" and self.other(side, ground, seen):
+                    return side
         return None
 
     def reached(self, cell):
@@ -273,6 +281,7 @@ def launches(atlas, near, reach=14):
 class Voyage:
     """Swim out over open water in short legs. Every leg is planned on loaded water, and there is always land to make for."""
     LEGS = 60
+    IDLE = 4  # Legs without getting nearer before he gives up on a place.
     TURNS = (0, 60, -60)
 
     def __init__(self, command, chart, atlas, start, *, target=None, heading=None, late=lambda: False, ending=None, tell=None, follow=None):
@@ -293,6 +302,7 @@ class Voyage:
     async def execute(self):
         """Return "landed" on other land, "back" on the land he left, "beside" someone he followed, or "adrift"."""
         misses, out = 0, False
+        aim, closest, idle = None, 0, 0
         for _ in range(self.LEGS):
             passed, events = await self.command("survey", dict(view=self.chart.rules["view"]))
             if not passed:
@@ -326,6 +336,17 @@ class Voyage:
                 dx, dz = DIRECTIONS[self.heading]
                 goal = self.start[0]+dx*(self.chart.rules["out"]+GRID), self.start[-1]+dz*(self.chart.rules["out"]+GRID)
             left = hypot(goal[0]-x, goal[1]-z)
+            if not spot:
+                # Something may lie in between that the chart does not show.
+                if aim != (goal, self.back) or left < closest-GRID:
+                    aim, closest, idle = (goal, self.back), left, 0
+                else:
+                    idle += 1
+                if idle >= self.IDLE:
+                    if self.back:
+                        break  # Any land will do now.
+                    await self.turn()
+                    continue
             if out and self.target and not spot and left <= 12:
                 if (await self.command("swim", dict(ashore=True, daylightOnly=False, to=list(goal))))[0]:
                     continue
