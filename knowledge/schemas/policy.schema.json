@@ -723,7 +723,8 @@
             "mining",
             "seeds",
             "recipe",
-            "recipes"
+            "recipes",
+            "held"
           ],
           "properties": {
             "come": {
@@ -986,6 +987,15 @@
                 "type": "string",
                 "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
               }
+            },
+            "held": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
             }
           }
         },
@@ -1104,7 +1114,9 @@
             "recipe_smithing",
             "recipes",
             "strange",
-            "bookless"
+            "bookless",
+            "unheld",
+            "untracked"
           ],
           "properties": {
             "coming": {
@@ -1552,6 +1564,14 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "bookless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unheld": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "untracked": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }

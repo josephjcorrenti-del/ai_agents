@@ -1,4 +1,4 @@
-"""The planner's recipe book: what the server says can be made. It adds to shared knowledge and never replaces the rules of play."""
+"""The keeper's recipe book, which the planner uses: what the server says can be made. It adds to shared knowledge and never replaces the rules of play."""
 import json
 import os
 from collections import Counter

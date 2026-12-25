@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert')
 const {EventEmitter} = require('node:events')
 const registry = require('minecraft-data')('1.21.1')
-const {cookbook, fill} = require('./cookbook.cjs')
+const {cookbook, fill, mend} = require('./cookbook.cjs')
 
 const slot = (name,itemCount=1) => ({itemCount,itemId:registry.itemsByName[name]?.id ?? 99999,addedComponentCount:0})
 const shapeless = (cells,makes,extra={}) => ({name:'pack:x',type:'minecraft:crafting_shapeless',data:{ingredients:cells.map(c => c.map(n => slot(n))),result:slot(makes),...extra}})
@@ -42,4 +42,21 @@ test('long lists come in pages, and a silent server gives an empty book',() => {
   assert.deepStrictEqual([book.report(0).recipes.length,book.report(600).recipes.length,book.report(0).sets.length],[600,100,1])
   assert.strictEqual(told().report().total,0)
   assert.throws(() => book.report(-1),/invalid-command/)
+})
+test('the bytes of a real server are understood',() => {
+  mend('1.21.1')
+  mend('1.21.1') // Harmless a second time.
+  const {createDeserializer} = require('minecraft-protocol')
+  const text = value => [value.length,...Buffer.from(value)], item = name => {
+    const id = registry.itemsByName[name].id
+    return [1,...(id < 128 ? [id] : [id&127|128,id>>7]),0,0]
+  }
+  // Written by hand after the game's own order of kinds: 15 is smelting, 20 smithing. The library alone gets both wrong.
+  const bytes = Buffer.from([0x77,2,
+    ...text('minecraft:a'),15,0,0,1,...item('raw_iron'),...item('iron_ingot'),0,0,0,0,200,1,
+    ...text('minecraft:b'),20,1,...item('stick'),1,...item('dirt'),1,...item('stone'),...item('bell')])
+  const {data,metadata} = createDeserializer({state:'play',version:'1.21.1',isServer:false}).parsePacketBuffer(bytes)
+  assert.strictEqual(metadata.size,bytes.length)
+  const report = told(data.params.recipes).report()
+  assert.deepStrictEqual(report.recipes.map(r => [r.kind,r.makes]),[['smelted','iron_ingot'],['smithed','bell']])
 })

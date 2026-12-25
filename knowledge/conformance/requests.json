@@ -557,6 +557,54 @@
     "pumpkin",
     1
    ]
+  ],
+  [
+   "adam chop down trees by the base",
+   [
+    "get",
+    "$log",
+    1
+   ]
+  ],
+  [
+   "Adam, is there raw iron in the chest?",
+   [
+    "held",
+    "raw_iron",
+    1
+   ]
+  ],
+  [
+   "Adam, how much wheat do we have?",
+   [
+    "held",
+    "wheat",
+    1
+   ]
+  ],
+  [
+   "Adam, do we have any bread?",
+   [
+    "held",
+    "bread",
+    1
+   ]
+  ],
+  [
+   "Adam, there is raw iron in the chest",
+   [
+    "hint",
+    "raw_iron",
+    1
+   ]
+  ],
+  [
+   "Adam, have you seen a fox?",
+   [
+    "find",
+    null,
+    1
+   ]
   ]
  ]
 }

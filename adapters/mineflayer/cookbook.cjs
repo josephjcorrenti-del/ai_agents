@@ -3,6 +3,17 @@
 const kinds = {'minecraft:crafting_shaped':'shaped','minecraft:crafting_shapeless':'loose','minecraft:smelting':'smelted','minecraft:smithing_transform':'smithed'}
 const page = 600 // Recipes in one report, so that a line stays short enough to send.
 
+// The packet library still counts a kind of recipe the game dropped long ago, so every later one has the wrong number
+// and the whole list is unreadable. Has to run before the connection is made. Does nothing once the library is right.
+function mend(version) {
+  const kind = require('minecraft-data')(version)?.protocol?.play?.toClient?.types?.packet_declare_recipes?.[1]?.[0]?.type?.[1]?.type?.[1]
+    ?.find(field => field.name === 'type')?.type?.[1]
+  const names = Object.values(kind?.mappings ?? {})
+  if (names.includes('minecraft:crafting_special_banneraddpattern')) {
+    kind.mappings = Object.fromEntries(names.filter(name => name !== 'minecraft:crafting_special_banneraddpattern').map((name,i) => [i,name]))
+  }
+}
+
 // Names instead of numbers. A recipe with anything this game version does not have is left out and counted.
 function read(registry, packet) {
   const recipes = [], result = {recipes,strange:0,complete:true}
@@ -76,4 +87,4 @@ function fill(cells, spent) {
   }
   return place(0) ? chosen : null
 }
-module.exports = {cookbook, read, fill}
+module.exports = {cookbook, mend, read, fill}

@@ -134,9 +134,11 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Two orders in one line live: "farm and make bread" (2026-12-25, `experiment_003`).
 - [ ] Verify harvesting pumpkins or melons live.
 - [ ] Take orders for more than four of an item, such as ten bread.
-- [x] Let Caesar look up the recipes the server announces, answer questions about them and plan with them. Checked against all 1,290 recipes of the game and with made-up ones in simulation (2026-12-25).
+- [x] Let Hermione keep the recipes the server announces and answer questions about them, and Caesar plan with them. Checked against all 1,290 recipes of the game and with made-up ones in simulation (2026-12-25). Live the list was unreadable at first, because the packet library numbers the kinds of recipes wrongly. Corrected in memory. After that the long report was cut off at 64 KB and ended every session, until the adapter wrote it in pieces.
 - [x] Look for wheat seeds in the grass, on request, for a bare field or when few are left. Shown in simulation (2026-12-25).
-- [ ] Verify the recipe book and the search for seeds live.
+- [x] Verify the recipe book live: 966 recipes read, a repeater explained, a copper ingot smelted (2026-12-25, `experiment_003`).
+- [ ] Harvest kelp. It grows under water, which no crop rule covers yet.
+- [ ] Gather sand when a goal needs it, such as glass.
 - [ ] Craft with things that give something back, such as cake with its empty buckets.
 - [ ] Smelt and smith by recipes only the server knows. They can only be looked up so far.
 - [ ] Join a server with mods that add items or blocks. It may refuse an ordinary client, and the adapter knows only the blocks and items of the game.

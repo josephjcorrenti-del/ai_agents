@@ -397,5 +397,8 @@ function createBot(options) {
   return bot
 }
 
-scoutStream(createBot,event => fs.writeSync(1,JSON.stringify({v:1,...event})+'\n'),() => process.exit(0),process.argv[3] === '--live' ? 'live' : true)
+// The same way out as the real bridge.
+const {report, quiet} = require('./report.cjs')
+quiet()
+scoutStream(createBot,report,() => process.exit(0),process.argv[3] === '--live' ? 'live' : true)
   .catch(() => process.exit(2))

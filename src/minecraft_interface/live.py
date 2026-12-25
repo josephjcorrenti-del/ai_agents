@@ -24,6 +24,7 @@ from .scout_link import ScoutLink
 
 
 JOBS = ("food", "come", "home", "settle", "stock", "chart", "sea", "farm", "tidy", "mining", "seeds")
+QUESTIONS = ("find", "recipe", "held")  # Answered at once, also during an order.
 SHORT_SWIM = 2000  # Ticks before dusk that still allow a swim to someone in sight.
 FLOAT = 20  # Seconds he waits beside someone in the water before he makes for land.
 LEDGE = 24  # Fewer columns than this within reach at the water are a ledge or a rock.
@@ -275,7 +276,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         def meaning(text):
             """An order may be addressed to any agent of the team."""
             nonlocal unclear
-            found = [(intents(text, dict(requests, name=name), knowledge.recipes, knowledge.gather, guides, knowledge.mechanics["crops"]), name)
+            found = [(intents(text, dict(requests, name=name), knowledge.recipes, knowledge.gather, guides, knowledge.mechanics["crops"], knowledge.mechanics["found"]), name)
                      for name in (requests["name"], planner, keeper, *guides.values())]
             best, name = next((f for f in found if f[0] and understood(f[0][0])), next((f for f in found if f[0]), ([], None)))
             if best and not understood(best[0]):
@@ -297,7 +298,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         return wanted
 
     async def study(asked=False):
-        """The planner reads the recipes the server announces, and plans with them from then on."""
+        """The keeper reads the recipes the server announces. The planner uses them from then on."""
         nonlocal knowledge, advisor
         pages = [await ask("recipes", dict(start=0))]
         while (read := sum(len(page["recipes"]) for page in pages)) < pages[0]["total"]:
@@ -305,24 +306,25 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if not pages[-1]["recipes"]:
                 break
         if not pages[0]["total"]:
-            return await say("bookless", by=planner) if asked else None
+            print("The server has sent no recipes, or none that can be read. Shared knowledge still counts.", flush=True)
+            return await say("bookless", by=keeper) if asked else None
         changed = cookbook.take(pages)
         try:
             knowledge, advisor = (cookbook.teach(known) for known in taught)
         except ValueError as exc:
             print("The server's recipes don't fit the rules, so they can only be looked up.", exc)
         if changed or asked:
-            await say("recipes", by=planner, n=len(cookbook.recipes), size=cookbook.added)
+            await say("recipes", by=keeper, n=len(cookbook.recipes), size=cookbook.added)
             if cookbook.strange:
-                await say("strange", by=planner, n=cookbook.strange)
+                await say("strange", by=keeper, n=cookbook.strange)
 
     async def explain(item):
         """How something is made, whether or not he can make it himself."""
         name = knowledge.members(item)[0] if item else object_of(unclear.split(), requests).removeprefix("a ").removeprefix("an ").replace(" ", "_")
         if (recipe := cookbook.lookup(name, knowledge)) is None:
-            return await say("cannot", by=planner, item=name.replace("_", " "))
+            return await say("cannot", by=keeper, item=name.replace("_", " "))
         made, inputs, place = recipe
-        await say("recipe_"+place, by=planner, item=plural(name, made) if made > 1 else name.replace("_", " "),
+        await say("recipe_"+place, by=keeper, item=plural(name, made) if made > 1 else name.replace("_", " "),
                   items=listed(inputs))
 
     async def puzzled():
@@ -399,9 +401,15 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             await study(asked=True)
         elif isinstance(wanted, tuple) and wanted[0] == "recipe":
             await explain(wanted[1])
+        elif isinstance(wanted, tuple) and wanted[0] == "held":
+            # As the chests were when someone last looked, and what he carries.
+            owned = Counter(totals(body["inventory"])) + Counter(hermione.stock(stored()))
+            known = {name: owned[name] for name in knowledge.members(wanted[1]) if owned[name]}
+            await (say("owned", by=keeper, items=listed(known)) if known
+                   else say("unheld", by=keeper, item=wanted[1].removeprefix("$").replace("_", " ")))
         elif isinstance(wanted, tuple) and wanted[0] == "find":
             if wanted[1] is None:
-                await say("ungettable")
+                await say("untracked", by=keeper, item=object_of(unclear.split(), requests))
                 return True
             names = {knowledge.gather[n].get("source", n) for n in knowledge.members(wanted[1])}
             label = wanted[1].removeprefix("$").replace("_", " ")
@@ -420,7 +428,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if own and wanted in ("stop", "rest"):
                 free, ending = False, "stop"
                 pressing.clear()
-            elif own and wanted != "come" and is_job(wanted) and not (isinstance(wanted, tuple) and wanted[0] in ("hint", "find", "recipe")):
+            elif own and wanted != "come" and is_job(wanted) and not (isinstance(wanted, tuple) and wanted[0] in ("hint", *QUESTIONS)):
                 pressing.append(wanted)  # An order goes before what he chose himself.
                 ending = "stop"
             elif wanted in ("stop", "come"):
@@ -1789,8 +1797,13 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     searching = True
                     short = Errand(seed, min(len(field["bare"]), rules["seeds"]), body, knowledge)
                     await say("getting", item=plural(short.name, short.quantity))
+                    left_off = tuple(floor(n) for n in body["position"])
                     if ending := await forage(short, roam=False):
                         return ending
+                    if gap(left_off, body["position"]) > 8:
+                        _, ending = await go_back(left_off)
+                        if ending:
+                            return ending
                     field = await look() or field
                     continue
                 fetched.add(drop)
@@ -2075,7 +2088,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 wishes = [queue.popleft()]
             for wanted in wishes:
                 resting = False
-                if is_job(wanted) and not (isinstance(wanted, tuple) and wanted[0] in ("find", "recipe")):
+                if is_job(wanted) and not (isinstance(wanted, tuple) and wanted[0] in QUESTIONS):
                     await obey(wanted)
                     finished += 0 if postponed else 1
                 elif await answer(wanted):

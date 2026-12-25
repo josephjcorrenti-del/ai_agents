@@ -336,14 +336,19 @@ SCENARIOS = {
     "no grass for seeds": (dict(orders=2, seconds=60, policy=NEARBY, player=farmhand(("find some seeds", 1))), ["settled", "getting", "searching*", "nowhere"], None),
     "seeds for a bare field": (dict(orders=2, seconds=80, grass=3, containers={"-3,64,-3": {}}, blocks={f"{x},63,{z}": "farmland" for x in (6, 7) for z in (0, 1)} | {f"{x},64,{z}": "air" for x in (6, 7) for z in (0, 1)},
         player=farmhand(("plant the wheat", 1)), planted="wheat:0"), ["settled", "farming", "getting", "learned_plant", "farmed"], None),
+    "comes back from far away with seeds": (dict(orders=2, seconds=100, containers={"-3,64,-3": {}}, blocks={f"{x},63,{z}": "farmland" for x in (-20, -19) for z in (0, 1)}
+        | {f"{x},64,{z}": "short_grass" for x, z in [(24, 0), (24, 1), (25, 0), (25, 1), *((x, z) for x in range(44, 52) for z in range(-4, 5))]},
+        player=farmhand(("plant the wheat", 1)), planted="wheat:0"), ["settled", "farming", "getting", "learned_plant", "farmed"], None),
     "a recipe of the server's own": (dict(orders=2, recipes=[OWN], stock=dict(cobblestone=3, stick=2, crafting_table=1), player=dict(at=[2.5, 64, 2.5], script=[
-        dict(say="Caesar, how do you make a bell?", replies=1), dict(say="Agent, make a bell", replies=2)]), holds="bell"), ["Caesar recipes", "Caesar recipe_table", "Caesar supplied", "made"], None),
+        dict(say="Hermione, how do you make a bell?", replies=1), dict(say="Agent, make a bell", replies=2)]), holds="bell"), ["Hermione recipes", "Hermione recipe_table", "Caesar supplied", "made"], None),
     "a small recipe of the server's own": (dict(recipes=[dict(cells=[["cobblestone"], ["dirt", "sand"]], makes="clay_ball", made=2)], stock=dict(cobblestone=1, sand=1),
-        player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, make two clay balls", replies=1)]), holds="clay_ball"), ["Caesar recipes", "Caesar supplied", "made"], None),
+        player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, make two clay balls", replies=1)]), holds="clay_ball"), ["Hermione recipes", "Caesar supplied", "made"], None),
     "recipes with unknown things": (dict(recipes=[OWN, dict(cells=[["mod_ore"]], makes="bell")], player=dict(at=[2.5, 64, 2.5], script=[
-        dict(say="Agent, look up the recipes", replies=2)])), ["Caesar recipes", "Caesar strange", "Caesar recipes", "Caesar strange"], None),
+        dict(say="Agent, look up the recipes", replies=2)])), ["Hermione recipes", "Hermione strange", "Hermione recipes", "Hermione strange"], None),
     "asks for recipes": (dict(orders=3, player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, how do I make bread"), dict(say="Agent, look up a castle", replies=1), dict(say="Agent, look up recipes", replies=2)])),
-        ["Caesar recipe_table", "Caesar cannot", "Caesar bookless"], None),
+        ["Hermione recipe_table", "Hermione cannot", "Hermione bookless"], None),
+    "asks what there is": (dict(orders=5, containers={"-3,64,-3": dict(raw_iron=3)}, player=farmhand(("take stock", 1), ("is there raw iron in the chest?", 3), ("do we have any bread?", 4), ("have you seen a fox?", 5))),
+        ["settled", "Hermione counting", "Hermione owned", "Hermione owned", "Hermione unheld", "Hermione untracked"], None),
     "harvests pumpkins": (dict(orders=2, seconds=60, containers={"-3,64,-3": {}}, chest={"-3,64,-3": dict(pumpkin=5)}, blocks=PATCH | {"14,64,4": "pumpkin"},
         player=farmhand(("harvest the pumpkins", 1))), ["settled", "farming", "farmed", "returned"], None),
     "plants melons from a slice": (dict(orders=3, seconds=60, containers={"-3,64,-3": dict(melon_slice=1)}, chest={"-3,64,-3": {}},

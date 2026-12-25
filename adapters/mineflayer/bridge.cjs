@@ -21,7 +21,7 @@ const {swim,cross,afloat} = require('./swim.cjs')
 const {seek} = require('./seek.cjs')
 const {fields,tend} = require('./crops.cjs')
 const {wild, forage} = require('./forage.cjs')
-const {cookbook} = require('./cookbook.cjs')
+const {cookbook, mend} = require('./cookbook.cjs')
 const {herd,strike,shake} = require('./hunt.cjs')
 const {containers,take,eat,store,withdraw,look} = require('./food.cjs')
 const {watch,fight} = require('./danger.cjs')
@@ -333,6 +333,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
   try { knowledge.use(config.version === undefined ? {} : {version: config.version}) }
   catch { fail('knowledge-invalid'); return }
   arm(25000, 'login-timeout')
+  mend(config.version)
   bot = createBot({host: config.host, port: config.port, version: config.version,
     username: config.username, auth: 'microsoft', profilesFolder: process.argv[2],
     onMsaCode: data => { stage = 'device-code'; arm(360000, 'device-code-timeout'); ui.show(data) }, respawn: false, hideErrors: true})
@@ -412,8 +413,8 @@ async function scoutStream(createBot,send,exit, mode=false) {
 
 if (require.main === module) {
   // Reserve stdout for whitelisted events. Never pass library console messages to Python.
-  const send = event => fs.writeSync(1, JSON.stringify({v: 1, ...event}) + '\n')
-  process.stdout.write = () => true
+  const {report: send, quiet} = require('./report.cjs')
+  quiet()
   if (!process.argv[2]) process.exit(2)
   if (['--scout','--work','--live'].includes(process.argv[3])) {
     return scoutStream(require('mineflayer').createBot,send,()=>process.exit(0),process.argv[3]==='--live' ? 'live' : process.argv[3]==='--work')

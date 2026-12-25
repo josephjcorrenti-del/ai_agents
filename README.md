@@ -256,8 +256,9 @@ is optional.
   It knows wheat, carrots, potatoes, sugar cane, pumpkins and melons. Fruit is cut only from its own stem.
 - “Adam, make bread” works for most things the game has a recipe for. He takes what is in the chests, harvests or gathers
   the rest where he can, and otherwise names what is missing. “Adam, cook the beef” uses the furnace.
-- “Adam, how do you make a piston?” is answered by Caesar, also for things Adam cannot make yet. Caesar reads the recipes
-  from the server itself, with those of data packs and server mods. “Caesar, look up the recipes” reads them again.
+- “Adam, how do you make a piston?” is answered by Hermione, also for things Adam cannot make yet. Hermione keeps the recipes
+  the server announces, with those of data packs and server mods, and Caesar plans with them. “Hermione, look up the recipes” reads them again.
+- “Hermione, is there raw iron in the chest?” and “How much wheat do we have, Hermione?” are answered from what was there at the last look.
 - “Adam, look for seeds” sends him into the grass for eight wheat seeds, which he puts in the chest at home.
 - Everyday words will do: “Adam, can you harvest the wheat and then make some bread?” When he does not understand, he
   offers the nearest thing he knows. What you say to him and what he answers is kept in `~/.local/state/ai_agents/talk.jsonl`.

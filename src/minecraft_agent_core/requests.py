@@ -7,7 +7,7 @@ def words(text):
     return re.sub(r"[^a-z0-9' ]+", " ", text.lower().replace("\u2019", "'")).split()
 
 
-VERBS = ("get", "make", "find", "need", "cook", "recipe")
+VERBS = ("get", "make", "find", "need", "cook", "recipe", "held")
 CLOSE = .88  # How much alike two phrases must be to count as the same, and two names of things.
 GUESS = .6  # How much alike a phrase must be to be offered as a guess.
 
@@ -20,14 +20,14 @@ def addressed(text, requests):
     return [word for word in (said[1:] if said[0] == name else said[:-1]) if word != "please"]
 
 
-def intent(text, requests, recipes=(), materials=(), directions=(), crops=()):
+def intent(text, requests, recipes=(), materials=(), directions=(), crops=(), found=()):
     """Return a phrase key, (verb, item or None, quantity), "unknown", or None when not addressed."""
     rest = addressed(text, requests)
     if rest is None:
         # Short words to someone at work need no name.
         phrase = " ".join(word for word in words(text) if word != "please")
         return next((key for key in ("stop", "resume") if phrase in requests["phrases"][key]), None)
-    return meaning(rest, requests, recipes, materials, directions, crops)
+    return meaning(rest, requests, recipes, materials, directions, crops, found)
 
 
 def intents(text, requests, *known):
@@ -44,9 +44,9 @@ def understood(found):
     return found not in (None, "unknown") and not (isinstance(found, tuple) and found[0] in VERBS and found[1] is None)
 
 
-def meaning(rest, requests, recipes=(), materials=(), directions=(), crops=()):
+def meaning(rest, requests, recipes=(), materials=(), directions=(), crops=(), found=()):
     """What is asked for: as it is said, without polite words, and at last by what comes close to it."""
-    rules, known = requests["items"], (requests, recipes, materials, directions, crops)
+    rules, known = requests["items"], (requests, recipes, materials, directions, crops, found)
     first = exact(rest, *known)
     if understood(first) or refused(rest, rules):
         return first
@@ -98,7 +98,7 @@ def object_of(rest, requests):
     return " ".join(short[len(verb):]) or "that"
 
 
-def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), loose=False):
+def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), found=(), loose=False):
     phrase, rules = " ".join(rest), requests["items"]
     for key, phrases in requests["phrases"].items():
         if key not in (*VERBS, "stored", "toward", "field") and phrase in phrases:
@@ -128,6 +128,11 @@ def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), loo
     wanted, count = look(materials, rules["materials"])
     if key == "find":
         return key, wanted, count
+    if key == "held":
+        # "How much wheat is there in the chest" is about the wheat.
+        ends = [i for i, word in enumerate(rest) if word in ("in", "do", "did", "left", "at", "there")]
+        rest = rest[:ends[0]] if ends else rest
+        return key, look([*materials, *recipes, *found], rules["aliases"] | rules["crops"] | rules["materials"])[0], 1
     if key == "recipe":
         made = look([*recipes, *materials], rules["aliases"])[0]
         return key, made if made and (made.startswith("$") or made in recipes or made in materials) else None, 1
