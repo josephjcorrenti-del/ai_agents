@@ -53,8 +53,22 @@ test('duplicate keys, unknown versions and missing agents are refused', t => {
 test('every named block and item exists in the pinned game version', () => {
   const {mechanics:m} = knowledge.resolve()
   for (const [group,names] of Object.entries(m.blocks)) for (const n of names) assert.ok(data.blocksByName[n],`${group}: ${n}`)
-  for (const n of [...Object.keys(m.recipes),...Object.keys(m.gather),...Object.keys(m.wood)]) assert.ok(data.itemsByName[n],n)
+  for (const n of [...m.found,...Object.keys(m.recipes),...Object.keys(m.gather),...Object.keys(m.wood)]) assert.ok(data.itemsByName[n],n)
   assert.equal(m.protocol,data.version.version)
+})
+test('every recipe is one the game has', () => {
+  const {mechanics:m} = knowledge.resolve(), planks = Object.values(m.wood).map(w => w.product)
+  const id = name => data.itemsByName[name].id
+  for (const [name,rule] of Object.entries(m.recipes)) {
+    if (rule.smelt) { assert.equal(rule.inputs.length,2,name); continue }
+    const wanted = Object.fromEntries(rule.inputs.map(({item,count}) => [id(item === '$planks' ? planks[0] : item),count]))
+    assert.ok(data.recipes[id(name)]?.some(r => {
+      const cells = (r.inShape ? r.inShape.flat() : r.ingredients).filter(c => c !== null && c !== -1), had = {}
+      for (const c of cells) had[c.id ?? c] = (had[c.id ?? c] ?? 0)+1
+      const large = r.inShape ? r.inShape.length > 2 || r.inShape.some(row => row.length > 2) : cells.length > 4
+      return r.result.count === rule.made && !r.outShape && large === !!rule.station && JSON.stringify(had) === JSON.stringify(wanted)
+    }),name)
+  }
 })
 test('invalid knowledge ends the session before a connection exists', () => {
   const sent = []
@@ -81,8 +95,11 @@ const run = (bot,plan) => craft(bot,plan,new AbortController().signal)
 
 test('new recipes craft after a JSON change only', async t => {
   const furnace = order('stone_hoe','cobblestone',2,{cobblestone:3,stick:2},{cobblestone:1,stone_hoe:1})
-  await assert.rejects(run(smith({cobblestone:3,stick:2}),furnace),/invalid-command/)
   const root = copy(t)
+  edit(root,'minecraft/java-1.21.1.json',m => { delete m.recipes.stone_hoe; delete m.recipes.wooden_axe })
+  edit(root,'minecraft/policy.json',p => { delete p.requests.items.aliases.hoe })
+  knowledge.use({root})
+  await assert.rejects(run(smith({cobblestone:3,stick:2}),furnace),/invalid-command/)
   edit(root,'minecraft/java-1.21.1.json',m => {
     m.recipes.stone_hoe = {made:1,inputs:[{item:'cobblestone',count:2},{item:'stick',count:2}],station:'crafting_table'}
     m.recipes.wooden_axe = {made:1,inputs:[{item:'$planks',count:3},{item:'stick',count:2}],station:'crafting_table'}

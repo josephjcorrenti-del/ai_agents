@@ -9,12 +9,12 @@ const signal = new AbortController().signal
 function setup(blocks, stock={}, hidden=false) {
   const items = Object.entries(stock).map(([name,count]) => ({name,count}))
   const bot = {health:20,game:{dimension:'overworld',gameMode:'survival'},entities:{},entity:{position:new Vec3(.5,64,.5),eyeHeight:1.62,onGround:true},
-    blockAt(p) { const [name,age] = (blocks[[p.x,p.y,p.z].join()] ?? 'air').split(':'); return {name,position:p,getProperties:() => ({age})} },
+    blockAt(p) { const [name,age] = (blocks[[p.x,p.y,p.z].join()] ?? 'air').split(':'); return {name,position:p,getProperties:() => ({age,facing:age})} },
     world:{raycast:() => hidden ? {} : null},inventory:{items:() => items.filter(i => i.count)},dug:[],
     lookAt:async () => {},waitForTicks:async () => {},equip:async item => { bot.heldItem = item },
     dig:async b => { bot.dug.push(b.position.toArray()); blocks[b.position.toArray().join()] = 'air'
       if (b.name === 'wheat') (items.find(i => i.name === 'wheat_seeds') ?? items[items.push({name:'wheat_seeds',count:0})-1]).count++ },
-    placeBlock:async (b,face) => { bot.heldItem.count--; blocks[b.position.plus(face).toArray().join()] = 'wheat:0' }}
+    placeBlock:async (b,face) => { bot.heldItem.count--; blocks[b.position.plus(face).toArray().join()] = bot.heldItem.name === 'wheat_seeds' ? 'wheat:0' : bot.heldItem.name.replace('seeds','stem') }}
   return bot
 }
 const plot = plants => Object.fromEntries(plants.flatMap((plant,x) => [[`${x},63,1`,'farmland'],...(plant ? [[`${x},64,1`,plant]] : [])]))
@@ -46,4 +46,16 @@ test('does nothing out of reach, for an unknown crop or when called away', async
   const bot = setup(plot(['wheat:7'])); bot.health = 20
   bot.lookAt = async () => { bot.health = 10 }
   await assert.rejects(tend(bot,{crop:'wheat',targets:[[0,64,1],[0,64,1]]},signal),/health-dropped/)
+})
+test('takes a pumpkin from its stem, not one that was put there', () => {
+  const patch = {'0,63,1':'farmland','0,64,1':'attached_pumpkin_stem:east','1,63,1':'dirt','1,64,1':'pumpkin','3,63,1':'farmland','3,64,1':'pumpkin_stem:3','6,63,1':'dirt','6,64,1':'pumpkin'}
+  const seen = fields(setup({...patch,'4,63,1':'farmland'}))
+  assert.deepEqual(seen.fields,{pumpkin:{ripe:[[1,64,1]],growing:[[3,64,1]]}})
+  assert.deepEqual(seen.bare,{}) // The ground beside a stem is for its fruit.
+})
+test('plants a stem only where fruit has room', async () => {
+  const bot = setup(plot([null,null,null]),{pumpkin_seeds:3})
+  assert.equal((await tend(bot,{crop:'pumpkin',targets:[[0,64,1],[1,64,1],[2,64,1]]},signal)).planted,2)
+  const lone = setup({'0,63,1':'farmland'},{pumpkin_seeds:3})
+  assert.equal((await tend(lone,{crop:'pumpkin',targets:[[0,64,1]]},signal)).planted,0)
 })

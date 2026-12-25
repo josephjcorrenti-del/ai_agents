@@ -1,12 +1,12 @@
 import unittest
 
 from minecraft_agent_core.atlas import Atlas
-from minecraft_agent_core.farm import batches, circuit, near, places, stand
+from minecraft_agent_core.farm import batches, circuit, meadow, near, places, stand
 
 
 def field(kinds, heights=None):
     atlas = Atlas()
-    atlas.chunks[0, 0] = dict(step=1, kinds=kinds.ljust(256, "."), heights=heights or [64]*256, blocks={}, sights={}, animals=[])
+    atlas.chunks[0, 0] = dict(chunk=[0, 0], step=1, kinds=kinds.ljust(256, "."), heights=heights or [64]*256, blocks={}, sights={}, animals=[])
     return atlas
 
 
@@ -25,6 +25,19 @@ class FarmTests(unittest.TestCase):
         place, reached = stand(todo, field("f"*256), (0, 64, 0))
         self.assertEqual((place[0], sorted(reached)), (4, todo))
         self.assertNotEqual(stand(todo, field("f"*256), (0, 64, 0), {place})[0], place)
+
+    def test_finds_the_nearest_place_with_wild_plants(self):
+        atlas = field("."*17 + "pppp")
+        self.assertEqual(meadow(atlas, (0, 64, 0), 64), (1, 64, 1))
+        self.assertIsNone(meadow(atlas, (0, 64, 0), 64, [(1, 64, 1)]))
+        self.assertIsNone(meadow(atlas, (200, 64, 0), 64))
+        self.assertIsNone(meadow(field("ppp"), (0, 64, 0), 64))  # Too few to be worth it.
+
+    def test_does_not_stand_on_the_fruit_he_cuts(self):
+        heights = [64]*256
+        heights[5*16+5] = 65
+        place, _ = stand([(5, 64, 5)], field("."*256, heights), (5, 64, 5))
+        self.assertNotEqual((place[0], place[2]), (5, 5))
 
     def test_needs_ground_to_stand_on(self):
         self.assertIsNone(stand([(5, 64, 5)], field("~"*256), (0, 64, 0)))

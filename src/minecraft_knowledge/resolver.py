@@ -9,14 +9,14 @@ from .schema import check
 ROOT = Path(__file__).resolve().parents[2] / "knowledge"
 # Overrides cannot raise these, even if a schema file is edited (decision 154).
 CEILINGS = {"objective_max": 4, "leg_steps": 5, "scout_legs": 12, "task_base": 200, "task_per_item": 25, "task_per_gather": 40}
-GATHER_CEILINGS = {"mine": 4, "raised": 4, "adjacent_trunk": 1, "hunt": 4}
+GATHER_CEILINGS = {"farm": 4, "mine": 4, "raised": 4, "adjacent_trunk": 1, "hunt": 4, "forage": 16}
 COME_CEILINGS = {"near": 4, "range": 64, "leg_steps": 10, "legs": 100, "refusals": 20}
 FOOD_CEILINGS = {"carry": 16, "chests": 5, "range": 64}
 HOME_CEILINGS = {"range": 160, "radius": 16, "legs": 100}
 EXPEDITION_CEILINGS = {"step": 100, "rings": 4, "hop": 48, "actions": 280, "interruptions": 10}
 ENGAGE_CEILINGS = {"patience": 100}
 ENGAGE_HEALTH = 10  # No knowledge may start a fight below this.
-FARM_CEILINGS = {"range": 96, "rounds": 100, "search": 100}
+FARM_CEILINGS = {"seeds": 16, "range": 96, "rounds": 100, "search": 100}
 TRAVEL_CEILINGS = {"first_swim": 16, "swim": 16, "drop": 2}
 CHART_CEILINGS = {"reach": 600, "view": 6, "hop": 48, "out": 160, "leg": 28}
 CHART_HEALTH, CHART_HUNGER = 12, 10  # Nobody swims out in worse shape than this.
@@ -65,7 +65,8 @@ def check_mechanics(value):
     """References and contradictions that a schema cannot express."""
     recipes, gather, tools, blocks = (value[k] for k in ("recipes", "gather", "tools", "blocks"))
     planks = {rule["product"] for rule in value["wood"].values()}
-    known = set(recipes) | set(gather) | planks | set(value["wood"])
+    require(not set(value["found"]) & (set(recipes) | set(gather)), "a found item can be made or gathered")
+    known = set(value["found"]) | set(recipes) | set(gather) | planks | set(value["wood"])
     require(value["wood"], "no wood")
     require(not planks & set(recipes), "a plank recipe is defined twice")
     for name, rule in recipes.items():
@@ -77,12 +78,16 @@ def check_mechanics(value):
         require(mine == ("source" in rule) == ("tool" in rule), f"{item} gather rule is incomplete")
         require(not mine or rule["tool"] in tools, f"{item} needs an unknown tool class")
         require((rule["rule"] == "hunt") == ("animal" in rule), f"{item} hunting rule is incomplete")
+        require((rule["rule"] == "forage") == ("plants" in rule), f"{item} foraging rule is incomplete")
+        require(not set(rule.get("plants", ())) & (set(blocks["hazard"]) | FLUIDS), f"{item} comes from a hazard")
+        require(rule["rule"] != "farm" or item in value["crops"], f"{item} is not a known crop")
         require(rule["rule"] != "adjacent_trunk" or item in value["wood"], f"{item} is not a known wood")
         require(rule.get("source", item) not in blocks["hazard"], f"{item} comes from a hazard")
     for name, members in value["families"].items():
         require(set(members) <= set(recipes) or set(members) <= set(gather), f"family {name} mixes or names unknown items")
     for name, crop in value["crops"].items():
-        require(("ripe" in crop) == ("seed" in crop) == ("soil" in crop) != ("keep" in crop), f"crop {name} is incomplete")
+        require((("ripe" in crop) != ("stem" in crop)) == ("seed" in crop) == ("soil" in crop) != ("keep" in crop) and ("stem" in crop) == ("attached" in crop), f"crop {name} is incomplete")
+        require(gather.get(name, {}).get("rule") == "farm", f"crop {name} is not gathered by farming")
         require(not {crop["block"], crop.get("soil")} & (set(blocks["hazard"]) | FLUIDS), f"crop {name} grows on or as a hazard")
     for names in tools.values():
         require(set(names) <= set(recipes), "a tool has no recipe")
@@ -136,6 +141,7 @@ def check_policy(value, mechanics):
         require(value["farm"][key] <= ceiling, f"farm {key} exceeds supported capability")
     require(set(value["requests"]["items"]["crops"].values()) <= set(mechanics["crops"]), "a crop name means something that is not grown")
     initiative = value["initiative"]
+    require(set(initiative["products"]) <= set(mechanics["recipes"]), "a product to have on hand has no recipe")
     require(set(initiative["tools"]) <= set(mechanics["recipes"]), "a tool to have on hand has no recipe")
     require(set(initiative["stocks"]) <= {"$log", *mechanics["gather"], *families(mechanics, "gather")}, "a stock to keep cannot be gathered")
     chart = value["chart"]
@@ -205,6 +211,11 @@ class Knowledge:
         return {name: frozenset(names) for name, names in self.mechanics["blocks"].items()}
 
     @cached_property
+    def expanded(self):
+        """Recipes worked out for each kind of wood, filled in on first use."""
+        return {}
+
+    @cached_property
     def planks(self):
         return tuple(rule["product"] for rule in self.wood.values())
 
@@ -214,7 +225,7 @@ class Knowledge:
     @cached_property
     def blocks_gathered(self):
         """Items dug out of the ground or cut from trees, unlike those from animals."""
-        return tuple(item for item, entry in self.gather.items() if entry["rule"] != "hunt")
+        return tuple(item for item, entry in self.gather.items() if entry["rule"] not in ("hunt", "farm", "forage"))
 
     @cached_property
     def tree_logs(self):
@@ -264,6 +275,14 @@ def compose(mechanics, policy, overrides, root=ROOT):
     check(policy, schemas["policy"])
     check_policy(policy, mechanics)
     return Knowledge(mechanics, policy)
+
+
+def extend(knowledge, recipes, found, root=ROOT):
+    """The same knowledge with more recipes. They have to pass the same checks."""
+    mechanics = dict(knowledge.mechanics, recipes=knowledge.recipes | recipes, found=sorted(found))
+    check(mechanics, load(root, "schemas/mechanics.schema.json"))
+    check_mechanics(mechanics)
+    return Knowledge(mechanics, knowledge.policy)
 
 
 def supported(root=ROOT):

@@ -248,14 +248,21 @@ is optional.
   healthy and fed. New land is charted too. “Go home” brings him back over the water. When his actions run out he
   says so and goes on by himself later. “Stop” out on the water brings him to land first.
 - “Adam, explore east” (or any direction that has an explorer) charts only that side of home, including the water
-  there. While he is busy, say “stop” first. An earlier “explore” stays on the list for later.
+  there. An order given while he is busy comes next, unless you say “stop”. An earlier “explore” stays on the list for later.
 - “Adam, explore the sea” or “Adam, go swimming” skips the land. He swims to the nearest place he has not tried and
   back, then he is done.
 - “Adam, work on the farm” tends every field near home. “Adam, harvest the wheat” or “Adam, work on the sugar cane farm”
   tends one. He cuts what is ripe, plants again with seeds he finds or takes from the chest, and stores the harvest at home.
-  It knows wheat, carrots, potatoes and sugar cane.
+  It knows wheat, carrots, potatoes, sugar cane, pumpkins and melons. Fruit is cut only from its own stem.
+- “Adam, make bread” works for most things the game has a recipe for. He takes what is in the chests, harvests or gathers
+  the rest where he can, and otherwise names what is missing. “Adam, cook the beef” uses the furnace.
+- “Adam, how do you make a piston?” is answered by Caesar, also for things Adam cannot make yet. Caesar reads the recipes
+  from the server itself, with those of data packs and server mods. “Caesar, look up the recipes” reads them again.
+- “Adam, look for seeds” sends him into the grass for eight wheat seeds, which he puts in the chest at home.
+- Everyday words will do: “Adam, can you harvest the wheat and then make some bread?” When he does not understand, he
+  offers the nearest thing he knows. What you say to him and what he answers is kept in `~/.local/state/ai_agents/talk.jsonl`.
 - With a home and nothing to do for a minute, he finds work himself: putting away what he does not need, the farm, a missing
-  tool, or wood and coal when the chests run low. “Adam, any ideas?” lists what he would do, “Adam, make yourself useful”
+  tool, bread when there is wheat, or wood and coal when the chests run low. “Adam, any ideas?” lists what he would do, “Adam, make yourself useful”
   starts at once, and “Adam, take a break” or “stop” makes him wait. Any order of yours ends work he chose himself.
   After five pieces of such work he waits until you say something. The rules are under `initiative` in `policy.json`.
 - “Caesar, there is raw iron in the chest” sends him to look in the chests at home at once. An open order that can

@@ -8,13 +8,14 @@ from pathlib import Path
 import sys
 import time
 
-from collections import Counter
+from collections import Counter, deque
+from datetime import datetime, timezone
 from hashlib import sha256
 from time import monotonic
 from math import ceil, dist as gap, floor, hypot
 
 from ai_agent_core.task_core import State, TaskBlocked
-from minecraft_agent_core.farm import LOST, Farming, batches, circuit, claim, near, places, stand
+from minecraft_agent_core.farm import LOST, Farming, batches, circuit, claim, meadow, near, places, stand
 from minecraft_agent_core.initiative import Diary, ideas, surplus
 from minecraft_knowledge.vanilla import knowledge_for
 from . import sites
@@ -22,7 +23,7 @@ from .inventory import totals
 from .scout_link import ScoutLink
 
 
-JOBS = ("food", "come", "home", "settle", "stock", "chart", "sea", "farm", "tidy")
+JOBS = ("food", "come", "home", "settle", "stock", "chart", "sea", "farm", "tidy", "mining", "seeds")
 SHORT_SWIM = 2000  # Ticks before dusk that still allow a swim to someone in sight.
 FLOAT = 20  # Seconds he waits beside someone in the water before he makes for land.
 LEDGE = 24  # Fewer columns than this within reach at the water are a ledge or a rock.
@@ -70,12 +71,6 @@ class Mapping:
         self.told = None  # The explorer's last announcement.
         self.charted = None  # Size of the land already reported.
         self.entry, self.finished, self.trouble = None, False, ""
-
-
-def makeable(knowledge):
-    """Names for people. One word covers a family such as beds of every colour."""
-    families = {member: family for family, members in knowledge.mechanics["families"].items() for member in members}
-    return dict.fromkeys(families.get(name, name).replace("_", " ") for name in knowledge.recipes)
 
 
 def listed(items):
@@ -177,11 +172,12 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     from minecraft_agent_core.experience import Experience
     from minecraft_agent_core.caesar import better_weapon, decide, returnable
     from minecraft_agent_core.expedition import homeward
+    from minecraft_agent_core.cookbook import Cookbook
     from minecraft_agent_core.chart import Chart, Voyage, bearing, launches, point_of
     from minecraft_agent_core.explorers import Explorers
     from minecraft_agent_core import food
     from minecraft_agent_core.shelter import Shelter
-    from minecraft_agent_core.requests import fill, intent
+    from minecraft_agent_core.requests import GUESS, addressed, closest, fill, intents, object_of, understood
     from minecraft_agent_core.wood_search import history as wood_history
     from . import player
     from minecraft_knowledge.resolver import resolve as resolve_knowledge
@@ -212,12 +208,16 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     diary = Diary(folder / "initiative" / (sha256(sites.scope(config).encode()).hexdigest()[:16] + ".json"))
     free, own, eager = True, False, False  # May find work for himself, is doing such work, and need not wait to begin.
     pressing = []  # Orders that ended work he had chosen himself.
+    queue = deque()  # Orders to carry out after the one he is working on.
+    unclear = ""  # The last order he did not understand, without his name.
     unforged = set()  # Weapons he has already tried to make for this order.
     landed = {}  # Animals that came down from a tree, where he last saw them.
     treed = set()  # Animals in trees he has mentioned.
     news = []  # Things learned that he has not told yet.
     advisor, keeper = (resolve_knowledge(config["version"], world=config["world"], agent=knowledge.policy["council"][role])
                        for role in ("planner", "keeper"))
+    taught = knowledge, advisor  # Shared knowledge, before anything the server adds.
+    cookbook = Cookbook(folder / "recipes" / (sha256(sites.scope(config).encode()).hexdigest()[:16] + ".json"))
     planner, keeper = advisor.policy["requests"]["name"], keeper.policy["requests"]["name"]
     guides = {direction: resolve_knowledge(config["version"], world=config["world"], agent=agent).policy["requests"]["name"]
               for direction, agent in knowledge.policy["council"]["explorers"].items()}
@@ -234,6 +234,15 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             return "danger"
         return "night" if link.time >= knowledge.policy["shelter"]["dusk"] and not exposed else None
 
+    def note(kind, **entry):
+        """What he was told and what he said, so that a misunderstanding can be looked up. Only lines addressed to the team."""
+        path = folder / "talk.jsonl"
+        with contextlib.suppress(OSError):
+            if not path.exists():
+                path.touch(mode=0o600)
+            with path.open("a", encoding="utf-8") as file:
+                print(json.dumps(dict(timestamp=datetime.now(timezone.utc).isoformat(timespec="seconds"), world=config["world"], kind=kind, **entry)), file=file)
+
     async def ask(action, plan):
         """Talking and listening are not world actions, so they are not logged."""
         events = await link.exchange(dict(v=1, config=config, action=action, direction="auto", blocks=5, plan=plan))
@@ -245,6 +254,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         """Agents without a body speak through this one."""
         text = fill(requests["replies"][reply], **values)
         print(f"{by or requests['name']}: {text}", flush=True)
+        note("said", by=by or requests["name"], text=text)
         if by:
             text = f"{by}: {text}"[:100]
         await ask("say", dict(text=text))
@@ -257,22 +267,68 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         result = await ask("listen", dict(seconds=0 if lines else seconds, typed=bool(lines), resume=resume))
         heard = result["heard"]
         body.update(result["state"])
-        nonlocal spent, granted
+        nonlocal spent, granted, unclear
         granted = result.get("granted") is True
         if heard or lines or granted:
             spent = 0
 
         def meaning(text):
             """An order may be addressed to any agent of the team."""
-            found = [intent(text, dict(requests, name=name), knowledge.recipes, knowledge.gather, guides, knowledge.mechanics["crops"])
+            nonlocal unclear
+            found = [(intents(text, dict(requests, name=name), knowledge.recipes, knowledge.gather, guides, knowledge.mechanics["crops"]), name)
                      for name in (requests["name"], planner, keeper, *guides.values())]
-            return next((f for f in found if f not in (None, "unknown")), next((f for f in found if f), None))
+            best, name = next((f for f in found if f[0] and understood(f[0][0])), next((f for f in found if f[0]), ([], None)))
+            if best and not understood(best[0]):
+                unclear = " ".join(addressed(text, dict(requests, name=name)) or ())
+            return best
 
-        wanted = [meaning(text) for text in heard]
+        def take(text, found):
+            if found:
+                note("heard", text=text, understood=found)
+                queue.extend(found[1:])  # "Harvest the wheat and then make bread."
+            return found[:1]
+
+        wanted = [found for text in heard for found in take(text, meaning(text))]
         for text in lines:
             found = meaning(text)
-            wanted.append(found if found not in (None, "unknown") else meaning(f"{requests['name']} {text}"))
-        return [found for found in wanted if found]
+            if not found or not understood(found[0]):
+                found = meaning(f"{requests['name']} {text}")
+            wanted += take(text, found)
+        return wanted
+
+    async def study(asked=False):
+        """The planner reads the recipes the server announces, and plans with them from then on."""
+        nonlocal knowledge, advisor
+        pages = [await ask("recipes", dict(start=0))]
+        while (read := sum(len(page["recipes"]) for page in pages)) < pages[0]["total"]:
+            pages.append(await ask("recipes", dict(start=read)))
+            if not pages[-1]["recipes"]:
+                break
+        if not pages[0]["total"]:
+            return await say("bookless", by=planner) if asked else None
+        changed = cookbook.take(pages)
+        try:
+            knowledge, advisor = (cookbook.teach(known) for known in taught)
+        except ValueError as exc:
+            print("The server's recipes don't fit the rules, so they can only be looked up.", exc)
+        if changed or asked:
+            await say("recipes", by=planner, n=len(cookbook.recipes), size=cookbook.added)
+            if cookbook.strange:
+                await say("strange", by=planner, n=cookbook.strange)
+
+    async def explain(item):
+        """How something is made, whether or not he can make it himself."""
+        name = knowledge.members(item)[0] if item else object_of(unclear.split(), requests).removeprefix("a ").removeprefix("an ").replace(" ", "_")
+        if (recipe := cookbook.lookup(name, knowledge)) is None:
+            return await say("cannot", by=planner, item=name.replace("_", " "))
+        made, inputs, place = recipe
+        await say("recipe_"+place, by=planner, item=plural(name, made) if made > 1 else name.replace("_", " "),
+                  items=listed(inputs))
+
+    async def puzzled():
+        """Say what he did not understand, with the nearest thing he knows."""
+        phrase = closest(unclear, requests, GUESS)
+        await say("guess", item=phrase) if phrase else await say("unknown")
 
     async def execute(order, action, plan):
         events = []
@@ -339,6 +395,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             names, options = knowledge.policy["initiative"]["names"], consider()
             await (say("could", by=planner, items=", ".join(names[i.kind].replace("{item}", idea_label(i)) for i in options[:4])) if options
                    else say("idealess", by=planner))
+        elif wanted == "recipes":
+            await study(asked=True)
+        elif isinstance(wanted, tuple) and wanted[0] == "recipe":
+            await explain(wanted[1])
         elif isinstance(wanted, tuple) and wanted[0] == "find":
             if wanted[1] is None:
                 await say("ungettable")
@@ -360,7 +420,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if own and wanted in ("stop", "rest"):
                 free, ending = False, "stop"
                 pressing.clear()
-            elif own and wanted != "come" and is_job(wanted) and not (isinstance(wanted, tuple) and wanted[0] in ("hint", "find")):
+            elif own and wanted != "come" and is_job(wanted) and not (isinstance(wanted, tuple) and wanted[0] in ("hint", "find", "recipe")):
                 pressing.append(wanted)  # An order goes before what he chose himself.
                 ending = "stop"
             elif wanted in ("stop", "come"):
@@ -373,8 +433,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 ending = ending or "hint"
             elif await answer(wanted):
                 pass
+            elif is_job(wanted):
+                queue.append(wanted)
+                await say("queued")
             else:
-                await say("unknown" if wanted == "unknown" else "busy")
+                await (puzzled() if wanted == "unknown" else say("busy"))
         return ending
 
     async def perform(order, goal):
@@ -561,13 +624,14 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     async def stopped(ending):
         if ending == "stop" and not pressing:
+            queue.clear()
             await say("stopped")
         return ending
 
     async def make(product, quantity):
         """Refuse what cannot be planned at all."""
         if product is None:
-            return await say("cannot", items=", ".join(list(makeable(knowledge))[:4]) + " and more")
+            return await say("cannot", item=object_of(unclear.split(), requests))
         if quantity > knowledge.policy["objective_max"]:
             return await say("limit", limit=knowledge.policy["objective_max"])
 
@@ -804,6 +868,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         """Put materials he still carries into a chest at home, so that they are counted with the rest."""
         if not (cargo := returnable(goal, quantity, totals(body["inventory"]), advisor)):
             return None
+        with contextlib.suppress(KeyError, ValueError):
+            if not decide(goal, quantity, totals(body["inventory"]), {}, {}, advisor, {"crafting_table", "furnace"}).missing:
+                return None  # He has it all on him.
 
         def held():
             return {n: count for n, count in totals(body["inventory"]).items() if n in cargo}
@@ -999,6 +1066,16 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 if plan.withdraw:
                     if ending := await withdraw(plan.withdraw):
                         return await stopped(ending)
+                    continue
+                if crop := next((n for n in plan.gather if knowledge.gather[n]["rule"] == "farm"), None):
+                    if site is None:
+                        raise TaskBlocked("I need a farm near home for that")
+                    round_ = Farming([crop])
+                    if ending := await tend(round_, crop, tuple(site["position"]), knowledge.policy["farm"]):
+                        return await stopped(ending)
+                    if not round_.cut:
+                        raise TaskBlocked(f"we are short of {crop.replace('_', ' ')} and none is ripe")
+                    job.homed = False
                     continue
                 if ore := next((n for n in plan.gather if knowledge.ore(n)), None):
                     if ending := await gather_loose(Errand(ore, plan.gather[ore], body, knowledge)):
@@ -1372,6 +1449,58 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 return ending
         raise TaskBlocked(f"I spent too long looking for {name}")
 
+    async def forage(errand, roam=True):
+        """Cut wild plants until enough has fallen from them. Return what ended it early. Without `roam` he stays on the map near by."""
+        item, label = errand.item, errand.name.replace("_", " ")
+        rules, base = knowledge.policy["farm"], body["position"]
+        tried, refused, fetched, visited = set(), set(), set(), []
+
+        async def look():
+            passed, events = await execute(None, "survey", dict(forage=item))
+            result = events[-1]["result"] if passed else {}
+            return ([p for p in map(tuple, result.get("plants", ())) if p not in tried],
+                    [tuple(floor(n) for n in d["position"]) for d in result.get("drops", ())])
+
+        async def showing():
+            return bool((await look())[0])
+
+        while errand.missing(body) > 0:
+            if ending := disturbed() or (typed or link.waiting) and await attend():
+                return ending
+            if spent >= knowledge.policy["expedition"]["actions"]:
+                raise Weary(label)
+            plants, drops = await look()
+            if drop := min((d for d in drops if d not in fetched), key=lambda d: gap(d, body["position"]), default=None):
+                fetched.add(drop)
+                _, ending = await go(drop, near=.9)
+                if ending:
+                    return ending
+                continue
+            if spot := stand(plants, atlas, body["position"], refused):
+                place, targets = spot
+                arrived, ending = await go(place, near=.7)
+                if ending:
+                    return ending
+                if arrived:
+                    await execute(None, "forage", dict(item=item, targets=[list(p) for p in targets]))
+                    tried.update(targets)
+                else:
+                    refused.add(place)
+                continue
+            # The map shows where plants grow, though not which.
+            if place := meadow(atlas, body["position"], rules["range"], visited):
+                visited.append(place)
+                if gap(place, base) <= rules["range"] or roam:
+                    _, _, ending = await walk((place[0], None, place[2]), near=4, within=int(rules["range"])*2, legs=90)
+                    if ending:
+                        return ending
+                continue
+            if not roam:
+                return None
+            if ending := await explore(item, label, showing, {item}):
+                return ending
+        return None
+
     async def deliver(errand):
         """Take the gathered material home and put it in a chest there."""
         rules, site = knowledge.policy["home"], sites.home(config)
@@ -1406,6 +1535,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 if errand.hunted:
                     await arm()
                     if ending := await hunt(tuple(sorted(errand.members)), Enough(lambda: errand.missing(body) <= 0)):
+                        return await stopped(ending)
+                elif knowledge.gather.get(errand.item, {}).get("rule") == "forage":
+                    if ending := await forage(errand):
                         return await stopped(ending)
                 elif knowledge.gather.get(errand.item, {}).get("rule") == "raised" or knowledge.ore(errand.item):
                     if ending := await gather_loose(errand):
@@ -1494,10 +1626,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         crops = knowledge.mechanics["crops"].values()
         grown = {crop[key] for crop in crops for key in ("block", "soil") if key in crop}
 
-        def craft(name):
+        def craft(name, count):
             """Whether we have it all, except for wood."""
             try:
-                plan = decide(name, 1, carried, stock, {}, advisor)
+                plan = decide(name, count, carried, stock, {}, advisor)
             except (KeyError, ValueError):
                 return False
             return not plan.hunt and set(plan.gather) <= set(knowledge.tree_logs)
@@ -1519,11 +1651,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             options = consider()
             if not options:
                 return False
-            idea = options[0]
+            idea, carried = options[0], totals(body["inventory"])
             await say("idea_"+idea.kind, by=planner, item=idea_label(idea),
                       items="1 "+plural(idea.goal.removeprefix("$"), 1) if idea.have == 1 else plural(idea.goal.removeprefix("$"), idea.have))
             job = (Farming(knowledge.mechanics["crops"], every=True) if idea.kind == "farm" else "tidy" if idea.kind == "tidy" else
-                   Campaign(idea.goal, 1, body["position"]) if idea.kind == "tool" else Errand(idea.goal, idea.quantity, body, knowledge))
+                   Campaign(idea.goal, idea.quantity + carried.get(idea.goal, 0), body["position"]) if idea.kind in ("make", "tool") else Errand(idea.goal, idea.quantity, body, knowledge))
             await obey(job)
             if postponed or pressing or not free:
                 return True  # Cut short, which says nothing about the idea.
@@ -1539,7 +1671,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         """Work on one crop until there is nothing left to do. Return what ended it early."""
         crop, seed = knowledge.mechanics["crops"][item], knowledge.mechanics["crops"][item].get("seed")
         label = next((name for name, known in requests["items"]["crops"].items() if known == item), item.replace("_", " "))
-        tried, refused, fetched, asked, lost = Counter(), set(), set(), False, 0
+        tried, refused, fetched, asked, searching, lost = Counter(), set(), set(), False, False, 0
         view = dict(fields={}, drops=[])
 
         async def look():
@@ -1604,10 +1736,17 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if seed and field["bare"] and not seeds() and not asked:
                 # Seeds from the chest first, once. What he cuts later brings its own.
                 asked = True
-                if spare := hermione.stock(stored()).get(seed, 0):
-                    with contextlib.suppress(TaskBlocked):
-                        if ending := await withdraw({seed: min(spare, len(field["bare"]), 64)}):
+                stock = hermione.stock(stored())
+                fruit = knowledge.recipes[seed]["inputs"][0]["item"] if seed in knowledge.recipes else None
+                with contextlib.suppress(TaskBlocked):
+                    if stock.get(seed):
+                        if ending := await withdraw({seed: min(stock[seed], len(field["bare"]), 64)}):
                             return ending
+                    elif fruit and not job.every and (totals(body["inventory"]).get(fruit) or stock.get(fruit)):
+                        # Seeds from a pumpkin or a melon we have.
+                        if not totals(body["inventory"]).get(fruit) and (ending := await withdraw({fruit: 1})):
+                            return ending
+                        await part(seed, 1)
             done = {p for p, n in tried.items() if n >= 2}
             todo = places(field, seeds(), done)
             if spot := stand(todo, atlas, body["position"], refused):
@@ -1644,7 +1783,16 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 drops = [tuple(floor(n) for n in d["position"]) for d in view["drops"] if d["name"] in yields]
                 drop = min((d for d in drops if d not in fetched), key=lambda d: gap(d, body["position"]), default=None)
                 if drop is None:
-                    break
+                    if searching or seeds() or not field["bare"] or knowledge.gather.get(seed, {}).get("rule") != "forage" or not meadow(atlas, body["position"], rules["range"]):
+                        break
+                    # Nothing ripe is left to bring seeds, so he looks in the grass he knows of, once.
+                    searching = True
+                    short = Errand(seed, min(len(field["bare"]), rules["seeds"]), body, knowledge)
+                    await say("getting", item=plural(short.name, short.quantity))
+                    if ending := await forage(short, roam=False):
+                        return ending
+                    field = await look() or field
+                    continue
                 fetched.add(drop)
                 column = atlas.at((drop[0], drop[2]))
                 if column and column[1] in WALKABLE and abs(column[0]-drop[1]) <= 1:
@@ -1786,6 +1934,20 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             side = None if wanted == "chart" else wanted[1]
             wanted = Mapping(body["position"], side)
             wanted.entry = assignments.open("chart", f"charting {side}" if side else "charting", 1)
+        if wanted == "mining":
+            # The ore we have least of, among those he can mine.
+            stock = Counter(totals(body["inventory"])) + Counter(hermione.stock(stored()))
+            wanted = "get", min((n for n in knowledge.gather if knowledge.ore(n)), key=lambda n: (stock[n], n)), requests["items"]["handful"]
+        if wanted == "seeds":
+            wanted = "get", knowledge.gathered_by("forage")[0], knowledge.policy["farm"]["seeds"]
+        if isinstance(wanted, tuple) and wanted[0] == "cook":
+            verb, item, quantity = wanted
+            carried = totals(body["inventory"])
+            if item and quantity == 1:
+                # "Cook the beef" means all of it, as far as one order goes.
+                raw = knowledge.recipes[item]["inputs"][0]["item"]
+                quantity = max(1, min(carried.get(raw, 0) + hermione.stock(stored()).get(raw, 0), knowledge.policy["objective_max"]))
+            wanted = "make", item, min(quantity + carried.get(item, 0), max(quantity, knowledge.policy["objective_max"]))
         if wanted == "farm" or isinstance(wanted, tuple) and wanted[0] == "farm":
             crop = None if wanted == "farm" else wanted[1]
             wanted = Farming([crop] if crop else knowledge.mechanics["crops"], crop is None)
@@ -1798,9 +1960,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 wanted = Campaign(item, quantity, body["position"])
             else:
                 if item is None:
-                    return await say("ungettable")
-                if quantity > knowledge.policy["objective_max"]:
-                    return await say("load", limit=knowledge.policy["objective_max"])
+                    return await say("ungettable", item=object_of(unclear.split(), requests))
+                most = knowledge.limit(item) if item in knowledge.gathered_by("forage") else knowledge.policy["objective_max"]
+                if quantity > most:
+                    return await say("load", limit=most)
                 wanted = Errand(item, quantity, body, knowledge)
             wanted.entry = assignments.open(verb, item, quantity)
         shunned.clear()
@@ -1868,6 +2031,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         print(f"{requests['name']} is online and listening to {config.commander}. "
               "Say it in the game chat, or type it here. "
               "Press Enter on an empty line to sign out.", flush=True)
+        await study()
         finished = patience = 0
         typed_back = []  # Orders that arrived while an old one was about to be handed out.
         complained = False
@@ -1907,9 +2071,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 if not complained and not wishes:
                     complained = True
                     await say("hungry")
+            if not wishes and queue and not (link.sealed or dug_in or postponed or link.threats or disturbed()):
+                wishes = [queue.popleft()]
             for wanted in wishes:
                 resting = False
-                if is_job(wanted) and not (isinstance(wanted, tuple) and wanted[0] == "find"):
+                if is_job(wanted) and not (isinstance(wanted, tuple) and wanted[0] in ("find", "recipe")):
                     await obey(wanted)
                     finished += 0 if postponed else 1
                 elif await answer(wanted):
@@ -1923,13 +2089,14 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                         await say("nothing", by=planner)
                     finished += 1
                 elif wanted == "forget":
+                    queue.clear()
                     await say("forgotten" if assignments.drop() else "nothing", by=planner)
                 elif wanted == "stop" and (assignments.change(("open",), "paused") or free and consider()):
                     free = False
                     await say("paused", by=planner)
                 else:
                     free = free and wanted != "stop"
-                    await say("idle" if wanted == "stop" else "unknown")
+                    await (say("idle") if wanted == "stop" else puzzled())
             if wishes:
                 idle_since = monotonic()
             elif (not (link.sealed or dug_in or postponed or resting) and not disturbed()

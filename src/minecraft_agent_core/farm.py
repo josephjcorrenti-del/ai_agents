@@ -64,12 +64,27 @@ def stand(todo, atlas, here, refused=()):
             for dz in range(-BESIDE, BESIDE+1):
                 cell = x+dx, z+dz
                 ground = atlas.at(cell)
-                if ground and ground[1] in WALKABLE and abs(ground[0]-y) <= 1 and (cell[0], ground[0], cell[1]) not in refused:
+                # Not on top of the fruit he is about to cut.
+                if ground and ground[1] in WALKABLE and abs(ground[0]-y) <= 1 and (cell[0], ground[0]-1, cell[1]) not in todo and (cell[0], ground[0], cell[1]) not in refused:
                     options.setdefault((cell[0], ground[0], cell[1]), []).append((x, y, z))
     if not options:
         return None
     place = min(options, key=lambda p: ((dist(p, here)+STOP)/len(options[p]), p))
     return place, options[place][:BATCH]
+
+
+def meadow(atlas, here, reach, visited=(), least=4):
+    """The nearest place on the map where several plants grow wild, away from those already visited. None when there is none."""
+    best = None
+    for record in atlas.every():
+        if record["step"] != 1 or record["kinds"].count("p") < least:
+            continue
+        x, z = record["chunk"][0]*16, record["chunk"][1]*16
+        for i, (height, kind) in enumerate(zip(record["heights"], record["kinds"])):
+            place = x+i % 16, height, z+i//16
+            if kind == "p" and (far := dist(place, here)) <= reach and (best is None or far < best[0]) and all(dist(place, v) > 12 for v in visited):
+                best = far, place
+    return best and best[1]
 
 
 def batches(items, most=64):

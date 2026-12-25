@@ -114,10 +114,12 @@ class Files(unittest.TestCase):
                                                  inputs=[dict(item="cobblestone", count=2), dict(item="stick", count=2)])
             value["recipes"]["wooden_axe"] = dict(made=1, station="crafting_table",
                                                   inputs=[dict(item="$planks", count=3), dict(item="stick", count=2)])
+        self.edit("minecraft/java-1.21.1.json", lambda value: [value["recipes"].pop(name) for name in ("stone_hoe", "wooden_axe")])
+        self.edit("minecraft/policy.json", lambda value: value["requests"]["items"]["aliases"].pop("hoe"))
+        self.assertIsNotNone(player.order_error(["create", "stone_hoe", "1"], resolve(root=self.root)))
         self.edit("minecraft/java-1.21.1.json", recipes)
         knowledge = resolve(root=self.root)
         self.assertIsNone(player.order_error(["create", "stone_hoe", "1"], knowledge))
-        self.assertIsNotNone(player.order_error(["create", "stone_hoe", "1"], DEFAULT))
         for product in ("stone_hoe", "wooden_axe"):
             sim, task = play(product, knowledge, trees=GROVE, digs=[4, 4])
             self.assertEqual(sim.stock[product], 1, task.run.history[-1])

@@ -98,7 +98,7 @@ def production(stock, product, target, table=False, knowledge=None, *, worn=(),
     knowledge = knowledge or DEFAULT
     policy, gather = knowledge.policy, knowledge.gather
     stations = set(table) if isinstance(table, (set, frozenset)) else {"crafting_table"} if table else ()
-    options = []
+    options, lacking = [], []
     for raw in knowledge.wood:
         if product in knowledge.planks and product != knowledge.wood[raw]["product"]:
             continue
@@ -117,6 +117,10 @@ def production(stock, product, target, table=False, knowledge=None, *, worn=(),
                 if all(name in gather and gather[name]["rule"] in {*sources, gather.get(product, {}).get("rule")} for name in wanted):
                     metrics = {"gather_count": len(wanted), "step_count": len(steps)}
                     options.append((rank(metrics, policy["production_priority"]), steps))
+                else:
+                    lacking.append(Counter(name for name in wanted if name not in gather or gather[name]["rule"] not in sources))
+    if not options and (least := min(lacking, key=lambda short: (len(short), sum(short.values())), default=None)):
+        raise ValueError("No way to get " + ", ".join(f"{n} {name.replace('_', ' ')}" for name, n in least.items()))
     if not options:
         raise ValueError("No supported source for this order")
     return min(options, key=lambda opt: opt[0])[1]

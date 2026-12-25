@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from minecraft_agent_core.come import Ground
-from minecraft_agent_core.requests import intent
+from minecraft_agent_core.requests import intent, intents
 from minecraft_interface.configuration import resolve
 from minecraft_interface.player import verify
 from minecraft_knowledge.resolver import ROOT, load, resolve as knowledge
@@ -20,6 +20,15 @@ class RequestTests(unittest.TestCase):
         for text, expected in shared["cases"]:
             found = intent(text, rules, knowledge().recipes, knowledge().gather, directions, knowledge().mechanics["crops"])
             self.assertEqual(list(found) if isinstance(found, tuple) else found, expected, text)
+
+    def test_one_line_may_hold_several_orders(self):
+        known = knowledge()
+        def orders(text):
+            return intents(text, knowledge(agent="adam").policy["requests"], known.recipes, known.gather, ["north"], known.mechanics["crops"])
+        self.assertEqual(orders("Adam, harvest the wheat and then make some bread"), [("farm", "wheat", 1), ("make", "bread", 1)])
+        self.assertEqual(orders("Adam, chart the island and beyond"), ["chart"])
+        self.assertEqual(orders("Adam, harvest the wheat and dance"), ["unknown"])
+        self.assertEqual(orders("nice weather"), [])
 
     def test_directions_come_from_the_list_of_explorers(self):
         rules = knowledge(agent="adam").policy["requests"]

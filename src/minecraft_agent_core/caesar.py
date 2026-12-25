@@ -24,7 +24,7 @@ def returnable(goal, quantity, carried, knowledge):
     """Carried materials for a goal, to be put with the rest before the count. Logs only when planks are short."""
     names = set()
     for product in knowledge.members(goal):
-        for part in knowledge.recipes[product]["inputs"]:
+        for part in knowledge.recipes.get(product, {}).get("inputs", ()):
             if part["item"] != "$planks":
                 names.add(part["item"])
                 continue
@@ -50,7 +50,7 @@ def shortfall(steps, product, quantity):
 def orders(product, quantity, carried, stored, knowledge, table=False):
     """Plan one product from everything we own. Raises ValueError when it cannot be made."""
     steps = production(dict(Counter(carried)+Counter(stored)), product, quantity, table, knowledge,
-                       sources=("mine", "adjacent_trunk", "hunt"))
+                       sources=("mine", "adjacent_trunk", "hunt", "farm"))
     result = Orders(product, steps)
     for name, count in Counter(s.product for s in steps if s.action == "gather").items():
         rule = knowledge.gather[name]

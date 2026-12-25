@@ -91,7 +91,9 @@
         "mine",
         "raised",
         "adjacent_trunk",
-        "hunt"
+        "hunt",
+        "farm",
+        "forage"
       ],
       "properties": {
         "mine": {
@@ -113,6 +115,16 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 4
+        },
+        "farm": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "forage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
         }
       }
     },
@@ -705,7 +717,13 @@
             "ideas",
             "tidy",
             "farm",
-            "field"
+            "field",
+            "need",
+            "cook",
+            "mining",
+            "seeds",
+            "recipe",
+            "recipes"
           ],
           "properties": {
             "come": {
@@ -914,6 +932,60 @@
                 "type": "string",
                 "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
               }
+            },
+            "need": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "cook": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "mining": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "seeds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "recipe": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "recipes": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
             }
           }
         },
@@ -1022,7 +1094,17 @@
             "treed",
             "charted_side",
             "swimming",
-            "swum"
+            "swum",
+            "idea_make",
+            "queued",
+            "guess",
+            "recipe_hand",
+            "recipe_table",
+            "recipe_furnace",
+            "recipe_smithing",
+            "recipes",
+            "strange",
+            "bookless"
           ],
           "properties": {
             "coming": {
@@ -1432,6 +1514,46 @@
             "swum": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "idea_make": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "queued": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "guess": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "recipe_hand": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "recipe_table": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "recipe_furnace": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "recipe_smithing": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "recipes": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "strange": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "bookless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
           }
         },
@@ -1481,7 +1603,11 @@
             "numbers",
             "aliases",
             "materials",
-            "crops"
+            "crops",
+            "courtesy",
+            "links",
+            "refusals",
+            "handful"
           ],
           "properties": {
             "ignore": {
@@ -1536,6 +1662,35 @@
                 "type": "string",
                 "pattern": "^\\$?[a-z0-9_]+$"
               }
+            },
+            "courtesy": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9']+( [a-z0-9']+)*$"
+              }
+            },
+            "links": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9']+( [a-z0-9']+)*$"
+              }
+            },
+            "refusals": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9']+( [a-z0-9']+)*$"
+              }
+            },
+            "handful": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4
             }
           }
         },
@@ -1796,7 +1951,8 @@
       "required": [
         "range",
         "rounds",
-        "search"
+        "search",
+        "seeds"
       ],
       "properties": {
         "range": {
@@ -1813,6 +1969,11 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 100
+        },
+        "seeds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
         }
       }
     },
@@ -1829,7 +1990,8 @@
         "keep",
         "tools",
         "stocks",
-        "names"
+        "names",
+        "products"
       ],
       "properties": {
         "names": {
@@ -1839,7 +2001,8 @@
             "tidy",
             "farm",
             "tool",
-            "stock"
+            "stock",
+            "make"
           ],
           "properties": {
             "tidy": {
@@ -1855,6 +2018,10 @@
               "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
             },
             "stock": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
+            },
+            "make": {
               "type": "string",
               "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
             }
@@ -1883,13 +2050,14 @@
         "priority": {
           "type": "array",
           "uniqueItems": true,
-          "minItems": 4,
+          "minItems": 5,
           "items": {
             "enum": [
               "tidy",
               "farm",
               "tool",
-              "stock"
+              "stock",
+              "make"
             ]
           }
         },
@@ -1921,6 +2089,17 @@
           "propertyNames": {
             "type": "string",
             "pattern": "^\\$?[a-z0-9_]+$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          }
+        },
+        "products": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
           },
           "additionalProperties": {
             "type": "integer",

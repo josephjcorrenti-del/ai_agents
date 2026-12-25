@@ -63,6 +63,12 @@ def farmhand(*orders):
 
 CANE = pool(range(4, 9), range(8, 12)) | {f"{x},{64+n},7": "sugar_cane" for x, height in ((4, 1), (5, 3), (7, 2)) for n in range(height)}
 
+# Stems in a row, each with its fruit on the grass to the east.
+PATCH = {f"7,63,{z}": "farmland" for z in range(-2, 3)} | {f"7,64,{z}": "attached_pumpkin_stem:3" for z in range(-2, 3)} | {f"8,64,{z}": "pumpkin" for z in range(-2, 3)}
+
+# A recipe that is not in the game: a bell from three stones over two sticks.
+OWN = dict(width=3, cells=[["cobblestone"]]*3 + [["stick"], [], ["stick"]], makes="bell")
+
 # Expected replies, then whether he must end up beside the player.
 SCENARIOS = {
     "open ground": (dict(player=dict(at=[20.3, 64, 9.7], script=[COME])), ["coming", "arrived"], True),
@@ -119,7 +125,10 @@ SCENARIOS = {
     "two of an item": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[
         dict(say="Agent, make two crafting tables")])), ["Caesar needs", "made"], None),
     "unknown item": (dict(player=dict(at=[2.5, 64, 2.5], script=[
-        dict(say="Agent, make a diamond sword")])), ["cannot"], None),
+        dict(say="Agent, build a castle")])), ["cannot"], None),
+    "nothing to make it from": (dict(player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Agent, make a diamond sword")])), ["stuck"], None),
+    "nearly a known order": (dict(player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, take the stocks"), dict(say="Agent, where are you", replies=1)])), ["guess", "whereabouts"], None),
     "no wood anywhere": (dict(policy=NEARBY, player=dict(at=[2.5, 64, 2.5], script=[
         dict(say="Agent, make a crafting table")])), ["Caesar needs", "searching*", "nowhere"], None),
     "stop while working": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[
@@ -129,7 +138,7 @@ SCENARIOS = {
         ["Caesar needs", "coming", "arrived"], True),
     "small talk and another order while working": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[
         dict(say="Agent, make a stone pickaxe"), dict(say="nice weather", replies=1, wait=60),
-        dict(say="Agent, make a stick", replies=1, wait=150)])), ["Caesar needs", "busy", "made"], None),
+        dict(say="Agent, make a stick", replies=1, wait=150)]), orders=2), ["Caesar needs", "queued", "made", "Caesar supplied", "made"], None),
     "food from a chest": (dict(food=12, containers={"9,64,3": dict(porkchop=1, beef=3, cooked_porkchop=2)},
         player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, get food")])), ["fetching", "fed", "ate"], None),
     "only raw pork in the chest": (dict(food=12, containers={"9,64,3": dict(porkchop=4)}, player=dict(at=[2.5, 64, 2.5],
@@ -310,6 +319,36 @@ SCENARIOS = {
         player=farmhand(("harvest the wheat", 1))), ["settled", "farming", "learned_plant", "farmed", "returned"], None),
     "harvests the carrots": (dict(orders=2, seconds=60, containers={"-3,64,-3": {}}, blocks=plot(lambda x, z: "carrots:7" if x == 4 else "wheat:3"),
         player=farmhand(("harvest the carrots", 1))), ["settled", "farming", "farmed", "returned"], None),
+    "bread from the field": (dict(orders=2, seconds=80, containers={"-3,64,-3": {}}, stock=dict(crafting_table=1), blocks=plot(lambda x, z: "wheat:7"),
+        player=farmhand(("can you make me some bread?", 1)), holds="bread"), None, None),
+    "bread from the chest": (dict(orders=2, seconds=60, containers={"-3,64,-3": dict(wheat=16)}, chest={"-3,64,-3": dict(wheat=13)}, stock=dict(crafting_table=1),
+        player=farmhand(("make bread", 1)), holds="bread"), ["settled", "Hermione counting", "Caesar supplied", "withdrew", "made"], None),
+    "bread without wheat": (dict(orders=2, policy=dict(farm=dict(search=16)), stock=dict(crafting_table=1), blocks=plot(lambda x, z: "wheat:3"),
+        player=farmhand(("make bread", 1))), None, None),
+    "two orders in one line": (dict(orders=3, seconds=110, containers={"-3,64,-3": {}}, stock=dict(crafting_table=1), blocks=plot(lambda x, z: "wheat:7" if x == 4 else "wheat:3"),
+        player=farmhand(("harvest the wheat and then make bread", 1)), holds="bread"), None, None),
+    "bakes bread by himself": (dict(orders=2, seconds=60, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=8, wheat=7)}, stock=dict(stone_pickaxe=1, iron_sword=1, crafting_table=1),
+        player=farmhand(), holds="bread"), ["settled", "Hermione counting", "Caesar idea_make", "Caesar supplied", "withdrew", "made"], None),
+    "cooks the beef": (dict(orders=2, seconds=60, containers={"-3,64,-3": dict(oak_planks=4)}, stock=dict(beef=3), blocks={"3,64,-3": "furnace"},
+        player=farmhand(("cook the beef", 1)), holds="cooked_beef"), None, None),
+    "looks for seeds": (dict(orders=2, seconds=80, grass=3, containers={"-3,64,-3": {}}, player=farmhand(("look for seeds", 1))),
+        ["settled", "getting", "learned_plant", "delivered"], None),
+    "no grass for seeds": (dict(orders=2, seconds=60, policy=NEARBY, player=farmhand(("find some seeds", 1))), ["settled", "getting", "searching*", "nowhere"], None),
+    "seeds for a bare field": (dict(orders=2, seconds=80, grass=3, containers={"-3,64,-3": {}}, blocks={f"{x},63,{z}": "farmland" for x in (6, 7) for z in (0, 1)} | {f"{x},64,{z}": "air" for x in (6, 7) for z in (0, 1)},
+        player=farmhand(("plant the wheat", 1)), planted="wheat:0"), ["settled", "farming", "getting", "learned_plant", "farmed"], None),
+    "a recipe of the server's own": (dict(orders=2, recipes=[OWN], stock=dict(cobblestone=3, stick=2, crafting_table=1), player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Caesar, how do you make a bell?", replies=1), dict(say="Agent, make a bell", replies=2)]), holds="bell"), ["Caesar recipes", "Caesar recipe_table", "Caesar supplied", "made"], None),
+    "a small recipe of the server's own": (dict(recipes=[dict(cells=[["cobblestone"], ["dirt", "sand"]], makes="clay_ball", made=2)], stock=dict(cobblestone=1, sand=1),
+        player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, make two clay balls", replies=1)]), holds="clay_ball"), ["Caesar recipes", "Caesar supplied", "made"], None),
+    "recipes with unknown things": (dict(recipes=[OWN, dict(cells=[["mod_ore"]], makes="bell")], player=dict(at=[2.5, 64, 2.5], script=[
+        dict(say="Agent, look up the recipes", replies=2)])), ["Caesar recipes", "Caesar strange", "Caesar recipes", "Caesar strange"], None),
+    "asks for recipes": (dict(orders=3, player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, how do I make bread"), dict(say="Agent, look up a castle", replies=1), dict(say="Agent, look up recipes", replies=2)])),
+        ["Caesar recipe_table", "Caesar cannot", "Caesar bookless"], None),
+    "harvests pumpkins": (dict(orders=2, seconds=60, containers={"-3,64,-3": {}}, chest={"-3,64,-3": dict(pumpkin=5)}, blocks=PATCH | {"14,64,4": "pumpkin"},
+        player=farmhand(("harvest the pumpkins", 1))), ["settled", "farming", "farmed", "returned"], None),
+    "plants melons from a slice": (dict(orders=3, seconds=60, containers={"-3,64,-3": dict(melon_slice=1)}, chest={"-3,64,-3": {}},
+        blocks={f"{x},63,{z}": "farmland" for x in (6, 7) for z in range(0, 4)}, player=farmhand(("take stock", 1), ("plant melons", 3)), planted="melon_stem:0"),
+        None, None),
     "finds the farm by himself": (dict(orders=3, seconds=110, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=8)}, stock=dict(stone_pickaxe=1, iron_sword=1),
         blocks=plot(lambda x, z: "wheat:7" if x == 4 else "wheat:3"), player=farmhand(("where are you", 1))),
         ["settled", "whereabouts", "Hermione counting", "Caesar idea_farm", "farming", "farmed", "returned"], None),
@@ -522,6 +561,7 @@ def run(name):
     talk = talk and end.get("furnace") == spec.get("furnace")
     talk = talk and spec.get("holds", "white_bed") in {**end["stock"], **({} if "holds" in spec else {"white_bed": 1})}
     talk = talk and spec.get("regrown") in (None, sum(block == "wheat:0" for block in end["blocks"].values()))
+    talk = talk and spec.get("planted") in (None, *end["blocks"].values())
     if str(name).startswith("hunt "):
         # A colour may be out of reach, but he must say how it ended.
         talk = any(item.endswith("_bed") for item in end["stock"])

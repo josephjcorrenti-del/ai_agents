@@ -15,7 +15,7 @@ const {scoutStream} = require('./bridge.cjs')
 
 const file = path.join(process.argv[2],'world.json')
 const spec = JSON.parse(fs.readFileSync(file))
-const drops = {stone:'cobblestone',grass_block:'dirt',iron_ore:'raw_iron',coal_ore:'coal'}
+const drops = {stone:'cobblestone',grass_block:'dirt',iron_ore:'raw_iron',coal_ore:'coal',melon:'melon_slice'}
 const key = (x,y,z) => x+','+y+','+z
 
 // Ground is grass over dirt over stone. Terraces raise it from a given X or Z onward.
@@ -96,6 +96,7 @@ function createBot(options) {
   bot.world = {getBlock:read,raycast:WorldSync.prototype.raycast}
   require('mineflayer/lib/plugins/ray_trace')(bot)
 
+  bot.served = spec.recipes ?? []
   require('./craft-fixture.cjs').installGrid(bot,spec.stock ?? {})
   require('mineflayer/lib/plugins/craft')(bot)
   // The crafting fixture produces one result, so reset it for every new grid.
@@ -160,7 +161,7 @@ function createBot(options) {
       }
     }
   }
-  const planted = {wheat_seeds:'wheat',carrot:'carrots',potato:'potatoes'}
+  const planted = {wheat_seeds:'wheat',carrot:'carrots',potato:'potatoes',pumpkin_seeds:'pumpkin_stem',melon_seeds:'melon_stem'}
   const yielded = {wheat:['wheat','wheat_seeds'],carrots:['carrot','carrot','carrot'],potatoes:['potato','potato','potato']}
   bot.dig = async block => {
     if (!bot.canDigBlock(block) || block.shapes.length && !bot.blockAtCursor(5)?.position.equals(block.position)) throw Error('Simulated dig out of sight')
@@ -177,10 +178,15 @@ function createBot(options) {
     const tool = bot.heldItem, yields = block.canHarvest(tool?.type ?? null)
     await bot.waitForTicks(5)
     put(block.position,'air')
+    for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const beside = block.position.offset(dx,0,dz), stem = read(beside).name
+      if (['pumpkin','melon'].includes(block.name) && stem === `attached_${block.name}_stem`) put(beside,block.name+'_stem:7')
+    }
     const above = block.position.offset(0,1,0)
     if (read(above).name === 'short_grass') put(above,'air')
     if (tool?.maxDurability && ++tool.durabilityUsed >= tool.maxDurability) slots[held] = null
-    if (yields && block.name !== 'oak_leaves') drop(block.position,drops[block.name] ?? block.name)
+    if (['short_grass','tall_grass'].includes(block.name)) { if (random() < 1/8) drop(block.position,'wheat_seeds') }
+    else if (yields && block.name !== 'oak_leaves') drop(block.position,drops[block.name] ?? block.name)
   }
   bot.placeBlock = async (block,face) => {
     const item = bot.heldItem
@@ -222,7 +228,7 @@ function createBot(options) {
       if (!cell.input || !cell.fuel && cooked%300 === 0) return
       if (cooked%300 === 0 && !--cell.fuel.count) cell.fuel = null
       if (++cooked%200) return
-      cell.output = {name:'iron_ingot',count:(cell.output?.count ?? 0)+1}
+      cell.output = {name:Object.entries(current().recipes).find(([,r]) => r.smelt && r.inputs[0].item === cell.input.name)[0],count:(cell.output?.count ?? 0)+1}
       if (!--cell.input.count) cell.input = null
     }
     bot.on('physicsTick',burn)
@@ -383,7 +389,11 @@ function createBot(options) {
       if (next.say) bot._client.emit('playerChat',{sender:next.from ?? uuid,plainMessage:next.say})
     })
   }
-  setImmediate(() => { bot.emit('login'); bot.emit('spawn'); tick() })
+  // Recipes of the server's own, in the form of the real packet.
+  const slot = name => ({itemCount:1,itemId:data.itemsByName[name]?.id ?? 99999,addedComponentCount:0})
+  const announced = (spec.recipes ?? []).map(({name='pack:own',width,cells,makes,made=1}) => ({name,type:'minecraft:crafting_'+(width ? 'shaped' : 'shapeless'),
+    data:{gridWidth:width,ingredients:width ? [cells.map(c => c.map(slot))] : cells.map(c => c.map(slot)),result:{...slot(makes),itemCount:made}}}))
+  setImmediate(() => { if (spec.recipes) bot._client.emit('declare_recipes',{recipes:announced}); bot.emit('login'); bot.emit('spawn'); tick() })
   return bot
 }
 

@@ -72,10 +72,11 @@ const within = (part,whole) => part.every(v => whole.includes(v))
 const families = (mechanics,source) => Object.entries(mechanics.families)
   .filter(([,members]) => within(members,Object.keys(mechanics[source]))).map(([name]) => '$'+name)
 
-function checkMechanics({wood,recipes,gather,tools,blocks,families,crops}) {
+function checkMechanics({wood,recipes,gather,tools,blocks,families,crops,found}) {
   const products = Object.keys(recipes)
   const planks = Object.values(wood).map(r => r.product)
-  const known = [...products,...Object.keys(gather),...planks,...Object.keys(wood)]
+  need(!found.some(f => products.includes(f) || own(gather,f)),'a found item can be made or gathered')
+  const known = [...products,...found,...Object.keys(gather),...planks,...Object.keys(wood)]
   need(planks.length,'no wood')
   need(!planks.some(p => products.includes(p)),'a plank recipe is defined twice')
   for (const [name,rule] of Object.entries(recipes)) {
@@ -87,6 +88,9 @@ function checkMechanics({wood,recipes,gather,tools,blocks,families,crops}) {
     need(mine === own(rule,'source') && mine === own(rule,'tool'),`${item} gather rule is incomplete`)
     need(!mine || own(tools,rule.tool),`${item} needs an unknown tool class`)
     need((rule.rule === 'hunt') === own(rule,'animal'),`${item} hunting rule is incomplete`)
+    need((rule.rule === 'forage') === own(rule,'plants'),`${item} foraging rule is incomplete`)
+    need(!(rule.plants ?? []).some(b => blocks.hazard.includes(b) || FLUIDS.includes(b)),`${item} comes from a hazard`)
+    need(rule.rule !== 'farm' || own(crops,item),`${item} is not a known crop`)
     need(rule.rule !== 'adjacent_trunk' || own(wood,item),`${item} is not a known wood`)
     need(!blocks.hazard.includes(rule.source ?? item),`${item} comes from a hazard`)
   }
@@ -95,7 +99,8 @@ function checkMechanics({wood,recipes,gather,tools,blocks,families,crops}) {
   }
   for (const [name,crop] of Object.entries(crops)) {
     const sown = own(crop,'seed')
-    need(sown === own(crop,'ripe') && sown === own(crop,'soil') && sown !== own(crop,'keep'),`crop ${name} is incomplete`)
+    need(sown === (own(crop,'ripe') !== own(crop,'stem')) && own(crop,'stem') === own(crop,'attached') && sown === own(crop,'soil') && sown !== own(crop,'keep'),`crop ${name} is incomplete`)
+    need(gather[name]?.rule === 'farm',`crop ${name} is not gathered by farming`)
     need(![crop.block,crop.soil].some(b => blocks.hazard.includes(b) || FLUIDS.includes(b)),`crop ${name} grows on or as a hazard`)
   }
   for (const names of Object.values(tools)) need(within(names,products),'a tool has no recipe')
@@ -127,6 +132,7 @@ function checkPolicy(policy,mechanics) {
     need(within(names,tools) && within(tools,names),`${kind} preference must rank every known tool`)
   }
   need(within(Object.values(policy.requests.items.materials),['$log',...Object.keys(mechanics.gather),...families(mechanics,'gather')]),'a material name means something that cannot be gathered')
+  need(within(Object.keys(policy.initiative.products),Object.keys(mechanics.recipes)),'a product to have on hand has no recipe')
   need(within(policy.initiative.tools,Object.keys(mechanics.recipes)),'a tool to have on hand has no recipe')
   need(within(Object.keys(policy.initiative.stocks),['$log',...Object.keys(mechanics.gather),...families(mechanics,'gather')]),'a stock to keep cannot be gathered')
   need(within(Object.values(policy.requests.items.crops),Object.keys(mechanics.crops)),'a crop name means something that is not grown')

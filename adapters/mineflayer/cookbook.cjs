@@ -1,0 +1,79 @@
+'use strict'
+// The recipes the server itself announces at sign-in, also those a data pack or a server mod adds.
+const kinds = {'minecraft:crafting_shaped':'shaped','minecraft:crafting_shapeless':'loose','minecraft:smelting':'smelted','minecraft:smithing_transform':'smithed'}
+const page = 600 // Recipes in one report, so that a line stays short enough to send.
+
+// Names instead of numbers. A recipe with anything this game version does not have is left out and counted.
+function read(registry, packet) {
+  const recipes = [], result = {recipes,strange:0,complete:true}
+  const named = slot => registry.items[slot?.itemId]?.name
+  for (const {name,type,data} of packet?.recipes ?? []) {
+    if (typeof type !== 'string') { // A kind of recipe from a mod. What follows it cannot be read.
+      result.strange++
+      result.complete = false
+      break
+    }
+    const kind = kinds[type]
+    if (!kind || !data?.result) continue
+    const cells = (kind === 'shaped' ? data.ingredients.flat() : kind === 'loose' ? data.ingredients :
+      kind === 'smelted' ? [data.ingredient] : [data.template,data.base,data.addition]).map(options => options.map(named))
+    const makes = named(data.result)
+    // An item with its own data only looks like the ordinary one.
+    if (!makes || data.result.addedComponentCount || cells.some(options => options.length && !options.every(Boolean))) { result.strange++; continue }
+    recipes.push({kind,makes,made:data.result.itemCount,width:kind === 'shaped' ? data.gridWidth : 0,cells,own:String(name).startsWith('minecraft:')})
+  }
+  return result
+}
+
+function cookbook(bot) {
+  let book = null
+  bot._client?.on('declare_recipes',packet => { try { book = read(bot.registry,packet) } catch { book = null } })
+  bot.cookbook = {
+    report(start=0) {
+      if (!Number.isSafeInteger(start) || start < 0) throw Error('invalid-command')
+      if (!book) return {total:0,strange:0,complete:false,sets:[],recipes:[]}
+      // Many recipes share a long list of choices, such as every kind of planks.
+      const sets = [], index = new Map()
+      const recipes = book.recipes.slice(start,start+page).map(({cells,...rest}) => ({...rest,cells:cells.map(options => {
+        const key = options.join()
+        if (!index.has(key)) { index.set(key,sets.length); sets.push(options) }
+        return index.get(key)
+      })}))
+      return {total:book.recipes.length,strange:book.strange,complete:book.complete,sets,recipes}
+    },
+    // The recipe that turns exactly the spent items into the product, with one item named for each cell of the grid.
+    find(product, made, spent) {
+      for (const {kind,makes,made:n,width,cells} of book?.recipes ?? []) {
+        if (makes !== product || n !== made || !['shaped','loose'].includes(kind)) continue
+        const placed = fill(cells,spent)
+        if (!placed) continue
+        const height = width ? cells.length/width : 0, table = width ? width > 2 || height > 2 : cells.length > 4
+        return {table,grid(size) {
+          const grid = Array(size*size).fill(null)
+          placed.forEach((name,i) => { if (name) grid[width ? Math.floor(i/width)*size+i%width : i] = name })
+          return grid
+        }}
+      }
+      return null
+    }
+  }
+}
+
+// Choose one item for every cell so that all of `spent` is used and nothing else.
+function fill(cells, spent) {
+  const left = new Map(Object.entries(spent)), chosen = []
+  if (cells.filter(options => options.length).length !== [...left.values()].reduce((a,b) => a+b,0)) return null
+  const place = i => {
+    if (i === cells.length) return true
+    if (!cells[i].length) { chosen[i] = null; return place(i+1) }
+    for (const [name,n] of left) {
+      if (!n || !cells[i].includes(name)) continue
+      left.set(name,n-1); chosen[i] = name
+      if (place(i+1)) return true
+      left.set(name,n)
+    }
+    return false
+  }
+  return place(0) ? chosen : null
+}
+module.exports = {cookbook, read, fill}

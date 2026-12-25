@@ -11,7 +11,7 @@ EQUIPPED = dict(stone_pickaxe=1, iron_sword=1)
 FULL = {"oak_log": 16, "coal": 8}
 
 
-def found(carried=EQUIPPED, stored=FULL, farms=False, diary=None, craft=lambda name: True):
+def found(carried=EQUIPPED, stored=FULL, farms=False, diary=None, craft=lambda name, n: False):
     return [i.key for i in ideas(carried, stored, farms, DEFAULT, diary or Diary(), craft)]
 
 
@@ -20,10 +20,13 @@ class InitiativeTests(unittest.TestCase):
         self.assertEqual(found(), [])
 
     def test_each_kind_has_its_reason(self):
-        self.assertEqual(found(farms=True), ["farm"])
+        self.assertEqual(found(farms=True), ["farm", "stock wheat_seeds"])
+        self.assertEqual(found(stored=dict(FULL, wheat_seeds=8), farms=True), ["farm"])
         self.assertEqual(found(dict(EQUIPPED, dirt=30)), ["tidy"])
-        self.assertEqual(found(dict(iron_sword=1)), ["tool stone_pickaxe"])
-        self.assertEqual(found(dict(iron_sword=1), craft=lambda name: False), [])
+        self.assertEqual(found(dict(iron_sword=1, bread=4), craft=lambda name, n: True), ["tool stone_pickaxe"])
+        self.assertEqual(found(dict(iron_sword=1), craft=lambda name, n: False), [])
+        self.assertEqual(found(craft=lambda name, n: n <= 2), ["make bread"])
+        self.assertEqual(found(dict(EQUIPPED, bread=4), craft=lambda name, n: True), [])
         self.assertEqual(found(stored=dict(oak_log=9, spruce_log=7)), ["stock coal"])
 
     def test_the_lowest_stock_comes_first(self):
@@ -38,7 +41,7 @@ class InitiativeTests(unittest.TestCase):
             path = Path(folder) / "diary.json"
             Diary(path).rest("farm", 20)
             diary = Diary(path)
-            self.assertEqual(found(farms=True, diary=diary), [])
+            self.assertEqual(found(stored=dict(FULL, wheat_seeds=8), farms=True, diary=diary), [])
             self.assertFalse(diary.rests("farm", now+timedelta(minutes=21)))
             path.write_text("[]")
             self.assertEqual(Diary(path).due, {})

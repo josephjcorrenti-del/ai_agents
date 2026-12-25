@@ -9,6 +9,15 @@ function matches(bot, expected, inv = bot.inventory) {
     [...counts].every(([name,n]) => expected[name] === n)
 }
 
+// The server's own recipe for exactly the planned change of the inventory, or null.
+function announced(bot, {ingredient,used,product,made,before,after}) {
+  const names = [...new Set([...Object.keys(before),...Object.keys(after)])], change = name => (after[name] || 0)-(before[name] || 0)
+  const spent = Object.fromEntries(names.filter(name => name !== product && change(name) < 0).map(name => [name,-change(name)]))
+  if (change(product) !== made || spent[ingredient] !== used || names.some(name => name !== product && change(name) > 0)) return null
+  const recipe = bot.cookbook?.find(product,made,spent)
+  return recipe && {...recipe,parts:Object.entries(spent)}
+}
+
 async function craft(bot, plan, signal) {
   signal.throwIfAborted()
   const {ingredient,used,product,made,before,after,minimumHealth} = plan
@@ -17,7 +26,6 @@ async function craft(bot, plan, signal) {
   const output = bot.registry.itemsByName[product]?.id
   const plank = Object.hasOwn(wood,ingredient) ? wood[ingredient] : null
   const rule = Object.hasOwn(recipes,product) ? recipes[product] : null
-  const station = rule?.station
   const planks = Object.values(wood).map(r => r.product)
   // The exact inventory change names the wood used for any later plank input.
   const spent = planks.find(name => (before[name] || 0) > (after[name] || 0))
@@ -25,8 +33,13 @@ async function craft(bot, plan, signal) {
     [item !== '$planks' ? item : i ? spent : planks.includes(ingredient) ? ingredient : null, count])
   if (!input || !output) throw Error('invalid-command')
   if (plank && plank.product !== product) throw Error('recipe-unavailable')
-  if (!parts.length || parts[0][0] !== ingredient || used !== parts[0][1] || made !== (plank ?? rule).made ||
-      parts.some(([name]) => !bot.registry.itemsByName[name])) throw Error('invalid-command')
+  const known = parts.length && parts[0][0] === ingredient && used === parts[0][1] && made === (plank ?? rule).made &&
+    parts.every(([name]) => bot.registry.itemsByName[name])
+  // Not in shared knowledge, or not like this: then the server must have announced it.
+  const taught = known ? null : announced(bot,plan)
+  if (!known && !taught) throw Error('invalid-command')
+  if (taught) parts.splice(0,parts.length,...taught.parts)
+  const station = taught ? taught.table ? 'crafting_table' : undefined : rule?.station
   if (station && station !== 'crafting_table') throw Error('recipe-unavailable')
   const needs = new Map()
   for (const [name,n] of parts) {
@@ -38,7 +51,7 @@ async function craft(bot, plan, signal) {
       !bot.entity.onGround || bot.health < minimumHealth || bot.health <= 0 ||
       bot.currentWindow || bot.inventory.selectedItem || bot.inventory.emptySlotCount() < 1 ||
       !matches(bot,before)) throw Error('craft-blocked')
-  const recipe = bot.recipesFor(output,null,made,!!station).find(r =>
+  const recipe = taught ? {} : bot.recipesFor(output,null,made,!!station).find(r =>
     r.requiresTable === !!station && r.result.id === output && r.result.count === made &&
     r.delta.length === needs.size+1 && [...needs].every(([id,n]) => r.delta.some(d => d.id === id && d.count === -n)) &&
     r.delta.some(d => d.id === output && d.count === made))
@@ -82,7 +95,8 @@ async function craft(bot, plan, signal) {
   }
   const width = station ? 3 : 2
   const grid = Array(width*width).fill(null)
-  if (!recipe.inShape) {
+  if (taught) taught.grid(width).forEach((name,i) => { if (name) grid[i] = bot.registry.itemsByName[name].id })
+  else if (!recipe.inShape) {
     const loose = [...needs].flatMap(([id,n]) => Array(n).fill(id))
     if (loose.length > grid.length) throw Error('recipe-unavailable')
     loose.forEach((id,i) => { grid[i] = id })

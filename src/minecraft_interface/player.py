@@ -171,6 +171,10 @@ def verify(request, events, knowledge=None):
         tended = result.get("tended", {})
         return (all(type(tended.get(key)) is int and 0 <= tended[key] <= len(request["plan"]["targets"]) for key in ("cut", "planted"))
                 and result["state"]["health"] >= events[1]["state"]["health"])
+    if request["action"] == "forage":
+        plan, before, after = request["plan"], events[1]["state"], result["state"]
+        return (type(result.get("foraged", {}).get("cut")) is int and 0 <= result["foraged"]["cut"] <= len(plan["targets"])
+                and after["health"] >= before["health"] and count(after, plan["item"]) >= count(before, plan["item"]))
     if request["action"] in ("trim", "shake"):
         return type(result.get("cut")) is int and all(name in knowledge.mechanics["blocks"]["leaves"] for name in result.get("leaves", ()))
     if request["action"] == "look":

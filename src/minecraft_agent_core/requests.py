@@ -1,22 +1,104 @@
 """Match chat lines against the phrases in shared knowledge. Text is compared, never executed."""
 import re
+from difflib import get_close_matches
 
 
 def words(text):
-    return re.sub(r"[^a-z0-9' ]+", " ", text.lower()).split()
+    return re.sub(r"[^a-z0-9' ]+", " ", text.lower().replace("\u2019", "'")).split()
 
 
-VERBS = ("get", "make", "find")
+VERBS = ("get", "make", "find", "need", "cook", "recipe")
+CLOSE = .88  # How much alike two phrases must be to count as the same, and two names of things.
+GUESS = .6  # How much alike a phrase must be to be offered as a guess.
+
+
+def addressed(text, requests):
+    """The words of an order without the agent's name, or None when it is for someone else."""
+    said, name = words(text), requests["name"].lower()
+    if name not in (said[:1] + said[-1:]):
+        return None
+    return [word for word in (said[1:] if said[0] == name else said[:-1]) if word != "please"]
 
 
 def intent(text, requests, recipes=(), materials=(), directions=(), crops=()):
     """Return a phrase key, (verb, item or None, quantity), "unknown", or None when not addressed."""
-    said, name = words(text), requests["name"].lower()
-    if name not in (said[:1] + said[-1:]):
+    rest = addressed(text, requests)
+    if rest is None:
         # Short words to someone at work need no name.
-        phrase = " ".join(word for word in said if word != "please")
+        phrase = " ".join(word for word in words(text) if word != "please")
         return next((key for key in ("stop", "resume") if phrase in requests["phrases"][key]), None)
-    rest = [word for word in (said[1:] if said[0] == name else said[:-1]) if word != "please"]
+    return meaning(rest, requests, recipes, materials, directions, crops)
+
+
+def intents(text, requests, *known):
+    """The orders in one line, such as "harvest the wheat and then make bread". One entry when it cannot be split into orders."""
+    rest, whole = addressed(text, requests), intent(text, requests, *known)
+    if rest is None or understood(whole):
+        return [whole] if whole else []
+    parts = [part.split() for part in re.split("|".join(rf"\b{link}\b" for link in requests["items"]["links"]), " ".join(rest)) if part.strip()]
+    found = [meaning(part, requests, *known) for part in parts]
+    return found if len(found) > 1 and all(map(understood, found)) else [whole]
+
+
+def understood(found):
+    return found not in (None, "unknown") and not (isinstance(found, tuple) and found[0] in VERBS and found[1] is None)
+
+
+def meaning(rest, requests, recipes=(), materials=(), directions=(), crops=()):
+    """What is asked for: as it is said, without polite words, and at last by what comes close to it."""
+    rules, known = requests["items"], (requests, recipes, materials, directions, crops)
+    first = exact(rest, *known)
+    if understood(first) or refused(rest, rules):
+        return first
+    if rest and rest[0] == "stop":
+        return "stop"
+    best = first
+    for short in plain(rest, rules):
+        found = exact(short, *known)
+        if understood(found):
+            return found
+        best = found if best == "unknown" else best
+    phrase = closest(" ".join(short if rest else rest), requests, CLOSE) if rest else None
+    if phrase:
+        return exact(phrase.split(), *known)
+    near = exact(short, *known, loose=True) if rest else best
+    return near if understood(near) else best
+
+
+def refused(rest, rules):
+    return bool({word for text in rules["refusals"] for word in text.split() if word != "do"} & set(rest))
+
+
+def plain(rest, rules):
+    """The order with polite words taken off, one after the other."""
+    short, courtesy = list(rest), sorted((text.split() for text in rules["courtesy"]), key=len, reverse=True)
+    yield short
+    while True:
+        if lead := next((c for c in courtesy if short[:len(c)] == c), None):
+            short = short[len(lead):]
+        elif end := next((c for c in courtesy if short[-len(c):] == c), None):
+            short = short[:-len(end)]
+        else:
+            return
+        yield short
+
+
+def closest(phrase, requests, cutoff):
+    """The known phrase that is nearly the same, whatever its spaces. None for short ones, which are too easily mixed up."""
+    options = {text.replace(" ", ""): text for key, texts in requests["phrases"].items() if key not in (*VERBS, "stored", "toward", "field") for text in texts}
+    said = phrase.replace(" ", "")
+    match = get_close_matches(said, [o for o in options if len(o) >= 8], 1, cutoff) if len(said) >= 8 else []
+    return options[match[0]] if match else None
+
+
+def object_of(rest, requests):
+    """What an order is about, for an answer that names it."""
+    *_, short = plain(rest, requests["items"])
+    verb = max((v.split() for key in VERBS for v in requests["phrases"][key] if short[:len(v.split())] == v.split()), key=len, default=[])
+    return " ".join(short[len(verb):]) or "that"
+
+
+def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), loose=False):
     phrase, rules = " ".join(rest), requests["items"]
     for key, phrases in requests["phrases"].items():
         if key not in (*VERBS, "stored", "toward", "field") and phrase in phrases:
@@ -28,7 +110,7 @@ def intent(text, requests, recipes=(), materials=(), directions=(), crops=()):
         if crop in crops and phrase in [fill(text, crop=word) for text in requests["phrases"]["field"]]:
             return "farm", crop, 1
     # "There is raw iron in the chest" is worth a look, whatever comes in between.
-    if {"chest", "chests"} & set(rest) and key_of(phrase, requests["phrases"]["stored"]):
+    if {"chest", "chests"} & set(rest) and key_of(phrase, requests["phrases"]["stored"]) and not key_of(phrase, requests["phrases"]["recipe"]):
         lead = key_of(phrase, requests["phrases"]["stored"])
         middle = rest[len(lead.split()):]
         middle = middle[:middle.index("in")] if "in" in middle else []
@@ -38,8 +120,34 @@ def intent(text, requests, recipes=(), materials=(), directions=(), crops=()):
     verb, key = max(((v, k) for v, k in verbs if rest[:len(v)] == v), key=lambda pair: len(pair[0]), default=((), None))
     if key is None:
         return "unknown"
-    known, aliases = (recipes, rules["aliases"]) if key == "make" else (materials, rules["materials"])
-    return (key, *item(rest[len(verb):], rules, known, aliases))
+    rest = rest[len(verb):]
+
+    def look(names, aliases):
+        return item(rest, rules, names, aliases, loose)
+
+    wanted, count = look(materials, rules["materials"])
+    if key == "find":
+        return key, wanted, count
+    if key == "recipe":
+        made = look([*recipes, *materials], rules["aliases"])[0]
+        return key, made if made and (made.startswith("$") or made in recipes or made in materials) else None, 1
+    if key == "cook":
+        # Named by what goes in or by what comes out.
+        raw = {rule["inputs"][0]["item"]: name for name, rule in recipes.items() if rule.get("smelt")} if isinstance(recipes, dict) else {}
+        out = look(raw.values(), rules["aliases"])[0]
+        return key, out if out in raw.values() else raw.get(look(raw, rules["crops"] | {"iron": "raw_iron"})[0]), count
+    made, grown = look(recipes, rules["aliases"])[0], look(crops, rules["crops"])[0]
+    made = made if made and (made.startswith("$") or made in recipes) else None
+    wanted = wanted if wanted and (wanted.startswith("$") or wanted in materials) else None
+    grown = grown if grown in crops else None
+    # The verb says where to look first. "Get bread" still means that it has to be made.
+    kinds = dict(make=("make", "get", "farm"), get=("farm", "get", "make"), need=("get", "farm", "make"))[key]
+    options = dict(make=made, get=wanted, farm=grown)
+    for kind in kinds:
+        if options[kind]:
+            some = kind == "get" and "some" in rest and not number(rest, rules)
+            return kind, options[kind], 1 if kind == "farm" else rules["handful"] if some else count
+    return "make" if key in ("make", "need") else "get", None, count
 
 
 def key_of(phrase, openings):
@@ -47,15 +155,25 @@ def key_of(phrase, openings):
     return max((o for o in openings if (phrase + " ").startswith(o + " ")), key=len, default=None)
 
 
-def item(rest, rules, known, aliases):
+def number(rest, rules):
+    """How many are asked for, or None when no number is given."""
     rest = [word for word in rest if word not in rules["ignore"]]
-    count = 1
     if rest and (rest[0] in rules["numbers"] or re.fullmatch("[0-9]{1,3}", rest[0])):
-        count = rules["numbers"].get(rest[0]) or int(rest[0])
+        return rules["numbers"].get(rest[0]) or int(rest[0])
+    return None
+
+
+def item(rest, rules, known, aliases, loose=False):
+    rest, count = [word for word in rest if word not in rules["ignore"]], number(rest, rules)
+    if count is not None:
         rest = rest[1:]
     names = {name.replace("_", " "): name for name in known} | aliases
     wanted = " ".join(rest)
-    return names.get(wanted) or names.get(wanted.removesuffix("s")), count
+    found = names.get(wanted) or names.get(wanted.removesuffix("s"))
+    if not found and loose and len(wanted) >= 5:
+        near = get_close_matches(wanted.removesuffix("s"), names, 1, CLOSE-.04)
+        found = names[near[0]] if near else None
+    return found, 1 if count is None else count
 
 
 def fill(reply, **values):

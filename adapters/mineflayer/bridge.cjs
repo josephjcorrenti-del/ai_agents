@@ -20,6 +20,8 @@ const {glide} = require('./glide.cjs')
 const {swim,cross,afloat} = require('./swim.cjs')
 const {seek} = require('./seek.cjs')
 const {fields,tend} = require('./crops.cjs')
+const {wild, forage} = require('./forage.cjs')
+const {cookbook} = require('./cookbook.cjs')
 const {herd,strike,shake} = require('./hunt.cjs')
 const {containers,take,eat,store,withdraw,look} = require('./food.cjs')
 const {watch,fight} = require('./danger.cjs')
@@ -48,8 +50,8 @@ const soft = ['terrain-obstruction','daylight-required','unsafe-ledge','unstable
   'health-dropped','server-correction','walk-timeout',
   'shelter-blocked','chest-changed','chest-blocked','furnace-busy','target-lost','swim-failed','no-water-route','eat-blocked',
   'pickup-unconfirmed','harvest-precondition','no-sight','unsafe-target','unsafe-neighbor']
-const talk = ['listen','say','survey','inspect','resources'] // These change nothing in the world.
-const light = ['listen','say','survey','navigate','up','down'] // No inventory change to wait for.
+const talk = ['listen','say','survey','inspect','resources','recipes'] // These change nothing in the world.
+const light = ['listen','say','recipes','survey','navigate','up','down'] // No inventory change to wait for.
 
 function session(request, createBot, send, exit, nextScout, mode=false) {
   const live = mode === 'live', work = mode === true || live
@@ -191,7 +193,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         if (live && request.plan?.seek !== undefined) result.seen = seek(bot,request.plan.seek)
       } else if (action === 'survey') {
         result = {survey: survey(bot), chunkSurvey: require('./survey.cjs').chunkSurvey(bot)}
-        if (live) Object.assign(result,{speaker:ear.locate(), containers:containers(bot), animals:herd(bot), site:freeSpot(bot), afloat:afloat(bot), atlas:chart(Math.min(6,Math.max(2,Math.floor(request.plan?.view) || 2))), threats:guard.nearby(4), spots:evening(bot) ? spots(bot) : [], ...(request.plan?.fields === true ? fields(bot) : {})})
+        if (live) Object.assign(result,{speaker:ear.locate(), containers:containers(bot), animals:herd(bot), site:freeSpot(bot), afloat:afloat(bot), atlas:chart(Math.min(6,Math.max(2,Math.floor(request.plan?.view) || 2))), threats:guard.nearby(4), spots:evening(bot) ? spots(bot) : [], ...(request.plan?.fields === true ? fields(bot) : {}), ...(request.plan?.forage ? wild(bot,request.plan.forage) : {})})
       } else if (action === 'take' && live) {
         const report = {}, taken = await take(bot,request.plan,controller.signal,report)
         result = {taken, ...report, state: snapshot(bot)}
@@ -230,6 +232,13 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         arm(60000,'action-timeout')
         const tended = await tend(bot,request.plan,controller.signal,() => ear.waiting() || guard.threatened())
         result = {tended, state: snapshot(bot)}
+      } else if (action === 'forage' && live) {
+        if (bot.time?.isDay !== true) return await refuse('daylight-required')
+        arm(60000,'action-timeout')
+        const foraged = await forage(bot,request.plan,controller.signal,() => ear.waiting() || guard.threatened())
+        result = {foraged, state: snapshot(bot)}
+      } else if (action === 'recipes' && live) {
+        result = {...bot.cookbook.report(request.plan?.start), state: snapshot(bot)}
       } else if (action === 'trim' && live) {
         const trimmed = await trim(bot,request.plan,controller.signal)
         result = {...trimmed, state: snapshot(bot)}
@@ -329,6 +338,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
     onMsaCode: data => { stage = 'device-code'; arm(360000, 'device-code-timeout'); ui.show(data) }, respawn: false, hideErrors: true})
   require('./scouting.cjs').trackBiomes(bot)
   if (live) {
+    cookbook(bot)
     ear = ears(bot,request.speaker)
     nextScout.closed(() => ear.close())
     nextScout.nudged(() => ear.nudge())
@@ -382,7 +392,7 @@ async function scoutStream(createBot,send,exit, mode=false) {
     if (live) {
       const identity = JSON.stringify([req.config,req.speaker,req.wary,req.farewell])
       if (req.v!==1 || (scope && scope!==identity) ||
-          ![...talk,'take','store','withdraw','look','strike','swim','cross','glide','trim','shake','tend','smelt','eat','fight','burrow','emerge','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
+          ![...talk,'take','store','withdraw','look','strike','swim','cross','glide','trim','shake','tend','forage','smelt','eat','fight','burrow','emerge','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
       scope = identity
     } else if (work) {
       const identity = JSON.stringify(req.config)

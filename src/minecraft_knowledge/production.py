@@ -13,6 +13,12 @@ class Recipe:
 
 def wood_recipes(raw, knowledge=None):
     knowledge = knowledge or DEFAULT
+    if raw not in knowledge.expanded:
+        knowledge.expanded[raw] = expand_wood(raw, knowledge)
+    return dict(knowledge.expanded[raw])
+
+
+def expand_wood(raw, knowledge):
     wood = knowledge.wood[raw]
     planks = wood["product"]
     recipes = {planks: Recipe(planks, wood["made"], ((raw, 1),))}

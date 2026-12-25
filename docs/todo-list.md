@@ -127,6 +127,21 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] Walk on any whole block that does no harm, and at full pace beside farmland. Shown in simulation (2026-12-25).
 - [ ] Verify the quicker farm walking live.
 - [ ] Walk on slabs and stairs.
+- [x] Make bread and most other things the game has a recipe for, harvesting what is missing. Shown in simulation (2026-12-25).
+- [x] Harvest pumpkins and melons and plant their seeds. Shown in simulation (2026-12-25).
+- [x] Understand orders in everyday words, several in one line, and queue an order given during work. Shown in simulation (2026-12-25).
+- [x] Make bread live, on request and by himself (2026-12-25, `experiment_003`).
+- [x] Two orders in one line live: "farm and make bread" (2026-12-25, `experiment_003`).
+- [ ] Verify harvesting pumpkins or melons live.
+- [ ] Take orders for more than four of an item, such as ten bread.
+- [x] Let Caesar look up the recipes the server announces, answer questions about them and plan with them. Checked against all 1,290 recipes of the game and with made-up ones in simulation (2026-12-25).
+- [x] Look for wheat seeds in the grass, on request, for a bare field or when few are left. Shown in simulation (2026-12-25).
+- [ ] Verify the recipe book and the search for seeds live.
+- [ ] Craft with things that give something back, such as cake with its empty buckets.
+- [ ] Smelt and smith by recipes only the server knows. They can only be looked up so far.
+- [ ] Join a server with mods that add items or blocks. It may refuse an ordinary client, and the adapter knows only the blocks and items of the game.
+- [ ] Mine copper, gold, redstone, lapis and diamond. Needs an iron pickaxe for some, and pickup of several drops at once.
+- [ ] Plant saplings where trees were cut.
 - [x] Look after the farms without being asked. Shown in simulation (2026-12-25).
 - [x] Walk over logs set in the ground, such as the frame of the wheat field, where he was stuck live. Grow carrots and potatoes. Shown in simulation (2026-12-25).
 - [x] Find useful work without orders: farm, put things away, replace a tool, refill wood and coal. Shown in simulation (2026-12-25).

@@ -110,7 +110,7 @@
    "Adam, make a diamond sword",
    [
     "make",
-    null,
+    "diamond_sword",
     1
    ]
   ],
@@ -167,7 +167,7 @@
    [
     "get",
     "$log",
-    1
+    3
    ]
   ],
   [
@@ -306,17 +306,257 @@
    "Adam, go swimming",
    "sea"
   ],
-  ["Adam, work on the farm", "farm"],
-  ["Adam, harvest the wheat", ["farm", "wheat", 1]],
-  ["Adam, work on the wheat farm", ["farm", "wheat", 1]],
-  ["Adam, work on the sugar cane farm", ["farm", "sugar_cane", 1]],
-  ["harvest the sugarcane please Adam", ["farm", "sugar_cane", 1]],
-  ["Adam, get wheat", ["farm", "wheat", 1]],
-  ["Adam, harvest the carrots", ["farm", "carrot", 1]],
-  ["Adam, make yourself useful", "busy"],
-  ["Adam, take a break", "rest"],
-  ["Adam, any ideas?", "ideas"],
-  ["Adam, tidy up", "tidy"],
-  ["Adam, harvest the corn", "unknown"]
+  [
+   "Adam, work on the farm",
+   "farm"
+  ],
+  [
+   "Adam, harvest the wheat",
+   [
+    "farm",
+    "wheat",
+    1
+   ]
+  ],
+  [
+   "Adam, work on the wheat farm",
+   [
+    "farm",
+    "wheat",
+    1
+   ]
+  ],
+  [
+   "Adam, work on the sugar cane farm",
+   [
+    "farm",
+    "sugar_cane",
+    1
+   ]
+  ],
+  [
+   "harvest the sugarcane please Adam",
+   [
+    "farm",
+    "sugar_cane",
+    1
+   ]
+  ],
+  [
+   "Adam, get wheat",
+   [
+    "farm",
+    "wheat",
+    1
+   ]
+  ],
+  [
+   "Adam, harvest the carrots",
+   [
+    "farm",
+    "carrot",
+    1
+   ]
+  ],
+  [
+   "Adam, make yourself useful",
+   "busy"
+  ],
+  [
+   "Adam, take a break",
+   "rest"
+  ],
+  [
+   "Adam, any ideas?",
+   "ideas"
+  ],
+  [
+   "Adam, tidy up",
+   "tidy"
+  ],
+  [
+   "Adam, harvest the corn",
+   "unknown"
+  ],
+  [
+   "Adam, build a castle",
+   [
+    "make",
+    null,
+    1
+   ]
+  ],
+  [
+   "Adam, make your self useful",
+   "busy"
+  ],
+  [
+   "Adam, can you make some bread for me?",
+   [
+    "make",
+    "bread",
+    1
+   ]
+  ],
+  [
+   "Adam, get bread",
+   [
+    "make",
+    "bread",
+    1
+   ]
+  ],
+  [
+   "Adam, cut down a tree",
+   [
+    "get",
+    "$log",
+    1
+   ]
+  ],
+  [
+   "Adam, chop some trees",
+   [
+    "get",
+    "$log",
+    3
+   ]
+  ],
+  [
+   "Adam, go mining",
+   "mining"
+  ],
+  [
+   "Adam, cook the beef",
+   [
+    "cook",
+    "cooked_beef",
+    1
+   ]
+  ],
+  [
+   "Adam, plant pumpkins",
+   [
+    "farm",
+    "pumpkin",
+    1
+   ]
+  ],
+  [
+   "Adam, harvest the melons",
+   [
+    "farm",
+    "melon_slice",
+    1
+   ]
+  ],
+  [
+   "Adam, I need a chest",
+   [
+    "make",
+    "chest",
+    1
+   ]
+  ],
+  [
+   "Adam, don't farm the wheat",
+   "unknown"
+  ],
+  [
+   "Adam, stop farming",
+   "stop"
+  ],
+  [
+   "Adam, go to the farm",
+   "farm"
+  ],
+  [
+   "Adam, make a dimond sword",
+   [
+    "make",
+    "diamond_sword",
+    1
+   ]
+  ],
+  [
+   "Adam, put your stuff in the chest",
+   "tidy"
+  ],
+  [
+   "Adam, make a door",
+   [
+    "make",
+    "$door",
+    1
+   ]
+  ],
+  [
+   "Adam, do not make yourself useful",
+   "unknown"
+  ],
+  [
+   "Adam, harvest the wheat and then make bread",
+   "unknown"
+  ],
+  [
+   "Adam, look for seeds",
+   "seeds"
+  ],
+  [
+   "Adam, can you find some seeds?",
+   "seeds"
+  ],
+  [
+   "Adam, get 4 wheat seeds",
+   [
+    "get",
+    "wheat_seeds",
+    4
+   ]
+  ],
+  [
+   "Adam, look up the recipes",
+   "recipes"
+  ],
+  [
+   "Adam, how do you make bread?",
+   [
+    "recipe",
+    "bread",
+    1
+   ]
+  ],
+  [
+   "Adam, look up the recipe for a chest",
+   [
+    "recipe",
+    "chest",
+    1
+   ]
+  ],
+  [
+   "Adam, how do I make a bed?",
+   [
+    "recipe",
+    "$bed",
+    1
+   ]
+  ],
+  [
+   "Adam, what do we need for a castle?",
+   [
+    "recipe",
+    null,
+    1
+   ]
+  ],
+  [
+   "Adam, do you know where a pumpkin is?",
+   [
+    "find",
+    "pumpkin",
+    1
+   ]
+  ]
  ]
 }
