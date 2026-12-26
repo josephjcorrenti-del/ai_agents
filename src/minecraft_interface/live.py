@@ -15,7 +15,7 @@ from time import monotonic
 from math import ceil, dist as gap, floor, hypot
 
 from ai_agent_core.task_core import State, TaskBlocked
-from minecraft_agent_core.farm import LOST, Farming, batches, circuit, claim, meadow, near, places, stand
+from minecraft_agent_core.farm import LOST, Farming, Planting, batches, circuit, claim, meadow, near, places, square, stand, within
 from minecraft_agent_core.initiative import Diary, ideas, surplus
 from minecraft_knowledge.vanilla import knowledge_for
 from . import sites
@@ -23,10 +23,12 @@ from .inventory import totals
 from .scout_link import ScoutLink
 
 
-JOBS = ("food", "come", "home", "settle", "stock", "chart", "sea", "farm", "tidy", "mining", "seeds")
-QUESTIONS = ("find", "recipe", "held")  # Answered at once, also during an order.
+JOBS = ("food", "come", "home", "settle", "stock", "chart", "sea", "farm", "tidy", "mining", "seeds", "trees", "fell")
+QUESTIONS = ("find", "recipe", "held", "mark", "unmark")  # Answered at once, also during an order.
 SHORT_SWIM = 2000  # Ticks before dusk that still allow a swim to someone in sight.
 FLOAT = 20  # Seconds he waits beside someone in the water before he makes for land.
+REST = 300  # Seconds before he tries his bed again.
+GROW = 4  # Spare seeds that are worth more tilling on a round of the farm.
 LEDGE = 24  # Fewer columns than this within reach at the water are a ledge or a rock.
 SEA = "swimming"  # How the order to swim out is remembered.
 HOP_REACH = 64  # Longest walk to a remembered place in one go.
@@ -108,7 +110,7 @@ class Errand:
 
 
 def is_job(wanted):
-    return isinstance(wanted, (tuple, Errand, Campaign, Mapping, Farming)) or wanted in JOBS
+    return isinstance(wanted, (tuple, Errand, Campaign, Mapping, Farming, Planting)) or wanted in JOBS
 
 
 class LiveLink(ScoutLink):
@@ -117,6 +119,7 @@ class LiveLink(ScoutLink):
         self.mode, self.speaker = "--live", speaker
         self.wary, self.farewell = wary, farewell
         self.waiting = self.working = False
+        self.storm = False  # Thunder, which lets monsters out by day.
         self.sealed, self.time = False, 0  # Inside a closed shelter, and the time of day in ticks.
         self.threats = []  # Hostile mobs that are too close, nearest first.
 
@@ -129,6 +132,7 @@ class LiveLink(ScoutLink):
         events = await super().exchange(dict(request, speaker=self.speaker, wary=self.wary, farewell=self.farewell))
         self.threats = events[-1].get("threats") or []
         self.sealed, self.time = events[-1].get("sealed", False), events[-1].get("time", 0)
+        self.storm = events[-1].get("storm", False)
         self.waiting = events[-1].get("waiting", False)
         return events
 
@@ -178,6 +182,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     from minecraft_agent_core.explorers import Explorers
     from minecraft_agent_core import food
     from minecraft_agent_core.shelter import Shelter
+    from minecraft_agent_core.places import recall, remark
     from minecraft_agent_core.requests import GUESS, addressed, closest, fill, intents, object_of, understood
     from minecraft_agent_core.wood_search import history as wood_history
     from . import player
@@ -189,6 +194,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     typed = Lines() if typed is None else typed
     knowledge = knowledge_for(config)
     requests, diet = knowledge.policy["requests"], knowledge.policy["food"]
+    stormy, rested = False, 0  # Why he took shelter, and when he may try his bed again.
     dug_in, stuck = False, 0  # In a shelter he has not climbed out of, and failed attempts to leave.
     postponed = None  # An order to take up again in the morning.
     exposed = 0  # Rounds to wait after finding no place to dig in.
@@ -205,6 +211,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     atlas = Atlas(folder / "atlas" / sha256(sites.scope(config).encode()).hexdigest()[:16])
     experience = Experience(folder / "experience" / (requests["name"].lower() + ".json"))
     assignments = Assignments(folder / "assignments" / (sha256(sites.scope(config).encode()).hexdigest()[:16] + ".json"))
+    owner_at = None  # Where the owner stood when he last listened.
     granted, resting, idle_since = False, False, monotonic()
     diary = Diary(folder / "initiative" / (sha256(sites.scope(config).encode()).hexdigest()[:16] + ".json"))
     free, own, eager = True, False, False  # May find work for himself, is doing such work, and need not wait to begin.
@@ -229,11 +236,19 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     requests["replies"]["leaving"])
     typed.notify = link.interrupt
 
+    def dark():
+        """Night, or a storm that is as good as one."""
+        return link.storm or link.time >= knowledge.policy["shelter"]["dusk"]
+
+    def overhead():
+        """Whether everything after him flies. Then a roof helps and running does not."""
+        return bool(link.threats) and all("flies" in knowledge.mechanics["mobs"][t["name"]] for t in link.threats)
+
     def disturbed():
         """Danger or nightfall, which end an order for now."""
         if link.threats:
             return "danger"
-        return "night" if link.time >= knowledge.policy["shelter"]["dusk"] and not exposed else None
+        return "night" if dark() and not exposed else None
 
     def note(kind, **entry):
         """What he was told and what he said, so that a misunderstanding can be looked up. Only lines addressed to the team."""
@@ -265,10 +280,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     async def hear(seconds, resume=False):
         """Requests from the owner's chat, then from this terminal, where the name is optional."""
         lines, typed[:] = list(typed), []
-        result = await ask("listen", dict(seconds=0 if lines else seconds, typed=bool(lines), resume=resume))
+        result = await ask("listen", dict(seconds=0 if lines else seconds, typed=bool(lines), resume=resume, sight=knowledge.policy["marks"]["sight"]))
         heard = result["heard"]
         body.update(result["state"])
-        nonlocal spent, granted, unclear
+        nonlocal spent, granted, unclear, owner_at
+        owner_at = (result.get("speaker") or {}).get("place")
         granted = result.get("granted") is True
         if heard or lines or granted:
             spent = 0
@@ -276,6 +292,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         def meaning(text):
             """An order may be addressed to any agent of the team."""
             nonlocal unclear
+            marks = sites.kept(config, "marks")
+            for name in (requests["name"], planner, keeper, *guides.values()):
+                if told := remark(text, dict(requests, name=name), marks):
+                    return [told]
             found = [(intents(text, dict(requests, name=name), knowledge.recipes, knowledge.gather, guides, knowledge.mechanics["crops"], knowledge.mechanics["found"]), name)
                      for name in (requests["name"], planner, keeper, *guides.values())]
             best, name = next((f for f in found if f[0] and understood(f[0][0])), next((f for f in found if f[0]), ([], None)))
@@ -381,8 +401,13 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     async def answer(wanted):
         """Questions that can be answered at any time. Return whether this was one."""
-        nonlocal free, eager
-        if wanted == "where":
+        nonlocal free, eager, exposed, rested
+        if wanted == "sleep":
+            if dark():
+                exposed = rested = 0  # This ends what he is doing, and he goes to bed.
+            else:
+                await say("wakeful")
+        elif wanted == "where":
             await say("whereabouts", **dict(zip("xyz", (floor(n) for n in body["position"]))))
         elif wanted == "tasks":
             left = [plural(i["goal"].removeprefix("$"), i["quantity"]) for i in assignments.items]
@@ -407,6 +432,31 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             known = {name: owned[name] for name in knowledge.members(wanted[1]) if owned[name]}
             await (say("owned", by=keeper, items=listed(known)) if known
                    else say("unheld", by=keeper, item=wanted[1].removeprefix("$").replace("_", " ")))
+        elif isinstance(wanted, tuple) and wanted[0] == "mark":
+            _, name, position = wanted
+            position = position or owner_at and [floor(n) for n in owner_at]
+            if not position:
+                await say("unlocated", by=keeper, item=name)
+                return True
+            others = [m for m in sites.kept(config, "marks") if m["name"] != name or gap(m["position"], position) > knowledge.policy["marks"]["same"]]
+            sites.keep(config, "marks", [*others, dict(name=name, position=position, recorded=datetime.now(timezone.utc).isoformat(timespec="seconds"))])
+            await say("noted", by=keeper, item=name, **dict(zip("xyz", position)))
+        elif isinstance(wanted, tuple) and wanted[0] == "unmark":
+            marks = sites.kept(config, "marks")
+            if place := recall(marks, wanted[1], body["position"], requests["items"]):
+                sites.keep(config, "marks", [m for m in marks if m != place])
+                await say("unmarked", by=keeper, item=place["name"])
+        elif wanted == "nameless":
+            await say("nameless", by=keeper)
+        elif wanted == "places":
+            marks = sorted(sites.kept(config, "marks"), key=lambda m: gap(m["position"], body["position"]))
+            if not marks:
+                await say("placeless", by=keeper)
+            for mark in marks[:4]:
+                await say("marked", by=keeper, item=mark["name"], **dict(zip("xyz", mark["position"])))
+        elif isinstance(wanted, tuple) and wanted[0] == "find" and (mark := recall(sites.kept(config, "marks"),
+                wanted[1].removeprefix("$").replace("_", " ") if wanted[1] else object_of(unclear.split(), requests), body["position"], requests["items"])):
+            await say("marked", by=keeper, item=mark["name"], **dict(zip("xyz", mark["position"])))
         elif isinstance(wanted, tuple) and wanted[0] == "find":
             if wanted[1] is None:
                 await say("untracked", by=keeper, item=object_of(unclear.split(), requests))
@@ -1662,12 +1712,14 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             idea, carried = options[0], totals(body["inventory"])
             await say("idea_"+idea.kind, by=planner, item=idea_label(idea),
                       items="1 "+plural(idea.goal.removeprefix("$"), 1) if idea.have == 1 else plural(idea.goal.removeprefix("$"), idea.have))
-            job = (Farming(knowledge.mechanics["crops"], every=True) if idea.kind == "farm" else "tidy" if idea.kind == "tidy" else
+            job = (Planting() if idea.kind == "trees" else Farming(knowledge.mechanics["crops"], every=True) if idea.kind == "farm" else "tidy" if idea.kind == "tidy" else
                    Campaign(idea.goal, idea.quantity + carried.get(idea.goal, 0), body["position"]) if idea.kind in ("make", "tool") else Errand(idea.goal, idea.quantity, body, knowledge))
             await obey(job)
             if postponed or pressing or not free:
                 return True  # Cut short, which says nothing about the idea.
-            if job != "tidy" and not job.finished:
+            if idea.kind == "trees" and job.full:
+                diary.rest(idea.key, rules["full_minutes"])  # Trees take their time, and there is no room for more until some are cut.
+            elif job != "tidy" and (not job.finished or idea.kind == "trees" and not job.planted):
                 diary.rest(idea.key, rules["rest_minutes"])
             elif idea.kind != "stock":
                 diary.rest(idea.key, rules["every_minutes"])
@@ -1681,6 +1733,12 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         label = next((name for name, known in requests["items"]["crops"].items() if known == item), item.replace("_", " "))
         tried, refused, fetched, asked, searching, lost = Counter(), set(), set(), False, False, 0
         view = dict(fields={}, drops=[])
+        plots = sites.kept(config, "plots")
+        own_plot = next((p for p in plots if p["crop"] == item), None)
+
+        def supply():
+            """Seeds he has or could take out of the chest."""
+            return seeds() + hermione.stock(stored()).get(seed, 0) if seed else 0
 
         async def look():
             nonlocal view
@@ -1688,11 +1746,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if passed:
                 view = events[-1]["result"]
             for name in view["fields"]:
-                known = near(claim(view, name, knowledge.mechanics["crops"]), home, rules["range"])
+                known = near(claim(view, name, knowledge.mechanics["crops"], plots), home, rules["range"])
                 if grown := known["ripe"] + known["growing"]:
                     block = knowledge.mechanics["crops"][name]["block"]
                     atlas.note(grown[0], "sights", lambda kept: kept.setdefault(block, []), grown[0])
-            found = near(claim(view, item, knowledge.mechanics["crops"]), home, rules["range"])
+            found = near(claim(view, item, knowledge.mechanics["crops"], plots), home, rules["range"])
             # On a round of the farm, open ground alone is no reason to look after a crop he has no seed for.
             if job.every and not found["ripe"] + found["growing"] and not seeds():
                 return None
@@ -1712,7 +1770,33 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if not arrived:
                 return ending or "lost"
             field = await look()
-        for place in atlas.find({crop["block"]}, home, rules["range"])[:4]:
+        others = {c["block"] for name, c in knowledge.mechanics["crops"].items() if name != item}
+        grown = atlas.find({crop["block"]}, home, rules["range"])
+        if "ripe" in crop and not job.every and not own_plot and supply() and not grown and (field is None or not field["ripe"] + field["growing"] and view["fields"]) \
+                and (job.new or atlas.find(others, home, rules["range"])):
+            # Nothing of it grows here, and what is open elsewhere is meant for other crops. It gets a field of its own.
+            own_plot, ending = await lay_out(item, label, home, supply())
+            if ending:
+                return ending
+            plots = sites.kept(config, "plots")
+            field = await look()
+        elif own_plot:
+            if field is None:
+                x, _, z = own_plot["center"]
+                _, _, ending = await walk((x, None, z), near=4, within=int(rules["range"])*2, legs=90)
+                if ending:
+                    return ending
+                field = await look()
+            tilled = [p for p in square(own_plot) if (atlas.at((p[0], p[2])) or (0, ""))[1] == "f"]
+            spare = min(supply() - len([p for p in (field or dict(bare=[]))["bare"] if within(p, own_plot)]), rules["plot"]["size"] - len(tilled))
+            if spare >= (GROW if job.every else 1):
+                # The harvest brings more seeds than it took, so the field grows with them.
+                with contextlib.suppress(TaskBlocked):
+                    _, ending = await lay_out(item, label, home, len(tilled) + spare, own_plot)
+                    if ending:
+                        return ending
+                field = await look()
+        for place in grown[:4]:
             if field is not None:
                 break
             _, _, ending = await walk((place[0], None, place[2]), near=4, within=int(rules["range"])*2, legs=90)
@@ -1821,6 +1905,199 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             await say("unripe", item=label, n=len(field["growing"]) if field else 0)
         return None
 
+    async def plant_trees(job):
+        """Plant the saplings we have in rows near home. Return what ended it early."""
+        rules, site, kinds = knowledge.policy["grove"], sites.home(config), knowledge.mechanics["trees"]["saplings"]
+        if site is None:
+            job.finished = True
+            return await say("homeless")
+        home = tuple(site["position"])
+
+        def saplings():
+            return {name: n for name, n in totals(body["inventory"]).items() if name in kinds}
+
+        def beyond(place):
+            return hypot(place[0]-home[0], place[2]-home[2])
+
+        if not job.told:
+            job.told = True
+            await say("farming", item="tree farm")
+        tried, looked, tours = set(), None, None
+        try:
+            if gap(home, body["position"]) > rules["range"]:
+                arrived, ending = await go_home()
+                if not arrived:
+                    return await stopped(ending) if ending else None
+            if not saplings() and (stock := {n: min(k, rules["size"]) for n, k in hermione.stock(stored()).items() if n in kinds}):
+                if ending := await withdraw(stock):
+                    return await stopped(ending)
+            tours = circuit(home, rules["search"], body["position"])
+            while True:
+                if ending := disturbed() or (typed or link.waiting) and await attend():
+                    return await stopped(ending)
+                if spent >= knowledge.policy["expedition"]["actions"]:
+                    raise Weary("saplings")
+                passed, events = await execute(None, "survey", dict(trees=True))
+                if not passed:
+                    raise TaskBlocked("I can't look around")
+                view = events[-1]["result"]["grove"]
+                job.growing |= {tuple(p) for p in view["growing"] if beyond(p) <= rules["range"]}
+                full = len(job.growing) >= rules["size"]
+                if full and not job.fell:
+                    break
+                ripe = [(tuple(p), "tree") for p in view["grown"] if beyond(p) <= rules["range"]] if job.fell else []
+                # Saplings on the ground first. Leaves drop them long after a tree was cut.
+                drops = [(tuple(floor(n) for n in d["position"]), "drop") for d in view["drops"]]
+                plots = [(tuple(p), "plot") for p in view["plots"] if rules["near"] <= beyond(p) <= rules["range"]] if saplings() and not full else []
+                todo = [t for t in ripe if t not in tried] or [t for t in drops or plots if t not in tried] or [t for t in plots if t not in tried]
+                if not todo:
+                    if not tours or not (saplings() or job.fell):
+                        break
+                    x, z = tours.pop(0)
+                    _, _, ending = await walk((x, None, z), near=5, within=int(rules["range"])*2, legs=60)
+                    if ending:
+                        return await stopped(ending)
+                    continue
+                target = place, kind = min(todo, key=lambda t: (gap(t[0], body["position"]), t))
+                tried.add(target)
+                column = atlas.at((place[0], place[2]))
+                if kind == "drop":
+                    if column and column[1] in WALKABLE and abs(column[0]-place[1]) <= 1:
+                        _, ending = await go((place[0], column[0], place[2]), near=.9)
+                        if ending:
+                            return await stopped(ending)
+                    continue
+                spot = stand([place], atlas, body["position"], {place})
+                if not spot:
+                    continue
+                arrived, ending = await go(spot[0], near=.7)
+                if ending:
+                    return await stopped(ending)
+                if arrived and kind == "tree":
+                    passed, events = await execute(None, "fell", dict(target=list(place)))
+                    if not passed or not events[-1]["result"]["felled"]:
+                        continue
+                    job.felled += 1
+                    diary.due.pop("trees", None)
+                    # From below he reaches the upper part, and it falls to his feet.
+                    under, ending = await go(place, near=.7)
+                    if not ending:
+                        await execute(None, "fell", dict(target=list(place), above=True))
+                        if under:
+                            _, ending = await go(spot[0], near=.7)
+                    if ending:
+                        return await stopped(ending)
+                if arrived and saplings():
+                    held = saplings()
+                    passed, _ = await execute(None, "plant", dict(sapling=max(held, key=lambda n: (held[n], n)), target=list(place), again=kind == "tree"))
+                    if passed:
+                        job.planted += 1
+                        job.growing.add(place)
+        except Interrupted as stop:
+            return await stopped(stop.following)
+        except TaskBlocked as exc:
+            job.trouble = str(exc)
+            await (say("weary", item=exc) if isinstance(exc, Weary) else say("stuck", why=exc))
+            return None
+        job.finished = True
+        job.full = len(job.growing) >= rules["size"] or bool(saplings())
+        if job.fell:
+            await (say("felled", n=job.felled, m=job.planted) if job.felled else say("ungrown"))
+
+            def logs():
+                return {name: n for name, n in totals(body["inventory"]).items() if name in kinds.values()}
+            return await put_away(home, logs) if job.felled and logs() else None
+        if job.planted:
+            await (say("planted", n=job.planted) if job.planted > 1 else say("planted_one"))
+        elif len(job.growing) >= rules["size"]:
+            await say("grown", n=len(job.growing))
+        else:
+            await say("crowded" if saplings() else "saplingless")
+        return None
+
+    async def lay_out(item, label, home, count, plot=None):
+        """Till a square around a water hole for one crop, or more of a square he has begun. Return it and what ended it early."""
+        rules, crop, new = knowledge.policy["farm"]["plot"], knowledge.mechanics["crops"][item], plot is None
+        thirsty = new or not plot.get("wet")
+
+        def carried(test):
+            return next((name for name in totals(body["inventory"]) if test(name)), None)
+
+        def hoe(name):
+            return name.endswith("_hoe")
+
+        # Seeds, a tool and a bucket. The tool is made when there is none.
+        stock, fetch = hermione.stock(stored()), {}
+        if not carried(lambda n: n == crop["seed"]) and stock.get(crop["seed"]):
+            fetch[crop["seed"]] = min(stock[crop["seed"]], rules["size"])
+        if not carried(hoe) and (known := next((n for n in stock if hoe(n)), None)):
+            fetch[known] = 1
+        if thirsty and not carried(lambda n: n in ("bucket", "water_bucket")) and (known := next((n for n in ("water_bucket", "bucket") if stock.get(n)), None)):
+            fetch[known] = 1
+        if fetch and (ending := await withdraw(fetch)):
+            return plot, ending
+        if not carried(hoe):
+            plan = decide("wooden_hoe", 1, totals(body["inventory"]), stock, {}, advisor)
+            if plan.withdraw and (ending := await withdraw(plan.withdraw)):
+                return plot, ending
+            await part("wooden_hoe", 1)
+
+        if new:
+            tours, others, spot = circuit(home, 16, body["position"]), sites.kept(config, "plots"), None
+            while spot is None:
+                passed, events = await execute(None, "survey", dict(beds=True))
+                options = [tuple(p) for p in events[-1]["result"].get("beds", ())] if passed else []
+                spot = min((p for p in options if rules["near"] <= hypot(p[0]-home[0], p[2]-home[2]) <= rules["range"]
+                            and all(max(abs(p[0]-o["center"][0]), abs(p[2]-o["center"][2])) > 7 for o in others)),
+                           key=lambda p: (gap(p, home), p), default=None)
+                if spot is None:
+                    if not tours:
+                        raise TaskBlocked("I found no level ground for a field near home")
+                    x, z = tours.pop(0)
+                    _, _, ending = await walk((x, None, z), near=5, within=int(rules["range"])*2, legs=60)
+                    if ending:
+                        return plot, ending
+            x, y, z = spot
+            await say("laying", item=label, x=x, y=y, z=z)
+            plot = dict(crop=item, center=list(spot), recorded=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        x, y, z = plot["center"]
+        if thirsty and carried(lambda n: n == "bucket") and not carried(lambda n: n == "water_bucket"):
+            # Water from the nearest bank on the map.
+            banks, tried = [], []
+            for dx in range(-48, 49):
+                for dz in range(-48, 49):
+                    if (atlas.at((x+dx, z+dz)) or (0, ""))[1] == "~":
+                        banks += [(x+dx+a, ground[0], z+dz+b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                                  if (ground := atlas.at((x+dx+a, z+dz+b))) and ground[1] == "."]
+            for bank in sorted(set(banks), key=lambda p: (gap(p, body["position"]), p)):
+                if len(tried) >= 4 or any(gap(bank, t) < 6 for t in tried):
+                    continue
+                tried.append(bank)
+                arrived, ending = await go(bank, near=.7)
+                if ending:
+                    return plot, ending
+                if arrived and (await execute(None, "lay", dict(step="scoop")))[0] and carried(lambda n: n == "water_bucket"):
+                    break
+        beside = x+1, y, z
+        arrived, ending = await go(beside, near=.7)
+        if ending:
+            return plot, ending
+        if not arrived:
+            raise TaskBlocked("I can't get to the new field")
+        if thirsty and carried(lambda n: n == "water_bucket"):
+            passed, events = await execute(None, "lay", dict(step="pour", targets=[[x, y, z]]))
+            plot = dict(plot, wet=passed and events[-1]["result"]["laid"] == 1)
+        if new and not plot.get("wet"):
+            await say("dry", item=label)
+        passed, events = await execute(None, "lay", dict(step="till", targets=[list(p) for p in square(plot)[:min(count, rules["size"])]]))
+        if not passed or not events[-1]["result"]["laid"]:
+            if ending := disturbed():
+                return plot, ending
+            raise TaskBlocked("I can't till the ground here")
+        sites.keep(config, "plots", [*(p for p in sites.kept(config, "plots") if p["center"] != plot["center"]), plot])
+        await say("laid", item=label, n=events[-1]["result"]["laid"])
+        return plot, None
+
     async def step_off():
         """Leave farmland or a path for a full block. Other moves start from there."""
         here = tuple(floor(n) for n in (body["position"][0], body["position"][1]+.07, body["position"][2]))
@@ -1859,12 +2136,26 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     async def shelter():
         """Dig in for the night. Danger comes first, so an escape may interrupt this."""
-        nonlocal exposed, dug_in, stuck
-        await say("dusk")
+        nonlocal exposed, dug_in, stuck, stormy, rested
+        stormy = link.storm
+        await say("storm" if stormy else "dusk")
         await step_off()
+        if not link.threats and any(totals(body["inventory"]).get(bed) for bed in knowledge.members("$bed")) and monotonic() >= rested:
+            # When everybody sleeps the night or the storm is over at once. If not, he digs in after all.
+            rested = monotonic() + REST
+            await say("bedtime")
+            passed, events = await execute(None, "rest", dict(shelter=True))
+            outcome = events[-1]["result"].get("rest") or {}
+            if refusal := outcome.get("why") or events[-1]["result"].get("failure"):
+                print("  could not sleep:", refusal, flush=True)
+            if passed and not outcome["packed"]:
+                x, y, z = outcome["at"]
+                await say("bedless", x=x, y=y, z=z)
+            if outcome.get("slept") and not dark():
+                return await say("rested")
 
         async def command(action, plan):
-            if link.threats and action != "survey":
+            if link.threats and not overhead() and action != "survey":
                 raise Interrupted("danger")
             return await execute(order, action, plan)
 
@@ -1872,16 +2163,31 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         state = await perform(order, "shelter")
         if state == State.SUCCEEDED:
             dug_in, stuck = True, 0
-            await say("hidden")
-        elif not link.threats:
+            await say("sealed" if stormy else "hidden")
+        elif not link.threats or overhead():
             exposed = knowledge.policy["shelter"]["retry"]
             await say("exposed")
 
+    async def nap():
+        """Try the bed because the owner asks, also from inside a shelter."""
+        nonlocal rested, exposed, dug_in
+        if not any(totals(body["inventory"]).get(bed) for bed in knowledge.members("$bed")):
+            return await say("no_bed")
+        if not dark():
+            return await say("wakeful")
+        if link.sealed or dug_in:
+            if not (await execute(None, "emerge", None))[0]:
+                return await say("buried")
+            dug_in = False
+        exposed = rested = 0
+        if not link.threats:
+            await shelter()
+
     async def morning(wishes):
         """Climb out and add the postponed order to the wishes. Keeps trying after a failure."""
-        nonlocal postponed, exposed, dug_in, stuck
+        nonlocal postponed, exposed, dug_in, stuck, rested
         if not stuck:
-            await say("morning")
+            await say("cleared" if stormy else "morning")
         if not (await execute(None, "emerge", None))[0]:
             stuck += 1
             if stuck == 3:
@@ -1889,7 +2195,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             return False
         if stuck >= 3:
             await say("out")
-        exposed, dug_in = 0, False
+        exposed, dug_in, rested = 0, False, 0
         wanted, postponed = postponed, None
         if wanted:
             wishes.append(wanted)
@@ -1951,6 +2257,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             # The ore we have least of, among those he can mine.
             stock = Counter(totals(body["inventory"])) + Counter(hermione.stock(stored()))
             wanted = "get", min((n for n in knowledge.gather if knowledge.ore(n)), key=lambda n: (stock[n], n)), requests["items"]["handful"]
+        if wanted == "trees":
+            wanted = Planting()
+        if wanted == "fell":
+            wanted = Planting(fell=True)
         if wanted == "seeds":
             wanted = "get", knowledge.gathered_by("forage")[0], knowledge.policy["farm"]["seeds"]
         if isinstance(wanted, tuple) and wanted[0] == "cook":
@@ -1961,9 +2271,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 raw = knowledge.recipes[item]["inputs"][0]["item"]
                 quantity = max(1, min(carried.get(raw, 0) + hermione.stock(stored()).get(raw, 0), knowledge.policy["objective_max"]))
             wanted = "make", item, min(quantity + carried.get(item, 0), max(quantity, knowledge.policy["objective_max"]))
-        if wanted == "farm" or isinstance(wanted, tuple) and wanted[0] == "farm":
-            crop = None if wanted == "farm" else wanted[1]
+        if wanted == "farm" or isinstance(wanted, tuple) and wanted[0] in ("farm", "plot"):
+            crop, new = None if wanted == "farm" else wanted[1], wanted != "farm" and wanted[0] == "plot"
             wanted = Farming([crop] if crop else knowledge.mechanics["crops"], crop is None)
+            wanted.new = new
             wanted.entry = assignments.open("farm", crop or "farm", 1)
         if isinstance(wanted, tuple):
             verb, item, quantity = wanted
@@ -1986,7 +2297,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 await get_out()
             except TaskBlocked as exc:
                 await say("stuck", why=str(exc)[:75])
-        job = wanted if isinstance(wanted, (Campaign, Errand, Mapping, Farming)) else None
+        job = wanted if isinstance(wanted, (Campaign, Errand, Mapping, Farming, Planting)) else None
         if job and food.hungry(body, diet) and not food.choice(totals(body["inventory"]), diet):
             await feed()
         for _ in range(knowledge.policy["expedition" if job else "danger"]["interruptions"]):
@@ -2016,6 +2327,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 following = await campaign(wanted)
             elif isinstance(wanted, Mapping):
                 following = await explore_land(wanted)
+            elif isinstance(wanted, Planting):
+                following = await plant_trees(wanted)
             elif isinstance(wanted, Farming):
                 following = await farm(wanted)
             else:
@@ -2059,22 +2372,35 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     await get_out()
                 except TaskBlocked as exc:
                     await say("stuck", why=str(exc)[:75])
-            if link.threats:
+            if link.threats and not (overhead() and dark() and not exposed and not dug_in):
                 await escape()
-            elif not (link.sealed or dug_in) and disturbed() == "night":
+            elif not (link.sealed or dug_in) and (disturbed() == "night" or overhead()):
                 await shelter()
+            if "sleep" in wishes:
+                wishes = [w for w in wishes if w != "sleep"]
+                await nap()
+                finished += 1
+            if not (dug_in or link.sealed or link.threats or dark()):
+                rested = 0  # The next night or storm is a new one.
+                if postponed:
+                    wishes.append(postponed)  # He slept until it was over.
+                    postponed = None
             if link.sealed or dug_in:
-                if link.time < knowledge.policy["shelter"]["dusk"]:
+                if not dark():
                     if patience <= 0 and not link.threats and not await morning(wishes):
                         patience = 5
                 if link.sealed or dug_in:
                     for wanted in wishes:
-                        if is_job(wanted):
+                        if isinstance(wanted, tuple) and wanted[0] in QUESTIONS:
+                            await answer(wanted)
+                        elif is_job(wanted):
                             postponed = wanted
                             await say("tomorrow")
                         elif wanted == "stop":
                             postponed = None
                             await say("idle")
+                        else:
+                            await answer(wanted)
                     wishes = []
             if not food.hungry(body, diet):
                 complained = False

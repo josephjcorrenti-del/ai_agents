@@ -13,7 +13,9 @@ const solid = (bot,p) => read(bot,p)?.boundingBox === 'block'
 const stable = (bot,p) => is('excavation_stable',read(bot,p))
 const open = b => is('open',b) || classify(b,'feet') === 'trial'
 const dusk = 11500
-const evening = bot => (bot.time?.timeOfDay ?? 0) >= dusk
+// A thunderstorm darkens the sky as far as monsters need, at any hour.
+const storm = bot => bot.isRaining === true && bot.thunderState > .9
+const evening = bot => (bot.time?.timeOfDay ?? 0) >= dusk || storm(bot)
 
 // Solid on every side, above and below. Nothing can walk in.
 function sealed(bot) {
@@ -132,4 +134,4 @@ async function emerge(bot, signal) {
   if (!outside(bot.entity.position.floored())) throw Error('shelter-blocked')
   return climbed
 }
-module.exports = {sealed, spots, burrow, emerge, evening}
+module.exports = {sealed, spots, burrow, emerge, evening, storm}

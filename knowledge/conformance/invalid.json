@@ -75,6 +75,8 @@
     {"name": "override of mechanics", "target": "override", "path": "policy/recipes", "value": {}},
     {"name": "override of identity", "target": "override", "path": "policy/scope", "value": {"domain": "minecraft", "layer": "default"}},
     {"name": "override above ceiling", "target": "override", "path": "policy/objective_max", "value": 64},
-    {"name": "override unknown layer", "target": "override", "path": "scope/layer", "value": "mod"}
-  ]
+    {"name": "override unknown layer", "target": "override", "path": "scope/layer", "value": "mod"},
+    {"name": "tree farm without room", "target": "policy", "path": "grove/near", "value": 32},
+    {"name": "sapling of an unknown tree", "target": "mechanics", "path": "trees/saplings/oak_sapling", "value": "oak_plank"}
+]
 }

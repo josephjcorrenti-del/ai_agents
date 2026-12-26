@@ -68,3 +68,9 @@ test('speech cannot run a server command', () => {
   assert.deepEqual(bot.said,["I'm here."])
   for (const text of ['/op Other',' /op Other','a\n/op Other','','x'.repeat(101),null]) assert.throws(() => say(bot,text),/invalid-command/)
 })
+test('a place to note may be further away than one to walk to', () => {
+  const {ear} = setup(new Vec3(100,64,0))
+  assert.deepEqual(ear.locate(128),{online:true,position:null,place:[100,64,0]})
+  assert.equal(ear.locate(90).place,null)
+  assert.throws(() => ear.locate(1000),/invalid-command/)
+})

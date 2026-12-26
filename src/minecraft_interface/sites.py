@@ -40,6 +40,11 @@ def settle(config, position, dimension="overworld"):
                     recorded=datetime.now(timezone.utc).isoformat())
         world["sites"].append(site)
     world["home"] = site["id"]
+    write(value)
+    return site
+
+
+def write(value):
     target = path()
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     draft = target.with_suffix(".tmp")
@@ -47,4 +52,14 @@ def settle(config, position, dimension="overworld"):
     draft.touch(mode=0o600)
     draft.write_text(json.dumps(value, indent=1) + "\n", encoding="utf-8")
     os.replace(draft, target)
-    return site
+
+
+def kept(config, kind):
+    """What is recorded of one kind in this world, such as marks or plots."""
+    return read()["worlds"].get(scope(config), {}).get(kind, [])
+
+
+def keep(config, kind, entries):
+    value = read()
+    value["worlds"].setdefault(scope(config), dict(sites=[], home=None))[kind] = entries
+    write(value)

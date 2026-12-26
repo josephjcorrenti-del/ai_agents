@@ -21,7 +21,8 @@
     "sights",
     "crops",
     "found",
-    "leftovers"
+    "leftovers",
+    "trees"
   ],
   "properties": {
     "schema_version": {
@@ -438,6 +439,9 @@
           },
           "explodes": {
             "const": true
+          },
+          "flies": {
+            "const": true
           }
         }
       }
@@ -552,6 +556,33 @@
       "description": "Crafting with these gives something back, such as an empty bucket. The adapter cannot confirm that yet.",
       "items": {
         "$ref": "#/$defs/name"
+      }
+    },
+    "trees": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "soil",
+        "saplings"
+      ],
+      "properties": {
+        "soil": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        },
+        "saplings": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/name"
+          }
+        }
       }
     }
   },

@@ -39,7 +39,9 @@
     "expedition",
     "campaign_priority",
     "travel",
-    "chart"
+    "chart",
+    "grove",
+    "marks"
   ],
   "properties": {
     "schema_version": {
@@ -724,7 +726,16 @@
             "seeds",
             "recipe",
             "recipes",
-            "held"
+            "held",
+            "trees",
+            "sleep",
+            "plot",
+            "mark",
+            "mark_at",
+            "unmark",
+            "places",
+            "nameless",
+            "fell"
           ],
           "properties": {
             "come": {
@@ -996,6 +1007,87 @@
                 "type": "string",
                 "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
               }
+            },
+            "trees": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "sleep": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "plot": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)* \\{crop\\}( [a-z0-9]+)*$"
+              }
+            },
+            "mark": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)* \\{place\\}( [a-z0-9]+)*$"
+              }
+            },
+            "mark_at": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)* \\{place\\}( [a-z0-9]+)*$"
+              }
+            },
+            "unmark": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)* \\{place\\}( [a-z0-9]+)*$"
+              }
+            },
+            "places": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "nameless": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "fell": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
             }
           }
         },
@@ -1116,7 +1208,32 @@
             "strange",
             "bookless",
             "unheld",
-            "untracked"
+            "untracked",
+            "storm",
+            "cleared",
+            "bedtime",
+            "rested",
+            "bedless",
+            "sealed",
+            "planted",
+            "planted_one",
+            "saplingless",
+            "crowded",
+            "grown",
+            "idea_trees",
+            "wakeful",
+            "no_bed",
+            "noted",
+            "marked",
+            "unlocated",
+            "nameless",
+            "unmarked",
+            "placeless",
+            "laying",
+            "laid",
+            "dry",
+            "felled",
+            "ungrown"
           ],
           "properties": {
             "coming": {
@@ -1574,6 +1691,106 @@
             "untracked": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "storm": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "cleared": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "bedtime": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "rested": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "bedless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "sealed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "planted": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "planted_one": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "saplingless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "crowded": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "grown": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "idea_trees": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "wakeful": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "no_bed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "noted": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "marked": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unlocated": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "nameless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unmarked": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "placeless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "laying": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "laid": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "dry": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "felled": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "ungrown": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
           }
         },
@@ -1972,7 +2189,8 @@
         "range",
         "rounds",
         "search",
-        "seeds"
+        "seeds",
+        "plot"
       ],
       "properties": {
         "range": {
@@ -1994,6 +2212,32 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 16
+        },
+        "plot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "near",
+            "range",
+            "size"
+          ],
+          "properties": {
+            "near": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 32
+            },
+            "range": {
+              "type": "integer",
+              "minimum": 8,
+              "maximum": 64
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            }
+          }
         }
       }
     },
@@ -2011,7 +2255,8 @@
         "tools",
         "stocks",
         "names",
-        "products"
+        "products",
+        "full_minutes"
       ],
       "properties": {
         "names": {
@@ -2022,7 +2267,8 @@
             "farm",
             "tool",
             "stock",
-            "make"
+            "make",
+            "trees"
           ],
           "properties": {
             "tidy": {
@@ -2042,6 +2288,10 @@
               "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
             },
             "make": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
+            },
+            "trees": {
               "type": "string",
               "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
             }
@@ -2070,14 +2320,15 @@
         "priority": {
           "type": "array",
           "uniqueItems": true,
-          "minItems": 5,
+          "minItems": 6,
           "items": {
             "enum": [
               "tidy",
               "farm",
               "tool",
               "stock",
-              "make"
+              "make",
+              "trees"
             ]
           }
         },
@@ -2126,6 +2377,11 @@
             "minimum": 1,
             "maximum": 64
           }
+        },
+        "full_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
         }
       }
     },
@@ -2470,6 +2726,58 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 2
+        }
+      }
+    },
+    "grove": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "near",
+        "range",
+        "size",
+        "search"
+      ],
+      "properties": {
+        "near": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 32
+        },
+        "range": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 64
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "search": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 40
+        }
+      }
+    },
+    "marks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sight",
+        "same"
+      ],
+      "properties": {
+        "sight": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 160
+        },
+        "same": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
         }
       }
     }

@@ -18,6 +18,7 @@
   },
   "gather": {
     "wheat": {"rule": "farm"},
+    "beetroot": {"rule": "farm"},
     "carrot": {"rule": "farm"},
     "potato": {"rule": "farm"},
     "sugar_cane": {"rule": "farm"},
@@ -76,7 +77,7 @@
     "vindicator": {},
     "evoker": {},
     "ravager": {},
-    "phantom": {},
+    "phantom": {"flies": true},
     "silverfish": {},
     "slime": {},
     "vex": {},
@@ -113,7 +114,12 @@
     "bed": ["white_bed", "light_gray_bed", "gray_bed", "black_bed", "brown_bed", "pink_bed"],
     "wool": ["white_wool", "light_gray_wool", "gray_wool", "black_wool", "brown_wool", "pink_wool"]
   },
+  "trees": {
+    "soil": ["grass_block", "dirt", "podzol", "coarse_dirt", "rooted_dirt", "moss_block"],
+    "saplings": {"oak_sapling": "oak_log", "spruce_sapling": "spruce_log", "birch_sapling": "birch_log", "jungle_sapling": "jungle_log", "acacia_sapling": "acacia_log", "cherry_sapling": "cherry_log"}
+  },
   "crops": {
+    "beetroot": {"block": "beetroots", "ripe": 3, "seed": "beetroot_seeds", "soil": "farmland"},
     "wheat": {"block": "wheat", "ripe": 7, "seed": "wheat_seeds", "soil": "farmland"},
     "carrot": {"block": "carrots", "ripe": 7, "seed": "carrot", "soil": "farmland"},
     "potato": {"block": "potatoes", "ripe": 7, "seed": "potato", "soil": "farmland"},
@@ -124,7 +130,7 @@
   "sights": ["iron_ore", "coal_ore", "copper_ore", "gold_ore", "lapis_ore", "redstone_ore", "diamond_ore", "emerald_ore", "chest", "barrel", "furnace", "crafting_table"],
   "pens": ["_fence", "_fence_gate", "_wall"],
   "leftovers": ["milk_bucket", "water_bucket", "lava_bucket", "honey_bottle", "dragon_breath"],
-  "found": ["amethyst_shard", "andesite", "apple", "bamboo", "beef", "beetroot", "bone", "brown_mushroom", "chicken", "clay_ball", "cobbled_deepslate", "cocoa_beans", "cod", "cornflower", "dandelion", "diamond", "diorite", "dirt", "egg", "emerald", "feather", "flint", "granite", "gravel", "gunpowder", "honeycomb", "ink_sac", "lapis_lazuli", "leather", "moss_block", "mutton", "obsidian", "porkchop", "quartz", "rabbit", "raw_copper", "raw_gold", "red_mushroom", "redstone", "salmon", "sandstone", "slime_ball", "snowball", "string", "vine"],
+  "found": ["amethyst_shard", "andesite", "apple", "bamboo", "beef", "beetroot_seeds", "bone", "brown_mushroom", "chicken", "clay_ball", "cobbled_deepslate", "cocoa_beans", "cod", "cornflower", "dandelion", "diamond", "diorite", "dirt", "egg", "emerald", "feather", "flint", "granite", "gravel", "gunpowder", "honeycomb", "ink_sac", "lapis_lazuli", "leather", "moss_block", "mutton", "obsidian", "porkchop", "quartz", "rabbit", "raw_copper", "raw_gold", "red_mushroom", "redstone", "salmon", "sandstone", "slime_ball", "snowball", "string", "vine"],
   "recipes": {
     "cooked_beef": {"made": 1, "inputs": [{"item": "beef", "count": 1}, {"item": "$planks", "count": 1}], "station": "furnace", "smelt": true},
     "cooked_porkchop": {"made": 1, "inputs": [{"item": "porkchop", "count": 1}, {"item": "$planks", "count": 1}], "station": "furnace", "smelt": true},

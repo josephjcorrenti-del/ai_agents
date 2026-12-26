@@ -9,7 +9,7 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class Idea:
-    kind: str           # farm, tidy, make, tool or stock
+    kind: str           # trees, farm, tidy, make, tool or stock
     goal: str = ""      # The item it is about.
     quantity: int = 1
     have: int = 0       # What there is of it now.
@@ -58,6 +58,8 @@ def ideas(carried, stored, farms, knowledge, diary, craft):
     """Everything worth doing now, best first. `stored` is what the chests at home hold, `farms` whether crops are known near home,
     `craft` tells whether so many of an item can be made from what there is."""
     rules, found = knowledge.policy["initiative"], []
+    if any(owned_sapling in knowledge.mechanics["trees"]["saplings"] for owned_sapling in (*carried, *stored)):
+        found.append(Idea("trees"))
     if farms:
         found.append(Idea("farm"))
     if sum(surplus(carried, knowledge).values()) >= rules["clutter"]:

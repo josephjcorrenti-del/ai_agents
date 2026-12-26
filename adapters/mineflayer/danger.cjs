@@ -1,7 +1,7 @@
 'use strict'
 // Notice hostile mobs and hit back when told to. Distances and choices come from the planner.
 const {current} = require('./knowledge.cjs')
-const {sealed} = require('./shelter.cjs')
+const {sealed, storm} = require('./shelter.cjs')
 const own = (o,k) => Object.hasOwn(o,k)
 const middle = e => e.position.offset(0,(e.height ?? 1.8)/2,0)
 const eye = bot => bot.entity.position.offset(0,bot.entity.eyeHeight || 1.62,0)
@@ -29,7 +29,7 @@ function watch(bot, wary, alarm, dying) {
       if (e === bot.entity || !e.position || !own(wary,e.name)) continue
       const distance = e.position.distanceTo(here), {calm} = mobs[e.name]
       if (distance > wary[e.name]+margin) continue
-      if ((calm === 'always' || calm === 'day' && bot.time?.isDay === true) && !injured()) continue
+      if ((calm === 'always' || calm === 'day' && bot.time?.isDay === true && !storm(bot)) && !injured()) continue
       if (!sees(bot,e)) continue
       found.push({name:e.name,position:[e.position.x,e.position.y,e.position.z].map(n => Math.round(n*10)/10),
         distance:Math.round(distance*10)/10})
@@ -49,11 +49,12 @@ function watch(bot, wary, alarm, dying) {
 }
 
 // Stand and hit the nearest listed mob until none has been in reach for `patience` ticks. Never chases.
+// With `cornered`, a creeper may be hit once, which throws it back far enough to run.
 // With `alone`, a second mob close by ends it, and a creeper from further away.
-async function fight(bot, {foes,weapon,retreat,patience=20,alone=false}, signal) {
+async function fight(bot, {foes,weapon,retreat,patience=20,alone=false,cornered=false}, signal) {
   const {mobs,weapons} = current()
-  if (!Array.isArray(foes) || !foes.every(n => own(mobs,n) && !mobs[n].explodes) || !Number.isFinite(retreat) ||
-      !Number.isInteger(patience) || patience < 20 || patience > 100 || typeof alone !== 'boolean' ||
+  if (!Array.isArray(foes) || !foes.every(n => own(mobs,n) && (cornered || !mobs[n].explodes)) || !Number.isFinite(retreat) ||
+      !Number.isInteger(patience) || patience < 20 || patience > 100 || typeof alone !== 'boolean' || typeof cornered !== 'boolean' ||
       weapon !== null && !own(weapons,weapon)) throw Error('invalid-command')
   const tool = weapon && bot.inventory.items().find(i => i.name === weapon)
   if (tool) await bot.equip(tool,'hand')
@@ -63,7 +64,7 @@ async function fight(bot, {foes,weapon,retreat,patience=20,alone=false}, signal)
     signal.throwIfAborted()
     if (bot.health <= retreat) break
     // Standing still beside something about to explode is worse than being hit.
-    if (Object.values(bot.entities).some(e => own(mobs,e.name) && mobs[e.name].explodes && e.position?.distanceTo(bot.entity.position) < 5)) break
+    if ((!cornered || hits) && Object.values(bot.entities).some(e => own(mobs,e.name) && mobs[e.name].explodes && e.position?.distanceTo(bot.entity.position) < 5)) break
     if (alone && Object.values(bot.entities).filter(e => e !== bot.entity && own(mobs,e.name) && mobs[e.name].calm !== 'always' &&
       e.position?.distanceTo(bot.entity.position) < (mobs[e.name].explodes ? 12 : 8)).some((e,i) => i > 0 || mobs[e.name].explodes)) break
     const target = Object.values(bot.entities).filter(e => e !== bot.entity && foes.includes(e.name) && e.position &&

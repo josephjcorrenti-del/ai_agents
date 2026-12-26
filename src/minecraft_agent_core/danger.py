@@ -9,23 +9,27 @@ from .come import SOFT, Ground, leg
 
 ACTIONS = frozenset({"survey", "navigate", "up", "down", "fight"})
 
+BLAST = 6  # Closer than this, a creeper decides what to do.
+
 
 def gap(cell, threats):
     return min(hypot(cell[0]+.5-t["position"][0], cell[1]+.5-t["position"][2]) for t in threats)
 
 
-def refuge(ground, start, threats, owner, rules):
-    """The best path of known cells away from every threat, or None when no step helps."""
+def refuge(ground, start, threats, owner, rules, desperate=False):
+    """The best path of known cells away from every threat, or None when no step helps.
+    When `desperate`, any gain counts and he may pass a threat at arm's length."""
     x, y, z = start
     origin = (x, z), y
     parent, queue, best = {origin: None}, deque([(origin, 0)]), None
     now = gap((x, z), threats)
-    top = now + rules["gain"]
+    gain, close = (.5, min(now-.5, 2)) if desperate else (rules["gain"], None)
+    top = now + gain
     while queue:
         node, steps = queue.popleft()
         cell, height = node
         away = gap(cell, threats)
-        if steps and away >= now + rules["gain"]:
+        if steps and away >= now + gain:
             home = hypot(cell[0]+.5-owner[0], cell[1]+.5-owner[2]) if owner else 0
             value = away - rules["owner_weight"]*home - rules["step_weight"]*steps
             if best is None or value > best[0]:
@@ -37,7 +41,7 @@ def refuge(ground, start, threats, owner, rules):
             entry = ground.enter(side, height, ground.level.get(cell, (0, False))[1])
             # Never walk past a threat, and never on unseen ground.
             if (entry is None or not entry[2] or (cell, side) in ground.refused
-                    or gap(side, threats) < min(now, top) - 1):
+                    or gap(side, threats) < (min(now, top) - 1 if close is None else close)):
                 continue
             following = side, entry[0]
             if following not in parent:
@@ -108,7 +112,13 @@ class Escape:
         # Running does not help against something that keeps up. One at a time, it can be fought.
         chased = (self.moves >= self.rules["chase"] and near["name"] in self.rules["fight"]
                   and near["distance"] <= 5 and sum(t["distance"] <= 8 for t in threats) == 1)
-        path = None if chased else refuge(self.ground, start, threats, owner, self.rules)
+        # A creeper this close ends any fight, also one with something nearer.
+        explodes = any("explodes" in self.mobs[t["name"]] and t["distance"] <= BLAST for t in threats)
+        # Nobody outruns what flies. It has to come down to bite, so he waits for it with his weapon.
+        flies = "flies" in self.mobs[near["name"]]
+        path = None if chased or flies else refuge(self.ground, start, threats, owner, self.rules)
+        if path is None and explodes:
+            path = refuge(self.ground, start, threats, owner, self.rules, desperate=True)
         move = path and leg(self.ground, start, path, self.rules["steps"], state["health"])
         if move:
             action, plan, cells = move
@@ -126,12 +136,12 @@ class Escape:
             if near["distance"] > 4:
                 return f"{action} refused ({failure})"
         # Cornered, or the way out just failed with the mob right here.
-        hits = await self.fight(state)
+        hits = await self.fight(state, **(dict(cornered=True) if explodes else dict(patience=60) if flies else {}))
         return f"{'Chased' if chased else 'Cornered'} by a {near['name']}. Landed {hits} hits"
 
     async def fight(self, state, **options):
         passed, events = await self.command("fight", dict(
-            danger=True, foes=self.rules["fight"], weapon=weapon(totals(state["inventory"]), self.weapons),
+            danger=True, foes=[*self.rules["fight"], *(name for name in self.mobs if options.get("cornered") and "explodes" in self.mobs[name])], weapon=weapon(totals(state["inventory"]), self.weapons),
             retreat=self.rules["leave_below"], **options))
         if not passed:
             raise RuntimeError(f"fight stopped ({events[-1]['result'].get('failure')})")

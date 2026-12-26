@@ -64,6 +64,7 @@ def farmhand(*orders):
 CANE = pool(range(4, 9), range(8, 12)) | {f"{x},{64+n},7": "sugar_cane" for x, height in ((4, 1), (5, 3), (7, 2)) for n in range(height)}
 
 # Stems in a row, each with its fruit on the grass to the east.
+POND = pool(range(-16, -11), range(8, 13))
 PATCH = {f"7,63,{z}": "farmland" for z in range(-2, 3)} | {f"7,64,{z}": "attached_pumpkin_stem:3" for z in range(-2, 3)} | {f"8,64,{z}": "pumpkin" for z in range(-2, 3)}
 
 # A recipe that is not in the game: a bell from three stones over two sticks.
@@ -176,6 +177,25 @@ SCENARIOS = {
         script=[dict(COME, replies=2)])), None, True),
     "calm spider by day": (dict(mobs=[dict(name="spider", at=[6.5, 64, 5.5], hurts=0, speed=0)], player=dict(at=[14.5, 64, .5],
         script=[COME])), ["coming", "arrived"], True),
+    "a storm by day": (dict(player=dict(at=[25.5, 64, .5], script=[COME, dict(after=6, storm=True), dict(replies=3, wait=100, storm=False)])),
+        ["coming", "storm", "sealed", "cleared", "coming", "arrived"], True),
+    "sleeps through a storm": (dict(stock=dict(white_bed=1), holds="white_bed", player=dict(at=[25.5, 64, .5], script=[COME, dict(after=6, storm=True)])),
+        ["coming", "storm", "bedtime", "rested", "coming", "arrived"], True),
+    "sleeps at night": (dict(stock=dict(white_bed=1), holds="white_bed", player=dict(at=[25.5, 64, .5], script=[COME, dict(after=6, time=13000)])),
+        ["coming", "dusk", "bedtime", "rested", "coming", "arrived"], True),
+    "someone else stays up": (dict(stock=dict(white_bed=1), holds="white_bed", awake=True, player=dict(at=[25.5, 64, .5], script=[COME, dict(after=6, storm=True),
+        dict(replies=4, wait=100, storm=False)])), ["coming", "storm", "bedtime", "sealed", "cleared", "coming", "arrived"], True),
+    "sent to bed during a storm": (dict(stock=dict(white_bed=1), holds="white_bed", awake=True, orders=2, seconds=60, player=dict(at=[2.5, 64, .5], script=[dict(storm=True, wait=20),
+        dict(say="Agent, go to sleep if you can", replies=3, wait=60), dict(replies=6, wait=60, storm=False), dict(COME, replies=7)])),
+        ["storm", "bedtime", "sealed", "storm", "bedtime", "sealed", "cleared", "coming", "arrived"], None),
+    "a second storm soon after": (dict(stock=dict(white_bed=1), holds="white_bed", awake=True, player=dict(at=[2.5, 64, .5], script=[dict(storm=True, wait=20),
+        dict(replies=3, wait=60, storm=False), dict(replies=4, wait=600, storm=True), dict(replies=7, wait=60, storm=False), dict(COME, replies=8)])),
+        ["storm", "bedtime", "sealed", "cleared", "storm", "bedtime", "sealed", "cleared", "coming", "arrived"], None),
+    "sent to bed by day": (dict(stock=dict(white_bed=1), holds="white_bed", player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, go to bed")])), ["wakeful"], None),
+    "phantoms in a storm": (dict(storm=True, mobs=[dict(name="phantom", at=[4.5, 74, .5], speed=.3, hurts=2)], player=dict(at=[8.5, 64, .5],
+        script=[dict(replies=2, wait=150, storm=False), dict(COME, replies=3)])), ["storm", "sealed", "cleared", "coming", "arrived"], True),
+    "a creeper and nowhere to go": (dict(stock=dict(iron_sword=1), blocks=wall([(x, z) for x in range(-2, 5) for z in (-2, 2)] + [(-2, z) for z in range(-1, 2)]),
+        mobs=[dict(name="creeper", at=[5.5, 64, .5], speed=.08)], player=dict(at=[3.5, 64, 10.5], script=[dict(COME, replies=2)])), None, None),
     "night in a shelter": (dict(player=dict(at=[25.5, 64, .5], script=[COME, dict(after=6, time=12100),
         dict(replies=3, wait=100, time=1000)])), ["coming", "dusk", "hidden", "morning", "coming", "arrived"], True),
     "night during work": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, make a stone pickaxe"),
@@ -294,6 +314,22 @@ SCENARIOS = {
         player=farmhand(("work on the wheat farm", 1))), ["settled", "farming", "farmed", "returned"], None),
     "wheat that is not ripe": (dict(orders=2, containers={"-3,64,-3": {}}, blocks=plot(lambda x, z: "wheat:5"), chest={"-3,64,-3": {}},
         player=farmhand(("harvest the wheat", 1))), ["settled", "farming", "unripe"], None),
+    "lays out a field for beets": (dict(orders=3, seconds=110, containers={"-3,64,-3": dict(beetroot_seeds=3, wheat_seeds=9, bucket=1, stick=2, oak_planks=6)},
+        blocks=POND | plot(lambda x, z: "wheat:3" if (x, z) != (6, 0) else None), player=farmhand(("take stock", 1), ("create a plot for beets", 3)), planted="beetroots:0"),
+        ["settled", "Hermione counting", "Hermione owned", "farming", "withdrew", "withdrew", "laying", "laid", "farmed"], None),
+    "keeps wheat out of the beets": (dict(orders=4, seconds=110, containers={"-3,64,-3": dict(beetroot_seeds=3, wheat_seeds=30, bucket=1, wooden_hoe=1)},
+        blocks=POND | plot(lambda x, z: "wheat:3" if (x, z) != (6, 0) else None), player=farmhand(("take stock", 1), ("make a beet farm", 3), ("work on the wheat farm", 8)), wheat=1),
+        ["settled", "Hermione counting", "Hermione owned", "farming", "withdrew", "laying", "laid", "farmed", "farming", "withdrew", "farmed"], None),
+    "a field without water": (dict(orders=3, seconds=110, containers={"-3,64,-3": dict(beetroot_seeds=3, wooden_hoe=1)},
+        blocks=plot(lambda x, z: "wheat:3"), player=farmhand(("take stock", 1), ("plant beets", 3)), planted="beetroots:0"),
+        ["settled", "Hermione counting", "Hermione owned", "farming", "withdrew", "laying", "dry", "laid", "farmed"], None),
+    "makes the beet field bigger with more seeds": (dict(orders=5, seconds=110, containers={"-3,64,-3": dict(beetroot_seeds=3, bucket=1, wooden_hoe=1)},
+        blocks=POND | plot(lambda x, z: "wheat:3"), player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(say="Agent, take stock", replies=1), dict(say="Agent, plant beets", replies=3),
+        dict(say="Agent, take stock", replies=8, put=dict(beetroot_seeds=6)), dict(say="Agent, work on the beets", replies=10)]), planted="beetroots:0"),
+        ["settled", "Hermione counting", "Hermione owned", "farming", "withdrew", "laying", "laid", "farmed", "Hermione counting", "Hermione owned", "farming", "withdrew", "laid", "farmed"], None),
+    "notes places": (dict(orders=5, player=dict(at=[8.5, 64, .5], script=[dict(say="Hermione can you mark this location there is a spider spawner here."), dict(say="Hermione, where is the spider spawner?", replies=1),
+        dict(say="Hermione, mark -73 62 -692 as a cave", replies=2), dict(say="Hermione, what places do you know?", replies=3), dict(say="Hermione, forget the cave", replies=5)])),
+        ["Hermione noted", "Hermione marked", "Hermione noted", "Hermione marked", "Hermione marked", "Hermione unmarked"], None),
     "plants a bare field from the chest": (dict(orders=3, seconds=80, containers={"-3,64,-3": dict(wheat_seeds=8)}, chest={"-3,64,-3": {}},
         blocks=plot(lambda x, z: None), player=farmhand(("take stock", 1), ("work on the wheat farm", 3))),
         ["settled", "Hermione counting", "Hermione owned", "farming", "withdrew", "farmed"], None),
@@ -354,6 +390,18 @@ SCENARIOS = {
     "plants melons from a slice": (dict(orders=3, seconds=60, containers={"-3,64,-3": dict(melon_slice=1)}, chest={"-3,64,-3": {}},
         blocks={f"{x},63,{z}": "farmland" for x in (6, 7) for z in range(0, 4)}, player=farmhand(("take stock", 1), ("plant melons", 3)), planted="melon_stem:0"),
         None, None),
+    "plants a tree farm": (dict(orders=2, seconds=80, containers={"-3,64,-3": {}}, stock=dict(spruce_sapling=3), planted="spruce_sapling",
+        player=farmhand(("plant some trees", 1))), ["settled", "farming", "planted"], None),
+    "plants a sapling from the chest": (dict(orders=3, seconds=80, containers={"-3,64,-3": dict(oak_sapling=1)}, chest={"-3,64,-3": {}}, planted="oak_sapling",
+        player=farmhand(("take stock", 1), ("work on the tree farm", 3))), ["settled", "Hermione counting", "Hermione owned", "farming", "withdrew", "planted_one"], None),
+    "harvests the tree farm": (dict(orders=2, seconds=110, containers={"-3,64,-3": {}}, stock=dict(oak_sapling=2), trees=[[8, 4], [8, 8]], planted="oak_sapling", chest={"-3,64,-3": dict(oak_log=10)},
+        player=farmhand(("can you harvest the tree farm?", 1))), ["settled", "farming", "felled", "returned"], None),
+    "no grown trees to harvest": (dict(orders=2, containers={"-3,64,-3": {}}, player=farmhand(("cut down the trees", 1))), ["settled", "farming", "ungrown"], None),
+    "notes a place far off": (dict(orders=2, player=dict(at=[90.5, 64, .5], script=[dict(say="Hermoine mark my location as a spider spawner"), dict(say="Hermione make -73, 36,-650 as a cave", replies=1)])),
+        ["Hermione noted", "Hermione noted"], None),
+    "no saplings to plant": (dict(orders=2, containers={"-3,64,-3": {}}, player=farmhand(("plant trees", 1))), ["settled", "farming", "saplingless"], None),
+    "plants trees by himself": (dict(orders=2, seconds=80, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=8)}, stock=dict(oak_sapling=2, stone_pickaxe=1, iron_sword=1),
+        planted="oak_sapling", player=farmhand()), None, None),
     "finds the farm by himself": (dict(orders=3, seconds=110, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=8)}, stock=dict(stone_pickaxe=1, iron_sword=1),
         blocks=plot(lambda x, z: "wheat:7" if x == 4 else "wheat:3"), player=farmhand(("where are you", 1))),
         ["settled", "whereabouts", "Hermione counting", "Caesar idea_farm", "farming", "farmed", "returned"], None),
@@ -566,14 +614,14 @@ def run(name):
     talk = talk and end.get("furnace") == spec.get("furnace")
     talk = talk and spec.get("holds", "white_bed") in {**end["stock"], **({} if "holds" in spec else {"white_bed": 1})}
     talk = talk and spec.get("regrown") in (None, sum(block == "wheat:0" for block in end["blocks"].values()))
+    talk = talk and spec.get("wheat") in (None, sum(block == "wheat:0" for block in end["blocks"].values()))
     talk = talk and spec.get("planted") in (None, *end["blocks"].values())
     if str(name).startswith("hunt "):
         # A colour may be out of reach, but he must say how it ended.
         talk = any(item.endswith("_bed") for item in end["stock"])
         wool = sum(n for item, n in end["stock"].items() if item.endswith("_wool")) + 3*talk
         text.write(f"\nHunted {len(end.get('hunted', ()))}, wool won {wool}, sheep left {len(end['animals'])}, on the ground {end['items']}\n")
-    good = (code == 0 or left) and talk and not end.get("died") and beside in (None, arrived) and "porkchop" not in end.get("eaten", []) \
-        and "creeper" not in end.get("fought", [])
+    good = (code == 0 or left) and talk and not end.get("died") and beside in (None, arrived) and "porkchop" not in end.get("eaten", [])
     return name, good, end.get("said"), [round(n, 1) for n in end["start"]], text.getvalue()
 
 

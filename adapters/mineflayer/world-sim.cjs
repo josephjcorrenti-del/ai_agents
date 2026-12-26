@@ -80,6 +80,7 @@ function createBot(options) {
     game:{dimension:'overworld',gameMode:'survival'}, time:{isDay:(spec.time ?? 0) < 13000,timeOfDay:spec.time ?? 0},
     entity:{position:new Vec3(...spec.start), velocity:new Vec3(0,-.0784,0), onGround:true, yaw:0, pitch:0,
       height:1.8, eyeHeight:1.62, effects:{}, attributes:{}},
+    isRaining:!!spec.storm, thunderState:spec.storm ? 1 : 0, isSleeping:false,
     inventory:{}, QUICK_BAR_START:36, blockAt:read,
     waitForChunksToLoad: async () => {},
     waitForTicks: async n => { for (let i=0;i<n;i++) await new Promise(done => bot.once('physicsTick',done)) },
@@ -116,6 +117,7 @@ function createBot(options) {
     return item
   })
   bot.equip = async item => { held = item.slot }
+  bot.unequip = async () => { held = Array.from({length:9},(_,i) => bot.QUICK_BAR_START+i).find(i => !slots[i]) ?? held }
   bot.setQuickBarSlot = n => { held = bot.QUICK_BAR_START+n }
   const gain = name => {
     const stack = items().find(i => i.name === name)
@@ -161,15 +163,15 @@ function createBot(options) {
       }
     }
   }
-  const planted = {wheat_seeds:'wheat',carrot:'carrots',potato:'potatoes',pumpkin_seeds:'pumpkin_stem',melon_seeds:'melon_stem'}
-  const yielded = {wheat:['wheat','wheat_seeds'],carrots:['carrot','carrot','carrot'],potatoes:['potato','potato','potato']}
+  const planted = {wheat_seeds:'wheat',carrot:'carrots',potato:'potatoes',pumpkin_seeds:'pumpkin_stem',melon_seeds:'melon_stem',beetroot_seeds:'beetroots'}
+  const yielded = {wheat:['wheat','wheat_seeds'],carrots:['carrot','carrot','carrot'],potatoes:['potato','potato','potato'],beetroots:['beetroot','beetroot_seeds','beetroot_seeds']}
   bot.dig = async block => {
     if (!bot.canDigBlock(block) || block.shapes.length && !bot.blockAtCursor(5)?.position.equals(block.position)) throw Error('Simulated dig out of sight')
     if (yielded[block.name] || block.name === 'sugar_cane') {
       await bot.waitForTicks(1)
       if (yielded[block.name]) {
         put(block.position,'air')
-        for (const name of Number(block.getProperties().age) === 7 ? yielded[block.name] : yielded[block.name].slice(-1)) drop(block.position,name)
+        for (const name of Number(block.getProperties().age) === (block.name === 'beetroots' ? 3 : 7) ? yielded[block.name] : yielded[block.name].slice(-1)) drop(block.position,name)
       }
       // A stalk breaks from the cut upwards.
       else for (let p=block.position; read(p).name === 'sugar_cane'; p=p.offset(0,1,0)) { put(p,'air'); drop(p,'sugar_cane') }
@@ -184,6 +186,7 @@ function createBot(options) {
     }
     const above = block.position.offset(0,1,0)
     if (read(above).name === 'short_grass') put(above,'air')
+    if (block.name.endsWith('_bed')) for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) if (read(block.position.offset(dx,0,dz)).name === block.name) put(block.position.offset(dx,0,dz),'air')
     if (tool?.maxDurability && ++tool.durabilityUsed >= tool.maxDurability) slots[held] = null
     if (['short_grass','tall_grass'].includes(block.name)) { if (random() < 1/8) drop(block.position,'wheat_seeds') }
     else if (yields && block.name !== 'oak_leaves') drop(block.position,drops[block.name] ?? block.name)
@@ -191,9 +194,45 @@ function createBot(options) {
   bot.placeBlock = async (block,face) => {
     const item = bot.heldItem
     if (planted[item.name] && (block.name !== 'farmland' || read(block.position.plus(face)).name !== 'air')) throw Error('Simulated planting refused')
+    if (item.name.endsWith('_bed')) {
+      // The other half goes the way he looks.
+      const {yaw} = bot.entity, at = block.position.plus(face)
+      const way = [[0,-1],[-1,0],[0,1],[1,0]][((Math.round(yaw/(Math.PI/2))%4)+4)%4]
+      // As from a real server, the head end arrives later than the foot.
+      void bot.waitForTicks(3).then(() => put(at.offset(way[0],0,way[1]),item.name))
+    }
     put(block.position.plus(face),planted[item.name] ? planted[item.name]+':0' : item.name)
     if (!--item.count) slots[held] = null
   }
+
+  bot.activateBlock = async block => {
+    if (!bot.heldItem?.name.endsWith('_hoe') || !['dirt','grass_block'].includes(block.name) || read(block.position.offset(0,1,0)).name !== 'air') return
+    await bot.waitForTicks(1)
+    put(block.position,'farmland')
+  }
+  // The server looks along his view by itself, for still water with an empty bucket and for a block with a full one.
+  bot.activateItem = () => {
+    const from = bot.entity.position.offset(0,1.62,0), {yaw,pitch} = bot.entity
+    const way = new Vec3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
+    const swap = name => { slots[held] = {...slots[held],name,count:1,type:data.itemsByName[name].id} }
+    for (let far=0;far<4.5;far+=.05) {
+      const at = from.plus(way.scaled(far)).floored(), block = read(at)
+      if (bot.heldItem.name === 'bucket' && block.name === 'water') return swap('water_bucket')
+      if (block.boundingBox !== 'block') continue
+      if (bot.heldItem.name === 'water_bucket') { put(at.offset(0,1,0),'water'); swap('bucket') }
+      return
+    }
+  }
+
+  // Everybody asleep ends the night and the storm. With someone awake he only lies there.
+  bot.sleep = async bed => {
+    if (![[1,0],[-1,0],[0,1],[0,-1]].some(([x,z]) => read(bed.position.offset(x,0,z)).name === bed.name)) throw Error("there's only half bed")
+    if (Object.values(bot.entities).some(e => e.speed && e.position.distanceTo(bot.entity.position) < 8)) throw Error('there are monsters nearby')
+    bot.isSleeping = true
+    ;(spec.slept ??= []).push(bot.time.timeOfDay)
+    if (!spec.awake) void bot.waitForTicks(100).then(() => { Object.assign(bot,{isRaining:false,thunderState:0,isSleeping:false}); bot.time.isDay = true; bot.time.timeOfDay %= 12000 })
+  }
+  bot.wake = async () => { bot.isSleeping = false }
 
   // Containers keep their contents between connections.
   for (const at of Object.keys(spec.containers ?? {})) put(new Vec3(...at.split(',').map(Number)),'chest')
@@ -304,6 +343,14 @@ function createBot(options) {
       if (!mob.speed) continue
       const p = mob.position, way = me.minus(p), flat = Math.hypot(way.x,way.z)
       mob.safe--; mob.wait--
+      if (mob.name === 'phantom') {
+        // Out of the sky, a bite, and up again. Too fast to run from.
+        const up = mob.push-- > 0, goal = up ? me.offset(6,9,0) : me.offset(0,.6,0), to = goal.minus(p), far = to.norm() || 1
+        const next = p.plus(to.scaled(Math.min(1,.35/far)))
+        if (!solid(next.x,next.y,next.z)) p.update(next)
+        if (!up && flat < 1.2 && Math.abs(me.y-p.y) < 1.5 && mob.wait <= 0) { mob.wait = 20; mob.push = 40; bot.health = Math.max(0,bot.health-mob.hurts); bot.emit('health'); if (!bot.health) { spec.died = true; bot.emit('death') } }
+        continue
+      }
       const pace = mob.push-- > 0 ? -.3 : mob.speed
       if ((flat > .9 || pace < 0) && flat < 24) for (const [x,z] of [[way.x/flat*pace,0],[0,way.z/flat*pace]]) {
         const next = [0,1,-1].find(dy => !solid(p.x+x,p.y+dy,p.z+z) && !solid(p.x+x,p.y+dy+1,p.z+z) && solid(p.x+x,p.y+dy-1,p.z+z))
@@ -384,6 +431,8 @@ function createBot(options) {
       if (next.put) for (const [name,n] of Object.entries(next.put)) Object.values(spec.containers)[0][name] = (Object.values(spec.containers)[0][name] ?? 0)+n
       if (next.to) body.position = new Vec3(...next.to)
       if (next.gone) bot.players[name].entity = null
+      if (next.storm !== undefined) Object.assign(bot,{isRaining:next.storm,thunderState:next.storm ? 1 : 0})
+      if (next.storm === false) for (const e of Object.values(bot.entities)) if (e.name === 'phantom') delete bot.entities[e.id] // Daylight burns them.
       if (next.night) bot.time.isDay = false
       if (next.time !== undefined) Object.assign(bot.time,{timeOfDay:next.time,isDay:next.time < 13000})
       if (next.say) bot._client.emit('playerChat',{sender:next.from ?? uuid,plainMessage:next.say})

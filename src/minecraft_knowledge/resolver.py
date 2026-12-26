@@ -16,6 +16,7 @@ HOME_CEILINGS = {"range": 160, "radius": 16, "legs": 100}
 EXPEDITION_CEILINGS = {"step": 100, "rings": 4, "hop": 48, "actions": 280, "interruptions": 10}
 ENGAGE_CEILINGS = {"patience": 100}
 ENGAGE_HEALTH = 10  # No knowledge may start a fight below this.
+GROVE_RANGE = 64
 FARM_CEILINGS = {"seeds": 16, "range": 96, "rounds": 100, "search": 100}
 TRAVEL_CEILINGS = {"first_swim": 16, "swim": 16, "drop": 2}
 CHART_CEILINGS = {"reach": 600, "view": 6, "hop": 48, "out": 160, "leg": 28}
@@ -73,6 +74,7 @@ def check_mechanics(value):
         for item in rule["inputs"]:
             require(item["item"] == "$planks" or item["item"] in known, f"{name} needs unknown {item['item']}")
         require(rule.get("station") is None or rule["station"] in recipes, f"{name} has an unknown station")
+    require(set(value["trees"]["saplings"].values()) <= set(value["wood"]), "a sapling grows into an unknown tree")
     for item, rule in gather.items():
         mine = rule["rule"] == "mine"
         require(mine == ("source" in rule) == ("tool" in rule), f"{item} gather rule is incomplete")
@@ -144,6 +146,7 @@ def check_policy(value, mechanics):
     require(set(initiative["products"]) <= set(mechanics["recipes"]), "a product to have on hand has no recipe")
     require(set(initiative["tools"]) <= set(mechanics["recipes"]), "a tool to have on hand has no recipe")
     require(set(initiative["stocks"]) <= {"$log", *mechanics["gather"], *families(mechanics, "gather")}, "a stock to keep cannot be gathered")
+    require(value["grove"]["near"] < value["grove"]["range"] and value["grove"]["range"] <= GROVE_RANGE, "the tree farm has no room")
     chart = value["chart"]
     for key, ceiling in CHART_CEILINGS.items():
         require(chart[key] <= ceiling, f"chart {key} exceeds supported capability")

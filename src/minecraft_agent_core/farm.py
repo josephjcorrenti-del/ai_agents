@@ -5,6 +5,7 @@ from .atlas import WALKABLE
 
 BESIDE = 1  # What falls this many blocks around him is picked up without another step.
 NEIGHBOR = 3  # A plant this close decides what is planted beside it.
+PLOT = 2  # Blocks from the middle of a field he laid out to its edge.
 LOST = 4  # Places in a row he could not get to before he gives up on a field.
 STOP = 4  # What one stop costs him, in blocks of walking.
 BATCH = 32  # Places the adapter takes in one go.
@@ -14,11 +15,22 @@ class Farming:
     """An order to work on one crop or on all of them. Keeps count across danger and nights."""
     def __init__(self, crops, every=False):
         self.crops = list(crops)  # Still to be worked on.
+        self.new = False  # Asked for a field of its own.
         self.every = every  # The whole farm, so what does not grow here is passed over.
         self.found = self.toured = False  # Whether there was any field at all, and whether he went around home to look.
         self.cut = self.planted = 0  # For the crop he is working on.
         self.told = False
         self.entry, self.finished, self.trouble = None, False, ""
+
+
+class Planting:
+    """An order to plant trees near home, or to cut the grown ones first. Keeps count across danger and nights."""
+    def __init__(self, fell=False):
+        self.fell, self.felled = fell, 0
+        self.full = False  # No more trees fit in.
+        self.planted, self.growing = 0, set()
+        self.told = self.finished = False
+        self.entry, self.trouble = None, ""
 
 
 def places(field, seeds, tried=()):
@@ -27,12 +39,28 @@ def places(field, seeds, tried=()):
     return [p for p in todo if p not in tried]
 
 
-def claim(view, item, crops):
-    """The part of what is in sight that belongs to one crop. A bare place belongs to the plant next to it, else to anyone."""
+def within(place, plot):
+    """Whether a place belongs to a field he laid out."""
+    x, y, z = plot["center"]
+    return max(abs(place[0]-x), abs(place[2]-z)) <= PLOT and abs(place[1]-y) <= 1
+
+
+def square(plot):
+    """The places for plants in such a field, from the middle outwards. The middle holds the water."""
+    x, y, z = plot["center"]
+    spots = [(x+a, y, z+b) for a in range(-PLOT, PLOT+1) for b in range(-PLOT, PLOT+1) if a or b]
+    return sorted(spots, key=lambda p: (dist(p, (x, y, z)), p))
+
+
+def claim(view, item, crops, plots=()):
+    """The part of what is in sight that belongs to one crop. A bare place belongs to the plant next to it, else to anyone.
+    In a field that was laid out for one crop nothing else is planted."""
     plants = [(tuple(p), name) for name, field in view["fields"].items() if crops[name].get("soil") == crops[item].get("soil")
               for p in field["ripe"]+field["growing"]]
 
     def ours(place):
+        if plot := next((p for p in plots if within(place, p)), None):
+            return plot["crop"] == item
         far, owner = min(((dist(p, place), name != item, name) for p, name in plants), default=(NEIGHBOR+1, False, item))[::2]
         return far > NEIGHBOR or owner == item
 

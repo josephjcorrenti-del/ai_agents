@@ -72,7 +72,7 @@ const within = (part,whole) => part.every(v => whole.includes(v))
 const families = (mechanics,source) => Object.entries(mechanics.families)
   .filter(([,members]) => within(members,Object.keys(mechanics[source]))).map(([name]) => '$'+name)
 
-function checkMechanics({wood,recipes,gather,tools,blocks,families,crops,found}) {
+function checkMechanics({trees,wood,recipes,gather,tools,blocks,families,crops,found}) {
   const products = Object.keys(recipes)
   const planks = Object.values(wood).map(r => r.product)
   need(!found.some(f => products.includes(f) || own(gather,f)),'a found item can be made or gathered')
@@ -97,6 +97,7 @@ function checkMechanics({wood,recipes,gather,tools,blocks,families,crops,found})
   for (const [name,members] of Object.entries(families)) {
     need(within(members,products) || within(members,Object.keys(gather)),`family ${name} mixes or names unknown items`)
   }
+  need(within(Object.values(trees.saplings),Object.keys(wood)),'a sapling grows into an unknown tree')
   for (const [name,crop] of Object.entries(crops)) {
     const sown = own(crop,'seed')
     need(sown === (own(crop,'ripe') !== own(crop,'stem')) && own(crop,'stem') === own(crop,'attached') && sown === own(crop,'soil') && sown !== own(crop,'keep'),`crop ${name} is incomplete`)
@@ -138,6 +139,7 @@ function checkPolicy(policy,mechanics) {
   need(within(Object.values(policy.requests.items.crops),Object.keys(mechanics.crops)),'a crop name means something that is not grown')
   need([...Object.keys(mechanics.recipes),...families(mechanics,'recipes')].includes(policy.campaign.return_for),'materials are returned for an unknown recipe')
   need(within(policy.requests.located,Object.keys(policy.requests.replies)),'a located reply is unknown')
+  need(policy.grove.near < policy.grove.range,'the tree farm has no room')
   need(policy.chart.daylight >= 25*policy.chart.out,'a voyage would not be over by nightfall')
   const {keep,fight} = policy.danger, {mobs} = mechanics
   need(Object.keys(keep).sort().join() === Object.keys(mobs).sort().join(),'every known mob needs a distance to keep')

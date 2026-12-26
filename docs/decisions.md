@@ -266,3 +266,13 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 228 | Refine 227. The adapter crafts a recipe that is not in shared knowledge only when the server announced it, and confirms the exact change of the inventory as always. Recipes with unknown items are counted and left out, never guessed. What gives something back, and what is smelted or smithed, can only be looked up. |
 | 229 | Wheat seeds come from wild grass, named in the mechanics JSON. An agent looks for them on request, when a field stays bare after everything ripe is cut and the chests hold none, or as a low stock to refill when there is a farm. |
 | 230 | Refine 227. The keeper owns the recipe book and answers questions about recipes and stock. The planner only plans with it. Stock is answered from the last look into the chests, without a walk. |
+| 231 | A thunderstorm counts as night. In `experiment_003` the clock is stopped at morning, and every attack came with a storm. |
+| 232 | Before digging in, an agent with a bed puts it down, tries to sleep and takes it back. Everybody asleep ends the night or the storm. If others stay up, it digs in as before. Refines the shelter rule. |
+| 233 | Nobody runs from what flies. The agent takes shelter from it, or waits for it with its weapon. A creeper is hit once, only when there is no way past it, because the blow throws it back. Refines 166. |
+| 234 | Trees are planted in rows near home, away from fields and buildings, up to a fixed number. Saplings are picked up or taken from the chest. |
+| 235 | The keeper notes places the owner names, per world, in the private sites file. A name means one place within 32 blocks. The position is where the owner stands, or the numbers given. |
+| 236 | A crop that grows nowhere near home gets a field of its own: a square around a water hole, tilled only as far as there are seeds and made bigger later. Nothing else is planted in it. Refines the rule that a bare place belongs to the plant next to it. |
+| 237 | What depends on the server's timing, such as beds, buckets and tilling, is also tried on a private vanilla server before it is called done. The simulation accepted a bed that the game refused. |
+| 238 | The owner's position is used up to 128 blocks away for place notes only. Walking, swimming and fleeing keep 64. The note distance is a policy setting with a hard limit of 160. |
+| 239 | On “harvest the tree farm”, only trees on the farm's grid that grew by themselves are cut: a lone trunk on soil with leaves nobody placed. A new sapling goes into the same spot at once. |
+| 240 | An agent with nothing to do keeps finding its own work after a minute, also after “come home”. The owner wants the world to look alive. |

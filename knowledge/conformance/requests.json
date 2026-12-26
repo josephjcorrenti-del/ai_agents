@@ -605,6 +605,62 @@
     null,
     1
    ]
+  ],
+  [
+   "Adam, plant some trees",
+   "trees"
+  ],
+  [
+   "Adam, work on the tree farm",
+   "trees"
+  ],
+  [
+   "adam go to sleep if you can",
+   "sleep"
+  ],
+  [
+   "Adam, go to bed",
+   "sleep"
+  ],
+  [
+   "Adam, create a plot for beets",
+   [
+    "plot",
+    "beetroot",
+    1
+   ]
+  ],
+  [
+   "Adam, make a beet farm",
+   [
+    "plot",
+    "beetroot",
+    1
+   ]
+  ],
+  [
+   "Adam, plant beats",
+   [
+    "farm",
+    "beetroot",
+    1
+   ]
+  ],
+  [
+   "Adam can you harvest the tree farm?",
+   "fell"
+  ],
+  [
+   "Adam, cut down the trees",
+   "fell"
+  ],
+  [
+   "Adaam, come home",
+   "home"
+  ],
+  [
+   "add a torch",
+   null
   ]
  ]
 }

@@ -156,6 +156,17 @@ def verify(request, events, knowledge=None):
     if request["action"] == "burrow":
         return (result.get("sealed") is True and result["state"]["position"][1]
                 == events[1]["state"]["position"][1] - result["depth"])
+    if request["action"] == "rest":
+        rest = result.get("rest") or {}
+        return all(type(rest.get(key)) is bool for key in ("slept", "packed")) and (rest["packed"] or "at" in rest)
+    if request["action"] == "lay":
+        return type(result.get("laid")) is int and result["laid"] >= 0 and result["state"]["health"] >= events[1]["state"]["health"]
+    if request["action"] == "fell":
+        return type(result.get("felled")) is int and result["felled"] >= 0 and result["state"]["health"] >= events[1]["state"]["health"]
+    if request["action"] == "plant":
+        # The block is what counts. Another sapling may fall from the leaves into his hands at the same moment.
+        sapling = request["plan"]["sapling"]
+        return result.get("planted") is True and count(events[1]["state"], sapling) > 0
     if request["action"] == "emerge":
         return (result.get("sealed") is False and result["state"]["position"][1]
                 == events[1]["state"]["position"][1] + result["climbed"])

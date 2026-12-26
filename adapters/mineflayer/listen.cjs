@@ -1,6 +1,7 @@
 'use strict'
 // Hear one authorized player and speak in chat. Meaning is decided by the planner, not here.
-const reach = 64 // Never report a player further away than this.
+const reach = 64 // How far away a player is reported who may be walked to.
+const farthest = 160 // Nobody further away is ever reported.
 const allowance = 300 // World actions permitted after each heard message.
 const renewals = 5 // How often the planner may go on with a remembered order before the owner speaks again.
 
@@ -23,10 +24,12 @@ function ears(bot, speaker) {
     nudge() { nudged = true; notify() },
     close() { closed = true; notify() },
     // Loaded players only. This is what a nameplate shows, not a line of sight.
-    locate() {
+    // With `sight`, `place` tells where the player is up to that far away, to note the place and not to go there.
+    locate(sight) {
+      if (sight !== undefined && !(Number.isSafeInteger(sight) && sight >= 0 && sight <= farthest)) throw Error('invalid-command')
       const known = player(), at = known?.entity?.position
-      const near = at && [at.x,at.y,at.z].every(Number.isFinite) && at.distanceTo(bot.entity.position) <= reach
-      return {online: !!known, position: near ? [at.x,at.y,at.z] : null}
+      const seen = far => at && [at.x,at.y,at.z].every(Number.isFinite) && at.distanceTo(bot.entity.position) <= far ? [at.x,at.y,at.z] : null
+      return {online: !!known, position: seen(reach), ...(sight === undefined ? {} : {place: seen(sight)})}
     },
     async listen(seconds, signal, typed=false) {
       if (!Number.isFinite(seconds) || seconds < 0 || seconds > 30) throw Error('invalid-command')

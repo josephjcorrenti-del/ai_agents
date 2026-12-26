@@ -25,7 +25,10 @@ const {cookbook, mend} = require('./cookbook.cjs')
 const {herd,strike,shake} = require('./hunt.cjs')
 const {containers,take,eat,store,withdraw,look} = require('./food.cjs')
 const {watch,fight} = require('./danger.cjs')
-const {sealed,spots,burrow,emerge,evening} = require('./shelter.cjs')
+const {sealed,spots,burrow,emerge,evening,storm} = require('./shelter.cjs')
+const {rest} = require('./bed.cjs')
+const {grove,plant,fell} = require('./grove.cjs')
+const {beds,lay} = require('./plot.cjs')
 const {walk, routeReport} = require('./walk.cjs')
 
 function snapshot(bot) {
@@ -193,7 +196,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         if (live && request.plan?.seek !== undefined) result.seen = seek(bot,request.plan.seek)
       } else if (action === 'survey') {
         result = {survey: survey(bot), chunkSurvey: require('./survey.cjs').chunkSurvey(bot)}
-        if (live) Object.assign(result,{speaker:ear.locate(), containers:containers(bot), animals:herd(bot), site:freeSpot(bot), afloat:afloat(bot), atlas:chart(Math.min(6,Math.max(2,Math.floor(request.plan?.view) || 2))), threats:guard.nearby(4), spots:evening(bot) ? spots(bot) : [], ...(request.plan?.fields === true ? fields(bot) : {}), ...(request.plan?.forage ? wild(bot,request.plan.forage) : {})})
+        if (live) Object.assign(result,{speaker:ear.locate(), containers:containers(bot), animals:herd(bot), site:freeSpot(bot), afloat:afloat(bot), atlas:chart(Math.min(6,Math.max(2,Math.floor(request.plan?.view) || 2))), threats:guard.nearby(4), spots:evening(bot) ? spots(bot) : [], ...(request.plan?.fields === true ? fields(bot) : {}), ...(request.plan?.beds === true ? {beds:beds(bot)} : {}), ...(request.plan?.trees === true ? {grove:grove(bot)} : {}), ...(request.plan?.forage ? wild(bot,request.plan.forage) : {})})
       } else if (action === 'take' && live) {
         const report = {}, taken = await take(bot,request.plan,controller.signal,report)
         result = {taken, ...report, state: snapshot(bot)}
@@ -202,6 +205,11 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         arm(60000,'action-timeout')
         await center(bot,controller.signal)
         result = {depth:await burrow(bot,controller.signal), sealed:sealed(bot), state:snapshot(bot)}
+      } else if (action === 'rest' && live) {
+        if (!housing()) return await refuse('interrupted')
+        arm(120000,'action-timeout')
+        await center(bot,controller.signal)
+        result = {rest:await rest(bot,controller.signal,() => guard.nearby().length > 0), state:snapshot(bot)}
       } else if (action === 'emerge' && live) {
         arm(60000,'action-timeout')
         await center(bot,controller.signal)
@@ -232,6 +240,17 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         arm(60000,'action-timeout')
         const tended = await tend(bot,request.plan,controller.signal,() => ear.waiting() || guard.threatened())
         result = {tended, state: snapshot(bot)}
+      } else if (action === 'lay' && live) {
+        if (bot.time?.isDay !== true) return await refuse('daylight-required')
+        arm(60000,'action-timeout')
+        result = {laid:await lay(bot,request.plan,controller.signal,() => ear.waiting() || guard.threatened()), state: snapshot(bot)}
+      } else if (action === 'fell' && live) {
+        if (bot.time?.isDay !== true) return await refuse('daylight-required')
+        arm(90000,'action-timeout')
+        result = {felled:await fell(bot,request.plan,controller.signal,() => ear.waiting() || guard.threatened()), state: snapshot(bot)}
+      } else if (action === 'plant' && live) {
+        if (bot.time?.isDay !== true) return await refuse('daylight-required')
+        result = {planted:await plant(bot,request.plan,controller.signal), state: snapshot(bot)}
       } else if (action === 'forage' && live) {
         if (bot.time?.isDay !== true) return await refuse('daylight-required')
         arm(60000,'action-timeout')
@@ -273,7 +292,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         const heard = await ear.listen(seconds,controller.signal,request.plan.typed===true)
         const granted = request.plan.resume === true ? ear.renew() : undefined
         if (closing) return
-        result = {heard, granted, speaker: ear.locate(), state: snapshot(bot)}
+        result = {heard, granted, speaker: ear.locate(request.plan.sight), state: snapshot(bot)}
       } else if (action === 'say' && live) {
         say(bot,request.plan?.text)
         result = {said: true}
@@ -316,7 +335,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         if (live && afloat(bot)) bot.setControlState('jump',true) // Keep his head above water while the planner thinks.
         arm(10000, 'planner-timeout')
         const {rss,heapUsed} = process.memoryUsage()
-        send({event:'step',result,...(live ? {waiting:ear.waiting(),threats:guard.nearby(),sealed:sealed(bot),time:bot.time?.timeOfDay ?? 0} : {}),rss_kib:Math.round(rss/1024),heap_kib:Math.round(heapUsed/1024),peak_rss_kib:process.resourceUsage().maxRSS,
+        send({event:'step',result,...(live ? {waiting:ear.waiting(),threats:guard.nearby(),sealed:sealed(bot),time:bot.time?.timeOfDay ?? 0,storm:storm(bot)} : {}),rss_kib:Math.round(rss/1024),heap_kib:Math.round(heapUsed/1024),peak_rss_kib:process.resourceUsage().maxRSS,
           elapsed_ms:Math.round(process.uptime()*1000)})
         result = {closed:true}
         const next = await nextScout()
@@ -393,7 +412,7 @@ async function scoutStream(createBot,send,exit, mode=false) {
     if (live) {
       const identity = JSON.stringify([req.config,req.speaker,req.wary,req.farewell])
       if (req.v!==1 || (scope && scope!==identity) ||
-          ![...talk,'take','store','withdraw','look','strike','swim','cross','glide','trim','shake','tend','forage','smelt','eat','fight','burrow','emerge','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
+          ![...talk,'take','store','withdraw','look','strike','swim','cross','glide','trim','shake','tend','plant','fell','lay','forage','smelt','eat','fight','burrow','rest','emerge','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
       scope = identity
     } else if (work) {
       const identity = JSON.stringify(req.config)

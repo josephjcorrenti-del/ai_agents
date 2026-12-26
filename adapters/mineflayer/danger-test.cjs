@@ -63,6 +63,11 @@ test('a fight ends when a creeper comes close', async () => {
   await fight(bot,{foes:['zombie'],weapon:null,retreat:6},signal)
   assert.equal(bot.hits.length,0)
 })
+test('a cornered player hits a creeper once and then gets away', async () => {
+  const {bot} = setup('creeper',[1.5,64,0])
+  await fight(bot,{foes:['creeper'],weapon:null,retreat:6,cornered:true},signal)
+  assert.equal(bot.hits.length,1)
+})
 test('he waits for a mob on its way, but not forever', async () => {
   const plan = {foes:['zombie'],weapon:null,retreat:6}
   for (const [patience,struck] of [[100,true],[20,false]]) {

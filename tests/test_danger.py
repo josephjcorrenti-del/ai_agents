@@ -29,7 +29,7 @@ class DangerTests(unittest.IsolatedAsyncioTestCase):
         for name in ("creeper", "skeleton", "witch", "enderman"):
             self.assertFalse(odds(mob(name)))
 
-    async def play(self, scenes, hits=4):
+    async def play(self, scenes, hits=4, rows=("."*11,)*11):
         """Run an escape on open ground. Every survey shows the next scene: threats and health."""
         actions, scenes, now = [], list(scenes), None
 
@@ -42,7 +42,7 @@ class DangerTests(unittest.IsolatedAsyncioTestCase):
             state = dict(position=[.5, 64, .5], health=now[1], hunger=20, inventory=[dict(name="stone_sword", count=1)])
             result = dict(state=state, threats=now[0], movement=dict(steps=1), fought=dict(hits=hits))
             if action == "survey":
-                result["survey"] = dict(center=[0, 64, 0], rows=["."*11]*11)
+                result["survey"] = dict(center=[0, 64, 0], rows=list(rows))
             return True, [dict(event="login"), dict(event="ready", dimension="overworld", state=state), dict(event="end", result=result)]
 
         order = Escape(command, DEFAULT)
@@ -62,6 +62,20 @@ class DangerTests(unittest.IsolatedAsyncioTestCase):
     async def test_he_runs_when_the_mob_never_came(self):
         names, *_ = await self.play([([mob()], 20), ([mob()], 20), ([], 20)], hits=0)
         self.assertEqual(names, ["fight", "navigate"])
+
+    async def test_he_does_not_run_from_what_flies(self):
+        names, actions, *_ = await self.play([([mob("phantom")], 20), ([], 18)])
+        self.assertEqual((names, actions[0][1]["patience"]), (["fight"], 60))
+
+    async def test_a_creeper_is_hit_only_when_there_is_no_way_out(self):
+        names, *_ = await self.play([([mob("creeper", 3)], 20), ([], 20)])
+        self.assertEqual(names, ["navigate"])
+        # Nothing around him that he knows he can walk on. The zombie is nearer, but the creeper decides.
+        boxed = ["?"*11]*5 + ["?????.?????"] + ["?"*11]*5
+        for near in ([mob("creeper", 3)], [mob("zombie", 2), mob("creeper", 4)]):
+            names, actions, *_ = await self.play([(near, 20), ([], 20)], rows=boxed)
+            self.assertEqual((names, actions[0][1]["cornered"]), (["fight"], True))
+        self.assertIn("creeper", actions[0][1]["foes"])
 
     async def test_signing_out_still_comes_first(self):
         names, _, _, order = await self.play([([mob()], 6)])

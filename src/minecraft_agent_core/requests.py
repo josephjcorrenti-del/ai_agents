@@ -8,16 +8,20 @@ def words(text):
 
 
 VERBS = ("get", "make", "find", "need", "cook", "recipe", "held")
+TEMPLATES = ("stored", "toward", "field", "plot", "mark", "mark_at", "unmark")  # Openings, and phrases with a gap to fill.
 CLOSE = .88  # How much alike two phrases must be to count as the same, and two names of things.
+NAME = .8  # How much alike a misspelled name must be, when a line begins with it.
 GUESS = .6  # How much alike a phrase must be to be offered as a guess.
 
 
 def addressed(text, requests):
     """The words of an order without the agent's name, or None when it is for someone else."""
     said, name = words(text), requests["name"].lower()
-    if name not in (said[:1] + said[-1:]):
+    # "Adam's" is talk about him.
+    first = said[:1] == [name] or name not in said[-1:] and not (said and said[0].startswith(name)) and bool(get_close_matches(name, said[:1], 1, NAME))
+    if not first and name not in said[-1:]:
         return None
-    return [word for word in (said[1:] if said[0] == name else said[:-1]) if word != "please"]
+    return [word for word in (said[1:] if first else said[:-1]) if word != "please"]
 
 
 def intent(text, requests, recipes=(), materials=(), directions=(), crops=(), found=()):
@@ -85,7 +89,7 @@ def plain(rest, rules):
 
 def closest(phrase, requests, cutoff):
     """The known phrase that is nearly the same, whatever its spaces. None for short ones, which are too easily mixed up."""
-    options = {text.replace(" ", ""): text for key, texts in requests["phrases"].items() if key not in (*VERBS, "stored", "toward", "field") for text in texts}
+    options = {text.replace(" ", ""): text for key, texts in requests["phrases"].items() if key not in (*VERBS, *TEMPLATES) for text in texts}
     said = phrase.replace(" ", "")
     match = get_close_matches(said, [o for o in options if len(o) >= 8], 1, cutoff) if len(said) >= 8 else []
     return options[match[0]] if match else None
@@ -101,7 +105,7 @@ def object_of(rest, requests):
 def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), found=(), loose=False):
     phrase, rules = " ".join(rest), requests["items"]
     for key, phrases in requests["phrases"].items():
-        if key not in (*VERBS, "stored", "toward", "field") and phrase in phrases:
+        if key not in (*VERBS, *TEMPLATES) and phrase in phrases:
             return key
     for direction in directions:
         if phrase in [fill(text, direction=direction) for text in requests["phrases"]["toward"]]:
@@ -109,6 +113,8 @@ def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), fou
     for word, crop in rules["crops"].items():
         if crop in crops and phrase in [fill(text, crop=word) for text in requests["phrases"]["field"]]:
             return "farm", crop, 1
+        if crop in crops and phrase in [fill(text, crop=word) for text in requests["phrases"]["plot"]]:
+            return "plot", crop, 1
     # "There is raw iron in the chest" is worth a look, whatever comes in between.
     if {"chest", "chests"} & set(rest) and key_of(phrase, requests["phrases"]["stored"]) and not key_of(phrase, requests["phrases"]["recipe"]):
         lead = key_of(phrase, requests["phrases"]["stored"])

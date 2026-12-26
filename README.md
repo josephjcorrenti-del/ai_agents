@@ -226,6 +226,13 @@ is optional.
 - “Adam, this is home” walks to that player and remembers the place. “Adam, go home” returns there.
 - “Adam, get three sand” gathers up to four extra wood, cobblestone, sand, coal or iron ore. With a home set, he
   brings them back and puts them in a chest within eight blocks of it. Without one, he keeps them.
+- “Adam, create a plot for beets” lays out a field with water in the middle and plants what seeds there are. Nothing else is planted there.
+- “Hermione, mark this location, there is a spider spawner here” is remembered. So is “Hermione, mark -73 62 -692 as a cave”.
+  Ask “where is the spider spawner?” or “what places do you know?”, and say “forget the cave” when it is gone.
+- “Adam, go to sleep” works at night and in thunderstorms.
+- “Adam, harvest the tree farm” cuts the grown trees, plants new ones in their places and brings the wood home.
+- “Adam, plant some trees” makes a tree farm near home from the saplings he has or finds in the chest.
+- In a thunderstorm he takes shelter, as at night. With a bed he tries to sleep first, which ends the storm when you sleep too.
 - “Adam, make a bed” works the same way. Caesar picks the colour, and Adam hunts sheep for the wool. He spares
   lambs and animals that are named or near a fence. He cuts the natural leaves under a sheep in a tree, and first
   makes a better weapon if he carries everything for it. Every “make” order starts with
