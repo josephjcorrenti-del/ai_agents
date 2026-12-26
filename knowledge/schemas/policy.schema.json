@@ -1257,7 +1257,12 @@
             "mined",
             "unmined",
             "pickless",
-            "underground"
+            "underground",
+            "room_begin",
+            "room_ready",
+            "room_short",
+            "room_failed",
+            "room_made"
           ],
           "properties": {
             "coming": {
@@ -1865,6 +1870,26 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "underground": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "room_begin": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "room_ready": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "room_short": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "room_failed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "room_made": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
@@ -2896,7 +2921,8 @@
         "actions",
         "rubble",
         "wants",
-        "depths"
+        "depths",
+        "room"
       ],
       "properties": {
         "trip": {
@@ -2981,6 +3007,85 @@
             "type": "integer",
             "minimum": -64,
             "maximum": 128
+          }
+        },
+        "room": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "depth",
+            "trip",
+            "share",
+            "stack",
+            "spare",
+            "reserve",
+            "supplies",
+            "stations"
+          ],
+          "properties": {
+            "depth": {
+              "type": "integer",
+              "minimum": -60,
+              "maximum": 128
+            },
+            "trip": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 256
+            },
+            "share": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "stack": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "spare": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 64
+            },
+            "reserve": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 64
+            },
+            "supplies": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\$?[a-z0-9_]+$"
+              }
+            },
+            "stations": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "chest",
+                "furnace",
+                "crafting_table"
+              ],
+              "properties": {
+                "chest": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2
+                },
+                "furnace": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1
+                },
+                "crafting_table": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1
+                }
+              }
+            }
           }
         }
       }

@@ -58,4 +58,36 @@ async function smelt(bot, {position,product,fuel,quantity}, signal, halted=() =>
   await bot._syncWindow(bot.inventory)
   signal.throwIfAborted()
 }
-module.exports = {smelt}
+
+const coals = ['charcoal','coal'], each = 8 // One of these smelts eight things.
+
+// Take out of his own furnace what is done, fill it up, and leave it burning. Used in the mine, where he has other work meanwhile.
+async function stoke(bot, {position,input,fuel,quantity}, signal) {
+  const rule = Object.values(current().recipes).find(r => r.smelt && r.inputs[0].item === input)
+  if (quantity && (!rule || !coals.includes(fuel)) || !Number.isInteger(quantity) || quantity < 0 || quantity > 64) throw Error('invalid-command')
+  const pos = new Vec3(...position), block = bot.blockAt(pos,false), coal = Math.ceil(quantity/each)
+  if (block?.name !== (rule?.station ?? 'furnace')) throw Error('chest-changed')
+  if (bot.currentWindow || bot.inventory.emptySlotCount() < 1 || quantity && (count(bot,input) < quantity || count(bot,fuel) < coal)) throw Error('chest-blocked')
+  const point = aim(bot,pos)
+  if (!point) throw Error('chest-blocked')
+  await bot.lookAt(point,true)
+  signal.throwIfAborted()
+  let furnace
+  try { furnace = await bot.openFurnace(block) } catch { throw Error('chest-blocked') }
+  const got = {}, id = name => bot.registry.itemsByName[name].id
+  let loaded = 0
+  try {
+    const done = furnace.outputItem()
+    if (done) { await furnace.takeOutput(); got[done.name] = done.count }
+    // What is still in there is smelted first.
+    if (quantity && !furnace.inputItem() && (!furnace.fuelItem() || furnace.fuelItem().type === id(fuel))) {
+      await furnace.putFuel(id(fuel),null,coal)
+      await furnace.putInput(id(input),null,quantity)
+      loaded = quantity
+    }
+  } finally { await bot.closeWindow(furnace) }
+  await bot._syncWindow(bot.inventory)
+  signal.throwIfAborted()
+  return {got,loaded}
+}
+module.exports = {smelt, stoke}

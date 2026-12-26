@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {Vec3} = require('vec3')
-const {brackets,soft,spade,objection,around,open,tread,delve,shed} = require('./mine.cjs')
+const {buried,unbury,firm,niche,brackets,soft,spade,objection,around,open,tread,delve,shed} = require('./mine.cjs')
 const empty = n => ['air','water','lava','wall_torch'].includes(n)
 // A tunnel two blocks high from x 0 to 4 in solid stone.
 function world(changed={}) {
@@ -41,7 +41,7 @@ test('bad plans are refused before he moves', async () => {
   const bot = world(), signal = new AbortController().signal
   for (const path of [[[4,10,0]],[[4,10,0],[2,10,0]],[[4,10,0],[5,12,0]],null]) await assert.rejects(tread(bot,{path},signal),/invalid-command/)
   await assert.rejects(tread(bot,{path:[[0,10,0],[1,10,0]]},signal),/start-mismatch/)
-  for (const plan of [{},{cells:[[5,10,0]],ores:[[5,11,0]]},{cells:Array(5).fill([5,10,0])}]) await assert.rejects(delve(bot,plan,signal),/invalid-command/)
+  for (const plan of [{},{cells:[[5,10,0]],ores:[[5,11,0]]},{cells:Array(9).fill([5,10,0])}]) await assert.rejects(delve(bot,plan,signal),/invalid-command/)
   await assert.rejects(shed(bot,{items:{raw_iron:3}},signal),/invalid-command/)
 })
 test('a torch goes on the side wall, never first on the rock that is dug next', () => {
@@ -63,4 +63,39 @@ test('soft ground is dug with a shovel or by hand, never with a pickaxe', async 
   assert.equal(await held(bag(pick,['torch'])),'torch')
   assert.equal(await held(bag(pick)),undefined)
   assert(soft({material:'mineable/shovel'}) && !soft({material:'mineable/pickaxe'}))
+})
+test('stations in the mine stand on rock beside him, and never under the open sky', () => {
+  const at = new Vec3(3,10,0)
+  assert.equal(niche(world(),at),true)
+  assert.equal(niche(world({'3,9,0':'gravel'}),at),true)
+  assert.equal(niche(world({'3,9,0':'gravel','3,8,0':'air'}),at),false)
+  assert.equal(niche(world({'3,10,0':'torch'}),at),false)
+  assert.equal(niche(world(),new Vec3(2,10,0)),false)
+  const open = {}; for (let y=12;y<60;y++) open[`4,${y},0`] = 'air'
+  assert.equal(niche(world(open),at),false)
+})
+test('gravel above the way may go when nothing dangerous lies around the whole heap', () => {
+  const heap = {'5,11,0':'gravel','5,12,0':'gravel','5,13,0':'sand'}
+  const clear = changed => { const bot = world({...heap,...changed}); return objection(bot,new Vec3(5,11,0),around(bot),true) }
+  assert.equal(clear({}),null)
+  for (const [at,name,why] of [['5,14,0','water','water'],['6,13,0','lava','lava'],['5,13,1','air','cave'],['5,14,0','air','cave']]) assert.equal(clear({[at]:name}),why,name)
+  assert.equal(clear(Object.fromEntries(Array.from({length:14},(_,n) => [`5,${12+n},0`,'gravel']))),'falls')
+  // Not for ore: what comes down would lie in his way.
+  assert.equal(judge(heap),'falls')
+})
+test('gravel is a floor only when it lies on something firm', () => {
+  assert.equal(firm(world({'5,9,0':'gravel'}),new Vec3(5,9,0)),true)
+  for (const name of ['air','water','lava']) assert.equal(firm(world({'5,9,0':'gravel','5,8,0':name}),new Vec3(5,9,0)),false,name)
+})
+test('under gravel he digs himself free from the head down, until nothing follows', async () => {
+  const names = {'4,10,0':'gravel','4,11,0':'gravel'}, base = world(), dug = []
+  let more = 3
+  const live = {...base,heldItem:null,waitForTicks:async () => {},unequip:async () => {}}
+  live.blockAt = p => { const name = names[p.toArray().join()] ?? base.blockAt(p).name; return {name,position:p,boundingBox:name === 'air' ? 'empty' : 'block',shapes:name === 'air' ? [] : [[0,0,0,1,1,1]]} }
+  live.dig = async b => { dug.push(b.position.y); names[b.position.toArray().join()] = b.position.y === 11 && more-- > 0 ? 'gravel' : 'air' }
+  assert.equal(buried(live),true)
+  assert.equal(await unbury(live,new AbortController().signal),5)
+  assert.deepEqual(dug,[11,11,11,11,10])
+  assert.equal(buried(live),false)
+  assert.equal(await unbury(live,new AbortController().signal),0)
 })

@@ -556,7 +556,7 @@
     "stone_button": {"made": 1, "inputs": [{"item": "stone", "count": 1}]},
     "stone_hoe": {"made": 1, "inputs": [{"item": "cobbled_deepslate", "count": 2}, {"item": "stick", "count": 2}], "station": "crafting_table"},
     "stone_pressure_plate": {"made": 1, "inputs": [{"item": "stone", "count": 2}]},
-    "stone_shovel": {"made": 1, "inputs": [{"item": "cobbled_deepslate", "count": 1}, {"item": "stick", "count": 2}], "station": "crafting_table"},
+    "stone_shovel": {"made": 1, "inputs": [{"item": "cobblestone", "count": 1}, {"item": "stick", "count": 2}], "station": "crafting_table"},
     "stone_slab": {"made": 6, "inputs": [{"item": "stone", "count": 3}], "station": "crafting_table"},
     "stone_stairs": {"made": 4, "inputs": [{"item": "stone", "count": 6}], "station": "crafting_table"},
     "stonecutter": {"made": 1, "inputs": [{"item": "iron_ingot", "count": 1}, {"item": "stone", "count": 3}], "station": "crafting_table"},

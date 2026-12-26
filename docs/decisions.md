@@ -292,6 +292,14 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 254 | With something hostile after him in the mine he runs up the stairs without stopping, unless he can win. Reach is measured to the nearest point of a mob, as in the game. Refines 166. |
 | 255 | Pickaxes are not used on dirt, gravel, clay and other soft ground. He takes a shovel, or digs by hand. |
 | 256 | Light in the mine is measured along the way he walks, not through rock. Without torches he goes home as soon as it is dark around him. |
+| 257 | After a first safe trip he makes one small room in the mine, three by three blocks off the stairs, with a double chest, a furnace and a crafting table. He brings these from home and never searches for the materials. |
+| 258 | The room holds a quarter of all our logs, coal and charcoal, a stack of each at most. Each trip tops it up. |
+| 259 | The furnace in the mine is left burning. He takes out what is done on the next visit. Eight pieces of coal stay for torches. |
+| 260 | Pickaxes of diamond or better are used only on ore that nothing cheaper in the bag can break. |
+| 261 | He digs through sand and gravel. He stands one step back and takes what comes down until nothing does, up to 12 blocks. The whole heap is judged first: water, lava or a cave beside it still ends the tunnel. He walks on sand and gravel when something firm is under it. Ore with gravel on top stays. |
+| 262 | When sand or gravel covers his head he digs himself free at once, whatever he was doing. |
+| 263 | An order for iron, coal or copper sends him to the mine first, and he comes home as soon as he has enough. He searches the land only without a mine, or when the trip found none. |
+| 264 | An order from the owner goes before an old order that he took up again by himself. The old one stays open and follows later. |
 
 ## Earlier IDs
 

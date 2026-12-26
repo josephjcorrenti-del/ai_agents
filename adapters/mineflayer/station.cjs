@@ -79,12 +79,14 @@ function stations(bot, hints=[]) {
 async function place(bot,plan,signal,matches) {
   const pos = new Vec3(...plan.position), name = plan.item ?? 'crafting_table'
   if (!['crafting_table','furnace','chest'].includes(name)) throw Error('invalid-command')
+  // In a room of the mine it is the same by day and by night, and he decides himself where he keeps walking.
+  const room = plan.below === true && require('./mine.cjs').below(bot)
   const check = () => {
     signal.throwIfAborted()
-    if (bot.time?.isDay !== true) throw Error('daylight-required')
+    if (!room && bot.time?.isDay !== true) throw Error('daylight-required')
     if (bot.game.dimension !== 'overworld' || bot.game.gameMode !== 'survival' ||
         !bot.entity.onGround || bot.health < plan.minimumHealth || !matches(bot,plan.before) ||
-        bot.currentWindow || bot.inventory.selectedItem || !site(bot,pos) || name === 'crafting_table' && stations(bot).table) {
+        bot.currentWindow || bot.inventory.selectedItem || !(room ? require('./mine.cjs').niche(bot,pos) : site(bot,pos)) || name === 'crafting_table' && stations(bot).table) {
       throw Error('placement-blocked-preconditions')
     }
   }
@@ -144,6 +146,8 @@ async function place(bot,plan,signal,matches) {
 
   if (!support) throw Error('placement-blocked-aim')
 
+  // Which way a chest faces, and so whether two become one, depends on where the server thinks he looks.
+  if (room) await bot.waitForTicks(3)
   check()
   if (bot.heldItem?.name !== name) {
     throw Error('placement-blocked-cursor-held-item')

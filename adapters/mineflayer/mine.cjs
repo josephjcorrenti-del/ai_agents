@@ -25,7 +25,18 @@ const wet = b => ['water','bubble_column'].includes(b.name) || String(b.getPrope
 const stands = (bot,p) => classify(read(bot,p.offset(0,-1,0)),'floor') === 'clear' && free(read(bot,p)) && free(read(bot,p.offset(0,1,0)))
 const pickaxes = bot => bot.inventory.items().filter(i => i.name.endsWith('_pickaxe') && !i.enchants?.length)
 const left = i => (i.maxDurability ?? 0)-(i.durabilityUsed ?? 0)
+const fine = i => i.maxDurability > 1000 // Diamond and better. Kept for ore that nothing cheaper in his bag can break.
 const cheap = (a,b) => a.maxDurability-b.maxDurability || left(a)-left(b)
+
+// A place for a station in a room he dug: next to him on the same level, on solid rock, below ground.
+function niche(bot, p) {
+  const here = bot.entity.position.floored(), q = p.offset(0,-1,0), pos = bot.entity.position
+  return p.y === here.y && Math.abs(p.x-here.x)+Math.abs(p.z-here.z) === 1 && !sky(bot,here) &&
+    read(bot,p)?.name === 'air' && free(read(bot,p.offset(0,1,0))) && (is('rock',read(bot,q)) || falls(read(bot,q)) && firm(bot,q)) &&
+    !(Math.abs(pos.x-p.x-.5) < .85 && Math.abs(pos.z-p.z-.5) < .85) &&
+    !Object.values(bot.entities ?? {}).some(e => e !== bot.entity && e.position && e.position.distanceTo(p.offset(.5,.5,.5)) < 1.4)
+}
+const below = bot => !sky(bot,bot.entity.position.floored())
 
 // Under the open sky, or with only a tree above.
 function sky(bot, p) {
@@ -69,7 +80,7 @@ function prospect(bot) {
   }
   const places = open(bot)
   return {places:places.map(at),sky:places.filter(p => sky(bot,p)).map(at),ores:ores.slice(0,64),lights,spawners,room:bot.inventory.emptySlotCount(),
-    tools:pickaxes(bot).flatMap(i => Array(i.count).fill({name:i.name,remaining:left(i)}))}
+    tools:pickaxes(bot).flatMap(i => Array(i.count).fill({name:i.name,remaining:left(i),...(fine(i) ? {fine:true} : {})}))}
 }
 
 const ready = bot => bot.game.dimension === 'overworld' && bot.game.gameMode === 'survival' && bot.entity.onGround && !bot.currentWindow
@@ -179,16 +190,33 @@ function around(bot) {
   return found
 }
 
-// Why this block must stay, or null when it may go.
-function objection(bot, p, own) {
+// Sand or gravel on top of this place, which comes down when it goes.
+const tall = 12
+function pile(bot, p) {
+  const found = []
+  for (let q=p.offset(0,1,0); found.length <= tall && falls(read(bot,q)); q=q.offset(0,1,0)) found.push(q)
+  return found
+}
+// A whole block to stand on. Sand and gravel only when they lie on something that does not fall.
+function firm(bot, p) {
+  if (classify(read(bot,p),'floor') !== 'clear') return false
+  let q = p
+  for (let n=0; falls(read(bot,q)); q=q.offset(0,-1,0)) if (++n > 4) return false
+  return q.equals(p) || classify(read(bot,q),'floor') === 'clear'
+}
+
+// Why this block must stay, or null when it may go. When he clears a way he may take what falls down after it, and then all of that is judged too.
+function objection(bot, p, own, clearing=false) {
   const b = read(bot,p)
   if (!b) return 'unknown'
   if (free(b)) return null
-  if (!is('rock',b) && !ore(b)) return 'strange'
-  if (free(read(bot,p.offset(0,1,0))) && free(read(bot,p.offset(0,2,0)))) return 'floor' // Someone may walk there.
-  if (falls(read(bot,p.offset(0,1,0)))) return 'falls'
-  for (const d of six) {
-    const q = p.offset(...d), n = read(bot,q)
+  if (!is('rock',b) && !ore(b) && !(clearing && falls(b))) return falls(b) ? 'falls' : 'strange'
+  // Someone may walk there. While a heap comes down it is open above too, but that was judged before he began.
+  if (clearing !== 'begun' && free(read(bot,p.offset(0,1,0))) && free(read(bot,p.offset(0,2,0)))) return 'floor'
+  const heap = pile(bot,p)
+  if (heap.length && (!clearing || heap.length > tall)) return 'falls'
+  for (const part of [p,...heap]) for (const d of six) {
+    const q = part.offset(...d), n = read(bot,q)
     if (!n) return 'unknown'
     if (wet(n)) return n.name.includes('lava') ? 'lava' : is('hazard',n) ? 'hazard' : 'water'
     if (free(n) && !own.has(q.toString())) return 'cave'
@@ -208,8 +236,8 @@ async function spade(bot) {
 }
 
 // Dig one block. Return 'dug', or why not.
-async function cut(bot, p, own, signal) {
-  const why = objection(bot,p,own), b = read(bot,p)
+async function cut(bot, p, own, signal, clearing=false) {
+  const why = objection(bot,p,own,clearing), b = read(bot,p)
   if (why) return why
   if (free(b)) return 'dug'
   if (soft(b)) await spade(bot)
@@ -217,6 +245,7 @@ async function cut(bot, p, own, signal) {
     const usable = pickaxes(bot).filter(i => left(i) > spare), tool = usable.filter(i => b.canHarvest(i.type)).sort(cheap)[0]
     if (!usable.length) return 'worn'
     if (!tool) return 'hard'
+    if (fine(tool) && !ore(b)) return 'worn'
     if (bot.heldItem?.slot !== tool.slot) await bot.equip(tool,'hand')
   }
   const refused = []
@@ -230,14 +259,43 @@ async function cut(bot, p, own, signal) {
   signal.addEventListener('abort',stop,{once:true})
   bot.on('health',stop)
   try { await bot.dig(b,true) } catch { return 'stopped' } finally { signal.removeEventListener('abort',stop); bot.off('health',stop) }
-  if (!free(read(bot,p))) return 'stopped'
+  if (!free(read(bot,p)) && !(clearing && falls(read(bot,p)))) return 'stopped'
   own.add(p.toString())
   return 'dug'
 }
 
 // Dig `cells` as a level way two blocks high and walk along it, or take the `ores` within arm's reach of here.
+// Wait until nothing is coming down here any more. Return whether both blocks stayed free.
+async function settled(bot, head, signal) {
+  const calm = () => (!falls(read(bot,head.offset(0,1,0))) || !free(read(bot,head))) && !Object.values(bot.entities ?? {}).some(e =>
+    e.name === 'falling_block' && Math.floor(e.position.x) === head.x && Math.floor(e.position.z) === head.z && e.position.y > head.y-2)
+  for (let still=0,ticks=0;still<6 && ticks<80;ticks++) {
+    signal.throwIfAborted()
+    await bot.waitForTicks(1)
+    still = calm() ? still+1 : 0
+  }
+  return free(read(bot,head)) && free(read(bot,head.offset(0,-1,0)))
+}
+
+// Sand or gravel has come down on him, and he cannot breathe. He digs himself free.
+// One block at his feet is enough: he cannot walk out of it.
+const buried = bot => !!bot.entity?.position && [.07,bot.entity.eyeHeight || 1.62].some(h => falls(read(bot,bot.entity.position.offset(0,h,0).floored())))
+async function unbury(bot, signal) {
+  let dug = 0
+  if (!buried(bot)) return dug
+  for (let still=0,ticks=0;still<8 && ticks<600 && dug<40;ticks++) {
+    signal.throwIfAborted()
+    const feet = bot.entity.position.offset(0,.07,0).floored(), p = [feet.offset(0,1,0),feet].find(q => falls(read(bot,q)))
+    if (!p) { still++; await bot.waitForTicks(1); continue }
+    still = 0
+    await spade(bot)
+    try { await bot.dig(read(bot,p),true); dug++ } catch { await bot.waitForTicks(2) }
+  }
+  return dug
+}
+
 async function delve(bot, {cells=[],ores=[]}, signal, halted=() => false) {
-  if (![cells,ores].every(l => Array.isArray(l) && l.every(point)) || cells.length > 4 || ores.length > 8 || !cells.length === !ores.length) throw Error('invalid-command')
+  if (![cells,ores].every(l => Array.isArray(l) && l.every(point)) || cells.length > 8 || ores.length > 8 || !cells.length === !ores.length) throw Error('invalid-command')
   if (!ready(bot) || !bot.inventory.emptySlotCount()) throw Error('harvest-precondition')
   await center(bot,signal)
   const own = around(bot), health = bot.health
@@ -248,7 +306,9 @@ async function delve(bot, {cells=[],ores=[]}, signal, halted=() => false) {
     if (halted() || bot.health < health) { why = 'stopped'; break }
     const here = bot.entity.position.floored(), beside = Math.abs(target.x-here.x)+Math.abs(target.z-here.z), up = target.y-here.y
     if (!ore(read(bot,target)) || !(beside === 1 && up >= 0 && up <= 2 || beside === 0 && up >= 2 && up <= 3)) { why = 'hidden'; continue }
-    const result = await cut(bot,target,own,signal)
+    let result = await cut(bot,target,own,signal)
+    // Up in the corner of a tunnel the block below it is in the way.
+    if (result === 'hidden' && beside === 1 && up === 2 && await cut(bot,target.offset(0,-1,0),own,signal) === 'dug') result = await cut(bot,target,own,signal)
     if (result === 'dug') { cuts++; taken.push(at(target)) } else why = result
   }
   for (const cell of cells.map(p => new Vec3(...p))) {
@@ -256,12 +316,20 @@ async function delve(bot, {cells=[],ores=[]}, signal, halted=() => false) {
     if (halted() || bot.health < health) { why = 'stopped'; break }
     const here = bot.entity.position.floored()
     if (cell.y !== here.y || Math.abs(cell.x-here.x)+Math.abs(cell.z-here.z) !== 1) throw Error('invalid-command')
-    if (classify(read(bot,cell.offset(0,-1,0)),'floor') !== 'clear' || falls(read(bot,cell.offset(0,-1,0)))) { why = 'floor'; break }
+    if (!firm(bot,cell.offset(0,-1,0))) { why = 'floor'; break }
     // Judge both blocks before the first one goes.
-    why = objection(bot,cell.offset(0,1,0),own) ?? objection(bot,cell,own)
-    for (const p of [cell.offset(0,1,0),cell]) if (!why && !free(read(bot,p))) {
-      const result = await cut(bot,p,own,signal)
+    const head = cell.offset(0,1,0), heap = pile(bot,head)
+    why = objection(bot,head,own,true) ?? objection(bot,cell,own,true)
+    if (!why) for (const p of heap) own.add(p.toString())
+    // He stands one step back and takes what comes down, until nothing does.
+    for (let turns=heap.length+3; !why;) {
+      const p = [head,cell].find(q => !free(read(bot,q)))
+      if (!p) { if (!heap.length || await settled(bot,head,signal)) break; continue }
+      if (halted() || bot.health < health) { why = 'stopped'; break }
+      if (!turns--) { why = 'falls'; break }
+      const result = await cut(bot,p,own,signal,'begun')
       if (result === 'dug') cuts++; else why = result
+      if (heap.length) await settled(bot,head,signal)
     }
     if (why) break
     await bot.waitForTicks(6)
@@ -269,6 +337,7 @@ async function delve(bot, {cells=[],ores=[]}, signal, halted=() => false) {
     const moved = await navigate(bot,{path:[[here.x,here.z],[cell.x,cell.z]],y:here.y,extended:true},signal)
     if (moved.obstructed) throw Error('terrain-obstruction')
     steps++
+    if (cuts > 20) break // Heaps take time. The rest is for the next order.
   }
   await bot.waitForTicks(12) // What falls can be picked up after half a second.
   await bot._syncWindow?.(bot.inventory)
@@ -325,4 +394,4 @@ async function shed(bot, {items}, signal) {
   }
   return gone
 }
-module.exports = {brackets, soft, spade, prospect, open, flight, objection, around, tread, delve, torch, shed}
+module.exports = {buried, unbury, firm, niche, below, brackets, soft, spade, prospect, open, flight, objection, around, tread, delve, torch, shed}

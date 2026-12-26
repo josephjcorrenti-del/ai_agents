@@ -14,7 +14,7 @@ const fs = require('node:fs')
 const {Vec3} = require('vec3')
 const {prompt} = require('./prompt.cjs')
 const {atlas} = require('./atlas.cjs')
-const {smelt} = require('./smelt.cjs')
+const {smelt,stoke} = require('./smelt.cjs')
 const {trim} = require('./trim.cjs')
 const {glide} = require('./glide.cjs')
 const {swim,cross,afloat} = require('./swim.cjs')
@@ -29,7 +29,7 @@ const {sealed,spots,burrow,emerge,evening,storm} = require('./shelter.cjs')
 const {rest} = require('./bed.cjs')
 const {grove,plant,fell} = require('./grove.cjs')
 const {beds,lay} = require('./plot.cjs')
-const {prospect,tread,delve,torch,shed} = require('./mine.cjs')
+const {prospect,tread,delve,torch,shed,buried,unbury} = require('./mine.cjs')
 const {walk, routeReport} = require('./walk.cjs')
 
 function snapshot(bot) {
@@ -69,6 +69,9 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
   let result
   let bot
   let deadline
+  // Under sand or gravel he has seconds. It does not wait for the end of what he is doing.
+  let rescue = null
+  const freed = () => rescue ??= unbury(bot,controller.signal).catch(() => 0).finally(() => { rescue = null })
   function arm(ms, reason) {
     clearTimeout(deadline)
     deadline = setTimeout(() => fail(reason), ms)
@@ -112,6 +115,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
       settled = true
       if (closing) return
       stage = 'action'
+      if (live) await freed()
       const moving = ['navigate','up','down','swim'].includes(action)
       if ((mode === true || (live && !talk.includes(action) && action !== 'eat' && action !== 'tread' && !own())) && // Whoever is hurt in a mine still has to get out.
           // Hunger does not stop a walk to food. Low health still does.
@@ -259,6 +263,8 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
       } else if (action === 'delve' && live) {
         arm(90000,'action-timeout')
         result = {delved:await delve(bot,request.plan,controller.signal,() => ear.waiting() || guard.nearby().length > 0), state: snapshot(bot)}
+      } else if (action === 'stoke' && live) {
+        result = {stoked:await stoke(bot,request.plan,controller.signal), state: snapshot(bot)}
       } else if (action === 'torch' && live) {
         result = {placed:await torch(bot,controller.signal), state: snapshot(bot)}
       } else if (action === 'shed' && live) {
@@ -375,6 +381,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
     nextScout.closed(() => ear.close())
     nextScout.nudged(() => ear.nudge())
     chart = atlas(bot)
+    bot.on('blockUpdate',(_,now) => { if (!closing && verified && settled && now?.position && buried(bot)) freed() })
     guard = watch(bot,request.wary,ear.nudge,() => {
       if (closing) return
       try { say(bot,request.farewell) } catch { /* Leaving matters more than saying so. */ }
@@ -424,7 +431,7 @@ async function scoutStream(createBot,send,exit, mode=false) {
     if (live) {
       const identity = JSON.stringify([req.config,req.speaker,req.wary,req.farewell])
       if (req.v!==1 || (scope && scope!==identity) ||
-          ![...talk,'take','store','withdraw','look','strike','swim','cross','glide','trim','shake','tend','plant','fell','lay','tread','delve','torch','shed','forage','smelt','eat','fight','burrow','rest','emerge','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
+          ![...talk,'take','store','withdraw','look','strike','swim','cross','glide','trim','shake','tend','plant','fell','lay','tread','delve','torch','shed','stoke','forage','smelt','eat','fight','burrow','rest','emerge','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
       scope = identity
     } else if (work) {
       const identity = JSON.stringify(req.config)

@@ -45,7 +45,12 @@ is optional.
   everything home. He looks for what the chests hold least of: iron, coal or copper. He leaves the stairs whole, stays 16 blocks away from a spawner, and turns
   back for lava, water, open caves, creepers, hunger, low health, a worn pickaxe or when the torches run out. Cobblestone is dropped only when the bag is
   full. The next trip goes on where the last one ended. When it is dark outside he waits in the mine. “Come here” also works down there.
-- For a “make” or “get” order he still looks for iron and coal only where they show at the surface, in an open cave or in the part of the mine he has seen.
+- After one safe trip he makes a little room in the mine: a double chest, a furnace and a crafting table, off the stairs near height 20. Caesar takes what it
+  needs from the chests at home, and says what is missing. The room gets a quarter of our logs, coal and charcoal, a stack of each at most. With it he digs up to 128 blocks on a trip
+  instead of 48. He makes torches and pickaxes there, leaves ore in the furnace while he digs, and brings the ingots home.
+- For iron, coal or copper, a “make” or “get” order sends him to the mine first. He comes home as soon as he has enough. Without a mine, or when a trip finds none, he searches the land.
+- He digs through sand and gravel in his way, and frees himself when some falls on him.
+- What you ask for goes before an old order that he took up again by himself. The old one follows later.
 - When something is not in sight he first visits places where he has seen it, then searches in triangles around home: 32 blocks out, 32 sideways,
   straight back, in every direction, then 64, 100, 200 and so on up to 400. Four explorers without a body
   direct this: Magellan north, Columbus east, Cortes south and Buzz west. They skip ground that is already on the

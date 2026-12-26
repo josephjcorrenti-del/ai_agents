@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from minecraft_agent_core.initiative import Diary, ideas
-from minecraft_agent_core.mine import Mine, shortage
+from minecraft_agent_core.mine import Mine, charge, shortage, supplies, worth
 from minecraft_agent_core.places import MINE, recall, remark
 from minecraft_knowledge.vanilla import DEFAULT
 
@@ -116,6 +116,79 @@ class MineTest(unittest.TestCase):
             self.assertEqual(remark(text, requests), ("mark", MINE, None), text)
         self.assertIsNone(remark("Adam, go to the mine", requests))
         self.assertEqual(recall([dict(name=MINE, position=[1, 2, 3])], "the mine", (0, 0, 0), requests["items"])["position"], [1, 2, 3])
+
+
+class RoomTest(unittest.TestCase):
+    def furnished(self):
+        mine = known()
+        self.assertTrue(mine.plot(RULES))
+        mine.room["dug"] = True
+        mine.room["placed"] = [(item, at) for item, _, at in mine.lots()["put"]]
+        return mine
+
+    def test_the_room_lies_beside_the_stairs_and_can_be_dug_in_one_go(self):
+        mine = known()
+        self.assertTrue(mine.plot(RULES))
+        start, lots = mine.room["start"], mine.lots()
+        self.assertGreaterEqual(start[1], 24)
+        self.assertIn(start, STAIRS)
+        chain = [start, *lots["dig"]]
+        self.assertTrue(all(abs(a[0]-b[0])+abs(a[2]-b[2]) == 1 and a[1] == b[1] for a, b in zip(chain, chain[1:])))
+        self.assertFalse(set(lots["dig"]) & mine.places)
+        floor = set(lots["dig"])-{at for _, _, at in lots["put"]}
+        for _, stand, at in lots["put"]:
+            self.assertIn(stand, floor)
+            self.assertEqual(abs(stand[0]-at[0])+abs(stand[2]-at[2]), 1)
+        chests = [at for item, _, at in lots["put"] if item == "chest"]
+        self.assertEqual(sum(abs(a-b) for a, b in zip(*chests)), 1)
+        self.assertTrue({lots["post"], lots["torch"]} <= floor)
+
+    def test_a_bad_place_is_not_tried_twice_and_spawners_are_avoided(self):
+        mine = known()
+        mine.plot(RULES)
+        first = mine.room["start"], mine.room["direction"]
+        mine.nooks.append(first)
+        mine.plot(RULES)
+        self.assertNotEqual((mine.room["start"], mine.room["direction"]), first)
+        self.assertFalse(known(spawners=[(n, 64-n, 0) for n in range(0, 40, 8)]).plot(RULES))
+
+    def test_the_room_is_remembered(self):
+        with tempfile.TemporaryDirectory() as home:
+            mine = self.furnished()
+            mine.path = Path(home)/"m.json"
+            a, b = mine.spots("chest")
+            mine.note(dict(blocks=[list(a), list(b)], items=dict(coal=5)))
+            mine.save()
+            again = Mine(mine.path)
+            self.assertTrue(again.ready())
+            self.assertEqual((again.held(), again.lacking(RULES["room"]["stations"])), (dict(coal=5), {}))
+            again.lose(a)
+            self.assertFalse(again.ready())
+            self.assertEqual((again.held(), again.lacking(RULES["room"]["stations"])), ({}, dict(chest=1)))
+
+    def test_tunnels_that_ended_at_gravel_get_another_try_once(self):
+        with tempfile.TemporaryDirectory() as home:
+            mine = self.furnished()
+            mine.path = Path(home)/"m.json"
+            mine.tunnels = [dict(start=STAIRS[9], direction="north", length=n, why=why) for n, why in enumerate(("falls", "floor", "strange", "water", "cave"))]
+            mine.save()
+            self.assertEqual([t["why"] for t in Mine(mine.path).tunnels], ["falls", "floor", "strange", "water", "cave"])
+            mine.path.write_text(mine.path.read_text().replace('"version": 2', '"version": 1'))
+            self.assertEqual([t["why"] for t in Mine(mine.path).tunnels], ["", "", "", "water", "cave"])
+
+    def test_a_quarter_of_what_we_have_but_no_more_than_a_stack(self):
+        self.assertEqual(supplies(dict(oak_log=60, spruce_log=20, coal=600, charcoal=3), {}, {}, DEFAULT), dict(oak_log=20, coal=64))
+        # What is there already counts.
+        self.assertEqual(supplies(dict(oak_log=60, coal=600), dict(oak_log=20, coal=60), {}, DEFAULT), dict(coal=4))
+
+    def test_the_furnace_keeps_some_coal_for_torches(self):
+        self.assertEqual(charge(dict(raw_copper=9, raw_iron=20, charcoal=1, coal=50), DEFAULT), ("raw_iron", 8, "charcoal"))
+        self.assertEqual(charge(dict(raw_iron=20, coal=10), DEFAULT), ("raw_iron", 16, "coal"))
+        self.assertIsNone(charge(dict(raw_iron=20, coal=8), DEFAULT))
+        self.assertIsNone(charge(dict(coal=60), DEFAULT))
+
+    def test_ingots_count_as_ore(self):
+        self.assertEqual(shortage(worth(dict(iron_ingot=40), DEFAULT), RULES), "coal")
 
 
 class TurnsTest(unittest.TestCase):

@@ -46,7 +46,7 @@ async function craft(bot, plan, signal) {
     const id = bot.registry.itemsByName[name].id
     needs.set(id,(needs.get(id) || 0)+n)
   }
-  if (bot.time?.isDay !== true) throw Error('daylight-required')
+  if (bot.time?.isDay !== true && !(plan.below === true && require('./mine.cjs').below(bot))) throw Error('daylight-required')
   if (bot.game.dimension !== 'overworld' || bot.game.gameMode !== 'survival' ||
       !bot.entity.onGround || bot.health < minimumHealth || bot.health <= 0 ||
       bot.currentWindow || bot.inventory.selectedItem || bot.inventory.emptySlotCount() < 1 ||

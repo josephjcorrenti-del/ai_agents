@@ -2,24 +2,30 @@
 import heapq
 import json
 import os
-from math import dist
+from collections import Counter
+from math import ceil, dist
 from pathlib import Path
 
 WAYS = {"north": (0, -1), "east": (1, 0), "south": (0, 1), "west": (-1, 0)}
 SEEN = 24  # Beyond this many steps in one go he looks around again.
 GLOW = 14  # How far the adapter notices torches, in blocks.
 PORCH = 8  # Steps under the open sky that still belong to the mine.
+BURNS = 8  # Things one piece of coal or charcoal smelts.
 CAVE = 3   # What an open place costs per way out beyond two. Stairs and tunnels are narrow, caves are not.
 
 
 class Mining:
     """One trip down and back. Remembers how far it got across danger and calls."""
-    def __init__(self, goal=None):
+    def __init__(self, goal=None, quota=None):
+        self.quota, self.found = quota, {}  # How much of the goal was ordered, or None for a full trip. What he brought home.
         self.goal = goal                # What we are short of, or None until the planner has looked.
         self.fitted = self.told = self.started = False
         self.phase = "down"             # down, up or home.
         self.why = ""
         self.fights = 0                 # Won so far.
+        self.build = False              # Whether he carries what a room needs.
+        self.visit, self.walks = None, 0  # Why he is on the way to the room, and how many tries that took.
+        self.done = set()               # Reasons for a visit that need no other one on this trip.
         self.dug = 0                    # Blocks of tunnel on this trip.
         self.before = None              # What he carried at the start.
         self.entry, self.finished, self.trouble = None, False, ""
@@ -43,6 +49,17 @@ class Mine:
                 self.sky = {tuple(p) for p in value["sky"]}
                 self.lights = {tuple(p) for p in value.get("lights", ())}
                 self.toured, self.trips = bool(value["toured"]), int(value["trips"])
+                self.nooks = [(tuple(at), str(way)) for at, way in value.get("nooks", ())]
+                if room := value.get("room"):
+                    self.room = dict(start=tuple(room["start"]), direction=str(room["direction"]), dug=bool(room["dug"]), lit=bool(room["lit"]),
+                                     placed=[(str(name), tuple(at)) for name, at in room["placed"]],
+                                     chests=[(tuple(tuple(p) for p in blocks), {str(n): int(c) for n, c in items.items()}) for blocks, items in room["chests"]])
+                    self.lots()  # Raises when it makes no sense.
+                if value.get("version") == 1:
+                    # He could not dig through gravel then. These tunnels get another try.
+                    for tunnel in self.tunnels:
+                        if tunnel["why"] in ("falls", "floor", "strange"):
+                            tunnel["why"] = ""
             except (OSError, ValueError, KeyError, TypeError):
                 self.clear(None)
 
@@ -52,6 +69,7 @@ class Mine:
         self.toured, self.trips = False, 0
         self.sky = set()  # Places without a roof.
         self.lights = set()
+        self.room, self.nooks = None, []  # The room he made, and places where none could be.
         self.shut, self.doubts = set(), set()  # Steps that were refused on this trip, and those that failed once.
 
     def begin(self, entrance):
@@ -66,7 +84,7 @@ class Mine:
             return
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         draft = self.path.with_suffix(".tmp")
-        draft.write_text(json.dumps(dict(version=1, entrance=self.entrance, toured=self.toured, trips=self.trips, places=sorted(self.places), sky=sorted(self.sky), lights=sorted(self.lights),
+        draft.write_text(json.dumps(dict(version=2, entrance=self.entrance, toured=self.toured, trips=self.trips, places=sorted(self.places), sky=sorted(self.sky), room=self.room, nooks=self.nooks, lights=sorted(self.lights),
                                          ores=sorted(self.ores.items()), refused=sorted(self.refused.items()), tunnels=self.tunnels,
                                          spawners=sorted(self.spawners))) + "\n", encoding="utf-8")
         os.replace(draft, self.path)
@@ -227,6 +245,63 @@ class Mine:
         self.tunnels.append(tunnel)
         return tunnel
 
+    def lots(self):
+        """Where things are in the room: cells to dig one after the other, stations as (item, stand, place), the torch, and the place to stand at.
+        A passage of two blocks, then three by three. Chest and furnace along the far wall, the table beside the way in."""
+        (x, y, z), (dx, dz) = self.room["start"], WAYS[self.room["direction"]]
+
+        def at(i, j):
+            return x+dx*i-dz*j, y, z+dz*i+dx*j
+
+        dig = [(1, 0), (2, 0), (3, 0), (3, 1), (4, 1), (5, 1), (5, 0), (5, -1), (4, -1), (3, -1), (3, 0), (4, 0)]
+        put = [("chest", (4, -1), (5, -1)), ("chest", (4, 0), (5, 0)), ("furnace", (4, 1), (5, 1)), ("crafting_table", (3, 0), (3, 1))]
+        return dict(dig=[at(*c) for c in dig], put=[(item, at(*s), at(*p)) for item, s, p in put], torch=at(3, -1), post=at(4, 0))
+
+    def plot(self, rules):
+        """Choose where the room goes: beside the main way down, near the wanted height, with nothing open around it."""
+        spine, found = self.spine(), []
+        for i, place in enumerate(spine):
+            if place[1] > self.entrance[1]-rules["cover"] or not self.quiet(place, rules["keep_off"]) or {place, (place[0], place[1]+1, place[2])} & self.lights:
+                continue
+            along = [q for q in spine[max(0, i-1):i+2] if q != place]
+            for n, (direction, (dx, dz)) in enumerate(WAYS.items()):
+                if any((q[0]-place[0])*dx + (q[2]-place[2])*dz for q in along) or (place, direction) in self.nooks:
+                    continue
+                around = [(place[0]+dx*a-dz*b, place[1]+h, place[2]+dz*a+dx*b) for a in range(1, 7) for b in range(-2, 3) for h in range(-2, 3)]
+                # The steps themselves pass beside the first block.
+                if not any(p in self.places and p not in spine for p in around):
+                    found.append((abs(place[1]-rules["room"]["depth"]), n, place, direction))
+        if not found:
+            return False
+        *_, place, direction = min(found)
+        self.room = dict(start=place, direction=direction, dug=False, lit=False, placed=[], chests=[])
+        return True
+
+    def ready(self):
+        return self.room is not None and self.room["dug"] and len(self.room["placed"]) == len(self.lots()["put"])
+
+    def lacking(self, stations):
+        """The furniture that is not standing yet, by name."""
+        placed = [name for name, _ in self.room["placed"]] if self.room else []
+        return {name: n-placed.count(name) for name, n in stations.items() if n > placed.count(name)}
+
+    def spots(self, item):
+        return [at for name, at in self.room["placed"] if name == item]
+
+    def lose(self, at):
+        """A station that is not there any more."""
+        self.room["placed"] = [p for p in self.room["placed"] if p[1] != at]
+        self.room["chests"] = [c for c in self.room["chests"] if at not in c[0]]
+
+    def note(self, contents):
+        """What a chest in the room holds, as seen just now."""
+        blocks = tuple(tuple(p) for p in contents["blocks"])
+        self.room["chests"] = [c for c in self.room["chests"] if not set(blocks) & set(c[0])] + [(blocks, dict(contents["items"]))]
+
+    def held(self):
+        """Everything in the chests of the room when they were last open."""
+        return sum((Counter(items) for _, items in self.room["chests"]), Counter()) if self.room else Counter()
+
     def cells(self, tunnel, rules, most):
         """The next blocks of ground to clear."""
         dx, dz = WAYS[tunnel["direction"]]
@@ -237,3 +312,49 @@ class Mine:
 def shortage(stock, rules):
     """What there is least of, compared with what we want to have. The one listed first wins a tie."""
     return min(rules["wants"], key=lambda name: stock.get(name, 0)/rules["wants"][name])
+
+
+def family(name, knowledge):
+    return knowledge.tree_logs if name == "$log" else [name]
+
+
+def supplies(home, room, carried, knowledge):
+    """What to bring for the room: of logs, coal and charcoal the agreed share of all we have, a stack of each at most, less what is there or on him."""
+    rules, wanted = knowledge.policy["mine"]["room"], {}
+    for goal in rules["supplies"]:
+        names = family(goal, knowledge)
+        here, at_home = sum(room.get(n, 0)+carried.get(n, 0) for n in names), sum(home.get(n, 0) for n in names)
+        lack = min(rules["stack"], (here+at_home)//rules["share"]) - here
+        for name in sorted(names, key=lambda n: (-home.get(n, 0), n)):
+            if (n := min(lack, home.get(name, 0))) > 0:
+                wanted[name] = n
+                lack -= n
+    return wanted
+
+
+def smelted(knowledge):
+    """What can be made of what is dug in the furnace: raw item to product."""
+    return {rule["inputs"][0]["item"]: name for name, rule in knowledge.recipes.items() if rule.get("smelt") and rule["inputs"][0]["item"].startswith("raw_")}
+
+
+def worth(stock, knowledge):
+    """Ingots count like the ore they were made of."""
+    total = Counter(stock)
+    for raw, product in smelted(knowledge).items():
+        total[raw] += total[product]
+    return total
+
+
+def charge(stock, knowledge):
+    """What to put in the furnace: (raw item, how many, fuel), or None. Some coal is kept for torches."""
+    rules = knowledge.policy["mine"]
+    raws = sorted((n for n in smelted(knowledge) if stock.get(n)), key=lambda n: (n not in rules["wants"], list(rules["wants"]).index(n) if n in rules["wants"] else 0, n))
+    for fuel, spare in (("charcoal", 0), ("coal", rules["room"]["reserve"])):
+        lumps = stock.get(fuel, 0)-spare
+        if raws and lumps > 0:
+            return raws[0], min(stock[raws[0]], rules["room"]["stack"], lumps*BURNS), fuel
+    return None
+
+
+def lumps(quantity):
+    return ceil(quantity/BURNS)

@@ -171,6 +171,11 @@ def verify(request, events, knowledge=None):
         return (all(type(done.get(key)) is int and done[key] >= 0 for key in ("steps", "cuts")) and done["steps"] <= len(cells)
                 and all(p in request["plan"].get("ores", []) for p in done["taken"])
                 and (not done["steps"] or [math.floor(n) for n in result["state"]["position"]] == list(cells[done["steps"]-1])))
+    if request["action"] == "stoke":
+        stoked, plan = result.get("stoked", {}), request["plan"]
+        return (stoked.get("loaded") in (0, plan["quantity"]) and isinstance(stoked.get("got"), dict)
+                and all(count(result["state"], name) - count(events[1]["state"], name) == n for name, n in stoked["got"].items())
+                and (not stoked["loaded"] or count(events[1]["state"], plan["input"]) - count(result["state"], plan["input"]) == stoked["loaded"]))
     if request["action"] == "torch":
         return result.get("placed") is True
     if request["action"] == "shed":

@@ -165,9 +165,38 @@ function createBot(options) {
   }
   const planted = {wheat_seeds:'wheat',carrot:'carrots',potato:'potatoes',pumpkin_seeds:'pumpkin_stem',melon_seeds:'melon_stem',beetroot_seeds:'beetroots'}
   const yielded = {wheat:['wheat','wheat_seeds'],carrots:['carrot','carrot','carrot'],potatoes:['potato','potato','potato'],beetroots:['beetroot','beetroot_seeds','beetroot_seeds']}
+  // Sand and gravel come down when what they lie on goes.
+  const loose = b => ['sand','red_sand','gravel'].includes(b?.name), empty = p => read(p)?.boundingBox === 'empty'
+  const slides = new Map()
+  const loosen = p => { const up = p.offset(0,1,0); if (loose(read(up)) && empty(p)) slides.set(key(up.x,up.y,up.z),{at:up,wait:2}) }
+  const hurt = n => { bot.health = Math.max(0,bot.health-n); bot.emit('health'); if (!bot.health) { spec.died = true; bot.emit('death') } }
+  let choking = 0
+  const slump = () => {
+    for (const [at,s] of [...slides]) if (!s.wait--) {
+      slides.delete(at)
+      if (!loose(read(s.at)) || !empty(s.at.offset(0,-1,0))) continue
+      const id = nextId++
+      bot.entities[id] = {id,name:'falling_block',block:read(s.at).name,position:s.at.offset(.5,0,.5),speed:0}
+      put(s.at,'air'); loosen(s.at)
+    }
+    for (const e of Object.values(bot.entities)) if (e.name === 'falling_block') {
+      e.speed += .04
+      const under = new Vec3(e.position.x,Math.ceil(e.position.y-1e-6)-1,e.position.z).floored()
+      if (e.position.y-e.speed > under.y+1) { e.position.y -= e.speed; continue }
+      if (empty(under)) { e.position.y -= e.speed; continue }
+      delete bot.entities[e.id]
+      put(under.offset(0,1,0),e.block); bot.emit('blockUpdate',null,read(under.offset(0,1,0)))
+    }
+    if (!loose(read(bot.entity.position.offset(0,1.62,0)))) choking = 0
+    else if (++choking%10 === 0) { spec.choked = (spec.choked ?? 0)+1; hurt(1) }
+  }
+  for (const at of spec.slides ?? []) slides.set(at,{at:new Vec3(...at.split(',').map(Number)),wait:spec.slideAfter ?? 60})
+  spec.slides = []
+  const hearths = new Set() // Furnaces that go on burning while he is away.
   const hung = new Map() // Torches he placed, and the block each hangs on.
   bot.dig = async block => {
-    if (!bot.canDigBlock(block) || block.shapes.length && !bot.blockAtCursor(5)?.position.equals(block.position)) throw Error('Simulated dig out of sight')
+    const inside = [.07,1.62].some(h => bot.entity.position.offset(0,h,0).floored().equals(block.position)) // Buried in it.
+    if (!bot.canDigBlock(block) || !inside && block.shapes.length && !bot.blockAtCursor(5)?.position.equals(block.position)) throw Error('Simulated dig out of sight')
     if (yielded[block.name] || block.name === 'sugar_cane') {
       await bot.waitForTicks(1)
       if (yielded[block.name]) {
@@ -180,7 +209,7 @@ function createBot(options) {
     }
     const tool = bot.heldItem, yields = block.canHarvest(tool?.type ?? null)
     await bot.waitForTicks(5)
-    put(block.position,'air')
+    put(block.position,'air'); loosen(block.position)
     for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       const beside = block.position.offset(dx,0,dz), stem = read(beside).name
       if (['pumpkin','melon'].includes(block.name) && stem === `attached_${block.name}_stem`) put(beside,block.name+'_stem:7')
@@ -276,17 +305,21 @@ function createBot(options) {
     }
     return bot.currentWindow
   }
-  bot.openFurnace = async () => {
-    const cell = {input:null,fuel:spec.furnace?.fuel ?? null,output:null}
+  const ovens = new Map(), burns = {coal:1600,charcoal:1600} // What is left in a furnace keeps burning.
+  bot.openFurnace = async block => {
+    const at = key(block.position.x,block.position.y,block.position.z)
+    if (!ovens.has(at)) ovens.set(at,{input:null,fuel:spec.furnace?.fuel ?? null,output:null,cooked:0,heat:0})
+    const cell = ovens.get(at)
     const typed = item => item && {...item,type:data.itemsByName[item.name].id}
-    let cooked = 0
     const burn = () => {
-      if (!cell.input || !cell.fuel && cooked%300 === 0) return
-      if (cooked%300 === 0 && !--cell.fuel.count) cell.fuel = null
-      if (++cooked%200) return
+      if (!cell.input || !cell.fuel && !cell.heat) return
+      if (!cell.heat) { cell.heat = burns[cell.fuel.name] ?? 300; if (!--cell.fuel.count) cell.fuel = null }
+      cell.heat--
+      if (++cell.cooked%200) return
       cell.output = {name:Object.entries(current().recipes).find(([,r]) => r.smelt && r.inputs[0].item === cell.input.name)[0],count:(cell.output?.count ?? 0)+1}
       if (!--cell.input.count) cell.input = null
     }
+    hearths.delete(cell)
     bot.on('physicsTick',burn)
     const put = slot => async (type,_,n) => {
       const {name} = data.items[type]
@@ -294,7 +327,7 @@ function createBot(options) {
       cell[slot] = {name,count:n}
     }
     const take = slot => async () => { for (let i=0;i<cell[slot].count;i++) gain(cell[slot].name); cell[slot] = null }
-    return {inputItem:() => cell.input,fuelItem:() => typed(cell.fuel),outputItem:() => cell.output,close:() => { bot.off('physicsTick',burn); if (spec.furnace) spec.furnace.fuel = cell.fuel },
+    return {inputItem:() => cell.input,fuelItem:() => typed(cell.fuel),outputItem:() => cell.output,close:() => { bot.off('physicsTick',burn); if (cell.input) { cell.left = burn; hearths.add(cell) }; if (spec.furnace) spec.furnace.fuel = cell.fuel },
       putFuel:put('fuel'),putInput:put('input'),takeOutput:take('output'),takeInput:take('input'),takeFuel:take('fuel')}
   }
   bot.consume = async () => {
@@ -416,9 +449,11 @@ function createBot(options) {
       bot.emit('forcedMove')
     }
     fall()
+    slump()
     prowl()
     graze()
     bot.emit('physicsTick')
+    for (const cell of hearths) cell.left()
     // With mobs about, thinking time costs game time: one tick per 10 ms, five times the real pace.
     if ((spec.mobs || spec.animals?.length) && bot.listenerCount('physicsTick') <= (spec.player ? 2 : 1)) return void setTimeout(tick,10)
     // Run fast while something is waiting for the game, otherwise idle.
@@ -449,7 +484,8 @@ function createBot(options) {
     bot.on('physicsTick',() => {
       const next = todo[0]
       // Optional wait in ticks, counted once the other conditions hold.
-      if (!next || bot.entity.position.distanceTo(first) < (next.after ?? 0) || (spec.said?.length ?? 0) < (next.replies ?? 0)) return
+      if (!next || bot.entity.position.distanceTo(first) < (next.after ?? 0) || (spec.said?.length ?? 0) < (next.replies ?? 0) ||
+        next.told && (spec.said ?? []).filter(line => line.includes(next.told[0])).length < next.told[1]) return
       if (waited++ < (next.wait ?? 0)) return
       waited = 0
       todo.shift()

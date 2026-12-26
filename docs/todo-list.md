@@ -233,16 +233,19 @@ Phase 1, work in the owner's mine. It is a lit staircase one block wide from abo
 
 The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 raw copper. Not seen live: turning back for water, caves and mobs, dropping cobblestone, and taking turns over a longer time. These are shown in simulation. On the second trip he stopped putting up torches, because those of a tunnel behind the rock counted as light. Fixed since.
 
-- [ ] Take iron and coal for a “make” order from new tunnels too. Now such orders only use ore he has already seen in the mine.
+- [x] Take iron and coal for a “make” or “get” order from the mine first, also from new tunnels. Shown in simulation on 2026-12-26.
+- [ ] Verify live: digging through gravel, and getting free when it falls on him. Shown on a private vanilla server on 2026-12-26.
 - [ ] Run from a creeper above ground without stopping on every step, as in the mine. In 160 random monster worlds 4 end in his death, 2 with a sword, and in 1 of 12 encounters a creeper followed him out of the mine and got him on the hill (simulated, 2026-12-26).
 - [ ] Walk the stairs faster when nothing is wrong. A step takes 1 to 1.5 seconds, so the whole way down takes about two minutes.
 
-Phase 2, a small room in the mine, so that he can stay down longer.
+Phase 2, a small room in the mine, so that he can stay down longer. Built on 2026-12-26 and shown in simulation, over four trips in a copy of the real world, and in parts on a private vanilla server: a double chest, the furnace burning while he is away, and crafting at night. The items stay open until they are seen live.
 
-- [ ] Dig the room and put a furnace, a crafting table and a chest for ores, ingots and coal in it.
-- [ ] Craft torches and pickaxes down there, before they run out, from sticks and logs in the chest and the coal and stone he finds.
-- [ ] Bring and craft a stone shovel for dirt, gravel and clay. Until then he digs these by hand. Keep good pickaxes, such as diamond ones, for what needs them.
-- [ ] Smelt, repair the supply of tools and empty the bag there. Bring the goods home now and then.
+- [x] Dig the room beside the stairs and put a furnace, a crafting table and a double chest in it. Done live on 2026-12-26, in about two minutes. It is made on the first trip after the chests at home hold what it needs.
+- [ ] Stock it with a quarter of our logs, coal and charcoal, a stack of each at most, and top it up on every trip.
+- [ ] Craft torches and pickaxes there before they run out, smelt ore while he digs, empty the bag into the chest, and bring the ingots home at the end of a trip.
+- [ ] Bring a stone shovel for dirt, gravel and clay. Diamond pickaxes are kept for ore that nothing cheaper in the bag can break.
+
+- [ ] New ground for the mine. In the copy of the real world every tunnel of 32 blocks beside the stairs was dug or blocked after four trips, half of them by water. Longer tunnels, branches, or deeper stairs.
 
 - [ ] Get out of a pit without help, by digging a step.
 
