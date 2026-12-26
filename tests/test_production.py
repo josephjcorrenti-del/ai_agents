@@ -25,7 +25,7 @@ class ProductionTests(unittest.TestCase):
     def test_cycle_and_bounds(self):
         with self.assertRaises(ValueError):
             expand({}, "a", 1, {"a": Recipe("a", 1, (("a", 1),))})
-        for n in (0, True, 5):
+        for n in (0, True, 17):
             with self.assertRaises(ValueError):
                 production({}, "stick", n)
 

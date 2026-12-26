@@ -82,7 +82,7 @@ class SignInSession(unittest.TestCase):
 
     def test_table_target(self):
         with patch.object(player, "assignment_session", return_value=0) as task:
-            self.assertEqual(self.session("craft crafting_table 5\ncraft crafting_table 2\nexit\n", None), 0)
+            self.assertEqual(self.session("craft crafting_table 17\ncraft crafting_table 2\nexit\n", None), 0)
             task.assert_awaited_once()
             self.assertEqual(task.await_args.args[2], "craft crafting_table 2")
 

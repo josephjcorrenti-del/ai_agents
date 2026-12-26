@@ -2,7 +2,7 @@
   "description": "Set one path in otherwise valid data. Every loader must refuse the result. Paths use / between keys.",
   "cases": [
     {"name": "unknown policy key", "target": "policy", "path": "surprise", "value": 1},
-    {"name": "budget above capability", "target": "policy", "path": "objective_max", "value": 5},
+    {"name": "budget above capability", "target": "policy", "path": "objective_max", "value": 17},
     {"name": "leg above capability", "target": "policy", "path": "leg_steps", "value": 6},
     {"name": "tree order above capability", "target": "policy", "path": "gather_limits/adjacent_trunk", "value": 2},
     {"name": "boolean budget", "target": "policy", "path": "scout_legs", "value": true},

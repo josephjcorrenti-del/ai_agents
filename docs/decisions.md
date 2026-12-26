@@ -276,3 +276,7 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 238 | The owner's position is used up to 128 blocks away for place notes only. Walking, swimming and fleeing keep 64. The note distance is a policy setting with a hard limit of 160. |
 | 239 | On “harvest the tree farm”, only trees on the farm's grid that grew by themselves are cut: a lone trunk on soil with leaves nobody placed. A new sapling goes into the same spot at once. |
 | 240 | An agent with nothing to do keeps finding its own work after a minute, also after “come home”. The owner wants the world to look alive. |
+| 241 | One order may ask for up to 16 of an item, instead of 4. The limit on actions for each order stays, so a large order may stop part way. Refines decision 154. |
+| 242 | Wood comes from the grown trees of the tree farm first, when the map shows any. A wild tree is searched for only after that. |
+| 243 | After an idea of his own came to nothing, an agent waits twice as long before trying it again, up to a day. |
+| 244 | When every chest at home is full, or there is none, he makes another one, but never from the goods he brings. |

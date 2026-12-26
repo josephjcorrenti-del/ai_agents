@@ -50,7 +50,7 @@ def shortfall(steps, product, quantity):
 def orders(product, quantity, carried, stored, knowledge, table=False):
     """Plan one product from everything we own. Raises ValueError when it cannot be made."""
     steps = production(dict(Counter(carried)+Counter(stored)), product, quantity, table, knowledge,
-                       sources=("mine", "adjacent_trunk", "hunt", "farm"))
+                       sources=("mine", "adjacent_trunk", "hunt", "farm", "raised"))
     result = Orders(product, steps)
     for name, count in Counter(s.product for s in steps if s.action == "gather").items():
         rule = knowledge.gather[name]

@@ -8,7 +8,7 @@ from .schema import check
 
 ROOT = Path(__file__).resolve().parents[2] / "knowledge"
 # Overrides cannot raise these, even if a schema file is edited (decision 154).
-CEILINGS = {"objective_max": 4, "leg_steps": 5, "scout_legs": 12, "task_base": 200, "task_per_item": 25, "task_per_gather": 40}
+CEILINGS = {"objective_max": 16, "leg_steps": 5, "scout_legs": 12, "task_base": 200, "task_per_item": 25, "task_per_gather": 40}
 GATHER_CEILINGS = {"farm": 4, "mine": 4, "raised": 4, "adjacent_trunk": 1, "hunt": 4, "forage": 16}
 COME_CEILINGS = {"near": 4, "range": 64, "leg_steps": 10, "legs": 100, "refusals": 20}
 FOOD_CEILINGS = {"carry": 16, "chests": 5, "range": 64}

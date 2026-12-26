@@ -323,5 +323,5 @@ class Session(unittest.TestCase):
 
     def test_commands_follow_the_recipes(self):
         self.assertIn("stone_pickaxe", player.usage(DEFAULT))
-        for words in (["craft", "stick", "5"], ["craft", "rocket", "1"], ["create", "stick"], ["create", "stick", "0"]):
+        for words in (["craft", "stick", "17"], ["craft", "rocket", "1"], ["create", "stick"], ["create", "stick", "0"]):
             self.assertIsNotNone(player.order_error(words, DEFAULT))

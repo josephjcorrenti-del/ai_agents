@@ -25,8 +25,9 @@ class Farming:
 
 class Planting:
     """An order to plant trees near home, or to cut the grown ones first. Keeps count across danger and nights."""
-    def __init__(self, fell=False):
+    def __init__(self, fell=False, most=None):
         self.fell, self.felled = fell, 0
+        self.most = most  # So many trees are wanted for their wood, as a part of another order.
         self.full = False  # No more trees fit in.
         self.planted, self.growing = 0, set()
         self.told = self.finished = False

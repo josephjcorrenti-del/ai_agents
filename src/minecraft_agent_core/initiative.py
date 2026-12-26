@@ -22,24 +22,33 @@ class Idea:
 class Diary:
     """When each idea was last carried out or failed, kept between sessions."""
     def __init__(self, path=None):
-        self.path, self.due = path and Path(path), {}
+        self.path, self.due, self.misses = path and Path(path), {}, {}
         if self.path:
             try:
                 value = json.loads(self.path.read_text(encoding="utf-8"))
                 self.due = {str(key): datetime.fromisoformat(when).astimezone(timezone.utc) for key, when in value["due"].items()}
+                self.misses = {str(key): int(n) for key, n in value.get("misses", {}).items()}
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
-                self.due = {}
+                self.due, self.misses = {}, {}
 
     def rests(self, key, now=None):
         return key in self.due and (now or datetime.now(timezone.utc)) < self.due[key]
 
-    def rest(self, key, minutes, now=None):
+    def missed(self, key, minutes, now=None):
+        """Nothing came of it. Leave it alone, each time twice as long, up to a day."""
+        misses = self.misses.get(key, 0)
+        self.misses[key] = misses+1
+        self.rest(key, min(minutes * 2**min(misses, 10), 1440), now, True)
+
+    def rest(self, key, minutes, now=None, missed=False):
         """Leave an idea alone for a while."""
+        if not missed:
+            self.misses.pop(key, None)
         self.due[key] = (now or datetime.now(timezone.utc)) + timedelta(minutes=minutes)
         if self.path:
             self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             draft = self.path.with_suffix(".tmp")
-            draft.write_text(json.dumps(dict(version=1, due={k: v.isoformat(timespec="seconds") for k, v in self.due.items()}), indent=1) + "\n",
+            draft.write_text(json.dumps(dict(version=1, due={k: v.isoformat(timespec="seconds") for k, v in self.due.items()}, misses=self.misses), indent=1) + "\n",
                              encoding="utf-8")
             os.replace(draft, self.path)
 

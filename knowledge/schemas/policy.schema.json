@@ -69,7 +69,7 @@
     "objective_max": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 4
+      "maximum": 16
     },
     "task_base": {
       "type": "integer",
@@ -1233,7 +1233,8 @@
             "laid",
             "dry",
             "felled",
-            "ungrown"
+            "ungrown",
+            "chested"
           ],
           "properties": {
             "coming": {
@@ -1789,6 +1790,10 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "ungrown": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "chested": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }

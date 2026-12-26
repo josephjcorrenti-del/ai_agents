@@ -29,6 +29,7 @@ SHORT_SWIM = 2000  # Ticks before dusk that still allow a swim to someone in sig
 FLOAT = 20  # Seconds he waits beside someone in the water before he makes for land.
 REST = 300  # Seconds before he tries his bed again.
 GROW = 4  # Spare seeds that are worth more tilling on a round of the farm.
+HOMEWARD = 60  # Actions kept back for the way home with the wood.
 LEDGE = 24  # Fewer columns than this within reach at the water are a ledge or a rock.
 SEA = "swimming"  # How the order to swim out is remembered.
 HOP_REACH = 64  # Longest walk to a remembered place in one go.
@@ -906,15 +907,21 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     async def stow(home, held):
         """Put what `held` names into the chests at home, he being there. Return what ended it early."""
-        tried = set()
-        for _ in range(diet["chests"]):
+        tried, shut, added = set(), False, False
+        for _ in range(diet["chests"]+1):
             chest = food.nearest(nearby_memory(config, known_containers), home, knowledge.policy["home"]["radius"], tried)
-            if chest is None or not held():
+            if not held():
                 break
+            if chest is None:
+                # All chests are full, or there is none.
+                if shut or added or not (added := await add_chest(home, held())):
+                    break
+                continue
             tried.add(chest)
             arrived, ending = await go(chest)
             if ending:
                 return ending
+            shut = shut or not arrived
             while arrived and (left := held()):
                 # One visit to the chest moves at most a stack.
                 passed, _ = await execute(None, "store", dict(position=list(chest), items=batches(left)[0]))
@@ -1013,6 +1020,66 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 await say("withdrew", items=listed(got))
                 left -= Counter(got)
 
+    async def put_down(item):
+        """Place a furnace or a chest where it leaves room to walk. Return where."""
+        crowded, spot = set(), None
+        for _ in range(knowledge.policy["methods"]["find_site"]["budget"]+1):
+            passed, events = await execute(None, "survey", None)
+            if not passed:
+                break
+            if spot := events[-1]["result"].get("site"):
+                break
+            ground = events[-1]["result"]["survey"]
+            crowded.add(tuple(ground["center"]))
+            if not (path := station_site(ground, crowded)):
+                break
+            place = path[-1][0], ground["center"][1], path[-1][1]
+            _, ending = await go(place, near=.8)
+            if ending:
+                raise Interrupted(ending)
+            crowded.add(place)  # Whether or not there is room, he need not come here twice.
+        if not spot:
+            raise TaskBlocked(f"No level place for a {item} here")
+        before = totals(body["inventory"])
+        after = {n: c - (n == item) for n, c in before.items() if c > (n == item)}
+        passed, _ = await execute(None, "place", dict(item=item, position=spot, before=before, after=after, minimumHealth=body["health"]))
+        if not passed:
+            raise TaskBlocked(f"I couldn't place the {item}")
+        await execute(None, "survey", None)
+        return spot
+
+    async def add_chest(home, cargo):
+        """Make and place one more chest at home from what is there, without using up what he brings. Return whether it stands."""
+        carried = {n: c-cargo.get(n, 0) for n, c in totals(body["inventory"]).items() if c > cargo.get(n, 0)}
+        try:
+            if not carried.get("chest"):
+                table = {"crafting_table"} if any(gap(t["position"], home) <= knowledge.policy["home"]["radius"] for t in nearby_memory(config)) else set()
+                plan = decide("chest", 1, carried, hermione.stock(stored()), {}, advisor, table)
+                if plan.missing:
+                    return False
+                if plan.withdraw and (ending := await withdraw(plan.withdraw)):
+                    raise Interrupted(ending)
+                await part("chest", 1)
+            await put_down("chest")
+        except (TaskBlocked, KeyError, ValueError):
+            return False
+        await say("chested")
+        return True
+
+    async def cut_ours(logs):
+        """Cut grown trees of the tree farm for so many logs. Return what ended it early. Does nothing when none is known."""
+        if not trunks():
+            return None
+        return await plant_trees(Planting(fell=True, most=ceil(logs/4)))
+
+    def trunks():
+        """Where the map shows trunks on the ground of the tree farm, nearest first."""
+        rules, site = knowledge.policy["grove"], sites.home(config)
+        if site is None or gap(site["position"], body["position"]) > 2*rules["range"]:
+            return []
+        found = atlas.find(set(knowledge.mechanics["trees"]["saplings"].values()), body["position"], 3*rules["range"])
+        return [p for p in found if rules["near"] <= hypot(p[0]-site["position"][0], p[2]-site["position"][2]) <= rules["range"]]
+
     async def smelt(steps, furnace):
         """Smelt what the plan asks for, in a known furnace or a new one."""
         product, count = steps[0].product, sum(step.made for step in steps if step.product == steps[0].product)
@@ -1023,31 +1090,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         if not furnace:
             if not held.get("furnace"):
                 return await part("furnace", 1)
-            crowded, spot = set(), None
-            for _ in range(knowledge.policy["methods"]["find_site"]["budget"]+1):
-                passed, events = await execute(None, "survey", None)
-                if not passed:
-                    break
-                if spot := events[-1]["result"].get("site"):
-                    break
-                ground = events[-1]["result"]["survey"]
-                crowded.add(tuple(ground["center"]))
-                if not (path := station_site(ground, crowded)):
-                    break
-                place = path[-1][0], ground["center"][1], path[-1][1]
-                _, ending = await go(place, near=.8)
-                if ending:
-                    raise Interrupted(ending)
-                crowded.add(place)  # Whether or not there is room, he need not come here twice.
-            if not spot:
-                raise TaskBlocked("No level place for a furnace here")
-            before = totals(body["inventory"])
-            after = {n: c - (n == "furnace") for n, c in before.items() if c > (n == "furnace")}
-            passed, _ = await execute(None, "place", dict(item="furnace", position=spot, before=before, after=after,
-                                                          minimumHealth=body["health"]))
-            if not passed:
-                raise TaskBlocked("I couldn't place the furnace")
-            await execute(None, "survey", None)
+            spot = await put_down("furnace")
             return atlas.note(spot, "sights", lambda kept: kept.setdefault("furnace", []), list(spot))
         arrived, ending = await go(furnace)
         if ending:
@@ -1135,7 +1178,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                         raise TaskBlocked(f"we are short of {crop.replace('_', ' ')} and none is ripe")
                     job.homed = False
                     continue
-                if ore := next((n for n in plan.gather if knowledge.ore(n)), None):
+                if ore := next((n for n in plan.gather if knowledge.ore(n) or knowledge.gather[n]["rule"] == "raised"), None):
                     if ending := await gather_loose(Errand(ore, plan.gather[ore], body, knowledge)):
                         return await stopped(ending)
                     job.homed = False
@@ -1150,6 +1193,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                         raise
                     # No tree in sight here. Look for one like for anything else.
                     job.trees += 1
+                    if trunks():
+                        if ending := await cut_ours(4):
+                            return ending
+                        continue
                     logs = knowledge.tree_logs
 
                     async def showing():
@@ -1561,26 +1608,18 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     async def deliver(errand):
         """Take the gathered material home and put it in a chest there."""
-        rules, site = knowledge.policy["home"], sites.home(config)
+        site = sites.home(config)
         if site is None:
             return await say("holding", item=errand.label(errand.gained(body)))
         arrived, ending = await go_home()
         if not arrived:
             return await stopped(ending)
         await execute(None, "survey", None)
-        cargo, tried, home = errand.gained(body), set(), tuple(site["position"])
-        label = errand.label(cargo)
-        for _ in range(diet["chests"]):
-            chest = food.nearest(nearby_memory(config, known_containers), home, rules["radius"], tried)
-            if chest is None:
-                break
-            tried.add(chest)
-            arrived, ending = await go(chest)
-            if ending:
-                return await stopped(ending)
-            if arrived and (await execute(None, "store", dict(position=list(chest), items=errand.gained(body))))[0]:
-                if not errand.gained(body):
-                    return await say("delivered", item=label)
+        label = errand.label(errand.gained(body))
+        if ending := await stow(tuple(site["position"]), lambda: errand.gained(body)):
+            return await stopped(ending)
+        if not errand.gained(body):
+            return await say("delivered", item=label)
         await say("chestless", item=errand.label(errand.gained(body)))
 
     async def run_errand(errand):
@@ -1600,7 +1639,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 elif knowledge.gather.get(errand.item, {}).get("rule") == "raised" or knowledge.ore(errand.item):
                     if ending := await gather_loose(errand):
                         return await stopped(ending)
-                else:
+                elif errand.item == "$log" and (ending := await cut_ours(errand.missing(body))):
+                    return ending
+                elif errand.missing(body) > 0:
                     order, state = await produce(errand.item, errand.missing(body))
                     if isinstance(state, Interrupted):
                         return await stopped(state.following)
@@ -1715,14 +1756,19 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             job = (Planting() if idea.kind == "trees" else Farming(knowledge.mechanics["crops"], every=True) if idea.kind == "farm" else "tidy" if idea.kind == "tidy" else
                    Campaign(idea.goal, idea.quantity + carried.get(idea.goal, 0), body["position"]) if idea.kind in ("make", "tool") else Errand(idea.goal, idea.quantity, body, knowledge))
             await obey(job)
-            if postponed or pressing or not free:
-                return True  # Cut short, which says nothing about the idea.
+            fruitless = idea.kind == "stock" and not job.finished and not job.gained(body)
+            if fruitless:
+                diary.missed(idea.key, rules["rest_minutes"])  # Also when cut short. He was out for it and saw none.
+            if postponed or pressing or not free or fruitless:
+                return True  # Cut short, which says nothing about other ideas.
             if idea.kind == "trees" and job.full:
                 diary.rest(idea.key, rules["full_minutes"])  # Trees take their time, and there is no room for more until some are cut.
             elif job != "tidy" and (not job.finished or idea.kind == "trees" and not job.planted):
-                diary.rest(idea.key, rules["rest_minutes"])
+                diary.missed(idea.key, rules["rest_minutes"])
             elif idea.kind != "stock":
                 diary.rest(idea.key, rules["every_minutes"])
+            else:
+                diary.misses.pop(idea.key, None)
             return True
         finally:
             own = False
@@ -1921,20 +1967,25 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
         if not job.told:
             job.told = True
-            await say("farming", item="tree farm")
+            if not job.most:
+                await say("farming", item="tree farm")
         tried, looked, tours = set(), None, None
         try:
             if gap(home, body["position"]) > rules["range"]:
                 arrived, ending = await go_home()
                 if not arrived:
                     return await stopped(ending) if ending else None
-            if not saplings() and (stock := {n: min(k, rules["size"]) for n, k in hermione.stock(stored()).items() if n in kinds}):
+            if not saplings() and (stock := {n: min(k, job.most or rules["size"]) for n, k in hermione.stock(stored()).items() if n in kinds}):
                 if ending := await withdraw(stock):
                     return await stopped(ending)
-            tours = circuit(home, rules["search"], body["position"])
+            tours = [(p[0], p[2]) for p in trunks()] if job.most else circuit(home, rules["search"], body["position"])
             while True:
+                if job.most and job.felled >= job.most:
+                    break
                 if ending := disturbed() or (typed or link.waiting) and await attend():
                     return await stopped(ending)
+                if job.fell and spent >= knowledge.policy["expedition"]["actions"]-HOMEWARD:
+                    break  # The rest is for bringing the wood home.
                 if spent >= knowledge.policy["expedition"]["actions"]:
                     raise Weary("saplings")
                 passed, events = await execute(None, "survey", dict(trees=True))
@@ -1945,7 +1996,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 full = len(job.growing) >= rules["size"]
                 if full and not job.fell:
                     break
-                ripe = [(tuple(p), "tree") for p in view["grown"] if beyond(p) <= rules["range"]] if job.fell else []
+                ripe = [(tuple(p), "tree") for p in view["grown"] if rules["near"] <= beyond(p) <= rules["range"]] if job.fell else []
                 # Saplings on the ground first. Leaves drop them long after a tree was cut.
                 drops = [(tuple(floor(n) for n in d["position"]), "drop") for d in view["drops"]]
                 plots = [(tuple(p), "plot") for p in view["plots"] if rules["near"] <= beyond(p) <= rules["range"]] if saplings() and not full else []
@@ -1997,10 +2048,13 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             return await stopped(stop.following)
         except TaskBlocked as exc:
             job.trouble = str(exc)
-            await (say("weary", item=exc) if isinstance(exc, Weary) else say("stuck", why=exc))
+            if not job.most:
+                await (say("weary", item=exc) if isinstance(exc, Weary) else say("stuck", why=exc))
             return None
         job.finished = True
         job.full = len(job.growing) >= rules["size"] or bool(saplings())
+        if job.most:
+            return None
         if job.fell:
             await (say("felled", n=job.felled, m=job.planted) if job.felled else say("ungrown"))
 

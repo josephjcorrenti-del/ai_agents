@@ -202,6 +202,7 @@ function createBot(options) {
       void bot.waitForTicks(3).then(() => put(at.offset(way[0],0,way[1]),item.name))
     }
     put(block.position.plus(face),planted[item.name] ? planted[item.name]+':0' : item.name)
+    if (item.name === 'chest') { const p = block.position.plus(face); (spec.containers ??= {})[key(p.x,p.y,p.z)] = {} }
     if (!--item.count) slots[held] = null
   }
 
@@ -234,7 +235,8 @@ function createBot(options) {
   }
   bot.wake = async () => { bot.isSleeping = false }
 
-  // Containers keep their contents between connections.
+  // Containers keep their contents between connections. With `full` the first ones take nothing more.
+  const packed = new Set(spec.full ? Object.keys(spec.containers ?? {}) : [])
   for (const at of Object.keys(spec.containers ?? {})) put(new Vec3(...at.split(',').map(Number)),'chest')
   bot.openContainer = async block => {
     const stock = spec.containers[key(block.position.x,block.position.y,block.position.z)]
@@ -249,7 +251,7 @@ function createBot(options) {
       },
       deposit: async (type,_,count) => {
         const {name} = data.items[type]
-        if (spec.full) throw Error('Simulated chest is full')
+        if (packed.has(key(block.position.x,block.position.y,block.position.z))) throw Error('Simulated chest is full')
         for (;count;count--) {
           const at = slots.findIndex(s => s?.name === name)
           if (!--slots[at].count) slots[at] = null

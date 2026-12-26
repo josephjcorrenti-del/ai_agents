@@ -11,6 +11,9 @@ EQUIPPED = dict(stone_pickaxe=1, iron_sword=1)
 FULL = {"oak_log": 16, "coal": 8}
 
 
+COOKED = {name: 4 for name in DEFAULT.policy["initiative"]["products"]}
+
+
 def found(carried=EQUIPPED, stored=FULL, farms=False, diary=None, craft=lambda name, n: False):
     return [i.key for i in ideas(carried, stored, farms, DEFAULT, diary or Diary(), craft)]
 
@@ -23,10 +26,10 @@ class InitiativeTests(unittest.TestCase):
         self.assertEqual(found(farms=True), ["farm", "stock wheat_seeds"])
         self.assertEqual(found(stored=dict(FULL, wheat_seeds=8), farms=True), ["farm"])
         self.assertEqual(found(dict(EQUIPPED, dirt=30)), ["tidy"])
-        self.assertEqual(found(dict(iron_sword=1, bread=4), craft=lambda name, n: True), ["tool stone_pickaxe"])
+        self.assertEqual(found(dict(iron_sword=1, **COOKED), craft=lambda name, n: True), ["tool stone_pickaxe"])
         self.assertEqual(found(dict(iron_sword=1), craft=lambda name, n: False), [])
-        self.assertEqual(found(craft=lambda name, n: n <= 2), ["make bread"])
-        self.assertEqual(found(dict(EQUIPPED, bread=4), craft=lambda name, n: True), [])
+        self.assertEqual(found(craft=lambda name, n: name == "bread" and n <= 2), ["make bread"])
+        self.assertEqual(found(dict(EQUIPPED, **COOKED), craft=lambda name, n: True), [])
         self.assertEqual(found(stored=dict(oak_log=9, spruce_log=7)), ["stock coal"])
 
     def test_the_lowest_stock_comes_first(self):
@@ -45,6 +48,19 @@ class InitiativeTests(unittest.TestCase):
             self.assertFalse(diary.rests("farm", now+timedelta(minutes=21)))
             path.write_text("[]")
             self.assertEqual(Diary(path).due, {})
+
+    def test_what_was_not_found_rests_twice_as_long_each_time(self):
+        now = datetime.now(timezone.utc)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "diary.json"
+            for hours in (.75, 1.5, 3, 6, 12, 24, 24):
+                Diary(path).missed("stock coal", 45, now)
+                diary = Diary(path)
+                self.assertTrue(diary.rests("stock coal", now+timedelta(hours=hours, minutes=-1)))
+                self.assertFalse(diary.rests("stock coal", now+timedelta(hours=hours, minutes=1)))
+            diary.rest("stock coal", 45, now)
+            diary.missed("stock coal", 45, now)
+            self.assertFalse(diary.rests("stock coal", now+timedelta(minutes=46)))
 
     def test_a_bare_place_belongs_to_the_plant_beside_it(self):
         crops = DEFAULT.mechanics["crops"]

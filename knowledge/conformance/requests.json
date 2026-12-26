@@ -661,6 +661,30 @@
   [
    "add a torch",
    null
+  ],
+  [
+   "Adam harvest a tree for me",
+   [
+    "get",
+    "$log",
+    1
+   ]
+  ],
+  [
+   "Adam, make ten bread",
+   [
+    "make",
+    "bread",
+    10
+   ]
+  ],
+  [
+   "adam expand the beet garden",
+   [
+    "farm",
+    "beetroot",
+    1
+   ]
   ]
  ]
 }

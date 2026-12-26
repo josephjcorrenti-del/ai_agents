@@ -121,7 +121,7 @@ class CraftTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.stock, {"sand": 1, "crafting_table": 4})
 
     def test_target_limit(self):
-        for n in (0, -1, 5, True, "2"):
+        for n in (0, -1, 17, True, "2"):
             with self.assertRaises(ValueError):
                 CraftTable(self.command, None, n)
 

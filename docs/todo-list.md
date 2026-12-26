@@ -19,10 +19,9 @@ Original IDs trace the work to the review. They do not set execution order.
 
 The order of work. Each line stands for open items further down. New wishes are added to the list first and then get their place here.
 
-1. Wood: use the tree farm when the chest runs low, and cut a single tree when asked for one.
-2. Coal: no more trips again and again when none is found nearby.
-3. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
-4. Places: walk to a named place, and keep away from marked dangers.
+1. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
+2. Places: walk to a named place, and keep away from marked dangers.
+3. Settle in at home: the last open work under “Presence and home bases”.
 
 ## Phase 0 execution order
 
@@ -113,6 +112,7 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Craft four oak planks and a crafting table from the verified log. Confirm each inventory change before continuing.
 - [ ] Compare hand gathering, equipping a suitable tool and crafting one. Account for valid drops, durability, travel, crafting time and the remaining workload.
 - [ ] Test first-log gathering by hand, a wooden pickaxe for stone when needed, and a stone axe for a larger wood order. Reuse available tools and recalculate after inventory changes.
+- [ ] Pick up logs and other drops he missed before leaving. One was left behind live on 2026-12-24.
 
 ## First playable milestone
 
@@ -134,28 +134,22 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Work on the wheat and sugar cane farms: cut what is ripe, plant again, bring the harvest home. Shown in simulation and on a copy of the real island (2026-12-25).
 - [x] Verify the wheat and sugar cane farms live. He cut and planted wheat, cut sugar cane and stored both at home (2026-12-25, `experiment_003`).
 - [x] Walk on any whole block that does no harm, and at full pace beside farmland. Shown in simulation (2026-12-25).
-- [ ] Verify the quicker farm walking live.
-- [ ] Walk on slabs and stairs.
+- [x] Verify the quicker farm walking live. 778 stretches on 2026-12-25 and 26, of which 6 were refused (`experiment_003`).
 - [x] Make bread and most other things the game has a recipe for, harvesting what is missing. Shown in simulation (2026-12-25).
 - [x] Harvest pumpkins and melons and plant their seeds. Shown in simulation (2026-12-25).
 - [x] Understand orders in everyday words, several in one line, and queue an order given during work. Shown in simulation (2026-12-25).
 - [x] Make bread live, on request and by himself (2026-12-25, `experiment_003`).
 - [x] Two orders in one line live: "farm and make bread" (2026-12-25, `experiment_003`).
 - [x] Verify harvesting pumpkins live: 12, 11 and 11 cut (2026-12-25, `experiment_003`).
-- [ ] Take orders for more than four of an item, such as ten bread, and bring more than four at a time.
+- [x] Take orders for more than four of an item, such as ten bread, and bring more than four at a time. Up to 16. Shown in simulation (2026-12-26).
 - [x] Let Hermione keep the recipes the server announces and answer questions about them, and Caesar plan with them. Checked against all 1,290 recipes of the game and with made-up ones in simulation (2026-12-25). Live the list was unreadable at first, because the packet library numbers the kinds of recipes wrongly. Corrected in memory. After that the long report was cut off at 64 KB and ended every session, until the adapter wrote it in pieces.
 - [x] Look for wheat seeds in the grass, on request, for a bare field or when few are left. Shown in simulation (2026-12-25).
 - [x] Verify the recipe book live: 966 recipes read, a repeater explained, a copper ingot smelted (2026-12-25, `experiment_003`).
-- [ ] Harvest kelp. It grows under water, which no crop rule covers yet.
-- [ ] Gather sand when a goal needs it, such as glass.
-- [ ] Craft with things that give something back, such as cake with its empty buckets.
-- [ ] Smelt and smith by recipes only the server knows. They can only be looked up so far.
-- [ ] Join a server with mods that add items or blocks. It may refuse an ordinary client, and the adapter knows only the blocks and items of the game.
-- [ ] Mine copper, gold, redstone, lapis and diamond. Needs an iron pickaxe for some, and pickup of several drops at once.
+- [x] Gather sand when a goal needs it, such as glass. Shown in simulation (2026-12-26).
 - [x] Plant trees near home, on request or by himself when there are saplings. Shown in simulation (2026-12-25).
 - [x] Plant a tree farm live: 12 saplings (2026-12-25, `experiment_003`).
 - [x] Verify live that he later cuts the trees he planted (2026-12-26, `experiment_003`).
-- [ ] Collect saplings on purpose by cutting leaves. So far he picks up those he comes across.
+- [x] Collect saplings on purpose by cutting leaves. Dropped: harvesting the tree farm gives back about as many as it uses.
 - [x] Take shelter from thunderstorms, sleep in his bed, stop running from phantoms and stop freezing beside creepers. Shown in simulation (2026-12-25).
 - [x] Take shelter from a storm live (2026-12-25). Sleeping failed there and was fixed and shown on a private real server: alone, with a second player, and refused near a zombie.
 - [x] Verify sleeping live: he slept through a storm with the owner and packed his bed (2026-12-25, `experiment_003`).
@@ -163,45 +157,35 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Walk over logs set in the ground, such as the frame of the wheat field, where he was stuck live. Grow carrots and potatoes. Shown in simulation (2026-12-25).
 - [x] Find useful work without orders: farm, put things away, replace a tool, refill wood and coal. Shown in simulation (2026-12-25).
 - [x] Verify live: work he chooses himself, and that an order ends it. He farmed on his own and turned to the beets when told (2026-12-26, `experiment_003`).
-- [ ] More ideas: cook food, light up home, clear dropped items.
 - [x] Make a hoe and bake bread from the wheat. Both shown live (bread 2026-12-25, hoe 2026-12-26). Extending a field is checked with the beetroot.
-- [ ] Make and place a chest when home has none or it is full.
-- [ ] Shelter at home when close enough, and place a permanent table and furnace there.
+- [x] Make and place a chest when home has none or it is full. Shown in simulation (2026-12-26).
 - [x] Take materials from the home chest for “make” orders.
 - [x] Search in a widening pattern around home when nothing is in sight. Shown in simulation (2026-12-24).
 - [x] Plan “make a bed” with Caesar, check the chests with Hermione, and send Adam to search and hunt. Shown in simulation (2026-12-24).
 - [x] Verify making a bed, the search pattern and hunting live. A white bed was made on 2026-12-25.
 - [x] Let headless explorers choose the search triangles, starting close to home and skipping known ground. Shown in simulation (2026-12-24).
 - [x] Take on a lone ordinary mob when healthy and armed. Shown in simulation (2026-12-24).
-- [ ] Verify a fight with a lone zombie live. The explorers directed a long trip on 2026-12-25.
+- [x] Verify a fight with a lone zombie live. Won in seven seconds with the iron sword (2026-12-25, `experiment_003`).
 - [x] Use a cold furnace that holds only fuel, and look in the chests when the owner says something is there. Shown in simulation (2026-12-24).
 - [x] Let the explorers chart the island, then swim out over open water, land elsewhere and come back. Shown in simulation (2026-12-24).
 - [x] Make the planner and the safety check agree about slopes under trees, cross ice, keep away from waterfalls and pits, and find the way home by the map. Shown on a copy of the real island (2026-12-24): no refused steps at the places where he got stuck live.
 - [x] Chart one side only, such as “explore east”. Shown in simulation (2026-12-25).
 - [x] Walk over farmland and paths, and swim to an owner across or out on the water. Shown in simulation and on a copy of the real island (2026-12-25).
-- [ ] Verify live: “come here” across the lake south of home. Farmland works since 2026-12-25.
 - [x] Swim out on request (“explore the sea”) and get off ledges at the water. A first swim of 8 blocks to an islet worked live on 2026-12-25.
 - [x] Verify live: a swim to other land and back. He swam to islets east of home and back to the mainland on 2026-12-25, with a detour that is now fixed.
-- [ ] Get out of a pit without help, by digging a step.
-- [ ] Verify live: the furnace with a log in it, and the chest hint. Charting the island worked on 2026-12-25. The simulation has no currents, kelp or drowned.
-- [ ] Consider boats for longer voyages. Their movement is not simulated yet.
-- [ ] Choose a server mod for the explorers Magellan, Columbus, Cortés and Buzz Aldrin, on a separate modded test server (174). They take the same search assignments as Adam.
+- [x] Verify live: the furnace and the chest hint. Told of raw copper in the chest, he looked and smelted it (2026-12-25, `experiment_003`).
 - [x] Let Caesar plan every “make” order, iron tools included, with ore search and smelting. Shown in simulation (2026-12-24).
 - [x] Plan routes on a map of the seen chunks, kept between sessions. Shown on a private copy of the real terrain around home.
 - [x] Learn from plants, water, drops and leaves, and keep the lessons.
 - [x] Say where he is when stuck. Remember open orders and hand them out again when he is idle.
 - [x] Verify the atlas, swimming, task memory and an iron sword live (2026-12-24 and 2026-12-25).
-- [ ] Mine for ore that does not show at the surface.
-- [ ] Survive more encounters by day. In harsh random worlds with one or two mobs next to him he dies in about one of eleven (`scripts/check_live.py zzz --mobs 160 --seed 200`).
-- [ ] Use the atlas for running from danger and choosing a shelter.
-- [ ] Give the bed a fixed place at home. So far he carries it and sleeps where he is.
 - [x] Remember where animals were seen across sessions, with the time of the sighting.
-- [ ] Pick up logs and other drops he missed before leaving. One was left behind live on 2026-12-24.
 - [x] Make a better weapon before hunting when he carries the materials. Get sheep down from trees, and visit up to eight places where he has seen one before searching. Shown in simulation (2026-12-24).
 - [x] Test a headless planner requesting a survey through an available agent, then releasing the assignment without losing either identity. The explorers sent Adam charting, and Caesar kept, resumed and closed his orders, live (2026-12-25).
-- [ ] Extend stored sites with several purposes and names. Store named sites in world knowledge with dimension, purpose, observed facilities and a verified arrival point. Support assigning and moving home by site ID.
-- [ ] Test an ocean spawn, a separate farm site, a relocated base and a scouting trip from an outpost. Preserve the trip origin across home changes. Report an unset home without silently choosing spawn.
-- [ ] Compare proposed farm sites against the required active area and the configured world's chunk-loading rules.
+- [x] Cook raw meat from the chest without being asked. Shown in simulation (2026-12-26).
+- [ ] Verify live: ten bread, two glass, a second chest when the first is full, and cooked meat.
+- [ ] Bring home what he made on request, or hand it over. He keeps it on him: two glass, live on 2026-12-26.
+- [ ] Settle in at home: a fixed place for the bed, a permanent table and furnace, shelter there when it is close, light around it, and no dropped items lying about.
 
 ## Asked for by the owner
 
@@ -211,10 +195,9 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Harvest the tree farm: cut the grown trees, plant again and bring the wood home. Shown in simulation, the felling also on a private real server (2026-12-26).
 - [x] Verify cutting and replanting the tree farm live. He went on after sleeping through a storm (2026-12-26, `experiment_003`).
 - [ ] Verify live that the wood comes home and that the number of new trees is right.
-- [ ] Harvest the tree farm when the wood in the chest runs low. “Harvest a tree” cuts one tree, not all of them.
+- [x] Harvest the tree farm when the wood in the chest runs low. “Harvest a tree” cuts one tree, not all of them. Shown in simulation (2026-12-26).
 - [x] Suggest planting trees only when there may be room. Shown in simulation (2026-12-26).
-- [ ] Stop going out for coal again and again when none is found nearby.
-- [ ] Learn what blocks drop, which tool they need and whether they hurt, from the server and its mods.
+- [x] Stop going out for coal again and again when none is found nearby. After each trip without any he waits twice as long, up to a day. Shown in simulation (2026-12-26).
 - [x] Beetroot, first part: know it as a crop and take its seeds from the chest. Shown in simulation (2026-12-25).
 - [x] Beetroot, second part: make a new plot like the wheat field and plant it there. Shown in simulation, the groundwork also on a private real server (2026-12-25).
 - [x] Verify laying out and planting the beetroot field live (2026-12-26, `experiment_003`).
@@ -227,6 +210,27 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [ ] Understand “plant spruce”: plant one kind of tree.
 - [x] Go to sleep when told. Shown in simulation (2026-12-25).
 
+## Mining
+
+- [ ] Mine copper, gold, redstone, lapis and diamond. Needs an iron pickaxe for some, and pickup of several drops at once.
+- [ ] Mine for ore that does not show at the surface.
+- [ ] Get out of a pit without help, by digging a step.
+
+## Water and ways
+
+- [ ] Walk on slabs and stairs.
+- [ ] Harvest kelp. It grows under water, which no crop rule covers yet.
+- [ ] Verify live: “come here” across the lake south of home. Farmland works since 2026-12-25.
+- [ ] Consider boats for longer voyages. Their movement is not simulated yet.
+
+## Mods and unknown recipes
+
+- [ ] Craft with things that give something back, such as cake with its empty buckets.
+- [ ] Smelt and smith by recipes only the server knows. They can only be looked up so far.
+- [ ] Join a server with mods that add items or blocks. It may refuse an ordinary client, and the adapter knows only the blocks and items of the game.
+- [ ] Choose a server mod for the explorers Magellan, Columbus, Cortés and Buzz Aldrin, on a separate modded test server (174). They take the same search assignments as Adam.
+- [ ] Learn what blocks drop, which tool they need and whether they hurt, from the server and its mods.
+
 ## Workstations and outposts
 
 - [x] Verify craft wooden_pickaxe 1 on Mint, including table placement or reuse, reconnect, and a repeat with no additional consumption.
@@ -235,6 +239,9 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [ ] Have the PM approve sites, upgrades and retirement. Track site ID, safe arrival, dimension, purpose, ownership, supplies and facility checks in shared world knowledge.
 - [ ] Link stations to home or outpost IDs. Distinguish shared, permanent and temporary equipment, and require authorization for removal.
 - [ ] Grow camps into supply, production and transit sites as demand warrants.
+- [ ] Extend stored sites with several purposes and names. Store named sites in world knowledge with dimension, purpose, observed facilities and a verified arrival point. Support assigning and moving home by site ID.
+- [ ] Test an ocean spawn, a separate farm site, a relocated base and a scouting trip from an outpost. Preserve the trip origin across home changes. Report an unset home without silently choosing spawn.
+- [ ] Compare proposed farm sites against the required active area and the configured world's chunk-loading rules.
 
 ## Adaptive acquisition and landscape policy
 
@@ -268,6 +275,8 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [ ] Refill the shelter hole and its steps in the morning.
 - [ ] Avoid a place where a creeper waits, instead of giving up after three attempts.
 - [ ] Rank competing needs by urgency. Assess health, hunger and environmental needs, rank urgency, generate corrective tasks and resume interrupted objectives.
+- [ ] Survive more encounters by day. In harsh random worlds with one or two mobs next to him he dies in about one of eleven (`scripts/check_live.py zzz --mobs 160 --seed 200`).
+- [ ] Use the atlas for running from danger and choosing a shelter.
 
 ### Chunk-based environmental memory
 - [x] Define configurable chunk rings and sparse JSON-compatible terrain records.
