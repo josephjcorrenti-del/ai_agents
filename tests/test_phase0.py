@@ -24,8 +24,7 @@ class PhaseZero(unittest.TestCase):
     def test_original_review_ids_accounted_for_once(self):
         docs = Path(__file__).resolve().parents[1] / "docs"
         patterns = {
-            "decisions.md": r"^\| (\d{3}) \|",
-            "discussed.md": r"^- (\d{3}) →",
+            "decisions.md": r"^(?:\| (?=\d{3} \|)|- (?=\d{3} →))(\d{3})",
             "todo-list.md": r"^- \[[ xX]\] (\d{3}) ",
         }
         ids = []
