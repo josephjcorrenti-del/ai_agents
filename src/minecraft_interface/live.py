@@ -908,10 +908,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     async def stow(home, held):
         """Put what `held` names into the chests at home, he being there. Return what ended it early."""
         tried, shut, added = set(), False, False
-        for _ in range(diet["chests"]+1):
+        while held():  # Ends because every chest is tried once and at most one is added.
             chest = food.nearest(nearby_memory(config, known_containers), home, knowledge.policy["home"]["radius"], tried)
-            if not held():
-                break
             if chest is None:
                 # All chests are full, or there is none.
                 if shut or added or not (added := await add_chest(home, held())):
@@ -927,6 +925,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 passed, _ = await execute(None, "store", dict(position=list(chest), items=batches(left)[0]))
                 if not passed or held() == left:
                     break
+            if arrived:  # The other half of a double chest holds the same things.
+                tried.update(*(blocks for blocks in stored() if chest in blocks))
         return None
 
     async def return_materials(home, goal, quantity):

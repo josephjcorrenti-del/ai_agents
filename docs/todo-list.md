@@ -213,13 +213,28 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Go to sleep when told. Shown in simulation (2026-12-25).
 
 - [ ] Make sure the farm round takes care of the beets. It did look at them on 2026-12-26 at 08:14, but none was ripe, so cutting them on a round is not shown yet. The round also makes the field bigger only with four spare seeds, an order with one.
-- [ ] Add a third chest when two double chests are full. He cannot yet: each half counts as a chest, so he gives up after four tries, before he thinks of making one. On 2026-12-26 about 53 and 46 of 54 places were taken.
+- [ ] Add a third chest when two double chests are full. Built and shown in simulation (2026-12-26): he tries every chest once, a double one as one chest, and then makes another. Verify live.
 - [ ] Let Hermione sort the chests: like things together, a chest for each kind of goods, and a limit for what piles up. Wheat seeds alone take about 21 places (1,292 on 2026-12-26).
 
 ## Mining
 
 - [ ] Mine copper, gold, redstone, lapis and diamond. Needs an iron pickaxe for some, and pickup of several drops at once.
 - [ ] Mine for ore that does not show at the surface.
+
+Phase 1, work in the owner's mine. It is a lit staircase one block wide from about (−74, 62, −690) south to y −4, dug by the owner. The agent learns where it is from the owner, not from this file.
+
+- [ ] Let the owner name the mine: “Adam, this is the mine”.
+- [ ] Walk down and back up the owner's stairs, also without daylight, and keep to them past the spawner at about y 36.
+- [ ] Take ore that shows beside the stairs first, then dig straight side tunnels, with torches. Do not damage the stairs.
+- [ ] Turn back for lava, water, open caves, mobs, hunger, low health or a worn pickaxe. Go on at the same place next time.
+- [ ] Keep cobblestone until the bag is full, then drop it to make room for something better.
+- [ ] Take turns between farming, mining and other own work, instead of always doing the first in the list.
+
+Phase 2, a small room in the mine, so that he can stay down longer.
+
+- [ ] Dig the room and put a furnace, a crafting table and a chest for ores, ingots and coal in it.
+- [ ] Smelt, repair the supply of tools and empty the bag there. Bring the goods home now and then.
+
 - [ ] Get out of a pit without help, by digging a step.
 
 ## Water and ways

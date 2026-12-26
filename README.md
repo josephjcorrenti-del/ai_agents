@@ -23,7 +23,7 @@ is optional.
   home checked, Caesar works out what is missing, and Adam gathers, hunts, smelts and crafts, one step at a time.
 - “Adam, this is home” walks to that player and remembers the place. “Adam, go home” returns there.
 - “Adam, get three sand” gathers up to 16 extra wood, cobblestone, sand, coal or iron ore. Wood comes from the tree farm first. With a home set, he
-  brings them back and puts them in a chest within eight blocks of it. When the chests there are full he makes another one, though not yet when there are two double chests. Without a home, he keeps them.
+  brings them back and puts them in a chest within eight blocks of it. When the chests there are full he makes another one. Without a home, he keeps them.
   What he makes on request also stays with him.
 - “Adam, create a plot for beets” lays out a field with water in the middle and plants what seeds there are. Nothing else is planted there.
 - “Hermione, mark this location, there is a spider spawner here” is remembered. So is “Hermione, mark -73 62 -692 as a cave”.
