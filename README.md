@@ -1,12 +1,113 @@
 # AI agents
 
-Phase 0 prepares the development environment. First goal: Adam walks to the owner on an unmodified Minecraft server.
+Adam is a player of his own on an unmodified Minecraft server. You talk to him in the game chat, and he farms, gathers, crafts, explores and
+looks after himself. Caesar plans, Hermione keeps the records and four explorers choose where to search. They have no body and speak through
+Adam. Everything runs on rules and shared JSON knowledge, without a language model.
 
 Run `bash scripts/setup.sh` from the checkout on Mint with Python 3.12 and venv support. The script creates .venv, installs the local package in editable mode using pip and runs tests. Pip may fetch setuptools. No server, model or system package is installed.
 
 Repeat tests with `.venv/bin/python -m unittest discover -s tests -v`. Check a separate Java runtime with `JAVA_BIN=/path/to/java .venv/bin/python scripts/host_check.py`. A missing server runtime is advisory during development.
 
-Start with [TODOs](docs/todo-list.md). Follow [decisions](docs/decisions.md), consult [discussion](docs/discussed.md) for pending items and [architecture](docs/architecture.md) for ownership.
+Start with [TODOs](docs/todo-list.md). Follow [decisions](docs/decisions.md), consult [discussion](docs/discussed.md) for open questions and [architecture](docs/architecture.md) for how it fits together.
+
+## Orders in game chat
+
+Name the player an agent obeys by adding `"commands_from": "PLAYER_ID"` to the agent's
+grant in the private `config/authorization.json`. Without it he takes no chat orders.
+In a player session run `join`. The agent stays online until Enter is pressed
+on an empty line. Say orders in the game chat, or type them in the terminal, where the name
+is optional.
+
+- “Adam, come here” walks to within two blocks of that player and stops.
+- “Adam, make an iron sword” works for every known recipe, up to 16 of an item. Hermione has the chests at
+  home checked, Caesar works out what is missing, and Adam gathers, hunts, smelts and crafts, one step at a time.
+- “Adam, this is home” walks to that player and remembers the place. “Adam, go home” returns there.
+- “Adam, get three sand” gathers up to 16 extra wood, cobblestone, sand, coal or iron ore. Wood comes from the tree farm first. With a home set, he
+  brings them back and puts them in a chest within eight blocks of it. When the chests there are full he makes another one. Without a home, he keeps them.
+  What he makes on request also stays with him.
+- “Adam, create a plot for beets” lays out a field with water in the middle and plants what seeds there are. Nothing else is planted there.
+- “Hermione, mark this location, there is a spider spawner here” is remembered. So is “Hermione, mark -73 62 -692 as a cave”.
+  Ask “where is the spider spawner?” or “what places do you know?”, and say “forget the cave” when it is gone.
+- “Adam, go to sleep” works at night and in thunderstorms.
+- “Adam, harvest the tree farm” cuts the grown trees, plants new ones in their places and brings the wood home. “Adam, harvest a tree” cuts one.
+- “Adam, plant some trees” makes a tree farm near home from the saplings he has or finds in the chest.
+- In a thunderstorm he takes shelter, as at night. With a bed he tries to sleep first, which ends the storm when you sleep too.
+- “Adam, make a bed” works the same way. Caesar picks the colour, and Adam hunts sheep for the wool. He spares
+  lambs and animals that are named or near a fence. He cuts the natural leaves under a sheep in a tree, and first
+  makes a better weapon if he carries everything for it. Every “make” order starts with
+  that weapon. Caesar and Hermione speak through Adam, and you may
+  address them by name.
+- Before each count, Caesar has Adam put the wool and planks he carries into a chest at home,
+  and his logs too when he has fewer planks than a bed needs.
+- “Hermione, what do we have?” checks the chests at home and lists what is there and what Adam carries.
+- He finds iron and coal only where they show at the surface or in an open cave. He does not dig mines for them.
+- When something is not in sight he first visits places where he has seen it, then searches in triangles around home: 32 blocks out, 32 sideways,
+  straight back, in every direction, then 64, 100, 200 and so on up to 400. Four explorers without a body
+  direct this: Magellan north, Columbus east, Cortes south and Buzz west. They skip ground that is already on the
+  map, unless animals may have come since or an ore could only be seen from closer. After a long walk without
+  success he stops and says so. Ask again and he goes on from there, also after a restart when he has a home.
+- “Adam, come here” also works from a field, from a village path, from across the water and out on the water. He
+  swims over in daylight when no short way around is known. In the water he waits 20 seconds beside you, then goes ashore.
+- “Adam, explore” or “Magellan, chart the island” charts the land first: the explorers send him along the edge of
+  what is known, up to 400 blocks from home. Then he swims out, to land in sight first, otherwise up to 128 blocks
+  in each direction, and back when there is only water. He starts swimming only in the morning or around noon,
+  healthy and fed. New land is charted too. “Go home” brings him back over the water. When his actions run out he
+  says so and goes on by himself later. “Stop” out on the water brings him to land first.
+- “Adam, explore east” (or any direction that has an explorer) charts only that side of home, including the water
+  there. An order given while he is busy comes next, unless you say “stop”. An earlier “explore” stays on the list for later.
+- “Adam, explore the sea” or “Adam, go swimming” skips the land. He swims to the nearest place he has not tried and
+  back, then he is done.
+- “Adam, work on the farm” tends every field near home. “Adam, harvest the wheat” or “Adam, work on the sugar cane farm”
+  tends one. He cuts what is ripe, plants again with seeds he finds or takes from the chest, and stores the harvest at home.
+  He knows wheat, beetroot, carrots, potatoes, sugar cane, pumpkins and melons. “Adam, expand the beet garden” makes a laid-out field bigger when there are seeds. Fruit is cut only from its own stem.
+- “Adam, make bread” works for most things the game has a recipe for. He takes what is in the chests, harvests or gathers
+  the rest where he can, and otherwise names what is missing. “Adam, cook the beef” uses the furnace.
+- “Adam, how do you make a piston?” is answered by Hermione, also for things Adam cannot make yet. Hermione keeps the recipes
+  the server announces, with those of data packs and server mods, and Caesar plans with them. “Hermione, look up the recipes” reads them again.
+- “Hermione, is there raw iron in the chest?” and “How much wheat do we have, Hermione?” are answered from what was there at the last look.
+- “Adam, look for seeds” sends him into the grass for eight wheat seeds, which he puts in the chest at home.
+- Everyday words will do: “Adam, can you harvest the wheat and then make some bread?” When he does not understand, he
+  offers the nearest thing he knows. What you say to him and what he answers is kept in `~/.local/state/ai_agents/talk.jsonl`.
+- With a home and nothing to do for a minute, he finds work himself: planting saplings, putting away what he does not need, the farm, bread
+  when there is wheat, cooking raw meat, a missing tool, or wood and coal when the chests run low. After a trip that found nothing he waits longer each time. “Adam, any ideas?” lists what he would do, “Adam, make yourself useful”
+  starts at once, and “Adam, take a break” or “stop” makes him wait. Any order of yours ends work he chose himself.
+  After five pieces of such work he waits until you say something. The rules are under `initiative` in `policy.json`.
+- “Caesar, there is raw iron in the chest” sends him to look in the chests at home at once. An open order that can
+  now be finished goes first.
+- He may use a furnace that holds nothing but fuel. He smelts with his own planks and puts that fuel back.
+- “Adam, get food” takes up to five pieces of food from the nearest chest he has seen, and nothing else.
+- “Caesar, what are you working on?” lists open orders. “Adam, where are you?” and “Hermione, where is iron?”
+  answer with coordinates. When he is stuck or gives up, he says where he is without being asked.
+- “Stop” and “continue” also work without a name. “Adam, what are you doing?” lists open orders too.
+- “Adam, stop” ends any order. He stops within about two blocks while walking, and between
+  actions while working. He finishes and climbs out of a staircase first. “Come here” interrupts work.
+- Caesar remembers an order until it is done, also after a restart. When Adam has been idle for 45 seconds he
+  gets it back. After a failure Caesar waits longer each time, and after five attempts he sets it aside.
+  “Stop” pauses it, “continue” resumes it and “forget it” drops it. Without a word from you he resumes at
+  most five times.
+
+He ignores everyone else. The server's sender ID decides, not the displayed name.
+Phrases, replies, range and budget are in `requests` in `knowledge/minecraft/policy.json`.
+He walks in daylight only. He plans on a map of what he has seen: every column in his own chunk and the ones
+around it, every fourth column two chunks away. The map is kept between sessions. On the way he may drop two
+blocks where he can get out again, cross ice, swim short stretches of still water in a straight line, and cut
+natural leaves. He starts with three
+blocks of water and doubles that when it works, up to twelve. What worked, failed or hurt is remembered,
+and he says so the first time. The map, lessons and orders are private files under
+`~/.local/state/ai_agents`. He never teleports or runs commands. Straight, level stretches with a clear lane
+three blocks wide are walked in one go, also beside farmland and slabs. Next to fluids, hazards and deep drops he
+settles on every block.
+`scripts/check_live.py` tests orders in simulated worlds.
+
+While he listens, he also looks after himself:
+
+- **Food:** he eats between orders when hungry or hurt. Raw pork, raw chicken and rotten flesh are never eaten.
+- **Danger:** he runs from hostile mobs, toward you when possible, then continues the order. With a
+  sword or axe and at least 14 health he stands and fights a lone zombie, husk, spider, silverfish or slime. He
+  fights others only when cornered or followed, and never a creeper. Badly hurt with danger close by, he signs out.
+- **Night:** at dusk he digs a sealed hole three blocks deep, and climbs out in the morning to continue.
+
+Distances, food choices and times are in `knowledge/minecraft/policy.json`.
 
 ## Offline Minecraft snapshots on Mint
 
@@ -32,6 +133,8 @@ With the server running, use the bound LAN address from Mint.
 The endpoint is resolved from the selected experiment. This sends one Java Edition status request and an echo ping with a five-second overall timeout. The reported latency covers the echo only. A successful query confirms status connectivity. Login, movement, authentication and two simultaneous players require separate tests. The loopback unit test uses a simulated endpoint.
 
 ## One-player test on Mint
+
+The typed commands from here on are smaller tools from before the chat orders. They still work, for tests and for looking into a problem.
 
 Use Node 24 and the editable Python installation. From the repository root run:
 
@@ -212,104 +315,6 @@ wood and other recipe variants. It assumes a suitable tree must be located when
 supported ingredients run short. It does not locate trees, reserve items, move,
 harvest, or craft. No new dependency or sign-in is required for offline previews.
 
-### Orders in game chat
-
-Name the player an agent obeys by adding `"commands_from": "PLAYER_ID"` to the agent's
-grant in the private `config/authorization.json`. Without it he takes no chat orders.
-In a player session run `join`. The agent stays online until Enter is pressed
-on an empty line. Say orders in the game chat, or type them in the terminal, where the name
-is optional.
-
-- “Adam, come here” walks to within two blocks of that player and stops.
-- “Adam, make an iron sword” works for every known recipe, up to four of an item. Hermione has the chests at
-  home checked, Caesar works out what is missing, and Adam gathers, hunts, smelts and crafts, one step at a time.
-- “Adam, this is home” walks to that player and remembers the place. “Adam, go home” returns there.
-- “Adam, get three sand” gathers up to four extra wood, cobblestone, sand, coal or iron ore. With a home set, he
-  brings them back and puts them in a chest within eight blocks of it. Without one, he keeps them.
-- “Adam, create a plot for beets” lays out a field with water in the middle and plants what seeds there are. Nothing else is planted there.
-- “Hermione, mark this location, there is a spider spawner here” is remembered. So is “Hermione, mark -73 62 -692 as a cave”.
-  Ask “where is the spider spawner?” or “what places do you know?”, and say “forget the cave” when it is gone.
-- “Adam, go to sleep” works at night and in thunderstorms.
-- “Adam, harvest the tree farm” cuts the grown trees, plants new ones in their places and brings the wood home.
-- “Adam, plant some trees” makes a tree farm near home from the saplings he has or finds in the chest.
-- In a thunderstorm he takes shelter, as at night. With a bed he tries to sleep first, which ends the storm when you sleep too.
-- “Adam, make a bed” works the same way. Caesar picks the colour, and Adam hunts sheep for the wool. He spares
-  lambs and animals that are named or near a fence. He cuts the natural leaves under a sheep in a tree, and first
-  makes a better weapon if he carries everything for it. Every “make” order starts with
-  that weapon. Caesar and Hermione speak through Adam, and you may
-  address them by name.
-- Before each count, Caesar has Adam put the wool and planks he carries into a chest at home,
-  and his logs too when he has fewer planks than a bed needs.
-- “Hermione, what do we have?” checks the chests at home and lists what is there and what Adam carries.
-- He finds iron and coal only where they show at the surface or in an open cave. He does not dig mines for them.
-- When something is not in sight he first visits places where he has seen it, then searches in triangles around home: 32 blocks out, 32 sideways,
-  straight back, in every direction, then 64, 100, 200 and so on up to 400. Four explorers without a body
-  direct this: Magellan north, Columbus east, Cortes south and Buzz west. They skip ground that is already on the
-  map, unless animals may have come since or an ore could only be seen from closer. After a long walk without
-  success he stops and says so. Ask again and he goes on from there, also after a restart when he has a home.
-- “Adam, come here” also works from a field, from a village path, from across the water and out on the water. He
-  swims over in daylight when no short way around is known. In the water he waits 20 seconds beside you, then goes ashore.
-- “Adam, explore” or “Magellan, chart the island” charts the land first: the explorers send him along the edge of
-  what is known, up to 400 blocks from home. Then he swims out, to land in sight first, otherwise up to 128 blocks
-  in each direction, and back when there is only water. He starts swimming only in the morning or around noon,
-  healthy and fed. New land is charted too. “Go home” brings him back over the water. When his actions run out he
-  says so and goes on by himself later. “Stop” out on the water brings him to land first.
-- “Adam, explore east” (or any direction that has an explorer) charts only that side of home, including the water
-  there. An order given while he is busy comes next, unless you say “stop”. An earlier “explore” stays on the list for later.
-- “Adam, explore the sea” or “Adam, go swimming” skips the land. He swims to the nearest place he has not tried and
-  back, then he is done.
-- “Adam, work on the farm” tends every field near home. “Adam, harvest the wheat” or “Adam, work on the sugar cane farm”
-  tends one. He cuts what is ripe, plants again with seeds he finds or takes from the chest, and stores the harvest at home.
-  It knows wheat, carrots, potatoes, sugar cane, pumpkins and melons. Fruit is cut only from its own stem.
-- “Adam, make bread” works for most things the game has a recipe for. He takes what is in the chests, harvests or gathers
-  the rest where he can, and otherwise names what is missing. “Adam, cook the beef” uses the furnace.
-- “Adam, how do you make a piston?” is answered by Hermione, also for things Adam cannot make yet. Hermione keeps the recipes
-  the server announces, with those of data packs and server mods, and Caesar plans with them. “Hermione, look up the recipes” reads them again.
-- “Hermione, is there raw iron in the chest?” and “How much wheat do we have, Hermione?” are answered from what was there at the last look.
-- “Adam, look for seeds” sends him into the grass for eight wheat seeds, which he puts in the chest at home.
-- Everyday words will do: “Adam, can you harvest the wheat and then make some bread?” When he does not understand, he
-  offers the nearest thing he knows. What you say to him and what he answers is kept in `~/.local/state/ai_agents/talk.jsonl`.
-- With a home and nothing to do for a minute, he finds work himself: putting away what he does not need, the farm, a missing
-  tool, bread when there is wheat, or wood and coal when the chests run low. “Adam, any ideas?” lists what he would do, “Adam, make yourself useful”
-  starts at once, and “Adam, take a break” or “stop” makes him wait. Any order of yours ends work he chose himself.
-  After five pieces of such work he waits until you say something. The rules are under `initiative` in `policy.json`.
-- “Caesar, there is raw iron in the chest” sends him to look in the chests at home at once. An open order that can
-  now be finished goes first.
-- He may use a furnace that holds nothing but fuel. He smelts with his own planks and puts that fuel back.
-- “Adam, get food” takes up to five pieces of food from the nearest chest he has seen, and nothing else.
-- “Caesar, what are you working on?” lists open orders. “Adam, where are you?” and “Hermione, where is iron?”
-  answer with coordinates. When he is stuck or gives up, he says where he is without being asked.
-- “Stop” and “continue” also work without a name. “Adam, what are you doing?” lists open orders too.
-- “Adam, stop” ends any order. He stops within about two blocks while walking, and between
-  actions while working. He finishes and climbs out of a staircase first. “Come here” interrupts work.
-- Caesar remembers an order until it is done, also after a restart. When Adam has been idle for 45 seconds he
-  gets it back. After a failure Caesar waits longer each time, and after five attempts he sets it aside.
-  “Stop” pauses it, “continue” resumes it and “forget it” drops it. Without a word from you he resumes at
-  most five times.
-
-He ignores everyone else. The server's sender ID decides, not the displayed name.
-Phrases, replies, range and budget are in `requests` in `knowledge/minecraft/policy.json`.
-He walks in daylight only. He plans on a map of what he has seen: every column in his own chunk and the ones
-around it, every fourth column two chunks away. The map is kept between sessions. On the way he may drop two
-blocks where he can get out again, cross ice, swim short stretches of still water in a straight line, and cut
-natural leaves. He starts with three
-blocks of water and doubles that when it works, up to twelve. What worked, failed or hurt is remembered,
-and he says so the first time. The map, lessons and orders are private files under
-`~/.local/state/ai_agents`. He never teleports or runs commands. Straight, level stretches with a clear lane
-three blocks wide are walked in one go, also beside farmland and slabs. Next to fluids, hazards and deep drops he
-settles on every block.
-`scripts/check_live.py` tests orders in simulated worlds.
-
-While he listens, he also looks after himself:
-
-- **Food:** he eats between orders when hungry or hurt. Raw pork, raw chicken and rotten flesh are never eaten.
-- **Danger:** he runs from hostile mobs, toward you when possible, then continues the order. With a
-  sword or axe and at least 14 health he stands and fights a lone zombie, husk, spider, silverfish or slime. He
-  fights others only when cornered or followed, and never a creeper. Badly hurt with danger close by, he signs out.
-- **Night:** at dusk he digs a sealed hole three blocks deep, and climbs out in the morning to continue.
-
-Distances, food choices and times are in `knowledge/minecraft/policy.json`.
-
 ### Configured server on demand
 
 Stop the old service and any manually started server cleanly. Install the new
@@ -425,7 +430,7 @@ inspecting the inventory. A new order does not resume an interrupted one.
 
 ### Crafting table inventory targets
 
-Use `craft crafting_table N` with a total inventory target of 1 to 4.
+Use `craft crafting_table N` with a total inventory target of 1 to 16.
 With one table in inventory, `craft crafting_table 2` makes one more.
 Repeating the same target stops after inspection once the target is met.
 Wood searches are limited to the logs the plan needs plus two.
@@ -444,7 +449,7 @@ The table order keeps its output in inventory.
 ### Wooden tools and workstations
 
 Use `craft wooden_pickaxe 1` or `craft stick 4` in a Mint session.
-Targets are total inventory counts from 1 to 4. Sticks come in batches of four.
+Targets are total inventory counts from 1 to 16. Sticks come in batches of four.
 The planner expands the selected wood recipes, accounts for leftovers and
 replans from confirmed inventory. With a table available, two oak logs supply
 a pickaxe with three planks and two sticks left. Starting with no table or
@@ -462,7 +467,7 @@ table is found nearby, Adam can place one on a clear adjacent site, reconnect
 to confirm it, and use the 3×3 grid. He leaves it there for reuse. Station
 observations share the local session journal by server, version, world and
 dimension. A remembered position is a hint. Distant facilities do not
-trigger travel. Home and outpost assignment remain future work.
+trigger travel. Outposts remain future work.
 
 
 ### Adaptive wood searches

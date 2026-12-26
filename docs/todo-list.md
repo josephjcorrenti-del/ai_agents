@@ -5,7 +5,7 @@ Original IDs trace the work to the review. They do not set execution order.
 - [x] 015 Introduce specialization and delegation in vanilla. Caesar plans, Hermione keeps the stores and four explorers direct Adam, live since 2026-12-25.
 - [ ] 016 Introduce RedstoneEngineer first among technical specialists (Edison).
 - [ ] 017 Introduce Magician in modded Minecraft (Merlin).
-- [ ] 018 Target current vanilla first, then vanilla 1.21.1.
+- [ ] 018 Target current vanilla first, then vanilla 1.21.1. So far only 1.21.1 works. On 26.4.1 the first test client was dropped before it entered the world, with a signature mismatch. Try again with a newer client library.
 - [ ] 019 Verify version independence before adding mods.
 - [ ] 038 Introduce Warrior (Beowulf).
 - [x] 039 Introduce LogisticsSpecialist (Hermione). Without a body for now: she checks the chests at home and says what is missing.
@@ -19,9 +19,10 @@ Original IDs trace the work to the review. They do not set execution order.
 
 The order of work. Each line stands for open items further down. New wishes are added to the list first and then get their place here.
 
-1. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
-2. Places: walk to a named place, and keep away from marked dangers.
-3. Settle in at home: the last open work under “Presence and home bases”.
+1. Mining: the open items under “Mining”, starting with ore that does not show at the surface.
+2. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
+3. Places: walk to a named place, and keep away from marked dangers.
+4. Settle in at home: the last open work under “Presence and home bases”.
 
 ## Phase 0 execution order
 
@@ -183,7 +184,8 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Make a better weapon before hunting when he carries the materials. Get sheep down from trees, and visit up to eight places where he has seen one before searching. Shown in simulation (2026-12-24).
 - [x] Test a headless planner requesting a survey through an available agent, then releasing the assignment without losing either identity. The explorers sent Adam charting, and Caesar kept, resumed and closed his orders, live (2026-12-25).
 - [x] Cook raw meat from the chest without being asked. Shown in simulation (2026-12-26).
-- [ ] Verify live: ten bread, two glass, a second chest when the first is full, and cooked meat.
+- [x] Verify live: ten bread, two glass with sand he fetched, and one tree when asked (2026-12-26, `experiment_003`).
+- [ ] Verify live: a second chest when the first is full, and cooked meat.
 - [ ] Bring home what he made on request, or hand it over. He keeps it on him: two glass, live on 2026-12-26.
 - [ ] Settle in at home: a fixed place for the bed, a permanent table and furnace, shelter there when it is close, light around it, and no dropped items lying about.
 
@@ -194,7 +196,7 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [ ] Find anything that is not near home, bring it back and plant it if it grows.
 - [x] Harvest the tree farm: cut the grown trees, plant again and bring the wood home. Shown in simulation, the felling also on a private real server (2026-12-26).
 - [x] Verify cutting and replanting the tree farm live. He went on after sleeping through a storm (2026-12-26, `experiment_003`).
-- [ ] Verify live that the wood comes home and that the number of new trees is right.
+- [x] Verify live that the wood comes home and that new trees are counted: 89 logs, and both saplings planted since the fix counted (2026-12-26, `experiment_003`).
 - [x] Harvest the tree farm when the wood in the chest runs low. “Harvest a tree” cuts one tree, not all of them. Shown in simulation (2026-12-26).
 - [x] Suggest planting trees only when there may be room. Shown in simulation (2026-12-26).
 - [x] Stop going out for coal again and again when none is found nearby. After each trip without any he waits twice as long, up to a day. Shown in simulation (2026-12-26).
@@ -209,6 +211,10 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [ ] Understand small misspellings of items, such as “beat seeds”.
 - [ ] Understand “plant spruce”: plant one kind of tree.
 - [x] Go to sleep when told. Shown in simulation (2026-12-25).
+
+- [ ] Make sure the farm round takes care of the beets. It did look at them on 2026-12-26 at 08:14, but none was ripe, so cutting them on a round is not shown yet. The round also makes the field bigger only with four spare seeds, an order with one.
+- [ ] Add a third chest when two double chests are full. He cannot yet: each half counts as a chest, so he gives up after four tries, before he thinks of making one. On 2026-12-26 about 53 and 46 of 54 places were taken.
+- [ ] Let Hermione sort the chests: like things together, a chest for each kind of goods, and a limit for what piles up. Wheat seeds alone take about 21 places (1,292 on 2026-12-26).
 
 ## Mining
 
@@ -256,7 +262,7 @@ The order of work. Each line stands for open items further down. New wishes are 
 ## Adam MVP execution trial
 
 - [x] Verify `create stone_pickaxe 1` on Mint: one connected work order, bounded exposed-stone search, confirmed pickups and stone pickaxe inventory target.
-- [ ] Extend objective execution to persistent home, return routes, chest storage and supply targets.
+- [x] Extend objective execution to persistent home, return routes, chest storage and supply targets. In daily use live since 2026-12-25.
 - [ ] Add safe excavation, tool replacement, survival recovery and interruption persistence.
 
 - [ ] Verify persistent authentication reuse and bounded login failures on Mint.
@@ -271,7 +277,7 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [ ] Look for a chest that is hidden from where he stands, such as behind a furnace or crafting table. Walk around nearby obstacles, or look again from the owner's position.
 - [ ] Come from further away. He refuses beyond 48 blocks or when the server does not show him the owner. Consider going to the last place he saw the owner.
 - [ ] Fetch food from a chest and heal during a long order, not only before it.
-- [ ] Find or craft better food: cook raw meat, hunt or farm.
+- [x] Find or craft better food: hunt, bake bread and cook raw meat. Bread live, cooking shown in simulation (2026-12-26).
 - [ ] Refill the shelter hole and its steps in the morning.
 - [ ] Avoid a place where a creeper waits, instead of giving up after three attempts.
 - [ ] Rank competing needs by urgency. Assess health, hunger and environmental needs, rank urgency, generate corrective tasks and resume interrupted objectives.

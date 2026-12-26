@@ -1,61 +1,86 @@
-# Boundaries
+# Architecture
 
-One repository keeps the first integration changes testable together. The Python status client and Mineflayer player adapter are the first integrations.
+What the code does today. What is planned is in [todo-list.md](todo-list.md), and why things are as they are is in [decisions.md](decisions.md).
 
-| Owner | Responsibility |
+## Packages
+
+| Package | Responsibility |
 |---|---|
-| ai_agent_core | Identity, goals and relationships. Separate task, policy, inference and telemetry modules per 086–089. |
-| knowledge_core | Reusable procedures and their applicability |
-| environment_core | Scoped observations and history |
-| minecraft_knowledge and minecraft_world | Version rules and world-specific facts respectively |
-| minecraft_agent_core and minecraft_agents | Shared skills, individual profiles and professions |
-| minecraft_interface | Translate game events and execute permitted actions |
-| agent_research | Separate downstream project consuming recorded events |
+| `src/ai_agent_core` | Knows nothing about Minecraft. `task_core` runs bounded tasks, `methods` chooses a method for a situation, `choice` ranks candidates. |
+| `src/minecraft_knowledge` | Loads, checks and merges `knowledge/`, and expands recipes. |
+| `src/minecraft_agent_core` | What agents decide: planning, searching, farming, danger, shelter, understanding orders, own work. |
+| `src/minecraft_interface` | Configuration, the player session, private state, and the live session that connects orders, plans and the adapter. |
+| `adapters/mineflayer` | The Node process that plays: packets, physics, sight, and a check of every action against the live world. |
+| `knowledge` | Shared JSON, see below. |
 
-The Minecraft layer may import shared components. Shared modules must remain usable without Minecraft. Add packages only when a task needs them.
+`ai_agent_core` imports nothing from the Minecraft packages. `minecraft_agent_core` and `minecraft_interface`
+import each other, which is on the to-do list to untangle.
 
-## First interaction
+Named in the decisions but not built: `knowledge_core`, `environment_core`, `policy_core`, `inference_core`,
+`telemetry_core` and the separate `agent_research` project. No language model is used. Every choice is made by
+rules in code and data in JSON. Packages are added only when a task needs them.
 
-The adapter reports the speaker and message. Validate authority, resolve the target in the current world, request movement and verify arrival from observed positions. Stop on cancellation, disconnect or loss of the target. This first deterministic test needs no inference host.
+## How an order runs
 
-## Player contract v1
+1. `join` starts a live session (`minecraft_interface/live.py`) and one Node process that stays signed in.
+2. The adapter hears one player, recognized by the sender ID the server attaches. `requests.py` and `places.py` compare the words
+   with the phrases in `policy.json`. Text is never executed.
+3. The planner (`caesar.py`) works a “make” order back to what is missing, from what is carried, what the chests held when last opened,
+   and what has been seen. It plans again after every step. Other orders have their own flow in `live.py`.
+4. Each step is one request to the adapter, such as `navigate`, `withdraw`, `craft` or `fell`. The adapter checks the live world itself
+   and refuses what is unsafe. Python then checks the result again (`verify` in `player.py`).
+5. Danger, dusk, a storm or a new order interrupts. The order is kept and taken up again.
 
-Python starts a local Node process for one explicit inspect or walk command. It sends one JSON request on stdin then closes stdin. The v1 response stream carries login, ready and end events as JSON lines. Failures may terminate before ready. The Node module owns Minecraft packets, UI, inventory reads, physics and releasing controls. Python checks the target displacement again using the two observations. Positions are client observations, not independent server measurements.
+The adapter allows 300 actions after each message from the owner, and lets the planner go on by itself five times.
 
-The current adapter supports one authenticated player using the configured account. It is a development probe, with no agent scheduler or grant of authority to operate unattended. The world field labels the metrics and cannot verify a server's save directory.
+## The team
 
-## Task execution
+| Agent | Role | Body |
+|---|---|---|
+| Adam | Carries out the work | Yes, one signed-in account |
+| Caesar | Plans, keeps open orders and proposes useful work (`caesar.py`, `assignments.py`, `initiative.py`) | No |
+| Hermione | Keeps the records: chests, recipes and places (`hermione.py`, `cookbook.py`, `places.py`) | No |
+| Magellan, Columbus, Cortes, Buzz | Choose where to search and chart: north, east, south, west (`explorers.py`, `chart.py`) | No |
 
-Decision 086 puts Task and TaskRun in ai_agent_core.task_core. The caller supplies
-capabilities, completed prerequisites, one action callback and a success check.
-A missing prerequisite blocks work. Only an explicit Retryable consumes a retry,
-and every attempted action counts against the total. Cancellation propagates to
-the caller. Runs have unique IDs and in-memory event histories. They do not
-survive process exit. Capability matching does not grant authority.
-Minecraft-specific objectives and simulations live in minecraft_agent_core.
+The agents without a body run in Adam's session and speak through Adam. All of them use the same checks, limits and authorization.
 
-LiveTravel owns the travel objective and chooses the next action from its current
-observations. The interactive player command supplies the authenticated action
-callback and records a task ID across the task and connection logs. Only a stopped
-terrain obstruction can request a retry. The session remains operator initiated.
+## Python and Node
 
-## Inventory planning
+Requests and events are JSON lines with a version number. Three ways of connecting are in use:
 
-The interface records inventory totals scoped by the existing observation context.
-minecraft_knowledge supplies selected vanilla 1.21.1 recipe yields.
-minecraft_agent_core generates named Task prerequisites from inventory without
-executing them. These task names are local to one preview. Planning a capability
-does not grant it to the agent.
+| Way | Used by | Connection |
+|---|---|---|
+| Live | `join` | One, until the owner ends it |
+| Work | `create PRODUCT N` | One for the whole order, up to 300 requests |
+| Single | The other typed commands | One for each action, so that a new sign-in confirms the result |
 
-## Adam work trial
+Positions are what the client observes, not independent measurements by the server. The world name is a label from the
+configuration and cannot prove which save the server runs.
 
-The generic `create <product> <quantity>` command authorizes a bounded production
-order on the selected, authorized experiment. The work stream reuses the existing action checks and
-one authenticated connection, with a 300-request ceiling and a health/hunger
-stop. A fresh observation precedes each action. Stone search uses short level
-routes into unsurveyed terrain, never speculative digging. Reissuing the order
-replans from inventory; it is not durable task resumption. Live validation of
-storage, home return and automatic survival remains pending.
+## Private state
+
+Under `~/.local/state/ai_agents`, for this user only and never in Git:
+
+| File or folder | Content |
+|---|---|
+| `auth` | Sign-in caches |
+| `sessions.jsonl`, `tasks.jsonl` | Every action and task. The record that chest contents and stations are read from |
+| `talk.jsonl` | What was said to the agents and what they answered |
+| `atlas` | The map of each world, by chunk |
+| `sites.json` | Home, named places and laid-out fields, per world |
+| `assignments`, `explorers`, `initiative` | Open orders, search progress and when each piece of own work rests |
+| `experience`, `recipes` | Lessons of each agent, and the recipes a server announced |
+
+## Tests
+
+| Check | What it covers |
+|---|---|
+| `tests/`, `npm test` | Rules and decisions in Python and Node |
+| `scripts/check_bridge.py` | The contract between Python and Node |
+| `scripts/check_full_stack.py`, `scripts/check_live.py` | Whole orders through the real session and adapter in a simulated world |
+
+All of them run in CI. The simulation is kinder than the game in places, so what depends on the server's timing is also tried on
+a private vanilla server (decision 237). That test is not part of the repository.
 
 ## Deployment configuration
 
@@ -74,9 +99,9 @@ A player record may name an `agent`, which selects its policy override.
 | Path | Content |
 |---|---|
 | index.json | Supported scopes, the default scope and their files |
-| minecraft/java-1.21.1.json | Mechanics: protocol, recipes, wood, gather rules, tools and block groups |
-| minecraft/policy.json | Default methods, fallbacks, budgets, priorities and weights |
-| worlds/ID.json, agents/ID.json | Optional policy overrides, matched to the world label and the player's `agent` field |
+| minecraft/java-1.21.1.json | Mechanics: protocol, recipes, wood, gather rules, tools, weapons, foods, mobs, crops, trees and block groups |
+| minecraft/policy.json | Defaults: methods, budgets, priorities, distances, the team, own work, chat phrases and replies |
+| worlds/ID.json, agents/ID.json | Optional policy overrides, matched to the world label and the player's `agent` field. No world has one yet |
 | schemas/ | JSON Schema for each file |
 | conformance/ | Cases every loader must pass |
 
@@ -107,11 +132,13 @@ expressions or code. `CraftOrder` supplies the facts and the skills.
 | Exploration, wood and landscape weights | A* and frontier search, 11×11 survey and chunk geometry |
 | Chat phrases, replies, arrival distance and travel budget | Who may give orders, sender ID check, interruption at each waypoint |
 | Tool preference, mixed-wood and mixed-plank rules | Tool wear, enchantment and harvest checks: live safety |
-| Order and gather limits, up to the ceilings | Authorization, health, hunger and daylight stops, 300-request adapter limit |
+| Order and gather limits, up to the ceilings | Authorization, health, hunger and daylight stops, the adapter's limit of 300 actions |
+| Crops, trees, foods, mobs and weapons | Where to stand, what is ripe, whether a tree grew by itself: checks on live blocks |
+| Distances, stocks, pauses and priorities of an agent's own work | Carrying the work out and stopping for an order or danger |
 
-Known exceptions in code: `crafting_table` is the only station the adapter can operate, so its
-name appears where that skill is implemented and in the read-only table check. Version 1
-harvest requests may omit the item, which then means `red_sand`.
+Known exceptions in code: the adapter can place and use a crafting table, a furnace, a chest and a bed, so
+their names appear where those skills are implemented. Version 1 harvest requests may omit the item, which
+then means `red_sand`.
 
 ### Changing behavior
 

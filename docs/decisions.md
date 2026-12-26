@@ -1,6 +1,6 @@
-# AI agents · Phase 0 decisions
+# AI agents · Decisions
 
-Original order retained. Gaps refer to todo-list.md or the consolidation index in discussed.md. Modules 086–089 initially live in ai_agent_core.
+Original order retained. Gaps refer to todo-list.md or to the list of earlier IDs at the end. Modules 086–089 initially live in ai_agent_core.
 
 | ID | Decision |
 |---|---|
@@ -202,7 +202,7 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 164 | Refine 154. An agent obeys chat from one player, named by `commands_from` in its bound authorization grant and recognized by the sender ID the server attaches. Phrases and replies live in JSON; chat text is only compared with them. |
 | 165 | An agent may protect itself without an order: eat carried food, move away from danger, fight when cornered, shelter at night and sign out when nearly dead. The adapter confirms the danger, the hour or the enclosure itself before allowing such a move. |
 | 166 | Run from hostile mobs first and fight only when cornered or followed. Never fight a mob that explodes. Signing out is the last resort. |
-| 167 | Take only food from containers, only on the owner's order or before one while hungry. Every known food is listed as eaten or avoided. Raw pork is avoided. |
+| 167 | Take only food from containers, only on the owner's order or before one while hungry. Every known food is listed as eaten or avoided. Raw pork is avoided. This is about getting food. Materials for an order also come from the chests at home, see 171 and 212. |
 | 168 | Refine 144. The owner sets home by calling the agent to the place, so the arrival point is one it has stood on. Earlier homes stay known as sites. Sites are private state, recorded per world, outside Git. |
 | 169 | A gathering order means extra units, not a stock level. It keeps its progress through danger and nights. Only what was gathered for the order goes into a chest at home. |
 | 170 | Caesar is the planner and Hermione the keeper of records. Following 142 and 143, neither has a body. Each has its own agent knowledge file and speaks through the agent who carries out the work. |
@@ -247,9 +247,9 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 209 | Refine 206. An agent leaves the water only where it can walk on from the bank, and swims away from a ledge that leads nowhere. Land across even narrow water or up a cliff is not land it can walk to. |
 | 210 | Refine 195. Out on the water an agent makes only for land that water leads to, not for the nearest land on the map. After four legs without getting nearer it turns back, and then goes ashore anywhere. |
 | 211 | Crops are data: the block, the age at which it is ripe, its seed and soil, or how much of the stalk stays. An agent cuts only ripe plants, plants bare farmland again and leaves the foot of sugar cane standing. It works only on fields near home, and stores the harvest and spare seeds there. |
-| 212 | Farm work is asked for, one round at a time. Seeds come from the chests at home when a field is bare. He does not make farmland, since that needs a hoe. |
+| 212 | Farm work is asked for, one round at a time. Seeds come from the chests at home when a field is bare. He does not make farmland, since that needs a hoe. The last sentence is superseded by 236. |
 | 213 | A log set in the ground or cut down to its last block is floor. A standing trunk is not. |
-| 214 | A bare place in a field belongs to the plant within three blocks of it, else to any crop there is seed for. |
+| 214 | A bare place in a field belongs to the plant within three blocks of it, else to any crop there is seed for. Refined by 236. |
 | 215 | With a home and no orders, an agent makes itself useful. The planner proposes only from what is already known: put surplus away, look after the farm, replace a missing tool, refill a low stock. Kinds, order, stocks and pauses are data. Nothing is chosen that digs up the ground around home. |
 | 216 | Work an agent chose itself ends at once for any order. After “stop” it waits until it is told to continue. The adapter's limit stays: five pieces of work without a word from the owner. |
 | 217 | The session command that brings an agent into the world is called `join`. |
@@ -280,3 +280,23 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 242 | Wood comes from the grown trees of the tree farm first, when the map shows any. A wild tree is searched for only after that. |
 | 243 | After an idea of his own came to nothing, an agent waits twice as long before trying it again, up to a day. |
 | 244 | When every chest at home is full, or there is none, he makes another one, but never from the goods he brings. |
+| 245 | Settles how 074 and 119 fit together. “Stop” ends the work at once and sets the order aside. It is taken up again only when the owner says so. After danger, a night or a restart without a “stop”, work goes on by itself. See 179 and 216. |
+| 246 | Settles how 042–045 and 071–073 fit together. A new role combines existing skills and brings no permissions. Those come only from the private authorization file. See 159 and 160. |
+| 247 | Settles 130–132. Identity, reasoning and presence are separate: several agents can share one body, and most have none. Adam is the first with a body. See 142, 143 and 170. |
+| 248 | Settles 126 and 127. Python uses asyncio for everything that runs at the same time. Measure before adding another way. |
+
+## Earlier IDs
+
+Each of these points to the decision that took its place.
+
+- 001 → 091 Domain-independent agent core
+- 004 → 011 Generalist starting class
+- 005 → 013 Retain foundational skills
+- 012 → 079 Identity independent of profession
+- 024 → 111 Persistent workforce pool
+- 046 → 106 Cross-world experience
+- 059 → 079 Profession independent of personality
+- 065 → 091 Common core across domains
+- 083 → 090 Common access interfaces and metadata
+
+063 covers research reproducibility and 117 specifies random seeds. 071 defines delegated authority and 080 reserves ultimate authority to the owner. Both pairs remain separate.
