@@ -19,10 +19,11 @@ Original IDs trace the work to the review. They do not set execution order.
 
 The order of work. Each line stands for open items further down. New wishes are added to the list first and then get their place here.
 
-1. Mining: the open items under “Mining”, starting with ore that does not show at the surface.
-2. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
-3. Places: walk to a named place, and keep away from marked dangers.
-4. Settle in at home: the last open work under “Presence and home bases”.
+1. Walk on slabs and stairs.
+2. Mining phase 2, the room in the mine.
+3. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
+4. Places: walk to a named place, and keep away from marked dangers.
+5. Settle in at home: the last open work under “Presence and home bases”.
 
 ## Phase 0 execution order
 
@@ -223,16 +224,24 @@ The order of work. Each line stands for open items further down. New wishes are 
 
 Phase 1, work in the owner's mine. It is a lit staircase one block wide from about (−74, 62, −690) south to y −4, dug by the owner. The agent learns where it is from the owner, not from this file.
 
-- [ ] Let the owner name the mine: “Adam, this is the mine”.
-- [ ] Walk down and back up the owner's stairs, also without daylight, and keep to them past the spawner at about y 36.
-- [ ] Take ore that shows beside the stairs first, then dig straight side tunnels, with torches. Do not damage the stairs.
-- [ ] Turn back for lava, water, open caves, mobs, hunger, low health or a worn pickaxe. Go on at the same place next time.
-- [ ] Keep cobblestone until the bag is full, then drop it to make room for something better.
-- [ ] Take turns between farming, mining and other own work, instead of always doing the first in the list.
+- [x] Let the owner name the mine: “Adam, this is the mine”.
+- [x] Walk down and back up the owner's stairs, also without daylight, and keep to them past the spawner at about y 36.
+- [x] Take ore that shows beside the stairs first, then dig straight side tunnels, with torches. Do not damage the stairs.
+- [x] Turn back for lava, water, open caves, mobs, hunger, low health or a worn pickaxe. Go on at the same place next time.
+- [x] Keep cobblestone until the bag is full, then drop it to make room for something better.
+- [x] Take turns between farming, mining and other own work, instead of always doing the first in the list.
+
+The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 raw copper. Not seen live: turning back for water, caves and mobs, dropping cobblestone, and taking turns over a longer time. These are shown in simulation. On the second trip he stopped putting up torches, because those of a tunnel behind the rock counted as light. Fixed since.
+
+- [ ] Take iron and coal for a “make” order from new tunnels too. Now such orders only use ore he has already seen in the mine.
+- [ ] Run from a creeper above ground without stopping on every step, as in the mine. In 160 random monster worlds 4 end in his death, 2 with a sword, and in 1 of 12 encounters a creeper followed him out of the mine and got him on the hill (simulated, 2026-12-26).
+- [ ] Walk the stairs faster when nothing is wrong. A step takes 1 to 1.5 seconds, so the whole way down takes about two minutes.
 
 Phase 2, a small room in the mine, so that he can stay down longer.
 
 - [ ] Dig the room and put a furnace, a crafting table and a chest for ores, ingots and coal in it.
+- [ ] Craft torches and pickaxes down there, before they run out, from sticks and logs in the chest and the coal and stone he finds.
+- [ ] Bring and craft a stone shovel for dirt, gravel and clay. Until then he digs these by hand. Keep good pickaxes, such as diamond ones, for what needs them.
 - [ ] Smelt, repair the supply of tools and empty the bag there. Bring the goods home now and then.
 
 - [ ] Get out of a pit without help, by digging a step.
@@ -242,7 +251,8 @@ Phase 2, a small room in the mine, so that he can stay down longer.
 - [ ] Walk on slabs and stairs.
 - [ ] Harvest kelp. It grows under water, which no crop rule covers yet.
 - [ ] Verify live: “come here” across the lake south of home. Farmland works since 2026-12-25.
-- [ ] Consider boats for longer voyages. Their movement is not simulated yet.
+- [ ] Consider boats for longer voyages. Their movement is not simulated yet. The owner has made one (2026-12-26). Later work.
+- [ ] Better ways for long voyages, together with boats: plan the whole trip over the map first, by land and water, instead of leg by leg. Remember ways that worked and use them again. Later work.
 
 ## Mods and unknown recipes
 

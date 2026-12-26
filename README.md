@@ -40,7 +40,12 @@ is optional.
 - Before each count, Caesar has Adam put the wool and planks he carries into a chest at home,
   and his logs too when he has fewer planks than a bed needs.
 - “Hermione, what do we have?” checks the chests at home and lists what is there and what Adam carries.
-- He finds iron and coal only where they show at the surface or in an open cave. He does not dig mines for them.
+- “Adam, this is the mine”, said while you stand at the top of its stairs, tells him where your mine is. “Adam, go mining” sends him on a trip:
+  he takes a stone pickaxe, torches and food from the chests, walks down, takes the ore in sight, then digs a straight tunnel to one side and brings
+  everything home. He looks for what the chests hold least of: iron, coal or copper. He leaves the stairs whole, stays 16 blocks away from a spawner, and turns
+  back for lava, water, open caves, creepers, hunger, low health, a worn pickaxe or when the torches run out. Cobblestone is dropped only when the bag is
+  full. The next trip goes on where the last one ended. When it is dark outside he waits in the mine. “Come here” also works down there.
+- For a “make” or “get” order he still looks for iron and coal only where they show at the surface, in an open cave or in the part of the mine he has seen.
 - When something is not in sight he first visits places where he has seen it, then searches in triangles around home: 32 blocks out, 32 sideways,
   straight back, in every direction, then 64, 100, 200 and so on up to 400. Four explorers without a body
   direct this: Magellan north, Columbus east, Cortes south and Buzz west. They skip ground that is already on the
@@ -69,7 +74,7 @@ is optional.
 - Everyday words will do: “Adam, can you harvest the wheat and then make some bread?” When he does not understand, he
   offers the nearest thing he knows. What you say to him and what he answers is kept in `~/.local/state/ai_agents/talk.jsonl`.
 - With a home and nothing to do for a minute, he finds work himself: planting saplings, putting away what he does not need, the farm, bread
-  when there is wheat, cooking raw meat, a missing tool, or wood and coal when the chests run low. After a trip that found nothing he waits longer each time. “Adam, any ideas?” lists what he would do, “Adam, make yourself useful”
+  when there is wheat, cooking raw meat, a missing tool, a trip to the mine, or wood and coal when the chests run low. What he did longest ago comes first, but tidying up, a missing tool and food do not wait. He goes to the mine by himself only after one safe trip you sent him on. After a trip that found nothing he waits longer each time. “Adam, any ideas?” lists what he would do, “Adam, make yourself useful”
   starts at once, and “Adam, take a break” or “stop” makes him wait. Any order of yours ends work he chose himself.
   After five pieces of such work he waits until you say something. The rules are under `initiative` in `policy.json`.
 - “Caesar, there is raw iron in the chest” sends him to look in the chests at home at once. An open order that can

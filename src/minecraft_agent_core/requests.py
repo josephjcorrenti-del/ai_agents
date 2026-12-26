@@ -8,7 +8,7 @@ def words(text):
 
 
 VERBS = ("get", "make", "find", "need", "cook", "recipe", "held")
-TEMPLATES = ("stored", "toward", "field", "plot", "mark", "mark_at", "unmark")  # Openings, and phrases with a gap to fill.
+TEMPLATES = ("mine_here", "stored", "toward", "field", "plot", "mark", "mark_at", "unmark")  # Openings, and phrases with a gap to fill.
 CLOSE = .88  # How much alike two phrases must be to count as the same, and two names of things.
 NAME = .8  # How much alike a misspelled name must be, when a line begins with it.
 GUESS = .6  # How much alike a phrase must be to be offered as a guess.

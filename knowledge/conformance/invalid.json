@@ -77,6 +77,8 @@
     {"name": "override above ceiling", "target": "override", "path": "policy/objective_max", "value": 64},
     {"name": "override unknown layer", "target": "override", "path": "scope/layer", "value": "mod"},
     {"name": "tree farm without room", "target": "policy", "path": "grove/near", "value": 32},
+    {"name": "mining for something unknown", "target": "policy", "path": "mine/wants/raw_irn", "value": 4},
+    {"name": "mining while hurt", "target": "policy", "path": "mine/health", "value": 6},
     {"name": "sapling of an unknown tree", "target": "mechanics", "path": "trees/saplings/oak_sapling", "value": "oak_plank"}
 ]
 }

@@ -36,7 +36,7 @@ def wall(cells, height=3):
 NEARBY = dict(expedition=dict(local=[], step=24, rings=1, hop=12))
 ISLAND = dict(chart=dict(out=64, view=3))
 EAGER = dict(NEARBY, campaign=dict(idle_seconds=5, retry_seconds=5, tries=2))
-SEARCHING, SAILING = "searching", "sailing"
+SEARCHING, SAILING, FIGHTING = "searching", "sailing", "fighting"
 ORE = {f"{x},64,{z}": "iron_ore" for x, z in ((10, -3), (13, -5), (11, 5))}
 
 
@@ -70,6 +70,18 @@ PATCH = {f"7,63,{z}": "farmland" for z in range(-2, 3)} | {f"7,64,{z}": "attache
 # A recipe that is not in the game: a bell from three stones over two sticks.
 OWN = dict(width=3, cells=[["cobblestone"]]*3 + [["stick"], [], ["stick"]], makes="bell")
 
+# Stairs to the east, one block down at every step, with ore in the wall and rock all around.
+STAIRS = {f"{7+n},{64-n+h},0": "air" for n in range(20) for h in (-1, 0, 1, 2)} | {"20,52,1": "iron_ore", "20,51,1": "iron_ore", "20,52,2": "iron_ore"}
+MINER = dict(blocks=STAIRS, seconds=110, stock=dict(iron_sword=1), containers={"-3,64,-3": dict(cobblestone=8, torch=20, stone_pickaxe=1, bread=5)})
+SHORT = dict(ALERT, mine=dict(trip=8), initiative=dict(idle_seconds=9999))
+
+
+def miner(*script):
+    return dict(FARMER, script=[dict(say="Agent, this is home"), dict(replies=1, to=[6.5, 64, .5], say="Agent, this is the mine"),
+                                dict(replies=2, say="Agent, go mining"), *script])
+
+
+OUTSET = ["settled", "Hermione noted", "Hermione counting", "Caesar idea_mine", "withdrew", "descending"]
 # Expected replies, then whether he must end up beside the player.
 SCENARIOS = {
     "open ground": (dict(player=dict(at=[20.3, 64, 9.7], script=[COME])), ["coming", "arrived"], True),
@@ -409,6 +421,22 @@ SCENARIOS = {
     "a third chest beside two full double ones": (dict(orders=2, seconds=80, full=True, blocks=pool(range(5, 9), range(-3, 4), "sand"),
         containers={"-3,64,-3": dict(oak_log=6), "-3,64,-2": dict(oak_log=6), "-3,64,2": dict(dirt=64), "-3,64,3": dict(dirt=64)}, stock=dict(crafting_table=1),
         player=farmhand(("get two sand", 1))), ["settled", "getting", "withdrew", "chested", "delivered"], None),
+    "a trip to the mine": (dict(MINER, orders=3, policy=SHORT, player=miner()), [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned"], None),
+    "goes back to the mine by himself": (dict(MINER, orders=4, policy=dict(ALERT, mine=dict(trip=8)), containers={"-3,64,-3": dict(cobblestone=70, torch=40, stone_pickaxe=3, bread=9, oak_log=20, coal=10, wheat_seeds=9, iron_sword=1, crafting_table=1)},
+        player=miner(dict(replies=14, say="Agent, stop"))),
+        [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned", "Caesar idea_mine", "withdrew", "descending", "Magellan tunnel", "stopped"], None),
+    "wins a fight in the mine and goes on": (dict(MINER, orders=3, policy=SHORT, mobs=[dict(name="zombie", at=[24.5, 47, .5])], player=miner()),
+        [*OUTSET, "fighting*", "safe", "Magellan tunnel", "ascending", "mined", "returned"], None),
+    "leaves the mine for a creeper": (dict(MINER, orders=3, policy=SHORT, mobs=[dict(name="creeper", at=[25.5, 46, .5])], player=miner()), None, None),
+    "home from the mine": (dict(MINER, orders=4, policy=SHORT, player=miner(dict(replies=6, wait=200, say="Agent, stop"), dict(replies=7, say="Agent, go home"))),
+        [*OUTSET, "stopped", "homeward", "homecoming"], None),
+    "comes down to the owner": (dict(MINER, orders=3, policy=SHORT, player=miner(dict(replies=6, wait=40, to=[20.5, 51, .5], say="Agent, come here"))), None, None),
+    "night over the mine": (dict(MINER, orders=3, policy=SHORT, player=miner(dict(replies=6, wait=200, time=14000), dict(replies=9, wait=300, time=100))),
+        [*OUTSET, "Magellan tunnel", "ascending", "underground", "mined", "returned"], None),
+    "home from a mine named on its stairs": (dict(MINER, blocks=STAIRS | {f"{x},{y},{z}": "stone" for x in range(5, 12) for y in (65, 66, 67) for z in (-1, 1)} | {f"{x},67,0": "stone" for x in range(5, 12)},
+        orders=3, policy=SHORT, player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(replies=1, to=[9.5, 61, .5], say="Agent, this is the mine"),
+            dict(replies=2, say="Agent, go mining")])), [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned"], None),
+    "no mine yet": (dict(containers={"-3,64,-3": {}}, player=farmhand(("where is the mine", 1))), None, None),
     "cooks raw meat by himself": (dict(orders=2, seconds=80, policy=ALERT, containers={"-3,64,-3": dict(oak_log=20, coal=8, cobblestone=8, mutton=3)}, stock=dict(stone_pickaxe=1, iron_sword=1, crafting_table=1, bread=4), holds="cooked_mutton",
         player=farmhand()), None, None),
     "no grown trees to harvest": (dict(orders=2, containers={"-3,64,-3": {}}, player=farmhand(("cut down the trees", 1))), ["settled", "farming", "ungrown"], None),
@@ -534,6 +562,8 @@ def expected(reply, known):
         return SEARCHING
     if reply == "sailing*":
         return SAILING
+    if reply == "fighting*":
+        return FIGHTING
     by, _, key = reply.rpartition(" ")
     return (by and by+": ") + known[key]
 
@@ -561,6 +591,10 @@ def matches(said, replies):
         guide = re.compile(r"(Magellan|Columbus|Cortes|Buzz): Looking for .+")
         said = [SEARCHING if guide.fullmatch(line) else line for line in said or ()]
         said = [line for i, line in enumerate(said) if line != SEARCHING or said[i-1:i] != [SEARCHING]]
+    if FIGHTING in replies:  # A fight that is interrupted and taken up again is announced again.
+        fight = re.compile(r"There's an? .+! I'm fighting it\.")
+        said = [FIGHTING if fight.fullmatch(line) else line for line in said or ()]
+        said = [line for i, line in enumerate(said) if line != FIGHTING or said[i-1:i] != [FIGHTING]]
     return len(said or ()) == len(replies) and all(
         re.fullmatch(re.sub(r"\\\{\w+\\\}", ".+", re.escape(r)), s) for s, r in zip(said, replies))
 
@@ -636,7 +670,7 @@ def run(name):
         talk = any(item.endswith("_bed") for item in end["stock"])
         wool = sum(n for item, n in end["stock"].items() if item.endswith("_wool")) + 3*talk
         text.write(f"\nHunted {len(end.get('hunted', ()))}, wool won {wool}, sheep left {len(end['animals'])}, on the ground {end['items']}\n")
-    good = (code == 0 or left) and talk and not end.get("died") and beside in (None, arrived) and "porkchop" not in end.get("eaten", [])
+    good = (code == 0 or left) and talk and not end.get("died") and not end.get("knocked") and beside in (None, arrived) and "porkchop" not in end.get("eaten", [])
     return name, good, end.get("said"), [round(n, 1) for n in end["start"]], text.getvalue()
 
 

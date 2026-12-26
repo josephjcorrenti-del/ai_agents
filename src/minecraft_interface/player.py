@@ -163,6 +163,18 @@ def verify(request, events, knowledge=None):
         return type(result.get("laid")) is int and result["laid"] >= 0 and result["state"]["health"] >= events[1]["state"]["health"]
     if request["action"] == "fell":
         return type(result.get("felled")) is int and result["felled"] >= 0 and result["state"]["health"] >= events[1]["state"]["health"]
+    if request["action"] == "tread":
+        # He stands on the place the count says, also when he was called on the way.
+        return [math.floor(n) for n in result["state"]["position"]] == list(request["plan"]["path"][result["trod"]["steps"]])
+    if request["action"] == "delve":
+        done, cells = result.get("delved", {}), request["plan"].get("cells", [])
+        return (all(type(done.get(key)) is int and done[key] >= 0 for key in ("steps", "cuts")) and done["steps"] <= len(cells)
+                and all(p in request["plan"].get("ores", []) for p in done["taken"])
+                and (not done["steps"] or [math.floor(n) for n in result["state"]["position"]] == list(cells[done["steps"]-1])))
+    if request["action"] == "torch":
+        return result.get("placed") is True
+    if request["action"] == "shed":
+        return isinstance(result.get("shed"), dict)
     if request["action"] == "plant":
         # The block is what counts. Another sapling may fall from the leaves into his hands at the same moment.
         sapling = request["plan"]["sapling"]

@@ -685,6 +685,18 @@
     "beetroot",
     1
    ]
+  ],
+  [
+   "Adam, this is the mine",
+   "unknown"
+  ],
+  [
+   "adam go to the mine",
+   "mining"
+  ],
+  [
+   "Adam, can you go down the mine please",
+   "mining"
   ]
  ]
 }

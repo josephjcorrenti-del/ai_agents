@@ -39,8 +39,8 @@ The adapter allows 300 actions after each message from the owner, and lets the p
 |---|---|---|
 | Adam | Carries out the work | Yes, one signed-in account |
 | Caesar | Plans, keeps open orders and proposes useful work (`caesar.py`, `assignments.py`, `initiative.py`) | No |
-| Hermione | Keeps the records: chests, recipes and places (`hermione.py`, `cookbook.py`, `places.py`) | No |
-| Magellan, Columbus, Cortes, Buzz | Choose where to search and chart: north, east, south, west (`explorers.py`, `chart.py`) | No |
+| Hermione | Keeps the records: chests, recipes and places (`hermione.py`, `cookbook.py`, `places.py`), and of the mine: ways, tunnels, ore left behind and dangers (`mine.py`) | No |
+| Magellan, Columbus, Cortes, Buzz | Choose where to search and chart: north, east, south, west (`explorers.py`, `chart.py`). Each also announces the tunnels in its direction | No |
 
 The agents without a body run in Adam's session and speak through Adam. All of them use the same checks, limits and authorization.
 
@@ -67,6 +67,7 @@ Under `~/.local/state/ai_agents`, for this user only and never in Git:
 | `sessions.jsonl`, `tasks.jsonl` | Every action and task. The record that chest contents and stations are read from |
 | `talk.jsonl` | What was said to the agents and what they answered |
 | `atlas` | The map of each world, by chunk |
+| `mines` | What is known of the mine in each world. The map in `atlas` covers only the surface |
 | `sites.json` | Home, named places and laid-out fields, per world |
 | `assignments`, `explorers`, `initiative` | Open orders, search progress and when each piece of own work rests |
 | `experience`, `recipes` | Lessons of each agent, and the recipes a server announced |

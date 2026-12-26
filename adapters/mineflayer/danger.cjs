@@ -5,6 +5,11 @@ const {sealed, storm} = require('./shelter.cjs')
 const own = (o,k) => Object.hasOwn(o,k)
 const middle = e => e.position.offset(0,(e.height ?? 1.8)/2,0)
 const eye = bot => bot.entity.position.offset(0,bot.entity.eyeHeight || 1.62,0)
+// From the eyes to the nearest point of a mob, which is how the game measures reach.
+function reach(bot, e) {
+  const from = eye(bot), half = (e.width || .6)/2, p = e.position, near = (v,a,b) => Math.max(a-v,0,v-b)
+  return Math.hypot(near(from.x,p.x-half,p.x+half),near(from.y,p.y,p.y+(e.height ?? 1.8)),near(from.z,p.z-half,p.z+half))
+}
 const memory = 30000 // How long an injury counts as recent.
 const critical = 4 // Two hearts.
 
@@ -59,8 +64,10 @@ async function fight(bot, {foes,weapon,retreat,patience=20,alone=false,cornered=
   const tool = weapon && bot.inventory.items().find(i => i.name === weapon)
   if (tool) await bot.equip(tool,'hand')
   const pause = Math.max(10,tool ? weapons[weapon].cooldown : 5) // A mob ignores hits for half a second after one.
+  // Thrown back is not gone: on stairs it takes a while to return.
+  const coming = () => alone && Object.values(bot.entities).some(e => e !== bot.entity && foes.includes(e.name) && e.position?.distanceTo(bot.entity.position) < 6)
   let hits = 0, ready = 0, quiet = 0
-  for (let tick=0;tick<200 && quiet<(hits ? 20 : patience);tick++) {
+  for (let tick=0;tick<200 && quiet<(hits && !coming() ? 20 : patience);tick++) {
     signal.throwIfAborted()
     if (bot.health <= retreat) break
     // Standing still beside something about to explode is worse than being hit.
@@ -68,7 +75,7 @@ async function fight(bot, {foes,weapon,retreat,patience=20,alone=false,cornered=
     if (alone && Object.values(bot.entities).filter(e => e !== bot.entity && own(mobs,e.name) && mobs[e.name].calm !== 'always' &&
       e.position?.distanceTo(bot.entity.position) < (mobs[e.name].explodes ? 12 : 8)).some((e,i) => i > 0 || mobs[e.name].explodes)) break
     const target = Object.values(bot.entities).filter(e => e !== bot.entity && foes.includes(e.name) && e.position &&
-      middle(e).distanceTo(eye(bot)) <= 3).sort((a,b) => a.position.distanceTo(bot.entity.position)-b.position.distanceTo(bot.entity.position))[0]
+      reach(bot,e) <= 2.9).sort((a,b) => a.position.distanceTo(bot.entity.position)-b.position.distanceTo(bot.entity.position))[0]
     if (target) {
       quiet = 0
       await bot.lookAt(middle(target),true)

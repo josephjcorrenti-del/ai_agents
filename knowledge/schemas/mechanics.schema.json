@@ -221,7 +221,10 @@
         "station_wall",
         "surveyed_plant",
         "container",
-        "thin"
+        "thin",
+        "rock",
+        "falls",
+        "rubble"
       ],
       "properties": {
         "log": {
@@ -393,6 +396,30 @@
           "uniqueItems": true
         },
         "thin": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "rock": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "falls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "rubble": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/name"

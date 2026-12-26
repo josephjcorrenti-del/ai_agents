@@ -664,6 +664,12 @@
     "stump_soil": ["sand", "red_sand", "dirt", "grass_block", "rooted_dirt", "podzol", "moss_block"],
     "station_floor": ["sand", "red_sand", "stone", "grass_block", "dirt", "terracotta", "sandstone"],
     "station_wall": ["stone", "granite", "andesite", "diorite", "dirt", "sandstone"],
-    "surveyed_plant": ["dead_bush"]
+    "surveyed_plant": ["dead_bush"],
+    "rock": [
+      "stone", "deepslate", "granite", "diorite", "andesite", "tuff", "calcite", "dirt", "clay", "sandstone", "red_sandstone",
+      "cobblestone", "cobbled_deepslate", "smooth_basalt", "dripstone_block"
+    ],
+    "falls": ["sand", "red_sand", "gravel"],
+    "rubble": ["cobblestone", "cobbled_deepslate", "granite", "diorite", "andesite", "tuff", "calcite", "dirt", "gravel"]
   }
 }

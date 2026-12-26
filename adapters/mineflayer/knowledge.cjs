@@ -140,6 +140,9 @@ function checkPolicy(policy,mechanics) {
   need([...Object.keys(mechanics.recipes),...families(mechanics,'recipes')].includes(policy.campaign.return_for),'materials are returned for an unknown recipe')
   need(within(policy.requests.located,Object.keys(policy.requests.replies)),'a located reply is unknown')
   need(policy.grove.near < policy.grove.range,'the tree farm has no room')
+  need(Object.keys(policy.mine.wants).sort().join() === Object.keys(policy.mine.depths).sort().join() &&
+    within(Object.keys(policy.mine.wants),[...Object.keys(mechanics.gather),...mechanics.found]),'something to mine for is unknown')
+  need(policy.mine.health > policy.danger.leave_below,'a trip to the mine would go too far')
   need(policy.chart.daylight >= 25*policy.chart.out,'a voyage would not be over by nightfall')
   const {keep,fight} = policy.danger, {mobs} = mechanics
   need(Object.keys(keep).sort().join() === Object.keys(mobs).sort().join(),'every known mob needs a distance to keep')

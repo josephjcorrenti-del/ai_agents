@@ -8,6 +8,7 @@ from .schema import check
 
 ROOT = Path(__file__).resolve().parents[2] / "knowledge"
 # Overrides cannot raise these, even if a schema file is edited (decision 154).
+MINE_ACTIONS = 240  # The rest of what he may do after an order is for the way back.
 CEILINGS = {"objective_max": 16, "leg_steps": 5, "scout_legs": 12, "task_base": 200, "task_per_item": 25, "task_per_gather": 40}
 GATHER_CEILINGS = {"farm": 4, "mine": 4, "raised": 4, "adjacent_trunk": 1, "hunt": 4, "forage": 16}
 COME_CEILINGS = {"near": 4, "range": 64, "leg_steps": 10, "legs": 100, "refusals": 20}
@@ -147,6 +148,9 @@ def check_policy(value, mechanics):
     require(set(initiative["tools"]) <= set(mechanics["recipes"]), "a tool to have on hand has no recipe")
     require(set(initiative["stocks"]) <= {"$log", *mechanics["gather"], *families(mechanics, "gather")}, "a stock to keep cannot be gathered")
     require(value["grove"]["near"] < value["grove"]["range"] and value["grove"]["range"] <= GROVE_RANGE, "the tree farm has no room")
+    digging = value["mine"]
+    require(set(digging["wants"]) == set(digging["depths"]) and set(digging["wants"]) <= {*mechanics["gather"], *mechanics["found"]}, "something to mine for is unknown")
+    require(digging["actions"] <= MINE_ACTIONS and digging["health"] > value["danger"]["leave_below"], "a trip to the mine would go too far")
     chart = value["chart"]
     for key, ceiling in CHART_CEILINGS.items():
         require(chart[key] <= ceiling, f"chart {key} exceeds supported capability")

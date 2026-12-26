@@ -7,6 +7,7 @@ from .requests import addressed, plain, words
 
 NUMBERS = re.compile(r"(-?\d{1,8})[ ,]+(-?\d{1,4})[ ,]+(-?\d{1,8})")
 LONG = 40  # Letters in a name.
+MINE = "mine"  # The place with this name is where he goes mining.
 
 
 def fits(short, templates):
@@ -41,6 +42,8 @@ def remark(text, requests, known=()):
         name = fits(short, phrases["mark"] + (phrases["mark_at"] if numbers else []))
         if name and (name := bare(name, requests["items"])) and "chest" not in name.split() and "chests" not in name.split():
             return "mark", name[:LONG], [int(n) for n in numbers.groups()] if numbers else None
+        if " ".join(short) in phrases["mine_here"]:
+            return "mark", MINE, [int(n) for n in numbers.groups()] if numbers else None
         name = fits(short, phrases["unmark"])
         if name and recall(known, name, (0, 0, 0), requests["items"]):
             return "unmark", bare(name, requests["items"])

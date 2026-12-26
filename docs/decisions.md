@@ -284,6 +284,14 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 246 | Settles how 042–045 and 071–073 fit together. A new role combines existing skills and brings no permissions. Those come only from the private authorization file. See 159 and 160. |
 | 247 | Settles 130–132. Identity, reasoning and presence are separate: several agents can share one body, and most have none. Adam is the first with a body. See 142, 143 and 170. |
 | 248 | Settles 126 and 127. Python uses asyncio for everything that runs at the same time. Measure before adding another way. |
+| 249 | Adam works in the mine the owner made and named, and does not start one. He never digs the floor out of a way someone can walk on. |
+| 250 | In the mine, ore in sight comes first, then straight tunnels two high to the side of the stairs. A tunnel that meets lava, water, a cave or loose ground is closed for good. Torches hang on the side walls, and no tunnel begins where one already hangs. |
+| 251 | He goes mining by himself only after he has come back safely from a trip the owner asked for. |
+| 252 | Own work takes turns: what was done longest ago comes first. Tidying up, missing tools and food when there is none do not wait. Refines 216. |
+| 253 | Cobblestone and similar rubble is kept until the bag is full and then dropped for something better. |
+| 254 | With something hostile after him in the mine he runs up the stairs without stopping, unless he can win. Reach is measured to the nearest point of a mob, as in the game. Refines 166. |
+| 255 | Pickaxes are not used on dirt, gravel, clay and other soft ground. He takes a shovel, or digs by hand. |
+| 256 | Light in the mine is measured along the way he walks, not through rock. Without torches he goes home as soon as it is dark around him. |
 
 ## Earlier IDs
 

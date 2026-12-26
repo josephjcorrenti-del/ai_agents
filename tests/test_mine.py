@@ -1,0 +1,148 @@
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from minecraft_agent_core.initiative import Diary, ideas
+from minecraft_agent_core.mine import Mine, shortage
+from minecraft_agent_core.places import MINE, recall, remark
+from minecraft_knowledge.vanilla import DEFAULT
+
+RULES = DEFAULT.policy["mine"]
+STAIRS = [(n, 64-n, 0) for n in range(40)]
+
+
+def view(places=STAIRS, ores=(), spawners=(), sky=(), lights=()):
+    return dict(places=[list(p) for p in places], sky=[list(p) for p in sky], lights=[list(p) for p in lights], spawners=[list(p) for p in spawners],
+                ores=[dict(name=n, at=list(at), hard=hard) for n, at, hard in ores])
+
+
+def known(**options):
+    mine = Mine()
+    mine.begin((0, 64, 0))
+    mine.take(view(**options), (0, 64, 0))
+    return mine
+
+
+class MineTest(unittest.TestCase):
+    def test_follows_the_stairs_and_not_a_cave_beside_them(self):
+        cave = [(x, 44, z) for x in range(20, 32) for z in range(1, 12)] + [(25, 43-n, 6) for n in range(4)]
+        self.assertEqual(known(places=STAIRS+cave).spine(), STAIRS)
+
+    def test_nearest_ore_first_and_a_short_way_to_one_behind_rock(self):
+        mine = known(ores=[("iron_ore", (20, 45, 1), False), ("coal_ore", (30, 34, 4), False)])
+        at, stand, cells, path = mine.ore((10, 54, 0), RULES)
+        self.assertEqual((at, stand, cells), ((20, 45, 1), (20, 44, 0), []))
+        self.assertEqual(path[0], (10, 54, 0))
+        mine.refused[at] = "water"
+        at, stand, cells, _ = mine.ore((10, 54, 0), RULES)
+        self.assertEqual(at, (30, 34, 4))
+        self.assertTrue(1 <= len(cells) <= RULES["detour"] and all(c[1] == stand[1] for c in cells))
+
+    def test_leaves_ore_near_a_spawner_and_what_is_too_hard(self):
+        self.assertIsNone(known(ores=[("iron_ore", (20, 45, 1), False)], spawners=[(22, 44, 5)]).ore((10, 54, 0), RULES))
+        mine = known(ores=[("diamond_ore", (20, 45, 1), True)])
+        self.assertIsNone(mine.ore((10, 54, 0), RULES))
+        mine.take(view(ores=[("diamond_ore", (20, 45, 1), False)]), (10, 54, 0))  # With a better pickaxe.
+        self.assertIsNotNone(mine.ore((10, 54, 0), RULES))
+
+    def test_tunnels_leave_the_stairs_sideways_near_the_wanted_height(self):
+        mine = known()
+        first = mine.tunnel(30, RULES)
+        self.assertEqual((first["start"][1], first["direction"]), (30, "north"))
+        self.assertEqual(mine.cells(first, RULES, 4), [(34, 30, -n) for n in (1, 2, 3, 4)])
+        self.assertIs(mine.tunnel(30, RULES), first)
+        first["why"] = "water"
+        self.assertEqual(mine.tunnel(30, RULES)["direction"], "south")
+        mine.tunnels[-1]["why"] = "cave"
+        third = mine.tunnel(30, RULES)
+        self.assertGreaterEqual(abs(third["start"][1]-30), RULES["apart"])
+
+    def test_no_tunnel_begins_where_a_torch_hangs(self):
+        self.assertNotEqual(known(lights=[(34, 31, 0)]).tunnel(30, RULES)["start"], (34, 30, 0))
+        mine = known(lights=[(34, 31, 0)])
+        mine.take(view(), (33, 31, 0))  # Somebody took it away.
+        self.assertEqual(mine.tunnel(30, RULES)["start"], (34, 30, 0))
+
+    def test_no_tunnel_close_under_the_ground(self):
+        self.assertIsNone(known(places=STAIRS[:6]).tunnel(16, RULES))
+
+    def test_open_ground_is_not_the_mine(self):
+        field = [(x, 60, 30) for x in range(-20, 20)]
+        mine = known(places=STAIRS+field, sky=field+STAIRS[:3])
+        self.assertFalse(set(field) & mine.places)
+        self.assertFalse(mine.inside((0, 60, 30)))
+        self.assertTrue(mine.inside((10, 54, 0)))
+        self.assertFalse(mine.inside((1, 63, 0)))
+
+    def test_remembers_between_sessions_and_starts_over_elsewhere(self):
+        with tempfile.TemporaryDirectory() as home:
+            path = Path(home)/"mines"/"x.json"
+            mine = Mine(path)
+            mine.begin((0, 64, 0))
+            mine.take(view(ores=[("iron_ore", (20, 45, 1), False)]), (0, 64, 0))
+            mine.tunnel(30, RULES)
+            mine.trips = 2
+            mine.save()
+            again = Mine(path)
+            self.assertEqual((again.places, again.ores, again.tunnels, again.trips), (mine.places, mine.ores, mine.tunnels, 2))
+            again.begin((100, 70, 100))
+            self.assertEqual((again.places, again.trips), (set(), 0))
+            path.write_text("{broken")
+            self.assertIsNone(Mine(path).entrance)
+
+    def test_a_refused_step_is_not_walked_again(self):
+        mine = known()
+        mine.shut.add(((5, 59, 0), (6, 58, 0)))
+        self.assertIsNone(mine.way((0, 64, 0), (10, 54, 0)))
+
+    def test_shortage_and_light(self):
+        self.assertEqual(shortage({}, RULES), "raw_iron")
+        self.assertEqual(shortage(dict(raw_iron=40, raw_copper=90), RULES), "coal")
+        mine = known(lights=[(10, 56, 0)])
+        self.assertTrue(mine.lit((22, 42, 0), 12))
+        self.assertFalse(mine.lit((23, 41, 0), 12))
+
+    def test_a_torch_behind_rock_gives_no_light(self):
+        # Two tunnels side by side, joined far away. The torches hang in the first one.
+        first, second = [(x, 12, 0) for x in range(30)], [(x, 12, 4) for x in range(30)]
+        mine = known(places=first+second+[(0, 12, z) for z in range(1, 4)], lights=[(20, 13, 0)])
+        self.assertTrue(mine.lit((24, 12, 0), 12))
+        self.assertFalse(mine.lit((20, 12, 4), 12))
+
+    def test_naming_the_mine(self):
+        requests = dict(DEFAULT.policy["requests"], name="Adam")
+        for text in ("Adam, this is the mine", "adam this is my mine", "Adam, this is the mine now", "mark this place as the mine, Adam"):
+            self.assertEqual(remark(text, requests), ("mark", MINE, None), text)
+        self.assertIsNone(remark("Adam, go to the mine", requests))
+        self.assertEqual(recall([dict(name=MINE, position=[1, 2, 3])], "the mine", (0, 0, 0), requests["items"])["position"], [1, 2, 3])
+
+
+class TurnsTest(unittest.TestCase):
+    def options(self, diary, carried=(), stored=()):
+        return [i.kind for i in ideas(dict(carried), dict(stored) | dict(bread=9, stone_pickaxe=1), True, DEFAULT, diary, lambda *_: False, "raw_iron")]
+
+    def test_work_takes_turns_and_short_jobs_come_first(self):
+        diary, now = Diary(), datetime.now(timezone.utc)
+        self.assertEqual(self.options(diary)[:2], ["farm", "mine"])
+        diary.did("farm", now)
+        self.assertEqual(self.options(diary)[0], "mine")
+        diary.did("mine", now+timedelta(minutes=5))
+        diary.did("stock", now+timedelta(minutes=6))
+        self.assertEqual(self.options(diary)[0], "farm")
+        self.assertEqual(self.options(diary, dict(granite=30))[0], "tidy")
+
+    def test_food_does_not_wait_its_turn(self):
+        diary = Diary()
+        diary.did("farm")
+        found = ideas({}, {}, True, DEFAULT, diary, lambda *_: False, "raw_iron")
+        self.assertEqual(found[0].kind, "farm")
+
+    def test_turns_are_kept_between_sessions(self):
+        with tempfile.TemporaryDirectory() as home:
+            Diary(Path(home)/"d.json").did("mine")
+            self.assertIn("mine", Diary(Path(home)/"d.json").last)
+
+
+if __name__ == "__main__":
+    unittest.main()

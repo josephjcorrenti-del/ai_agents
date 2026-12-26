@@ -15,7 +15,7 @@ const {scoutStream} = require('./bridge.cjs')
 
 const file = path.join(process.argv[2],'world.json')
 const spec = JSON.parse(fs.readFileSync(file))
-const drops = {stone:'cobblestone',grass_block:'dirt',iron_ore:'raw_iron',coal_ore:'coal',melon:'melon_slice'}
+const drops = {stone:'cobblestone',grass_block:'dirt',iron_ore:'raw_iron',coal_ore:'coal',copper_ore:'raw_copper',gold_ore:'raw_gold',deepslate:'cobbled_deepslate',deepslate_iron_ore:'raw_iron',deepslate_coal_ore:'coal',deepslate_copper_ore:'raw_copper',lapis_ore:'lapis_lazuli',melon:'melon_slice'}
 const key = (x,y,z) => x+','+y+','+z
 
 // Ground is grass over dirt over stone. Terraces raise it from a given X or Z onward.
@@ -165,6 +165,7 @@ function createBot(options) {
   }
   const planted = {wheat_seeds:'wheat',carrot:'carrots',potato:'potatoes',pumpkin_seeds:'pumpkin_stem',melon_seeds:'melon_stem',beetroot_seeds:'beetroots'}
   const yielded = {wheat:['wheat','wheat_seeds'],carrots:['carrot','carrot','carrot'],potatoes:['potato','potato','potato'],beetroots:['beetroot','beetroot_seeds','beetroot_seeds']}
+  const hung = new Map() // Torches he placed, and the block each hangs on.
   bot.dig = async block => {
     if (!bot.canDigBlock(block) || block.shapes.length && !bot.blockAtCursor(5)?.position.equals(block.position)) throw Error('Simulated dig out of sight')
     if (yielded[block.name] || block.name === 'sugar_cane') {
@@ -184,6 +185,12 @@ function createBot(options) {
       const beside = block.position.offset(dx,0,dz), stem = read(beside).name
       if (['pumpkin','melon'].includes(block.name) && stem === `attached_${block.name}_stem`) put(beside,block.name+'_stem:7')
     }
+    // A torch falls when what it hangs on goes.
+    for (const [torch,wall] of hung) if (wall.equals(block.position)) {
+      hung.delete(torch)
+      if (!read(torch).name.endsWith('torch')) continue
+      put(torch,'air'); drop(torch,'torch'); spec.knocked = (spec.knocked ?? 0)+1
+    }
     const above = block.position.offset(0,1,0)
     if (read(above).name === 'short_grass') put(above,'air')
     if (block.name.endsWith('_bed')) for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) if (read(block.position.offset(dx,0,dz)).name === block.name) put(block.position.offset(dx,0,dz),'air')
@@ -202,10 +209,18 @@ function createBot(options) {
       void bot.waitForTicks(3).then(() => put(at.offset(way[0],0,way[1]),item.name))
     }
     put(block.position.plus(face),planted[item.name] ? planted[item.name]+':0' : item.name)
+    if (item.name === 'torch') hung.set(block.position.plus(face),block.position)
     if (item.name === 'chest') { const p = block.position.plus(face); (spec.containers ??= {})[key(p.x,p.y,p.z)] = {} }
     if (!--item.count) slots[held] = null
   }
 
+  // Thrown away for good.
+  bot.toss = async (type,_,count) => {
+    for (;count;count--) {
+      const i = slots.findIndex(s => s && data.itemsByName[s.name].id === type)
+      if (!--slots[i].count) slots[i] = null
+    }
+  }
   bot.activateBlock = async block => {
     if (!bot.heldItem?.name.endsWith('_hoe') || !['dirt','grass_block'].includes(block.name) || read(block.position.offset(0,1,0)).name !== 'air') return
     await bot.waitForTicks(1)
@@ -354,17 +369,25 @@ function createBot(options) {
         continue
       }
       const pace = mob.push-- > 0 ? -.3 : mob.speed
-      if ((flat > .9 || pace < 0) && flat < 24) for (const [x,z] of [[way.x/flat*pace,0],[0,way.z/flat*pace]]) {
+      const swelling = mob.name === 'creeper' && mob.fuse > 0
+      if ((flat > .9 || pace < 0) && flat < 24 && (!swelling || pace < 0)) for (const [x,z] of [[way.x/flat*pace,0],[0,way.z/flat*pace]]) {
         const next = [0,1,-1].find(dy => !solid(p.x+x,p.y+dy,p.z+z) && !solid(p.x+x,p.y+dy+1,p.z+z) && solid(p.x+x,p.y+dy-1,p.z+z))
         if (next !== undefined) { p.x += x; p.z += z; p.y += next }
       }
       if (mob.name === 'creeper') {
-        mob.fuse = flat < 3 ? (mob.fuse ?? 0)+1 : 0
+        // It stands still once it swells, calms down when he is more than seven blocks away, and hurts less from further off.
+        const far = p.distanceTo(me)
+        mob.fuse = Math.max(0,(mob.fuse ?? 0)+(far < 3 || mob.fuse > 0 && far <= 7 ? 1 : -1))
         if (mob.fuse < 30) continue
         delete bot.entities[mob.id]
-        mob.hurts = 18; mob.wait = 0
+        const force = Math.max(0,1-far/6)
+        if (!force) continue
+        bot.health = Math.max(0,bot.health-Math.floor((force*force+force)*21+1))
+        bot.emit('health')
+        if (!bot.health) { spec.died = true; bot.emit('death') }
+        continue
       }
-      if (flat < (mob.name === 'creeper' ? 4 : 1.4) && Math.abs(way.y) < 1.5 && mob.wait <= 0) {
+      if (flat < 1.4 && Math.abs(way.y) < 1.5 && mob.wait <= 0) {
         mob.wait = 20
         bot.health = Math.max(0,bot.health-mob.hurts)
         bot.emit('health')
