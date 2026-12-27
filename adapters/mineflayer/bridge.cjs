@@ -28,6 +28,7 @@ const {watch,fight} = require('./danger.cjs')
 const {sealed,spots,burrow,emerge,evening,storm} = require('./shelter.cjs')
 const {rest} = require('./bed.cjs')
 const {alight,perched} = require('./alight.cjs')
+const {climb} = require('./pit.cjs')
 const {grove,plant,fell} = require('./grove.cjs')
 const {beds,lay} = require('./plot.cjs')
 const {prospect,tread,delve,torch,shed,buried,unbury} = require('./mine.cjs')
@@ -56,7 +57,7 @@ const soft = ['terrain-obstruction','daylight-required','unsafe-ledge','unstable
   'shelter-blocked','chest-changed','chest-blocked','furnace-busy','target-lost','swim-failed','no-water-route','eat-blocked',
   'pickup-unconfirmed','harvest-precondition','no-sight','unsafe-target','unsafe-neighbor']
 const talk = ['listen','say','survey','inspect','resources','recipes'] // These change nothing in the world.
-const light = ['listen','say','recipes','survey','alight','navigate','up','down'] // No inventory change to wait for.
+const light = ['listen','say','recipes','survey','alight','navigate','glide','tread','up','down'] // No inventory change to wait for.
 
 function session(request, createBot, send, exit, nextScout, mode=false) {
   const live = mode === 'live', work = mode === true || live
@@ -208,6 +209,10 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         result = {taken, ...report, state: snapshot(bot)}
       } else if (action === 'alight' && live) {
         result = {alighted:await alight(bot,controller.signal), state:snapshot(bot)}
+      } else if (action === 'climb' && live) {
+        if (bot.time?.isDay !== true) return await refuse('daylight-required')
+        arm(90000,'action-timeout')
+        result = {climbed:await climb(bot,controller.signal), state:snapshot(bot)}
       } else if (action === 'burrow' && live) {
         if (!housing()) return await refuse('interrupted')
         arm(60000,'action-timeout')
@@ -434,7 +439,7 @@ async function scoutStream(createBot,send,exit, mode=false) {
     if (live) {
       const identity = JSON.stringify([req.config,req.speaker,req.wary,req.farewell])
       if (req.v!==1 || (scope && scope!==identity) ||
-          ![...talk,'take','store','withdraw','look','strike','swim','cross','glide','trim','shake','tend','plant','fell','lay','tread','delve','torch','shed','stoke','forage','smelt','eat','fight','burrow','rest','emerge','alight','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
+          ![...talk,'take','store','withdraw','look','strike','swim','cross','glide','trim','shake','tend','plant','fell','lay','tread','delve','torch','shed','stoke','forage','smelt','eat','fight','burrow','rest','emerge','alight','climb','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
       scope = identity
     } else if (work) {
       const identity = JSON.stringify(req.config)

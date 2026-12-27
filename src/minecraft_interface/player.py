@@ -187,6 +187,8 @@ def verify(request, events, knowledge=None):
     if request["action"] == "emerge":
         return (result.get("sealed") is False and result["state"]["position"][1]
                 == events[1]["state"]["position"][1] + result["climbed"])
+    if request["action"] == "climb":
+        return result["state"]["position"][1] == events[1]["state"]["position"][1] + result["climbed"]
     if request["action"] == "alight":
         # On a full block, or on farmland or a path.
         return result["state"]["position"][1] % 1 in (0, 15/16)

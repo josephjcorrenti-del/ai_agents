@@ -63,7 +63,7 @@ async function glide(bot, plan, signal, waiting=() => false) {
       const reached = halt || !bot.entity.onGround ? -1 : [3,2,1,0].map(n => next+n).find(n => n < path.length-1 && level(n) && beside(path[n]) < .35) ?? -1
       if (reached >= 0) { next = reached+1; still = 0; continue }
       if (p.y < Math.min(goal.y,path[next-1]?.y ?? goal.y)-1.2) throw Error('route-changed')
-      if (!halt && waiting() && level(next)) halt = true // Stop on the block ahead.
+      if (!halt && waiting()) halt = true // Stop on the block ahead, on stairs as well.
       if (++still > 120) throw Error('stalled')
       // As far ahead as the way is straight and level.
       let ahead = next

@@ -33,6 +33,7 @@ class Ground:
         self.marks = {}
         self.thick = set()  # Leaves he could not cut.
         self.refused = set()
+        self.careful = set()  # Where going over steps in one go was not safe. From there he takes them one by one.
         self.pits = {}  # Whether there is a way on from below a drop.
 
     def observe(self, sample):
@@ -149,6 +150,14 @@ class Ground:
         charted = self.atlas.at(cell) if self.atlas else None
         return bool(charted) and charted[1] in STEERED
 
+    def hesitate(self, path):
+        """Take these steps one by one from now on. Return whether that is anything new."""
+        cell = path[0][0], path[0][2]
+        if self.steered(cell) or cell in self.careful:
+            return False
+        self.careful |= {(x, z) for x, _, z in path}
+        return True
+
     def leafy(self, cell, height):
         return bool(self.atlas) and self.atlas.at(cell) == (height, "L") and self.level.get(cell, (None,))[0] != height
 
@@ -198,15 +207,17 @@ class Ground:
 def leg(ground, start, path, steps, health):
     """Action, plan and cells for the known part of a path, up to the first height change. None if unknown."""
     x, y, z = start
-    if len(path) > 1 and (ground.steered((x, z)) or ground.steered(path[1][0])):
+    steered = len(path) > 1 and (ground.steered((x, z)) or ground.steered(path[1][0]))
+    if len(path) > 1 and (steered or (x, z) not in ground.careful):
         way = [((x, z), y)]
-        for cell, height in path[1:GLIDE+1]:
+        for cell, height in path[1:(GLIDE if steered else steps)+1]:
             (a, b), before = way[-1]
             if (not ground.known(cell, height) or ground.leafy(cell, height) or abs(height-before) > 1 or abs(cell[0]-a) + abs(cell[1]-b) > 1
                     or ground.headroom((a, b), before, cell, height)):
                 break
             way.append((cell, height))
-        if len(way) > 1:
+        # Level ground is for walking. Up and down he goes in one go, instead of stopping on every step.
+        if len(way) > 1 and (steered or len(way) > 2 and any(h != y for _, h in way)):
             return ("glide", dict(path=[[cx, h, cz] for (cx, cz), h in way], minimumHealth=health, daylightOnly=True),
                     [cell for cell, _ in way])
     cells = [(x, z)]
@@ -364,11 +375,15 @@ class ComeHere:
             return f"{action} finished"
         if failure not in SOFT:
             raise RuntimeError(f"{action} stopped ({failure})")
+        if action == "glide" and failure != "server-correction" and self.ground.hesitate(plan["path"]):
+            return f"Not in one go ({failure}). Step by step"
         self.refusals += 1
         if self.refusals >= self.rules["refusals"]:
             raise TaskBlocked("Too many refused routes", "blocked")
         if not cells:
             return "Still in the water. Trying again"
+        if action == "glide" and failure == "server-correction":
+            return "Put back by the server. Going on from here"
         done = min(result.get("completed") or 0, len(cells)-2)
         self.ground.refused.add((cells[done], cells[done+1]))
         return f"{action} refused ({failure}). Trying another way"

@@ -15,7 +15,7 @@ const {scoutStream} = require('./bridge.cjs')
 
 const file = path.join(process.argv[2],'world.json')
 const spec = JSON.parse(fs.readFileSync(file))
-const drops = {stone:'cobblestone',grass_block:'dirt',iron_ore:'raw_iron',coal_ore:'coal',copper_ore:'raw_copper',gold_ore:'raw_gold',deepslate:'cobbled_deepslate',deepslate_iron_ore:'raw_iron',deepslate_coal_ore:'coal',deepslate_copper_ore:'raw_copper',lapis_ore:'lapis_lazuli',melon:'melon_slice'}
+const drops = {stone:'cobblestone',grass_block:'dirt',iron_ore:'raw_iron',coal_ore:'coal',copper_ore:'raw_copper',gold_ore:'raw_gold',deepslate:'cobbled_deepslate',deepslate_iron_ore:'raw_iron',deepslate_coal_ore:'coal',deepslate_copper_ore:'raw_copper',lapis_ore:'lapis_lazuli',redstone_ore:'redstone',deepslate_gold_ore:'raw_gold',melon:'melon_slice'}
 const key = (x,y,z) => x+','+y+','+z
 
 // Ground is grass over dirt over stone. Terraces raise it from a given X or Z onward.
@@ -493,6 +493,11 @@ function createBot(options) {
       waited = 0
       todo.shift()
       if (next.put) for (const [name,n] of Object.entries(next.put)) Object.values(spec.containers)[0][name] = (Object.values(spec.containers)[0][name] ?? 0)+n
+      // Into the deepest chest, which is the one in the mine.
+      if (next.deep) {
+        const at = Object.keys(spec.containers).sort((a,b) => a.split(',')[1]-b.split(',')[1])[0]
+        for (const [name,n] of Object.entries(next.deep)) spec.containers[at][name] = (spec.containers[at][name] ?? 0)+n
+      }
       // The owner puts a chest somewhere else.
       for (const [from,to] of Object.entries(next.moved ?? {})) {
         const at = s => new Vec3(...s.split(',').map(Number))

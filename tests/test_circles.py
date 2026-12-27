@@ -47,7 +47,7 @@ class CirclesTests(unittest.IsolatedAsyncioTestCase):
                 return True, [*events, dict(event="end", result=dict(survey=survey, speaker=dict(position=[30.5, 65, .5])))]
             if len(actions) == refuse:
                 return False, [*events, dict(event="end", result=dict(failure="unsafe-ledge", state=before))]
-            x = plan["path"][-1][0] if action == "navigate" else x+1
+            x = plan["path"][-1][0] if action in ("navigate", "glide") else x+1
             state = dict(before, position=[x+.5, 64 + (x >= 12), .5])
             return True, [*events, dict(event="end", result=dict(state=state, movement=dict(steps=1)))]
 
@@ -60,14 +60,19 @@ class CirclesTests(unittest.IsolatedAsyncioTestCase):
     async def test_on_charted_ground_he_looks_around_after_three_moves(self):
         state, actions = await self.walked(99, goal=(30, 65, 0))
         self.assertEqual(state, State.SUCCEEDED)
-        self.assertEqual(actions, ["survey", "navigate", "navigate", "up", "survey", "navigate", "navigate", "survey"])
+        self.assertEqual(actions, ["survey", "navigate", "glide", "navigate", "survey"])
 
     async def test_he_looks_around_first_where_the_chart_ends_or_a_move_was_refused(self):
         self.assertEqual((await self.walked(10))[1][:3], ["survey", "navigate", "survey"])
-        self.assertEqual((await self.walked(99, goal=(30, 65, 0), refuse=3))[1][:4], ["survey", "navigate", "navigate", "survey"])
+        self.assertEqual((await self.walked(99, goal=(30, 65, 0), refuse=3))[1][:4], ["survey", "navigate", "glide", "survey"])
+
+    async def test_steps_that_do_not_go_in_one_go_are_taken_one_by_one(self):
+        state, actions = await self.walked(99, goal=(30, 65, 0), refuse=3)
+        self.assertEqual(state, State.SUCCEEDED)
+        self.assertEqual(actions[2:6], ["glide", "survey", "navigate", "up"])
 
     async def test_behind_the_owner_he_looks_around_after_every_move(self):
-        self.assertEqual((await self.walked(99, goal=None))[1][:4], ["survey", "navigate", "survey", "navigate"])
+        self.assertEqual((await self.walked(99, goal=None))[1][:4], ["survey", "navigate", "survey", "glide"])
 
 
 if __name__ == "__main__":

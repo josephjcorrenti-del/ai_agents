@@ -22,6 +22,12 @@ class InitiativeTests(unittest.TestCase):
     def test_nothing_to_do_when_all_is_well(self):
         self.assertEqual(found(), [])
 
+    def test_a_tool_is_made_only_when_there_is_enough_for_three(self):
+        few, plenty = (lambda name, n: n <= 2), (lambda name, n: n <= 3)
+        self.assertEqual(found(dict(iron_sword=1, **COOKED), craft=few), [])
+        self.assertIn("tool stone_pickaxe", found(dict(iron_sword=1, **COOKED), craft=plenty))
+        self.assertIn("tool stone_pickaxe", found(dict(iron_sword=1, **COOKED), stored=dict(FULL, stone_pickaxe=1), craft=few))  # It lies in the chest.
+
     def test_each_kind_has_its_reason(self):
         self.assertEqual(found(farms=True), ["farm", "stock wheat_seeds"])
         self.assertEqual(found(stored=dict(FULL, wheat_seeds=8), farms=True), ["farm"])

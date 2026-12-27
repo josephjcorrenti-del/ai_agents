@@ -7,7 +7,7 @@ from minecraft_interface.inventory import totals
 from minecraft_interface.player import DIRECTIONS
 from .come import SOFT, Ground, leg
 
-ACTIONS = frozenset({"survey", "navigate", "up", "down", "fight"})
+ACTIONS = frozenset({"survey", "navigate", "up", "down", "glide", "fight"})
 
 BLAST = 6  # Closer than this, a creeper decides what to do.
 
@@ -130,6 +130,10 @@ class Escape:
                 return f"Moved away from a {near['name']}"
             if failure not in SOFT | {"health-dropped"}:
                 raise RuntimeError(f"{action} stopped ({failure})")
+            if action == "glide" and failure == "server-correction":
+                return "Put back by the server. Running on"
+            if action == "glide" and failure != "health-dropped" and self.ground.hesitate(plan["path"]):
+                return f"Not in one go ({failure}). Step by step"
             if failure != "health-dropped":
                 done = min(events[-1]["result"].get("completed") or 0, len(cells)-2)
                 self.ground.refused.add((cells[done], cells[done+1]))

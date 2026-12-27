@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {Vec3} = require('vec3')
-const {buried,unbury,firm,niche,brackets,soft,spade,objection,around,open,tread,delve,shed} = require('./mine.cjs')
+const {buried,unbury,light,firm,niche,brackets,soft,spade,objection,around,open,tread,delve,shed} = require('./mine.cjs')
 const empty = n => ['air','water','lava','wall_torch'].includes(n)
 // A tunnel two blocks high from x 0 to 4 in solid stone.
 function world(changed={}) {
@@ -26,7 +26,10 @@ test('rock goes only when nothing dangerous lies behind it', () => {
     assert.equal(judge({[at]:name}),why,name)
 })
 test('a floor someone can walk on stays', () => {
-  assert.equal(judge({'5,11,0':'air','5,12,0':'air'}),'floor')
+  // Beside the tunnel lie steps down to it, so somebody may come along here. A mere hole in the wall is another matter.
+  const steps = Object.fromEntries([...Array(9).keys()].flatMap(n => [0,1,2].map(h => [`${5+n},${11+h},0`,'air'])))
+  assert.equal(judge(steps),'floor')
+  assert.equal(judge({'5,11,0':'air','5,12,0':'air'}),null)
   assert.equal(judge({},[2,9,0]),'floor')
 })
 test('the way includes stairs that can be climbed back, but no holes and no water', () => {
@@ -112,4 +115,47 @@ test('ore up in the corner of a tunnel is hit from below', async () => {
   bot.blockAtCursor = far => bot.world.raycast(eye(),aim.minus(eye()).normalize(),far)
   const result = await delve(bot,{ores:[[4,12,1]]},new AbortController().signal)
   assert.deepEqual([result.taken,dug],[[[4,12,1]],['stone','iron_ore']])
+})
+
+// He stands at x 3 and looks for himself. Steps in and out of a hole are left to the simulated world.
+function digger(changed, bag=['cobblestone']) {
+  const names = {...changed}, base = world(), dug = [], placed = []
+  const items = [{name:'stone_pickaxe',maxDurability:131,durabilityUsed:0,slot:1,count:1},...bag.map((name,n) => ({name,slot:n+2,count:9}))]
+  let aim = null
+  const bot = {...base,entity:{...base.entity,position:new Vec3(3.5,10,.5)},heldItem:null,inventory:{items:() => items,emptySlotCount:() => 5},canDigBlock:() => true,
+    blockAt:p => { const name = names[p.toArray().join()] ?? base.blockAt(p).name, none = empty(name); return {name,position:p,boundingBox:none ? 'empty' : 'block',shapes:none ? [] : [[0,0,0,1,1,1]],canHarvest:() => true} },
+    equip:async i => { bot.heldItem = i },unequip:async () => { bot.heldItem = null },lookAt:async p => { aim = p },look:async () => {},on() {},off() {},stopDigging() {},clearControlStates() {},setControlState() {},waitForTicks:async () => {},
+    dig:async b => { names[b.position.toArray().join()] = 'air'; dug.push(b.name) },
+    placeBlock:async (b,face) => { const p = b.position.plus(face); names[p.toArray().join()] = bot.heldItem.name; placed.push(p.toArray().join()) }}
+  bot.world = {raycast:(from,way,far) => { for (let d=0;d<far;d+=.005) { const p = from.plus(way.scaled(d)); if (bot.blockAt(p.floored()).boundingBox === 'block') return {position:p.floored()} } return null }}
+  bot.blockAtCursor = far => bot.world.raycast(bot.entity.position.offset(0,1.62,0),aim.minus(bot.entity.position.offset(0,1.62,0)).normalize(),far)
+  return {bot,dug,placed,names}
+}
+const lift = async (changed,at,bag) => { const d = digger(changed,bag); return {...d,...await delve(d.bot,{ores:[at]},new AbortController().signal)} }
+test('ore in the floor beside him goes, and rubble takes its place', async () => {
+  const {taken,dug,placed,names,open:left} = await lift({'2,9,0':'coal_ore'},[2,9,0])
+  assert.deepEqual([taken,dug,placed,names['2,9,0'],left],[[[2,9,0]],['coal_ore'],['2,9,0'],'cobblestone',undefined])
+})
+test('ore in the next step up goes, and rubble takes its place', async () => {
+  const {taken,names} = await lift({'4,10,0':'copper_ore','4,12,0':'air','5,11,0':'stone','4,11,0':'air','3,12,0':'air'},[4,10,0])
+  assert.deepEqual([taken,names['4,10,0']],[[[4,10,0]],'cobblestone'])
+})
+test('ore in the floor stays when the hole could not be closed or something lies behind it', async () => {
+  for (const [changed,at,why,bag] of [[{},[2,9,0],'floor',[]],[{},[2,9,0],'floor',['gravel']],[{'2,10,0':'wall_torch'},[2,9,0],'floor'],
+    [{'2,8,0':'water'},[2,9,0],'water'],[{'2,8,0':'air'},[2,9,0],'cave'],[{},[3,9,0],'hidden']]) {
+    const {dug,why:said} = await lift({[at.join()]:'coal_ore',...changed},at,bag)
+    assert.deepEqual([dug,said],[[],why],JSON.stringify([changed,at,bag]))
+  }
+  assert.deepEqual((await lift({},[2,9,0])).dug,[]) // Mere rock.
+})
+test('a hole he could not close is reported', async () => {
+  const d = digger({'2,9,0':'coal_ore'})
+  d.bot.placeBlock = async () => { throw Error('refused') }
+  assert.deepEqual((await delve(d.bot,{ores:[[2,9,0]]},new AbortController().signal)).open,[[2,9,0]])
+})
+test('the light level falls by one with every block and does not pass through rock', () => {
+  const second = Object.fromEntries([0,1,2,3,4].flatMap(x => [10,11].map(y => [`${x},${y},2`,'air'])))
+  const bot = world({'0,11,0':'wall_torch',...second})
+  bot.registry = require('minecraft-data')('1.21.1')
+  assert.deepEqual([[0,11,0],[0,10,0],[4,10,0],[0,11,2]].map(p => light(bot,new Vec3(...p))),[14,13,9,0])
 })

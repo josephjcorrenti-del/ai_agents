@@ -12,6 +12,10 @@ GLOW = 14  # How far the adapter notices torches, in blocks.
 PORCH = 8  # Steps under the open sky that still belong to the mine.
 ENOUGH = "it is long enough"
 BURNS = 8  # Things one piece of coal or charcoal smelts.
+AGAIN = {"no way there", "hidden", "refused", "unknown", "floor"}  # Reasons that another trip may find gone.
+TRIES = 3  # Trips on which he tries for the same ore.
+ASIDE = 24  # Steps he goes for common ore that he did not come for.
+FARTHER = 100  # Steps he goes farther for what he came for than for other ore.
 CAVE = 3   # What an open place costs per way out beyond two. Stairs and tunnels are narrow, caves are not.
 
 
@@ -44,6 +48,7 @@ class Mine:
                 self.places = {tuple(p) for p in value["places"]}
                 self.ores = {tuple(at): str(name) for at, name in value["ores"]}
                 self.refused = {tuple(at): str(why) for at, why in value["refused"]}
+                self.tries = {tuple(at): int(n) for at, n in value.get("tries", ())}
                 self.tunnels = [dict(start=tuple(t["start"]), direction=str(t["direction"]), length=int(t["length"]), why=str(t["why"]),
                                      **({"limit": int(t["limit"])} if "limit" in t else {}))
                                 for t in value["tunnels"] if t["direction"] in WAYS]
@@ -75,6 +80,7 @@ class Mine:
         self.sky = set()  # Places without a roof.
         self.lights = set()
         self.room, self.nooks = None, []  # The room he made, and places where none could be.
+        self.tries, self.reviewed = {}, None  # How often he gave up on an ore, and the trip on which he went over them.
         self.blind = {}  # Ore he could not reach, and where he stood then. Forgotten between sessions.
         self.shut, self.doubts = set(), set()  # Steps that were refused on this trip, and those that failed once.
 
@@ -84,6 +90,21 @@ class Mine:
             self.clear(tuple(entrance))
         self.shut.clear()
         self.doubts.clear()
+        if self.reviewed != self.trips:
+            # A new trip: ore he gave up on gets another chance, but not for ever.
+            self.reviewed = self.trips
+            for at in [at for at, why in self.refused.items() if why in AGAIN and self.tries.get(at, 1) < TRIES]:
+                del self.refused[at]
+                self.blind.pop(at, None)
+
+    def refuse(self, at, why):
+        """Leave this ore for now."""
+        self.refused[at] = why
+        self.tries[at] = self.tries.get(at, 0)+1
+
+    def too_hard(self):
+        """Whether there is ore he knows and could not break."""
+        return any(why == "hard" and at in self.ores for at, why in self.refused.items())
 
     def save(self):
         if not self.path:
@@ -91,12 +112,12 @@ class Mine:
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         draft = self.path.with_suffix(".tmp")
         draft.write_text(json.dumps(dict(version=3, entrance=self.entrance, toured=self.toured, trips=self.trips, places=sorted(self.places), sky=sorted(self.sky), room=self.room, nooks=self.nooks, lights=sorted(self.lights),
-                                         ores=sorted(self.ores.items()), refused=sorted(self.refused.items()), tunnels=self.tunnels,
+                                         ores=sorted(self.ores.items()), refused=sorted(self.refused.items()), tries=sorted(self.tries.items()), tunnels=self.tunnels,
                                          spawners=sorted(self.spawners))) + "\n", encoding="utf-8")
         os.replace(draft, self.path)
 
     def take(self, view, here):
-        """Add what he sees from here. Ore that should be in view close by and is not has gone."""
+        """Add what he sees from here. Ore close by that is not there any more has gone. In a corner it may only be out of sight."""
         sky = {tuple(p) for p in view["sky"]}
         # Outside, only the first steps belong to the mine.
         self.places |= {p for p in map(tuple, view["places"]) if p not in sky or self.entrance and dist(p, self.entrance) <= PORCH}
@@ -104,7 +125,8 @@ class Mine:
         self.spawners |= {tuple(p) for p in view["spawners"]}
         self.lights = {a for a in self.lights if max(abs(p-q) for p, q in zip(a, here)) > GLOW} | {tuple(p) for p in view["lights"]}
         shown = {tuple(o["at"]): o["name"] for o in view["ores"]}
-        for at in [a for a in self.ores if dist(a, here) <= 2.5 and a not in shown]:
+        near = {tuple(p) for p in view.get("near", ())}
+        for at in [a for a in self.ores if dist(a, here) <= 2.5 and a not in shown and a not in near]:
             del self.ores[at]
         self.ores |= shown
         # With a better pickaxe it is worth another look.
@@ -114,6 +136,16 @@ class Mine:
                 self.refused[at] = "hard"
             elif self.refused.get(at) == "hard":
                 del self.refused[at]
+        # The same goes for ore he only remembers, and for tunnels that ended at it.
+        ripe = {at for at, name in self.ores.items() if name in view.get("breaks", ()) and at not in hard}
+        for at in ripe:
+            if self.refused.get(at) == "hard":
+                del self.refused[at]
+        for tunnel in self.tunnels:
+            if tunnel["why"] == "hard":
+                (x, y, z), (dx, dz) = self.head(tunnel), WAYS[tunnel["direction"]]
+                if ripe & {(x+dx, y, z+dz), (x+dx, y+1, z+dz)}:
+                    tunnel["why"] = ""
 
     def doubt(self, place, step, failure):
         """A step that did not work. In the way is in the way. Anything else, except a blow or a call, may happen once."""
@@ -136,17 +168,6 @@ class Mine:
         x, y, z = place
         return [q for dx, dz in WAYS.values() for q in ((x+dx, y, z+dz), (x+dx, y+1, z+dz), (x+dx, y-1, z+dz))
                 if q in self.places and (place, q) not in self.shut]
-
-    def lit(self, place, reach):
-        """Whether a torch is close enough along the way to keep monsters from appearing. One behind rock gives no light here."""
-        lights = {(x, y-h, z) for x, y, z in self.lights for h in range(4)}
-        seen, ring = {place}, [place]
-        for _ in range(reach+1):
-            if lights & set(ring):
-                return True
-            ring = list({q for p in ring for q in self.around(p)} - seen)
-            seen |= set(ring)
-        return False
 
     def costs(self, start):
         """What it takes to get everywhere from here. Open caves count for more than stairs and tunnels."""
@@ -185,14 +206,32 @@ class Mine:
     def quiet(self, place, keep_off):
         return all(dist(place, s) > keep_off for s in self.spawners)
 
-    def ore(self, here, rules):
-        """The next ore to dig: (ore, place to stand, cells to dig on the way there, path), or None."""
+    def floors(self, at):
+        """Whether this ore is part of a floor he walks on."""
+        return (at[0], at[1]+1, at[2]) in self.places
+
+    def ore(self, here, rules, filler=False, goal=None):
+        """The next ore to dig: (ore, place to stand, cells to dig on the way there, path), or None.
+        Ore in a floor is dug from beside it, or from the step below, and only with `filler` to close the hole.
+        What he came for, the `goal`, is worth a longer way."""
         cost, parent = self.costs(here)
         found = []
         for at, name in self.ores.items():
             if at in self.refused or not self.quiet(at, rules["keep_off"]):
                 continue
             x, y, z = at
+            top = x, y+1, z
+            if self.floors(at):
+                if filler:
+                    found += [(cost[stand]+2, at, stand, []) for dx, dz in WAYS.values() for stand in ((x+dx, y+1, z+dz), (x+dx, y, z+dz))
+                              if stand in cost and stand not in self.blind.get(at, ())]
+                continue
+            if filler and top not in self.ores:
+                # Beside a floor. First he digs his way on top of it.
+                for dx, dz in WAYS.values():
+                    n = next((n for n in range(1, rules["detour"]+1) if (x-dx*n, y+1, z-dz*n) in cost), None)
+                    if n and (base := (x-dx*n, y+1, z-dz*n)) not in self.blind.get(at, ()):
+                        found.append((cost[base]+4*n+2, at, base, [(base[0]+dx*i, y+1, base[2]+dz*i) for i in range(1, n+1)]))
             stands = [(x, y-2, z)] + [(x+dx, y-h, z+dz) for dx, dz in WAYS.values() for h in (0, 1, 2)]
             for stand in stands:
                 if stand in self.blind.get(at, ()):
@@ -210,7 +249,14 @@ class Mine:
                             break
         if not found:
             return None
-        _, at, stand, cells = min(found, key=lambda f: (f[0], len(f[3]), f[1], f[2]))
+        wanted = goal.removeprefix("raw_")+"_ore" if goal else ""
+        if goal:
+            # Other common ore only when it is not far. Rare ore is worth the stairs.
+            common = tuple(name.removeprefix("raw_")+"_ore" for name in rules["wants"])
+            found = [f for f in found if self.ores[f[1]].endswith(wanted) or f[0] <= ASIDE or not self.ores[f[1]].endswith(common)]
+            if not found:
+                return None
+        _, at, stand, cells = min(found, key=lambda f: (f[0] + FARTHER*(not self.ores[f[1]].endswith(wanted)), len(f[3]), f[1], f[2]))
         return at, stand, cells, self.trace(parent, stand)
 
     def miss(self, at, here, why):
@@ -218,13 +264,15 @@ class Mine:
         spots = self.blind.setdefault(at, set())
         spots.add(here)
         if why != "hidden" or len(spots) >= 3:
-            self.refused[at] = why
+            self.refuse(at, why)
 
-    def beside_ores(self, here):
+    def beside_ores(self, here, filler=False):
         """Every ore within arm's reach of this place."""
         x, y, z = here
         close = {(x, y+2, z), (x, y+3, z)} | {(x+dx, y+h, z+dz) for dx, dz in WAYS.values() for h in (0, 1, 2)}
-        return [at for at in sorted(close & set(self.ores)) if at not in self.refused and here not in self.blind.get(at, ())]
+        steps = {(x+dx, y+h, z+dz) for dx, dz in WAYS.values() for h in (-1, 0)} if filler else set()
+        return [at for at in sorted((close | steps) & set(self.ores)) if at in (steps if self.floors(at) else close)
+                and at not in self.refused and here not in self.blind.get(at, ())]
 
     @staticmethod
     def head(tunnel):
@@ -234,9 +282,6 @@ class Mine:
 
     def tunnel(self, depth, rules):
         """The tunnel to go on with, or a new one off the main way down at about this height. None when there is no room."""
-        opened = [t for t in self.tunnels if not t["why"] and self.head(t) in self.places]
-        if opened:
-            return min(opened, key=lambda t: abs(t["start"][1]-depth))
         spine, found = self.spine(), []
         for i, place in enumerate(spine):
             # There has to be some ground overhead, and room beside the steps.
@@ -253,14 +298,16 @@ class Mine:
                 if any(t["direction"] == direction and dist(t["start"], place) < rules["apart"]*1.4 and abs(t["start"][1]-place[1]) < rules["apart"] for t in self.tunnels):
                     continue
                 found.append((abs(place[1]-depth), sum(t["direction"] == direction for t in self.tunnels), n, place, direction))
-        # First what lies at the wanted height: a new tunnel off the stairs, a longer one, then branches to its sides.
-        options = [((off//rules["apart"], 0, off, *rest), dict(start=place, direction=direction, length=0, why="")) for off, *rest, place, direction in found]
+        # First what lies at the wanted height, so that he does not climb about: a tunnel he has begun, branches across a tunnel, a new tunnel off the stairs, then a longer one.
+        options = [((off//rules["apart"], 1, off, *rest), dict(start=place, direction=direction, length=0, why="")) for off, *rest, place, direction in found]
         for t in self.tunnels:
             off = abs(t["start"][1]-depth)
+            if not t["why"] and self.head(t) in self.places:
+                options.append(((off//rules["apart"], -1, off, t["start"], t["direction"]), t))
             if t["why"] != ENOUGH or self.head(t) not in self.places:
                 continue
             if "limit" not in t and t["length"] < rules["length"] and self.clearance(self.head(t), t["direction"], rules["length"]-t["length"], rules) >= rules["apart"]:
-                options.append(((off//rules["apart"], 1, off, t["length"], t["start"], t["direction"]), t))
+                options.append(((off//rules["apart"], 2, off, t["length"], t["start"], t["direction"]), t))
             if "limit" in t:
                 continue  # Branches have none of their own.
             dx, dz = WAYS[t["direction"]]
@@ -273,7 +320,7 @@ class Mine:
                         continue
                     room = self.clearance(place, direction, rules["branch"], rules)
                     if room >= rules["apart"]:
-                        options.append(((off//rules["apart"], 2, off, k, t["start"], t["direction"], direction), dict(start=place, direction=direction, length=0, why="", limit=room)))
+                        options.append(((off//rules["apart"], 0, off, k, t["start"], t["direction"], direction), dict(start=place, direction=direction, length=0, why="", limit=room)))
         if not options:
             return None
         _, tunnel = min(options, key=lambda option: option[0])
@@ -361,6 +408,19 @@ class Mine:
         return [(x+dx*i, y, z+dz*i) for i in range(1, min(most, self.limit(tunnel, rules)-tunnel["length"])+1)]
 
 
+def fillers(stock, knowledge):
+    """What he carries that can close a hole in a floor: rubble that does not fall."""
+    blocks = knowledge.mechanics["blocks"]
+    return {n: stock[n] for n in blocks["rubble"] if stock.get(n) and n not in blocks["falls"]}
+
+
+def excess(stock, knowledge):
+    """How much of each kind of rubble he may throw away. A few pieces stay, to close holes with."""
+    solid = fillers(stock, knowledge)
+    extra = max(0, sum(solid.values())-knowledge.policy["mine"]["filler"])
+    return {n: k for n in knowledge.mechanics["blocks"]["rubble"] if (k := min(stock.get(n, 0), extra) if n in solid else stock.get(n, 0)) > 0}
+
+
 def shortage(stock, rules):
     """What there is least of, compared with what we want to have. The one listed first wins a tie. Charcoal is as good as coal."""
     return min(rules["wants"], key=lambda name: (stock.get(name, 0) + (stock.get("charcoal", 0) if name == "coal" else 0))/rules["wants"][name])
@@ -382,6 +442,12 @@ def supplies(home, room, carried, knowledge):
                 wanted[name] = n
                 lack -= n
     return wanted
+
+
+def allowance(goal, home, room, carried, knowledge):
+    """How much of this fuel the room keeps when he leaves: the agreed share of all we have, a stack at most. The rest goes home."""
+    rules = knowledge.policy["mine"]["room"]
+    return min(rules["stack"], (home.get(goal, 0)+room.get(goal, 0)+carried.get(goal, 0))//rules["share"])
 
 
 def smelted(knowledge):

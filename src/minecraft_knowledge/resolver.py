@@ -151,6 +151,7 @@ def check_policy(value, mechanics):
     require(value["grove"]["near"] < value["grove"]["range"] and value["grove"]["range"] <= GROVE_RANGE, "the tree farm has no room")
     digging = value["mine"]
     require(set(digging["wants"]) == set(digging["depths"]) and set(digging["wants"]) <= {*mechanics["gather"], *mechanics["found"]}, "something to mine for is unknown")
+    require(digging["better"] in mechanics["recipes"] and digging["better"].endswith("_pickaxe"), "the better pickaxe for the mine has no recipe")
     require(digging["actions"] <= MINE_ACTIONS and digging["health"] > value["danger"]["leave_below"], "a trip to the mine would go too far")
     chart = value["chart"]
     for key, ceiling in CHART_CEILINGS.items():

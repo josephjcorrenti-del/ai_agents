@@ -30,6 +30,17 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(orders("Adam, harvest the wheat and dance"), ["unknown"])
         self.assertEqual(orders("nice weather"), [])
 
+    def test_going_to_the_mine_for_something(self):
+        known = knowledge()
+        def order(text):
+            return intent(text, knowledge(agent="adam").policy["requests"], known.recipes, known.gather, (), known.mechanics["crops"], known.mechanics["found"])
+        for text in ("Adam, go coal mining", "adam go mining for coal", "Adam, please go mine some coal ore"):
+            self.assertEqual(order(text), ("mining", "coal", 1), text)
+        self.assertEqual(order("Adam, go copper mining"), ("mining", "raw_copper", 1))
+        self.assertEqual(order("Adam, go iron mining"), ("mining", "raw_iron", 1))
+        self.assertEqual(order("Adam, go mining"), "mining")
+        self.assertEqual(order("Adam, mine coal"), ("get", "coal", 1))
+
     def test_directions_come_from_the_list_of_explorers(self):
         rules = knowledge(agent="adam").policy["requests"]
         self.assertEqual(intent("Adam, explore the northeast", rules, directions=["northeast"]), ("chart", "northeast", 1))

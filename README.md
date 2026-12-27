@@ -40,7 +40,7 @@ is optional.
 - Before each count, Caesar has Adam put the wool and planks he carries into a chest at home,
   and his logs too when he has fewer planks than a bed needs.
 - “Hermione, what do we have?” checks the chests at home and lists what is there and what Adam carries.
-- “Adam, this is the mine”, said while you stand at the top of its stairs, tells him where your mine is. “Adam, go mining” sends him on a trip:
+- “Adam, this is the mine”, said while you stand at the top of its stairs, tells him where your mine is. “Adam, go mining” sends him on a trip, and “go coal mining” or “go mining for iron” says what for:
   he takes a stone pickaxe, torches and food from the chests, walks down, takes the ore in sight, then digs a straight tunnel to one side and brings
   everything home. He looks for what the chests hold least of: iron, coal or copper. He leaves the stairs whole, stays 16 blocks away from a spawner, and turns
   back for lava, water, open caves, creepers, hunger, low health, a worn pickaxe or when the torches run out. Cobblestone is dropped only when the bag is
@@ -50,7 +50,13 @@ is optional.
   instead of 48. He makes torches and pickaxes there, leaves ore in the furnace while he digs, and brings the ingots home.
 - For iron, coal or copper, a “make” or “get” order sends him to the mine first. He comes home as soon as he has enough. Without a mine, or when a trip finds none, he searches the land.
 - “Adam, make charcoal” burns logs in the furnace at home. He also does it by himself when coal and charcoal run low, there and in the mining room, and makes torches from it.
-- When there is no room for new tunnels beside the stairs, he makes the old ones longer and digs branches off them.
+- When there is no room for new tunnels, he makes the old ones longer.
+- He keeps an iron pickaxe for ore that stone cannot break, such as gold, redstone and diamond. When he knows of some, he takes the pickaxe from
+  the chest or makes one from the iron at home. Ore he had to give up gets another try on later trips.
+- He also takes ore out of the floor and the steps, and puts cobblestone or other rubble in its place.
+- He digs across his tunnels first, four blocks apart, before he starts new ones or makes old ones longer. He hangs a torch where the light level is 1 or less.
+- By himself he makes a tool or weapon only when there is material for three. Otherwise he asks, and “Adam, make 1 iron pickaxe” is the answer.
+- When he falls into a hole and finds no way on, he cuts steps out of it by day.
 - He digs through sand and gravel in his way, and frees himself when some falls on him.
 - What you ask for goes before an old order that he took up again by himself. The old one follows later.
 - When something is not in sight he first visits places where he has seen it, then searches in triangles around home: 32 blocks out, 32 sideways,

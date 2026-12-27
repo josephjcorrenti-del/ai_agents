@@ -134,4 +134,4 @@ async function emerge(bot, signal) {
   if (!outside(bot.entity.position.floored())) throw Error('shelter-blocked')
   return climbed
 }
-module.exports = {sealed, spots, burrow, emerge, evening, storm}
+module.exports = {dig, sealed, spots, burrow, emerge, evening, storm}

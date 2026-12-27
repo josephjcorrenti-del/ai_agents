@@ -83,7 +83,7 @@ def ideas(carried, stored, farms, knowledge, diary, craft, ore=None):
         found.append(Idea("farm"))
     if sum(surplus(carried, knowledge).values()) >= rules["clutter"]:
         found.append(Idea("tidy"))
-    found += [Idea("tool", name) for name in rules["tools"] if not carried.get(name) and craft(name, 1)]
+    found += [Idea("tool", name) for name in rules["tools"] if not carried.get(name) and craft(name, 1 if stored.get(name) else rules["enough"])]
     owned = Counter(stored)
     for goal, least in rules["products"].items():
         same = rules["same"].get(goal)

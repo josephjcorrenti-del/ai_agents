@@ -304,6 +304,20 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 266 | Ore he cannot see from where he stands is tried from up to three places before he gives it up. |
 | 267 | Charcoal counts as coal, for stocks and for torches. With fewer than 8 of both at home he makes charcoal from logs, and fells his own trees for it when logs are short. By himself he does not go looking for other trees. In the mining room logs become charcoal when fewer than 8 pieces of fuel are left. Eight logs always stay there. |
 | 268 | With fewer than four free places in his bag he empties it into the chests at home before a job, if he is within 32 blocks. A chest he finds gone is forgotten with its contents. From a chest, a bed or a slab he steps down before anything else. |
+| 269 | Iron pickaxes and better are kept for ore that nothing cheaper in the bag can break. Ordinary rock gets a stone one, also when that means going home for another. When he knows of ore that was too hard, he takes the better pickaxe named in the policy along, or has it made from what is at home. |
+| 270 | Ore he gave up on gets another chance on later trips, three in all. Ore too hard for him waits for a better pickaxe. What water, lava, a cave or loose ground protects stays. |
+| 271 | The floor of a hole that ore left behind may be dug, when nobody can walk to it and he does not stand in it. Any other floor stays. |
+| 272 | He goes up and down in one go, on hills as well as in the mine, and stops on the next block when called or when a mob comes. Where that is not safe he takes the steps one by one. |
+| 273 | When no way leads on and he is in a hole of at most 48 places in open ground, he cuts up to six steps out of it. He cuts only natural ground, by day, and nothing under a roof. |
+| 274 | Ore in a floor or a step may go, when he carries rubble to close the hole. He puts it in at once, before anything else except danger. Four pieces stay in the bag for that. Refines 249 and 271. |
+| 275 | At the wanted height he digs across a finished tunnel first, then a new one off the stairs, and makes old ones longer last. Refines 265. |
+| 276 | The light level decides about a torch: he hangs one at level 1 or less, before monsters can appear at 0. The server does not report changes, so he works the level out from the torches around, as the game does. Refines 256. |
+| 277 | The owner's rule for what we share: by himself he takes a quarter of it, a stack at most. A tool or weapon he makes by himself only when there is material for three. With less he asks, once a day, and an order is the answer. What the owner orders needs no asking. So far it covers the supplies for the mining room, the stone pickaxe, the iron sword and the pickaxe for hard ore. |
+| 278 | In the mine he stays near the height he came for. A tunnel begun elsewhere waits, common ore he did not come for is worth 24 steps, and he looks into the mining room only when it is that close, or on the way home. What he came for goes before other ore. Refines 250. |
+| 279 | For a trip he takes the stone pickaxes we have, worn ones too, before he makes one. He takes up to 16 cobblestone along when there is ore in the floors, never more than a quarter of ours. |
+| 280 | When he leaves the mine, the room keeps a quarter of all our coal and charcoal, a stack at most, and the rest goes home. Before that it kept up to a stack, and the chests at home stayed short. Refines 258. |
+| 281 | “Go coal mining” names what the trip is for: coal, iron or copper. |
+| 282 | On a trip he keeps enough actions back to reach the mining room from where he is and see to it, out of what is left for the mine and for the whole order. |
 
 ## Earlier IDs
 

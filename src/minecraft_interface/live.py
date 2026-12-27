@@ -18,7 +18,7 @@ from ai_agent_core.task_core import State, TaskBlocked
 from minecraft_agent_core.production import production
 from minecraft_agent_core.farm import LOST, Farming, Planting, batches, circuit, claim, meadow, near, places, square, stand, within
 from minecraft_agent_core.initiative import Diary, ideas, surplus
-from minecraft_agent_core.mine import ENOUGH, SEEN, Mine, Mining, charge, lumps, shortage, smelted, supplies, worth, family
+from minecraft_agent_core.mine import ENOUGH, SEEN, Mine, Mining, allowance, charge, excess, fillers, lumps, shortage, smelted, supplies, worth, family
 from minecraft_knowledge.vanilla import knowledge_for
 from . import sites
 from .inventory import totals
@@ -33,8 +33,13 @@ REST = 300  # Seconds before he tries his bed again.
 GROW = 4  # Spare seeds that are worth more tilling on a round of the farm.
 HOMEWARD = 60  # Actions kept back for the way home with the wood.
 LEDGE = 24  # Fewer columns than this within reach at the water are a ledge or a rock.
+PICKS = 4  # Pickaxes he takes from home at most, besides the first.
+HOLES = 16  # Pieces of rubble he takes along to close holes with.
+NEARBY = 24  # Steps to the mining room that are no detour.
+ASK_AGAIN = 1440  # Minutes before he asks for the same thing again.
 NOOKS = 4  # Places that may turn out bad before he gives up on a room in the mine.
-ERRAND = 25  # Actions kept back for a last visit to the room.
+ERRAND = 20  # Actions kept back for a last visit to the room, besides those for the way there.
+PACES = 5  # Steps he gets along with one action, looking around included.
 HURRIED = 15  # Seconds he keeps hurrying after he saw something hostile in the mine.
 FIGHTS = 3  # Monsters he takes on in the mine before he goes home.
 SEA = "swimming"  # How the order to swim out is remembered.
@@ -373,6 +378,19 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         phrase = closest(unclear, requests, GUESS)
         await say("guess", item=phrase) if phrase else await say("unknown")
 
+    pit = [None]  # Where he found no way out of a hole, or was in none.
+
+    async def climb_out_of_pit():
+        """When no way leads on, he may be in a hole. Then he cuts steps into its side. Return whether he got out."""
+        spot = tuple(floor(n) for n in body["position"])
+        if spot == pit[0] or underground() or disturbed():
+            return False
+        passed, events = await execute(None, "climb", None)
+        if passed and events[-1]["result"]["climbed"]:
+            return True
+        pit[0] = spot
+        return False
+
     perch = [None]  # Where he stands on something and found no way down.
 
     async def execute(order, action, plan):
@@ -571,8 +589,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if not goal and not quiet:
                 await say(reply)
 
-        order = ComeHere(command, stopping, announce, knowledge, goal=goal, atlas=atlas, experience=experience, **options)
-        state = await perform(order, f"walk to {goal}" if goal else "come here")
+        for again in (True, False):
+            order = ComeHere(command, stopping, announce, knowledge, goal=goal, atlas=atlas, experience=experience, **options)
+            state = await perform(order, f"walk to {goal}" if goal else "come here")
+            if state == State.SUCCEEDED or ending or order.reason != "blocked" or not again or not await climb_out_of_pit():
+                break
         while news:
             what, values = news.pop(0)
             await say("learned_"+what, **values)
@@ -899,6 +920,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             wanted["torch"] = torches
         if await uses() < rules["wear"] and stock.get("stone_pickaxe"):
             wanted["stone_pickaxe"] = 1
+        if mine.too_hard() and not carried.get(rules["better"]) and stock.get(rules["better"]):
+            wanted[rules["better"]] = 1  # For ore he had to leave behind.
         for name in diet["eat"]:
             if meals < diet["carry"] and stock.get(name) and knowledge.mechanics["foods"].get(name):
                 wanted[name] = min(stock[name], diet["carry"]-meals)
@@ -907,6 +930,17 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             wanted[sword] = 1
         if wanted and site:
             if ending := await withdraw(wanted):
+                return ending
+        # Those we have go first, worn ones too. He makes one only when they do not last for a trip.
+        for _ in range(PICKS):
+            if await uses() >= rules["wear"] or not hermione.stock(stored()).get("stone_pickaxe"):
+                break
+            if ending := await withdraw({"stone_pickaxe": 1}):
+                return ending
+        # Something to close holes with, when there is ore in the floor.
+        holes = min(HOLES, sum(mine.floors(at) and at not in mine.refused for at in mine.ores))
+        if site and (stones := min(holes - sum(fillers(totals(body["inventory"]), knowledge).values()), hermione.stock(stored()).get("cobblestone", 0)//4)) > 0:
+            if ending := await withdraw({"cobblestone": stones}):
                 return ending
         if await uses() < rules["wear"]:
             have = totals(body["inventory"]).get("stone_pickaxe", 0)
@@ -927,24 +961,22 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         """Bring what the room in the mine needs, and a shovel, as far as the chests at home give it. Return what ended it early."""
         room = knowledge.policy["mine"]["room"]
 
-        def ours(item, quantity):
-            """Whether so many can be made without looking for anything."""
-            with contextlib.suppress(KeyError, ValueError):
-                plan = decide(item, quantity, totals(body["inventory"]), hermione.stock(stored()), {}, advisor, {"crafting_table"})
-                return not plan.missing and not plan.gather and not plan.hunt
-            return False
-
         def carried(item):
             return totals(body["inventory"]).get(item, 0)
 
         wanted = {}
         if mine.trips and len(mine.nooks) < NOOKS and not mine.ready():
             wanted = mine.lacking(room["stations"])
-            if short := {item: n-carried(item) for item, n in wanted.items() if carried(item) < n and not ours(item, n)}:
+            if short := {item: n-carried(item) for item, n in wanted.items() if carried(item) < n and not makes(item, n)}:
                 await say("room_short", by=planner, items=listed(short))
                 wanted = {}  # Nothing is made for a room that cannot be finished.
-        for item, quantity in {"stone_shovel": 1, **wanted}.items():
-            if carried(item) < quantity and ours(item, quantity) and (ending := await campaign(Campaign(item, quantity, body["position"]))):
+        # By himself he makes it only when there is enough for three. Otherwise he asks, and goes without it for now.
+        better = knowledge.policy["mine"]["better"]
+        if mine.too_hard():
+            await ask_first([better])
+        better = {better: 1} if mine.too_hard() and makes(better, knowledge.policy["initiative"]["enough"]) else {}
+        for item, quantity in {"stone_shovel": 1, **better, **wanted}.items():
+            if carried(item) < quantity and makes(item, quantity) and (ending := await campaign(Campaign(item, quantity, body["position"]))):
                 return ending
         job.build = bool(wanted) and all(carried(item) >= n for item, n in wanted.items())
         if job.build or mine.ready():
@@ -1108,15 +1140,20 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         if made:
             await say("room_made", items=listed(made))
 
+        fuels = [goal for goal in room["supplies"] if len(family(goal, knowledge)) == 1]
+        shares = {goal: allowance(goal, hermione.stock(stored()), mine.held(), totals(body["inventory"]), knowledge) for goal in fuels}
+
         def spare():
             left, rubble = surplus(totals(body["inventory"]), knowledge), knowledge.mechanics["blocks"]["rubble"]
             for name in ("torch", *([job.goal] if job.quota else ()), *(n for n in left if n.endswith("_pickaxe"))):
                 left.pop(name, None)  # He needs these down here.
             stones = max(0, room["spare"]-mine.held()["cobblestone"])
+            if not leaving and "cobblestone" in left:
+                left["cobblestone"] = max(0, left["cobblestone"]-HOLES)  # To close holes with.
             left = {n: min(c, stones) if n == "cobblestone" else c for n, c in left.items() if n == "cobblestone" or n not in rubble}
             if leaving:
-                # The supplies stay here, everything else goes home with him.
-                keep = {n: max(0, room["stack"]-sum(mine.held()[m] for m in family(goal, knowledge))) for goal in room["supplies"] for n in family(goal, knowledge)}
+                # His logs and a share of the coal stay here, everything else goes home with him.
+                keep = {n: max(0, shares.get(goal, room["stack"])-sum(mine.held()[m] for m in family(goal, knowledge))) for goal in room["supplies"] for n in family(goal, knowledge)}
                 left = {n: min(c, keep.get(n, 0)) if n != "cobblestone" else c for n, c in left.items()}
             return {n: c for n, c in left.items() if c > 0}
 
@@ -1128,7 +1165,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         if leaving:
             held = mine.held()
             home = {n: min(held[n], room["stack"]) for n in smelted(knowledge).values() if held[n]}
-            home |= {n: min(held[n]-room["stack"], room["stack"]) for n in (*smelted(knowledge), "coal") if held[n] > room["stack"]}
+            home |= {n: min(held[n]-room["stack"], room["stack"]) for n in smelted(knowledge) if held[n] > room["stack"]}
+            home |= {n: held[n]-most for n, most in shares.items() if held[n] > most}
             await fetch_below(home)
         mine.save()
 
@@ -1223,7 +1261,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             job.visit, job.walks = why, 0
             return True
 
-        rubble, depth = knowledge.mechanics["blocks"]["rubble"], rules["depths"][job.goal]
+        depth = rules["depths"][job.goal]
         while True:
             if ending := disturbed() or (typed or link.waiting) and await attend():
                 if ending != "danger":
@@ -1240,8 +1278,12 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if spent - begun >= rules["actions"] or spent >= knowledge.policy["expedition"]["actions"]:
                 job.why = "that's enough for one trip"
                 return None
-            if spent - begun >= rules["actions"]-ERRAND and not job.visit and not leave("that's enough for one trip"):
-                continue
+            # Both limits count: the one for the mine, and the one for the whole order with all he did at home before.
+            left = min(rules["actions"]-(spent-begun), knowledge.policy["expedition"]["actions"]-spent)
+            if left <= 4*ERRAND and mine.ready() and job.visit != "leaving" and "leaving" not in job.done:
+                away = mine.way(standing(), mine.lots()["post"]) or ()
+                if left <= ERRAND+len(away)//PACES and not leave("that's enough for one trip"):
+                    continue
             if food.hungry(body, diet) and not await eat() and body["hunger"] <= 8:
                 job.why = "I'm hungry"
                 return None
@@ -1257,8 +1299,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 return None
             if view["room"] < 2:
                 # Rubble makes room for something better.
-                extra = max((n for n in rubble if stock.get(n)), key=lambda n: stock[n], default=None)
-                if extra and (await execute(None, "shed", dict(items={extra: min(stock[extra], 128)})))[0]:
+                waste = excess(stock, knowledge)
+                extra = max(waste, key=waste.get, default=None)
+                if extra and (await execute(None, "shed", dict(items={extra: min(waste[extra], 128)})))[0]:
                     continue
                 if not job.visit and not pop_in("full") and leave("my bag is full"):
                     return None
@@ -1292,7 +1335,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             begins = any(not t["why"] and not t["length"] and t["start"] == here for t in mine.tunnels)
             # The same goes for a room he is still digging.
             begins |= bool(job.build and mine.room and not mine.room["dug"] and here in (mine.room["start"], *mine.lots()["dig"]))
-            if not begins and not mine.lit(here, rules["light"]):
+            if not begins and view["light"] <= rules["light"]:
                 if stock.get("torch"):
                     passed, events = await execute(None, "torch", None)
                     if passed and events[-1]["result"]["placed"]:
@@ -1301,7 +1344,15 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     return None
                 else:
                     continue
-            if close := mine.beside_ores(here):
+            filler = bool(fillers(stock, knowledge))
+            if close := mine.beside_ores(here, filler):
+                low = [at for at in close if mine.floors(at)]
+                close = [at for at in close if at not in low]
+                if not close:
+                    # Ore in the floor comes last and one at a time. The next look says whether the floor is whole again.
+                    close = low[:1]
+                    x, y, z = close[0]
+                    mine.places.discard((x, y+1, z))
                 passed, events = await execute(None, "delve", dict(ores=[list(p) for p in close[:8]]))
                 taken = {tuple(p) for p in events[-1]["result"]["delved"]["taken"]} if passed else set()
                 why = events[-1]["result"]["delved"].get("why") if passed else "refused"
@@ -1311,7 +1362,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     elif why != "stopped":
                         mine.miss(at, here, why or "refused")
                 continue
-            if found := mine.ore(here, rules):
+            if found := mine.ore(here, rules, filler, job.goal):
                 at, stand, cells, path = found
                 if len(path) > 6 and said != at:
                     said = at
@@ -1323,7 +1374,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 steps = events[-1]["result"]["delved"]["steps"] if passed else 0
                 mine.places |= set(cells[:steps])
                 if steps < len(cells[:4]) and not (passed and events[-1]["result"]["delved"].get("why") == "stopped"):
-                    mine.refused[at] = "no way there"
+                    mine.refuse(at, "no way there")
                 continue
             if not mine.toured:
                 # First he follows the way down to its end, and lights it.
@@ -1338,7 +1389,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 mine.toured = True
             if job.build and await build(job, rules):
                 continue
-            if pop_in("arriving"):
+            # The room can wait until he comes by, or until he leaves.
+            if mine.ready() and "arriving" not in job.done and len(mine.way(here, mine.lots()["post"]) or range(99)) <= NEARBY and pop_in("arriving"):
                 continue
             if job.dug >= (room["trip"] if mine.ready() else rules["trip"]):
                 if leave("that's enough for one trip"):
@@ -2476,6 +2528,21 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             carried.get("stone_pickaxe") or stock.get("stone_pickaxe") or craft("stone_pickaxe", 1)) else None
         return ideas(carried, stock, bool(atlas.find(grown, home, knowledge.policy["farm"]["range"])), knowledge, diary, craft, ore)
 
+    async def ask_first(names):
+        """Tools he could make, but not without using up what there is. He asks once a day, and an order is the answer."""
+        carried, stock = totals(body["inventory"]), hermione.stock(stored())
+        for name in names:
+            if not carried.get(name) and not stock.get(name) and makes(name, 1) and not makes(name, knowledge.policy["initiative"]["enough"]) and not diary.rests("ask "+name):
+                diary.rest("ask "+name, ASK_AGAIN)
+                await say("may_make", by=planner, item=name.replace("_", " "))
+
+    def makes(item, quantity):
+        """Whether so many can be made from what he has and what is at home, without looking for anything."""
+        with contextlib.suppress(KeyError, ValueError):
+            plan = decide(item, quantity, totals(body["inventory"]), hermione.stock(stored()), {}, advisor, {"crafting_table"})
+            return not plan.missing and not plan.gather and not plan.hunt
+        return False
+
     def idea_label(idea):
         return plural(idea.goal.removeprefix("$"), 2).removeprefix("2 ") if idea.kind == "stock" else idea.goal.replace("_", " ")
 
@@ -2488,6 +2555,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 if ending == "come":
                     pressing.append(ending)
                 return False
+            await ask_first([*rules["tools"], *([knowledge.policy["mine"]["better"]] if shaft() and mine.too_hard() else [])])
             options = consider()
             if not options:
                 return False
@@ -3015,7 +3083,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         kind, goal, quantity = entry["kind"], entry["goal"], entry["quantity"]
         try:
             job = (Campaign(goal, quantity, body["position"]) if kind == "make" else Mapping(body["position"], heading_of(goal), goal == SEA) if kind == "chart"
-                   else Mining() if kind == "mine"
+                   else Mining(goal if goal in knowledge.policy["mine"]["depths"] else None) if kind == "mine"
                    else Farming([goal] if goal in knowledge.mechanics["crops"] else knowledge.mechanics["crops"], goal not in knowledge.mechanics["crops"]) if kind == "farm"
                    else Errand(goal, quantity, body, knowledge))
             if kind == "make":
@@ -3066,6 +3134,15 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             side = None if wanted == "chart" else wanted[1]
             wanted = Mapping(body["position"], side)
             wanted.entry = assignments.open("chart", f"charting {side}" if side else "charting", 1)
+        if isinstance(wanted, tuple) and wanted[0] == "mining":
+            ore = wanted[1]
+            if ore not in knowledge.policy["mine"]["depths"]:
+                return await say("ungettable", item=ore.removeprefix("raw_").replace("_", " "))
+            if shaft():
+                wanted = Mining(ore)
+                wanted.entry = assignments.open("mine", ore, 1)
+            else:
+                wanted = "get", ore, requests["items"]["handful"]
         if wanted == "mining" and shaft():
             wanted = Mining()
             wanted.entry = assignments.open("mine", MINE, 1)

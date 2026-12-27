@@ -8,7 +8,7 @@ def words(text):
 
 
 VERBS = ("get", "make", "find", "need", "cook", "recipe", "held")
-TEMPLATES = ("mine_here", "stored", "toward", "field", "plot", "mark", "mark_at", "unmark")  # Openings, and phrases with a gap to fill.
+TEMPLATES = ("mine_here", "stored", "toward", "field", "plot", "dig_for", "mark", "mark_at", "unmark")  # Openings, and phrases with a gap to fill.
 CLOSE = .88  # How much alike two phrases must be to count as the same, and two names of things.
 NAME = .8  # How much alike a misspelled name must be, when a line begins with it.
 GUESS = .6  # How much alike a phrase must be to be offered as a guess.
@@ -115,6 +115,10 @@ def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), fou
             return "farm", crop, 1
         if crop in crops and phrase in [fill(text, crop=word) for text in requests["phrases"]["plot"]]:
             return "plot", crop, 1
+    for name in (*materials, *found):
+        plain_name = name.removeprefix("raw_").replace("_", " ")
+        if any(phrase == fill(text, ore=word) for text in requests["phrases"]["dig_for"] for word in (plain_name, plain_name+" ore")):
+            return "mining", name, 1
     # "There is raw iron in the chest" is worth a look, whatever comes in between.
     if {"chest", "chests"} & set(rest) and key_of(phrase, requests["phrases"]["stored"]) and not key_of(phrase, requests["phrases"]["recipe"]):
         lead = key_of(phrase, requests["phrases"]["stored"])

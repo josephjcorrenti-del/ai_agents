@@ -450,6 +450,43 @@ SCENARIOS = {
     "digs through gravel": (dict(MINER, orders=3, policy=SHORT, blocks=STAIRS | {f"26,{y},-2": "gravel" for y in range(45, 51)}
         | {"26,44,-3": "gravel", "26,45,-3": "gravel", "26,43,-4": "gravel"}, player=miner()),
         [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned"], None),
+    "takes the iron pickaxe for ore that was too hard": (dict(MINER, orders=5, seconds=150, policy=SHORT, brews="redstone",
+        blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"20,52,1": "redstone_ore"},
+        containers={"-3,64,-3": dict(cobblestone=8, torch=40, stone_pickaxe=3, bread=9, stick=4)}, stock=dict(iron_sword=1, crafting_table=1),
+        player=miner(dict(told=["Back from the mine", 1], wait=100, put=dict(iron_ingot=9, stick=8)), dict(told=["Back from the mine", 1], wait=200, say="Agent, take stock"),
+                     dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"))), None, None),
+    "asks for the iron pickaxe before a trip": (dict(MINER, orders=7, seconds=170, policy=SHORT, brews="redstone",
+        blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"20,52,1": "redstone_ore"},
+        containers={"-3,64,-3": dict(cobblestone=8, torch=40, stone_pickaxe=3, bread=9, stick=4)}, stock=dict(iron_sword=1, crafting_table=1),
+        player=miner(dict(told=["Back from the mine", 1], wait=100, put=dict(iron_ingot=3)), dict(told=["Back from the mine", 1], wait=200, say="Agent, take stock"),
+                     dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"),
+                     dict(told=["We have little to make the iron pickaxe", 1], wait=20, say="Agent, make 1 iron pickaxe"), dict(told=["I have the iron pickaxe", 1], wait=40, say="Agent, go mining"))), None, None),
+    "ore behind the hole that ore left": (dict(MINER, orders=3, policy=SHORT, brews="raw_iron", blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")}
+        | {f"26,{y},{z}": "iron_ore" for y in (46, 47) for z in (-4, -5, -6)}, player=miner()), None, None),
+    "takes the coal in the floor and closes the hole": (dict(MINER, orders=3, seconds=150, policy=dict(ALERT, mine=dict(trip=12), initiative=dict(idle_seconds=9999)), brews="coal",
+        blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"25,44,-4": "coal_ore", "25,44,-5": "coal_ore"}, whole=["25,44,-4", "25,44,-5"], player=miner()), None, None),
+    "takes ore out of a step of the stairs": (dict(MINER, orders=3, seconds=150, policy=SHORT, brews="raw_copper", stock=dict(iron_sword=1, cobblestone=6),
+        blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"15,54,0": "copper_ore"}, whole=["15,54,0"], player=miner()), None, None),
+    "goes coal mining when asked": (dict(MINER, orders=3, seconds=150, policy=dict(ALERT, mine=dict(trip=12), initiative=dict(idle_seconds=9999)), brews="coal", stock=dict(iron_sword=1, cobblestone=9),
+        blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"15,54,0": "coal_ore"}, whole=["15,54,0"],
+        player=dict(FARMER, script=[*miner()["script"][:2], dict(replies=2, say="Agent, go coal mining")])), None, None),
+    "coal from the mining room goes home": (dict(MINER, orders=4, seconds=170, policy=dict(SHORT, mine=dict(trip=8, room=dict(trip=24))), brews="coal", hoard=20,
+        containers={"-3,64,-3": dict(cobblestone=60, torch=40, stone_pickaxe=3, bread=9, oak_log=80, coal=24)},
+        blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {f"{x},{y},1": "coal_ore" for x in (15, 16, 17) for y in (70-x, 71-x)},
+        player=miner(dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"))), None, None),
+    "empties the chest in the mining room": (dict(MINER, orders=5, seconds=200, policy=dict(ALERT, mine=dict(trip=8, room=dict(trip=24)), initiative=dict(idle_seconds=9999)), brews="coal", hoard=40,
+        containers={"-3,64,-3": dict(cobblestone=60, torch=64, stone_pickaxe=5, bread=9, oak_log=80)}, blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")},
+        player=miner(dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"), dict(told=["Back from the mine", 2], wait=300, deep=dict(coal=60), say="Agent, go mining"))), None, None),
+    "keeps actions back for the mining room": (dict(MINER, orders=5, seconds=240, policy=dict(ALERT, mine=dict(trip=8, room=dict(trip=200)), initiative=dict(idle_seconds=9999), expedition=dict(actions=110)), brews="coal", hoard=40,
+        containers={"-3,64,-3": dict(cobblestone=60, torch=64, stone_pickaxe=5, bread=9, oak_log=80)}, blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")},
+        player=miner(dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"), dict(told=["Back from the mine", 2], wait=300, deep=dict(coal=60), say="Agent, go mining"))), None, None),
+    "asks before he uses up the iron": (dict(orders=2, seconds=80, policy=ALERT, stock=dict(stone_pickaxe=1), holds="iron_sword",
+        containers={"-3,64,-3": dict(oak_log=16, coal=8, iron_ingot=3, stick=4, crafting_table=1)},
+        player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(told=["We have little to make the iron sword", 1], wait=20, say="Agent, make 1 iron sword")])), None, None),
+    "climbs out of a pit": (dict(player=dict(at=[14.5, 64, .5], script=[COME]), seconds=80, stock=dict(stone_pickaxe=1),
+        blocks={f"{x},{y},{z}": "air" for x in (0, 1, 2) for y in (61, 62, 63) for z in (0, 1)}, start=[.5, 61, .5]), ["coming", "arrived"], True),
+    "climbs out of a narrow pit": (dict(player=dict(at=[14.5, 64, .5], script=[COME]), seconds=80, stock=dict(stone_pickaxe=1),
+        blocks={f"0,{y},0": "air" for y in (60, 61, 62, 63)}, start=[.5, 60, .5]), ["coming", "arrived"], True),
     "digs himself out from under gravel": (dict(orders=1, seconds=40, containers={}, slides=["0,68,0"], slideAfter=30, blocks={f"0,{y},0": "gravel" for y in range(68, 73)},
         player=dict(at=[6.5, 64, .5], script=[dict(COME, wait=60)])), None, True),
     "ore for an order comes from the mine": (dict(MINER, orders=3, policy=SHORT, player=dict(FARMER, script=[*miner()["script"][:2],
@@ -714,6 +751,10 @@ def run(name):
     talk = talk and end.get("furnace") == spec.get("furnace")
     talk = talk and spec.get("holds", "white_bed") in {**end["stock"], **({} if "holds" in spec else {"white_bed": 1})}
     talk = talk and spec.get("brews") in (None, *(item for held in (end.get("containers") or {}).values() for item in held))
+    # So much coal must lie in the chests at home, not in the mine.
+    talk = talk and sum(held.get("coal", 0) for at, held in (end.get("containers") or {}).items() if int(at.split(",")[1]) > 60) >= spec.get("hoard", 0)
+    # Ore he took out of a floor, with something else in its place.
+    talk = talk and all(end["blocks"].get(at, "air") in DEFAULT.mechanics["blocks"]["rubble"] for at in spec.get("whole", ()))
     talk = talk and spec.get("regrown") in (None, sum(block == "wheat:0" for block in end["blocks"].values()))
     talk = talk and spec.get("wheat") in (None, sum(block == "wheat:0" for block in end["blocks"].values()))
     talk = talk and spec.get("planted") in (None, *end["blocks"].values())

@@ -143,6 +143,7 @@ function checkPolicy(policy,mechanics) {
   need(policy.grove.near < policy.grove.range,'the tree farm has no room')
   need(Object.keys(policy.mine.wants).sort().join() === Object.keys(policy.mine.depths).sort().join() &&
     within(Object.keys(policy.mine.wants),[...Object.keys(mechanics.gather),...mechanics.found]),'something to mine for is unknown')
+  need(own(mechanics.recipes,policy.mine.better) && policy.mine.better.endsWith('_pickaxe'),'the better pickaxe for the mine has no recipe')
   need(policy.mine.health > policy.danger.leave_below,'a trip to the mine would go too far')
   need(policy.chart.daylight >= 25*policy.chart.out,'a voyage would not be over by nightfall')
   const {keep,fight} = policy.danger, {mobs} = mechanics

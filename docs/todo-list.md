@@ -220,12 +220,17 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Forget a chest that is gone, with what was in it, and go on with the others. Shown in simulation (2026-12-26).
 - [x] Step down from a chest, also to get away from a mob. Shown in simulation (2026-12-26). On top of one he could not move for 15 minutes, until a creeper came.
 - [x] Verify live: he empties his bag into the moved chests and goes mining (2026-12-26, `experiment_003`).
+- [ ] Private chests: the owner names a chest, and nobody opens it, takes from it or counts it. Wanted by the owner on 2026-12-27, together with sorting.
+- [x] Ask before using up scarce material for a tool. Shown in simulation (2026-12-27).
+- [ ] Extend the sharing rule, a quarter and a stack at most, to everything else he takes by himself, such as torches. Settle first what counts as borrowed and comes back.
 - [ ] Let Hermione sort the chests: like things together, a chest for each kind of goods, and a limit for what piles up. Wheat seeds alone take about 21 places (1,292 on 2026-12-26).
 
 ## Mining
 
-- [ ] Mine gold, redstone and diamond, which need an iron pickaxe. Copper, iron, coal and lapis are done live (2026-12-26). Watch first: gold at (−96, −4, −623) and redstone at (−43, 13, −640) are marked too hard from the time of the stone pickaxe. The mark goes only when he sees the ore again with a better one, and he does not take the iron pickaxe from the chest by himself.
-- [ ] Look again at other ore he has given up, when it comes up. Four iron ore near (−114, 9, −638) are marked “no way there”.
+- [x] Mine gold, redstone and diamond, which need an iron pickaxe: take it from the chest or make it when he knows of such ore, keep it for that, and go back. Shown in simulation (2026-12-26).
+- [x] Verify live: gold at (−96, −4, −623). He took the iron pickaxe from the chest and dug six (2026-12-27, `experiment_003`). The redstone at (−43, 13, −640) is already gone.
+- [x] Look again at ore he has given up, on up to three trips. Shown in simulation (2026-12-26).
+- [x] Verify live: the four iron ore near (−114, 9, −638). They were behind a hole whose floor he would not dig (2026-12-27, `experiment_003`).
 - [x] Mine for ore that does not show at the surface (2026-12-26, `experiment_003`).
 
 Phase 1, work in the owner's mine. It is a lit staircase one block wide from about (−74, 62, −690) south to y −4, dug by the owner. The agent learns where it is from the owner, not from this file.
@@ -241,21 +246,38 @@ The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 
 
 - [x] Take iron and coal for a “make” or “get” order from the mine first, also from new tunnels. Shown in simulation on 2026-12-26.
 - [ ] Verify live: getting free when gravel falls on him. Shown on a private vanilla server on 2026-12-26. Digging through gravel is done live (2026-12-26).
-- [ ] Run from a creeper above ground without stopping on every step, as in the mine. In 160 random monster worlds 4 end in his death, 2 with a sword, and in 1 of 12 encounters a creeper followed him out of the mine and got him on the hill (simulated, 2026-12-26).
-- [ ] Walk the stairs faster when nothing is wrong. A step takes 1 to 1.5 seconds, so the whole way down takes about two minutes.
+- [x] Run from a creeper above ground without stopping on every step. In the same 160 random monster worlds 1 ends in his death, before it was 4 (simulated, 2026-12-26).
+- [x] Walk the stairs faster. On a private vanilla server 16 steps take 8 to 9 seconds instead of 20 to 25 (2026-12-26). The same goes for hills.
+- [x] Verify live: stairs in one go, 16 steps in 8 seconds (2026-12-27, `experiment_003`).
+- [ ] Verify live: hills in one go.
+- [x] Take ore out of the floor and close the hole. Nine coal ore lay in his tunnel floors, and he came home without coal (2026-12-27). Shown in simulation and on a private vanilla server (2026-12-27).
+- [x] Verify live: copper out of floors and steps, nine of them, each hole closed (2026-12-27, `experiment_003`).
+- [x] Do not pace between two places for ore that shows only from one of them. He did so for more than a minute at (−82, 52, −672) on 2026-12-27.
+- [ ] Verify live: fewer stairs. On three trips on 2026-12-27 they took 22 to 35 percent of the time, and he climbed up to 279 blocks.
+- [x] Verify live: coal out of the floor, near (−66, 51, −665), with the seam behind it: 43 pieces (2026-12-27, `experiment_003`).
+- [x] Verify live: “go coal mining” (2026-12-27, `experiment_003`), with 44 coal.
+- [ ] Verify live: coal comes home from the mining room. On 2026-12-27 his actions ran out one step from it, with 64 coal in the chest. He keeps enough back now. Shown in simulation.
+- [ ] Use stone and iron pickaxes until they break, the most worn first. Keep only worn diamond or enchanted ones. Worn stone ones pile up at home.
+- [ ] Go on mining through the night and storms until the owner calls him, instead of waiting below the entrance. “Go to sleep” must work down there too.
+- [ ] With building: a fixed bed at home for his respawn point, as part of a home circuit, and perhaps one in the mining room. He picks up his bed after sleeping.
+- [x] Dig across the tunnels first, and hang torches by the light level. The level he works out was the server's own at seven distances from a torch, on a private vanilla server (2026-12-27).
+- [ ] Verify live: tunnels across, and torches by light level.
+- [ ] Bring gold home. Six raw gold stay in the chest of the mining room (2026-12-27).
 
 Phase 2, a small room in the mine, so that he can stay down longer. Built on 2026-12-26 and shown in simulation, over four trips in a copy of the real world, and in parts on a private vanilla server: a double chest, the furnace burning while he is away, and crafting at night. The items stay open until they are seen live.
 
 - [x] Dig the room beside the stairs and put a furnace, a crafting table and a double chest in it. Done live on 2026-12-26, in about two minutes. It is made on the first trip after the chests at home hold what it needs.
 - [ ] Stock it with a quarter of our logs, coal and charcoal, a stack of each at most, and top it up on every trip. Stocked live on 2026-12-26; topping up from home is not seen yet.
 - [x] Craft torches and pickaxes there before they run out, smelt ore while he digs, empty the bag into the chest, and bring the ingots home at the end of a trip. Done live (2026-12-26, `experiment_003`): 30 copper and 4 iron ingots on one trip.
-- [ ] Bring a stone shovel for dirt, gravel and clay. Diamond pickaxes are kept for ore that nothing cheaper in the bag can break.
+- [x] Bring a stone shovel for dirt, gravel and clay. Iron pickaxes and better are kept for ore that nothing cheaper in the bag can break.
 
 - [x] New ground for the mine: tunnels up to 48 blocks long, then branches off them. Done live on 2026-12-26; most of the coal came from the branches.
 - [x] Verify live: iron ore at (−70, −3, −623), left behind earlier because he did not aim at its underside (2026-12-26, `experiment_003`).
 - [ ] Verify live: charcoal at home. In the mining room he made 16 from 16 logs and burned some of it (2026-12-26).
 
-- [ ] Get out of a pit without help, by digging a step.
+- [x] Get out of a pit without help, by digging steps. Shown on a private vanilla server (2026-12-26).
+- [ ] Find shelter in a storm when he cannot dig in. On the night of 2026-12-26 he stood outside near (−82, 63, −701) and tried again every minute, with phantoms after him.
+- [ ] Verify live: getting out of a pit.
 
 ## Water and ways
 
