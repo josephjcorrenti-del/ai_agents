@@ -177,7 +177,7 @@
               "properties": {
                 "item": {
                   "type": "string",
-                  "pattern": "^(\\$planks|[a-z0-9_]+)$"
+                  "pattern": "^(\\$(planks|log)|[a-z0-9_]+)$"
                 },
                 "count": {
                   "type": "integer",
@@ -192,6 +192,15 @@
           },
           "smelt": {
             "const": true
+          },
+          "or": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/$defs/name"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/name"
+            }
           }
         }
       }

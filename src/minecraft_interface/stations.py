@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 
+from minecraft_agent_core.hermione import vanished
+
 
 def known_tables(lines, config):
     known = {}
@@ -27,13 +29,16 @@ def known_tables(lines, config):
 
 
 def known_containers(lines, config):
-    """Positions of chests seen in this world, oldest first."""
+    """Positions of chests seen in this world and not found gone since, oldest first."""
     known = {}
     for line in lines:
-        if '"containers"' not in line:
+        if '"containers"' not in line and '"chest-changed"' not in line:
             continue
         try:
             row = json.loads(line)
+            if gone := vanished(row, config):
+                known.pop(gone, None)
+                continue
             scope = row["observation"]["scope"]
             if scope["dimension"] == "overworld" and all(scope[k] == config[k] for k in ("host", "port", "version", "world")):
                 known |= {tuple(p): None for p in row["containers"] if len(p) == 3 and all(type(n) is int for n in p)}

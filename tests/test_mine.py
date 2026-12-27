@@ -4,7 +4,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from minecraft_agent_core.initiative import Diary, ideas
-from minecraft_agent_core.mine import Mine, charge, shortage, supplies, worth
+from minecraft_agent_core.mine import Mine, charge, lumps, shortage, supplies, worth
+from minecraft_agent_core.production import production
 from minecraft_agent_core.places import MINE, recall, remark
 from minecraft_knowledge.vanilla import DEFAULT
 
@@ -57,6 +58,48 @@ class MineTest(unittest.TestCase):
         mine.tunnels[-1]["why"] = "cave"
         third = mine.tunnel(30, RULES)
         self.assertGreaterEqual(abs(third["start"][1]-30), RULES["apart"])
+
+    def dug_out(self, length):
+        """All ground beside the stairs is used up. One tunnel at height 30 runs north."""
+        mine = known()
+        mine.tunnels = [dict(start=p, direction=d, length=0, why="water") for p in STAIRS for d in ("north", "south")]
+        mine.tunnels.append(dict(start=(34, 30, 0), direction="north", length=length, why="it is long enough"))
+        mine.places |= {(34, 30, -n) for n in range(length+1)}
+        return mine
+
+    def test_when_the_stairs_have_no_room_tunnels_get_longer_and_then_branch(self):
+        mine = self.dug_out(32)
+        longer = mine.tunnel(30, RULES)
+        self.assertEqual((longer["length"], longer["why"]), (32, ""))
+        self.assertEqual(len(mine.cells(longer, RULES, 64)), RULES["length"]-32)
+        mine = self.dug_out(RULES["length"])
+        begun = []
+        while branch := mine.tunnel(30, RULES):
+            self.assertEqual(branch["start"][2] % RULES["apart"], 0)
+            self.assertIn(branch["direction"], ("east", "west"))
+            self.assertLessEqual(len(mine.cells(branch, RULES, 64)), RULES["branch"])
+            begun.append((branch["start"], branch["direction"]))
+            branch["why"] = "cave"
+        self.assertEqual(len(begun), len(set(begun)))
+        self.assertEqual(len(begun), 2*RULES["length"]//RULES["apart"])
+
+    def test_branches_keep_away_from_other_ways_and_the_room(self):
+        mine = self.dug_out(RULES["length"])
+        mine.places |= {(44, 31, -n) for n in range(60)}  # Another way ten blocks to the east.
+        self.assertEqual(mine.clearance((34, 30, -8), "east", 24, RULES), 8)
+        self.assertEqual(mine.clearance((34, 30, -8), "west", 24, RULES), 24)
+        mine.spawners = {(20, 30, -8)}
+        self.assertEqual(mine.clearance((34, 30, -8), "west", 24, RULES), 0)
+
+    def test_ore_out_of_sight_is_tried_from_other_places(self):
+        mine = known(ores=[("iron_ore", (20, 46, 1), False)])
+        for x in (20, 21, 19):
+            self.assertNotIn((20, 46, 1), mine.refused)
+            mine.miss((20, 46, 1), (x, 44, 0), "hidden")
+            self.assertEqual(mine.beside_ores((x, 44, 0)), [])
+        self.assertEqual(mine.refused[(20, 46, 1)], "hidden")
+        mine.miss((30, 35, 1), (30, 34, 0), "water")
+        self.assertEqual(mine.refused[(30, 35, 1)], "water")
 
     def test_no_tunnel_begins_where_a_torch_hangs(self):
         self.assertNotEqual(known(lights=[(34, 31, 0)]).tunnel(30, RULES)["start"], (34, 30, 0))
@@ -173,7 +216,7 @@ class RoomTest(unittest.TestCase):
             mine.tunnels = [dict(start=STAIRS[9], direction="north", length=n, why=why) for n, why in enumerate(("falls", "floor", "strange", "water", "cave"))]
             mine.save()
             self.assertEqual([t["why"] for t in Mine(mine.path).tunnels], ["falls", "floor", "strange", "water", "cave"])
-            mine.path.write_text(mine.path.read_text().replace('"version": 2', '"version": 1'))
+            mine.path.write_text(mine.path.read_text().replace('"version": 3', '"version": 1'))
             self.assertEqual([t["why"] for t in Mine(mine.path).tunnels], ["", "", "", "water", "cave"])
 
     def test_a_quarter_of_what_we_have_but_no_more_than_a_stack(self):
@@ -186,6 +229,21 @@ class RoomTest(unittest.TestCase):
         self.assertEqual(charge(dict(raw_iron=20, coal=10), DEFAULT), ("raw_iron", 16, "coal"))
         self.assertIsNone(charge(dict(raw_iron=20, coal=8), DEFAULT))
         self.assertIsNone(charge(dict(coal=60), DEFAULT))
+
+    def test_without_fuel_logs_become_charcoal_first(self):
+        self.assertEqual(charge(dict(raw_copper=11, oak_log=47), DEFAULT), ("oak_log", 8, "oak_planks"))
+        self.assertEqual(charge(dict(raw_copper=11, oak_log=47, charcoal=2), DEFAULT), ("oak_log", 16, "charcoal"))
+        self.assertEqual(charge(dict(raw_copper=11, oak_log=30, charcoal=18), DEFAULT), ("raw_copper", 11, "charcoal"))
+        self.assertIsNone(charge(dict(raw_copper=11, oak_log=9), DEFAULT))  # The last logs are for tools.
+        self.assertEqual((lumps(8, "oak_planks"), lumps(16, "charcoal")), (6, 2))
+
+    def test_torches_from_charcoal_and_charcoal_from_logs(self):
+        steps = production(dict(charcoal=2, stick=2), "torch", 8, {"crafting_table"}, DEFAULT)
+        self.assertEqual([dict(s.inputs) for s in steps], [dict(charcoal=1, stick=1)]*2)
+        steps = production(dict(coal=2, charcoal=2, stick=2), "torch", 4, {"crafting_table"}, DEFAULT)
+        self.assertEqual(dict(steps[0].inputs), dict(coal=1, stick=1))
+        steps = production(dict(spruce_log=9), "charcoal", 4, {"crafting_table", "furnace"}, DEFAULT)
+        self.assertEqual({n for s in steps if s.product == "charcoal" for n, _ in s.inputs}, {"spruce_log", "spruce_planks"})
 
     def test_ingots_count_as_ore(self):
         self.assertEqual(shortage(worth(dict(iron_ingot=40), DEFAULT), RULES), "coal")

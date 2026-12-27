@@ -173,7 +173,7 @@
     "actions": 270,
     "interruptions": 8
   },
-  "home": {"range": 128, "radius": 8, "legs": 90},
+  "home": {"range": 128, "radius": 8, "legs": 90, "near": 32, "room": 4},
   "loose": {"rounds": 30},
   "initiative": {
     "idle_seconds": 60,
@@ -186,14 +186,16 @@
     "clutter": 8,
     "keep": {"crafting_table": 1, "dirt": 8, "torch": 16, "stone_shovel": 1},
     "tools": ["stone_pickaxe", "iron_sword"],
-    "products": {"bread": 4, "cooked_mutton": 4, "cooked_beef": 4, "cooked_porkchop": 4, "cooked_chicken": 4},
+    "products": {"bread": 4, "cooked_mutton": 4, "cooked_beef": 4, "cooked_porkchop": 4, "cooked_chicken": 4, "charcoal": 8},
+    "same": {"charcoal": "coal", "coal": "charcoal"},
     "stocks": {"$log": 16, "coal": 8, "wheat_seeds": 8},
     "names": {"tidy": "put things away", "trees": "plant trees", "farm": "work on the farm", "make": "make {item}", "tool": "make {item}", "stock": "get more {item}", "mine": "mine for {item}"}
   },
   "marks": {"sight": 128, "same": 32},
   "mine": {
     "trip": 48,
-    "length": 32,
+    "length": 48,
+    "branch": 24,
     "apart": 4,
     "cover": 8,
     "detour": 3,
@@ -206,7 +208,7 @@
     "wants": {"raw_iron": 32, "coal": 32, "raw_copper": 16},
     "depths": {"raw_iron": 16, "coal": 44, "raw_copper": 48},
     "rubble": 256,
-    "room": {"depth": 20, "trip": 128, "share": 4, "stack": 64, "spare": 32, "reserve": 8, "supplies": ["$log", "coal", "charcoal"], "stations": {"chest": 2, "furnace": 1, "crafting_table": 1}}
+    "room": {"depth": 20, "trip": 128, "share": 4, "stack": 64, "spare": 32, "reserve": 8, "logs": 8, "supplies": ["$log", "coal", "charcoal"], "stations": {"chest": 2, "furnace": 1, "crafting_table": 1}}
   },
   "grove": {"near": 8, "range": 32, "size": 12, "search": 18},
   "farm": {"range": 64, "rounds": 60, "search": 32, "seeds": 8, "plot": {"near": 6, "range": 40, "size": 24}},

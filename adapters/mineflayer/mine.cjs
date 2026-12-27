@@ -236,6 +236,16 @@ async function spade(bot) {
 }
 
 // Dig one block. Return 'dug', or why not.
+// Where to look to hit this block. Up in the corner of a tunnel only its underside shows.
+function look(bot, p, refused=[]) {
+  const aim = sideAim(bot,p,refused), eye = bot.entity.position.offset(0,bot.entity.eyeHeight || 1.62,0)
+  if (aim.point || p.y < eye.y) return aim
+  for (const x of [.5,.2,.8]) for (const z of [.5,.2,.8]) {
+    const point = p.offset(x,.01,z), way = point.minus(eye)
+    if (!refused.some(r => r.equals(point)) && way.norm() <= 4 && bot.world?.raycast(eye,way.normalize(),4)?.position?.equals(p)) return {point}
+  }
+  return aim
+}
 async function cut(bot, p, own, signal, clearing=false) {
   const why = objection(bot,p,own,clearing), b = read(bot,p)
   if (why) return why
@@ -249,10 +259,10 @@ async function cut(bot, p, own, signal, clearing=false) {
     if (bot.heldItem?.slot !== tool.slot) await bot.equip(tool,'hand')
   }
   const refused = []
-  let aim = sideAim(bot,p)
+  let aim = look(bot,p)
   if (!aim.point || !bot.canDigBlock(b)) return 'hidden'
   await bot.lookAt(aim.point,true)
-  while (!bot.blockAtCursor(4)?.position.equals(p) && refused.push(aim.point) < 6 && (aim = sideAim(bot,p,refused)).point) await bot.lookAt(aim.point,true)
+  while (!bot.blockAtCursor(4)?.position.equals(p) && refused.push(aim.point) < 6 && (aim = look(bot,p,refused)).point) await bot.lookAt(aim.point,true)
   signal.throwIfAborted()
   if (!bot.blockAtCursor(4)?.position.equals(p)) return 'hidden'
   const stop = () => bot.stopDigging()

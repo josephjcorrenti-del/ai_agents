@@ -73,7 +73,8 @@ def check_mechanics(value):
     require(not planks & set(recipes), "a plank recipe is defined twice")
     for name, rule in recipes.items():
         for item in rule["inputs"]:
-            require(item["item"] == "$planks" or item["item"] in known, f"{name} needs unknown {item['item']}")
+            require(item["item"] in ("$planks", "$log") or item["item"] in known, f"{name} needs unknown {item['item']}")
+        require({x for pair in rule.get("or", {}).items() for x in pair} <= known, f"{name} takes an unknown item instead")
         require(rule.get("station") is None or rule["station"] in recipes, f"{name} has an unknown station")
     require(set(value["trees"]["saplings"].values()) <= set(value["wood"]), "a sapling grows into an unknown tree")
     for item, rule in gather.items():

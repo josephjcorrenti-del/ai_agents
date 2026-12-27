@@ -2263,7 +2263,9 @@
       "required": [
         "range",
         "radius",
-        "legs"
+        "legs",
+        "near",
+        "room"
       ],
       "properties": {
         "range": {
@@ -2280,6 +2282,16 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 100
+        },
+        "near": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 160
+        },
+        "room": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 36
         }
       }
     },
@@ -2358,7 +2370,8 @@
         "names",
         "products",
         "full_minutes",
-        "first"
+        "first",
+        "same"
       ],
       "properties": {
         "names": {
@@ -2505,6 +2518,15 @@
             ]
           },
           "uniqueItems": true
+        },
+        "same": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/name"
+          }
         }
       }
     },
@@ -2922,7 +2944,8 @@
         "rubble",
         "wants",
         "depths",
-        "room"
+        "room",
+        "branch"
       ],
       "properties": {
         "trip": {
@@ -3020,7 +3043,8 @@
             "spare",
             "reserve",
             "supplies",
-            "stations"
+            "stations",
+            "logs"
           ],
           "properties": {
             "depth": {
@@ -3085,8 +3109,18 @@
                   "maximum": 1
                 }
               }
+            },
+            "logs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 64
             }
           }
+        },
+        "branch": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 64
         }
       }
     }

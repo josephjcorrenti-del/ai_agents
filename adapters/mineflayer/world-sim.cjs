@@ -91,7 +91,10 @@ function createBot(options) {
       const d = point.minus(bot.entity.position.offset(0,bot.entity.eyeHeight,0))
       await bot.look(Math.atan2(-d.x,-d.z),Math.atan2(d.y,Math.hypot(d.x,d.z)))
     },
-    canDigBlock: b => b.diggable && b.position.offset(.5,.5,.5).distanceTo(bot.entity.position.offset(0,1.65,0)) <= 5.1,
+    canDigBlock: b => {
+      if (spec.fault === b.name) { spec.fault = null; throw Error('Simulated fault') } // Once. It ends the connection in the middle of a job.
+      return b.diggable && b.position.offset(.5,.5,.5).distanceTo(bot.entity.position.offset(0,1.65,0)) <= 5.1
+    },
     stopDigging: () => {}
   })
   bot.world = {getBlock:read,raycast:WorldSync.prototype.raycast}
@@ -316,7 +319,7 @@ function createBot(options) {
       if (!cell.heat) { cell.heat = burns[cell.fuel.name] ?? 300; if (!--cell.fuel.count) cell.fuel = null }
       cell.heat--
       if (++cell.cooked%200) return
-      cell.output = {name:Object.entries(current().recipes).find(([,r]) => r.smelt && r.inputs[0].item === cell.input.name)[0],count:(cell.output?.count ?? 0)+1}
+      cell.output = {name:Object.entries(current().recipes).find(([,r]) => r.smelt && (r.inputs[0].item === cell.input.name || r.inputs[0].item === '$log' && current().wood[cell.input.name]))[0],count:(cell.output?.count ?? 0)+1}
       if (!--cell.input.count) cell.input = null
     }
     hearths.delete(cell)
@@ -490,6 +493,14 @@ function createBot(options) {
       waited = 0
       todo.shift()
       if (next.put) for (const [name,n] of Object.entries(next.put)) Object.values(spec.containers)[0][name] = (Object.values(spec.containers)[0][name] ?? 0)+n
+      // The owner puts a chest somewhere else.
+      for (const [from,to] of Object.entries(next.moved ?? {})) {
+        const at = s => new Vec3(...s.split(',').map(Number))
+        spec.containers[to] = spec.containers[from]
+        delete spec.containers[from]
+        put(at(from),'air')
+        put(at(to),'chest')
+      }
       if (next.to) body.position = new Vec3(...next.to)
       if (next.gone) bot.players[name].entity = null
       if (next.storm !== undefined) Object.assign(bot,{isRaining:next.storm,thunderState:next.storm ? 1 : 0})

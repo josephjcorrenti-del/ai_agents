@@ -300,6 +300,10 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 262 | When sand or gravel covers his head he digs himself free at once, whatever he was doing. |
 | 263 | An order for iron, coal or copper sends him to the mine first, and he comes home as soon as he has enough. He searches the land only without a mine, or when the trip found none. |
 | 264 | An order from the owner goes before an old order that he took up again by himself. The old one stays open and follows later. |
+| 265 | When the stairs have no room for a new tunnel at the wanted height, tunnels there are made longer, up to 48 blocks. Then they get branches of up to 24 blocks to both sides, with three blocks of rock between them. Branches have no branches. They keep away from other ways, the room and spawners. |
+| 266 | Ore he cannot see from where he stands is tried from up to three places before he gives it up. |
+| 267 | Charcoal counts as coal, for stocks and for torches. With fewer than 8 of both at home he makes charcoal from logs, and fells his own trees for it when logs are short. By himself he does not go looking for other trees. In the mining room logs become charcoal when fewer than 8 pieces of fuel are left. Eight logs always stay there. |
+| 268 | With fewer than four free places in his bag he empties it into the chests at home before a job, if he is within 32 blocks. A chest he finds gone is forgotten with its contents. From a chest, a bed or a slab he steps down before anything else. |
 
 ## Earlier IDs
 

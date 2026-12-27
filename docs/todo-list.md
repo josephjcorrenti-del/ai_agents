@@ -20,7 +20,7 @@ Original IDs trace the work to the review. They do not set execution order.
 The order of work. Each line stands for open items further down. New wishes are added to the list first and then get their place here.
 
 1. Walk on slabs and stairs.
-2. Mining phase 2, the room in the mine.
+2. Farm rounds that brought something in count as done.
 3. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
 4. Places: walk to a named place, and keep away from marked dangers.
 5. Settle in at home: the last open work under “Presence and home bases”.
@@ -186,7 +186,7 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Test a headless planner requesting a survey through an available agent, then releasing the assignment without losing either identity. The explorers sent Adam charting, and Caesar kept, resumed and closed his orders, live (2026-12-25).
 - [x] Cook raw meat from the chest without being asked. Shown in simulation (2026-12-26).
 - [x] Verify live: ten bread, two glass with sand he fetched, and one tree when asked (2026-12-26, `experiment_003`).
-- [ ] Verify live: a second chest when the first is full, and cooked meat.
+- [x] Verify live: another chest when the others are full, and meat cooked without being asked (2026-12-26, `experiment_003`).
 - [ ] Bring home what he made on request, or hand it over. He keeps it on him: two glass, live on 2026-12-26.
 - [ ] Settle in at home: a fixed place for the bed, a permanent table and furnace, shelter there when it is close, light around it, and no dropped items lying about.
 
@@ -204,7 +204,7 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Beetroot, first part: know it as a crop and take its seeds from the chest. Shown in simulation (2026-12-25).
 - [x] Beetroot, second part: make a new plot like the wheat field and plant it there. Shown in simulation, the groundwork also on a private real server (2026-12-25).
 - [x] Verify laying out and planting the beetroot field live (2026-12-26, `experiment_003`).
-- [ ] Verify live that the beetroot field grows with the harvest.
+- [x] Verify live that the beetroot field grows with the harvest: from 3 plants to 75 in a day (2026-12-26, `experiment_003`).
 - [x] Give a field one crop. No wheat goes into the beetroot plot, also when a place in it is bare. Shown in simulation (2026-12-25).
 - [x] Let Hermione remember places the owner names, tell where they are and forget them. Shown in simulation (2026-12-25).
 - [x] Verify the place notes live (2026-12-26, `experiment_003`).
@@ -213,14 +213,20 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [ ] Understand “plant spruce”: plant one kind of tree.
 - [x] Go to sleep when told. Shown in simulation (2026-12-25).
 
-- [ ] Make sure the farm round takes care of the beets. It did look at them on 2026-12-26 at 08:14, but none was ripe, so cutting them on a round is not shown yet. The round also makes the field bigger only with four spare seeds, an order with one.
-- [ ] Add a third chest when two double chests are full. Built and shown in simulation (2026-12-26): he tries every chest once, a double one as one chest, and then makes another. Verify live.
+- [x] Make sure the farm round takes care of the beets. On his own rounds he cut 24 and later 74, and planted them again (2026-12-26, `experiment_003`). The round makes the field bigger only with four spare seeds, an order with one.
+- [ ] Count a farm round that brought something in as done, also when he runs out of actions before the field is finished. On 2026-12-26 he said “No wheat so far” with 140 wheat in his bag, and the round counted as failed, so the next one waits six hours instead of coming at its usual time.
+- [x] Add a third chest when two double chests are full. He tries every chest once, a double one as one chest, and then makes another. Done live (2026-12-26, `experiment_003`).
+- [x] Open chests and put things away with a full bag, and empty it before a job. Shown in simulation (2026-12-26). After a creeper blew up a chest his bag was full, and he could open none.
+- [x] Forget a chest that is gone, with what was in it, and go on with the others. Shown in simulation (2026-12-26).
+- [x] Step down from a chest, also to get away from a mob. Shown in simulation (2026-12-26). On top of one he could not move for 15 minutes, until a creeper came.
+- [x] Verify live: he empties his bag into the moved chests and goes mining (2026-12-26, `experiment_003`).
 - [ ] Let Hermione sort the chests: like things together, a chest for each kind of goods, and a limit for what piles up. Wheat seeds alone take about 21 places (1,292 on 2026-12-26).
 
 ## Mining
 
-- [ ] Mine copper, gold, redstone, lapis and diamond. Needs an iron pickaxe for some, and pickup of several drops at once.
-- [ ] Mine for ore that does not show at the surface.
+- [ ] Mine gold, redstone and diamond, which need an iron pickaxe. Copper, iron, coal and lapis are done live (2026-12-26). Watch first: gold at (−96, −4, −623) and redstone at (−43, 13, −640) are marked too hard from the time of the stone pickaxe. The mark goes only when he sees the ore again with a better one, and he does not take the iron pickaxe from the chest by himself.
+- [ ] Look again at other ore he has given up, when it comes up. Four iron ore near (−114, 9, −638) are marked “no way there”.
+- [x] Mine for ore that does not show at the surface (2026-12-26, `experiment_003`).
 
 Phase 1, work in the owner's mine. It is a lit staircase one block wide from about (−74, 62, −690) south to y −4, dug by the owner. The agent learns where it is from the owner, not from this file.
 
@@ -234,18 +240,20 @@ Phase 1, work in the owner's mine. It is a lit staircase one block wide from abo
 The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 raw copper. Not seen live: turning back for water, caves and mobs, dropping cobblestone, and taking turns over a longer time. These are shown in simulation. On the second trip he stopped putting up torches, because those of a tunnel behind the rock counted as light. Fixed since.
 
 - [x] Take iron and coal for a “make” or “get” order from the mine first, also from new tunnels. Shown in simulation on 2026-12-26.
-- [ ] Verify live: digging through gravel, and getting free when it falls on him. Shown on a private vanilla server on 2026-12-26.
+- [ ] Verify live: getting free when gravel falls on him. Shown on a private vanilla server on 2026-12-26. Digging through gravel is done live (2026-12-26).
 - [ ] Run from a creeper above ground without stopping on every step, as in the mine. In 160 random monster worlds 4 end in his death, 2 with a sword, and in 1 of 12 encounters a creeper followed him out of the mine and got him on the hill (simulated, 2026-12-26).
 - [ ] Walk the stairs faster when nothing is wrong. A step takes 1 to 1.5 seconds, so the whole way down takes about two minutes.
 
 Phase 2, a small room in the mine, so that he can stay down longer. Built on 2026-12-26 and shown in simulation, over four trips in a copy of the real world, and in parts on a private vanilla server: a double chest, the furnace burning while he is away, and crafting at night. The items stay open until they are seen live.
 
 - [x] Dig the room beside the stairs and put a furnace, a crafting table and a double chest in it. Done live on 2026-12-26, in about two minutes. It is made on the first trip after the chests at home hold what it needs.
-- [ ] Stock it with a quarter of our logs, coal and charcoal, a stack of each at most, and top it up on every trip.
-- [ ] Craft torches and pickaxes there before they run out, smelt ore while he digs, empty the bag into the chest, and bring the ingots home at the end of a trip.
+- [ ] Stock it with a quarter of our logs, coal and charcoal, a stack of each at most, and top it up on every trip. Stocked live on 2026-12-26; topping up from home is not seen yet.
+- [x] Craft torches and pickaxes there before they run out, smelt ore while he digs, empty the bag into the chest, and bring the ingots home at the end of a trip. Done live (2026-12-26, `experiment_003`): 30 copper and 4 iron ingots on one trip.
 - [ ] Bring a stone shovel for dirt, gravel and clay. Diamond pickaxes are kept for ore that nothing cheaper in the bag can break.
 
-- [ ] New ground for the mine. In the copy of the real world every tunnel of 32 blocks beside the stairs was dug or blocked after four trips, half of them by water. Longer tunnels, branches, or deeper stairs.
+- [x] New ground for the mine: tunnels up to 48 blocks long, then branches off them. Done live on 2026-12-26; most of the coal came from the branches.
+- [x] Verify live: iron ore at (−70, −3, −623), left behind earlier because he did not aim at its underside (2026-12-26, `experiment_003`).
+- [ ] Verify live: charcoal at home. In the mining room he made 16 from 16 logs and burned some of it (2026-12-26).
 
 - [ ] Get out of a pit without help, by digging a step.
 

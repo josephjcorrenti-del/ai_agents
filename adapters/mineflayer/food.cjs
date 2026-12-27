@@ -37,8 +37,8 @@ function contents(block, window) {
 async function opened(bot, position, signal, use, left={}) {
   const pos = new Vec3(...position), block = bot.blockAt(pos,false)
   if (!is('container',block)) throw Error('chest-changed')
-  if (bot.currentWindow || bot.inventory.selectedItem || !bot.entity.onGround ||
-      bot.inventory.emptySlotCount() < 1) throw Error('chest-blocked')
+  // Looking and putting away need no free slot. With a full bag it is the only way to empty it.
+  if (bot.currentWindow || bot.inventory.selectedItem || !bot.entity.onGround) throw Error('chest-blocked')
   // A full block on top keeps a chest shut.
   if (block.name === 'chest' && bot.blockAt(pos.offset(0,1,0),false)?.transparent === false) throw Error('chest-blocked')
   const point = aim(bot,pos)

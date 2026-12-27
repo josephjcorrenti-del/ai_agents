@@ -2,7 +2,7 @@
 from collections import Counter
 from itertools import product as product_of
 from ai_agent_core.choice import rank
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from minecraft_knowledge.production import wood_recipes
 from minecraft_knowledge.vanilla import DEFAULT
 
@@ -110,7 +110,10 @@ def production(stock, product, target, table=False, knowledge=None, *, worn=(),
             for item, _ in rules[product].inputs if product in rules else ():
                 if item in knowledge.recipes:
                     rules[item] = parts[item]
-            for tools in tool_orders(policy["tool_preference"]):
+            # Some recipes take one thing or another, such as charcoal for coal.
+            other = knowledge.recipes.get(product, {}).get("or")
+            swapped = other and rules | {product: replace(rules[product], inputs=tuple((other.get(n, n), c) for n, c in rules[product].inputs))}
+            for tools, rules in ((t, r) for r in (rules, swapped) if r for t in tool_orders(policy["tool_preference"])):
                 steps = expand(stock, product, target, rules, stations, knowledge, tools=tools, worn=worn)
                 wanted = [s.product for s in steps if s.action == "gather"]
                 # Loose blocks and animals are gathered on request only, never as an unplanned prerequisite.

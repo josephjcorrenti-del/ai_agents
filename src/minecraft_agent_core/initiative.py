@@ -86,14 +86,15 @@ def ideas(carried, stored, farms, knowledge, diary, craft, ore=None):
     found += [Idea("tool", name) for name in rules["tools"] if not carried.get(name) and craft(name, 1)]
     owned = Counter(stored)
     for goal, least in rules["products"].items():
-        have = owned[goal] + carried.get(goal, 0)
+        same = rules["same"].get(goal)
+        have = owned[goal] + carried.get(goal, 0) + (owned[same] + carried.get(same, 0) if same else 0)
         # As many as there is material for. Nothing is gathered for it.
         count = next((n for n in range(min(knowledge.policy["objective_max"], least-have), 0, -1) if craft(goal, n)), 0)
         if count:
             found.append(Idea("make", goal, count, have))
     seeds = {crop.get("seed") for crop in knowledge.mechanics["crops"].values()}
     for goal, least in rules["stocks"].items():
-        have = sum(owned[name] for name in knowledge.members(goal))
+        have = sum(owned[name] for name in (*knowledge.members(goal), *filter(None, [rules["same"].get(goal)])))
         if have < least and (farms or goal not in seeds):
             found.append(Idea("stock", goal, min(knowledge.policy["objective_max"], least-have), have))
     found = [idea for idea in found if not diary.rests(idea.key)]

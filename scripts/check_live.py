@@ -57,6 +57,12 @@ ALERT = dict(initiative=dict(idle_seconds=5), farm=dict(search=0))
 FARMER = dict(at=[-2.5, 64, 2.5])
 
 
+# One item of a kind in every place of the bag.
+BAG = dict.fromkeys(("iron_sword crafting_table dirt andesite diorite granite gravel sand red_sand flint bone egg string feather leather gunpowder rotten_flesh spider_eye "
+                     "wheat wheat_seeds sugar_cane pumpkin_seeds lily_pad saddle brown_mushroom raw_copper raw_iron coal white_carpet tuff clay_ball paper book "
+                     "glass gold_ingot spruce_sapling").split(), 9)
+
+
 def farmhand(*orders):
     return dict(FARMER, script=[dict(say="Agent, this is home"), *(dict(say=f"Agent, {text}", replies=n) for text, n in orders)])
 
@@ -456,6 +462,31 @@ SCENARIOS = {
         player=dict(FARMER, script=[*miner()["script"][:2], dict(replies=2, say="Agent, make an iron sword")])), None, None),
     "a new order goes before an old one": (dict(orders=3, policy=dict(EAGER, expedition=dict(NEARBY["expedition"], step=40, actions=45)), stock=dict(oak_log=4),
         player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, get wool"), dict(told=["Back to work", 1], wait=60, say="Agent, make a crafting table")])), None, None),
+    "takes the ore in the corner of a tunnel": (dict(MINER, orders=3, policy=SHORT, blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"25,46,-4": "iron_ore", "27,46,-6": "iron_ore", "26,46,-7": "iron_ore"},
+        player=miner()), [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned"], None),
+    "makes charcoal when there is no coal": (dict(orders=2, seconds=90, policy=ALERT, holds="charcoal", containers={"-3,64,-3": dict(oak_log=30, cobblestone=8)}, stock=dict(crafting_table=1, stone_pickaxe=1, iron_sword=1),
+        player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(replies=1, say="Agent, make 10 charcoal")])),
+        ["settled", "Hermione counting", "Caesar supplied", "withdrew", "smelting", "smelting", "made"], None),
+    "charcoal from his own trees": (dict(orders=2, seconds=110, policy=ALERT, holds="charcoal", trees=[[0, -16], [0, -12], [0, 12], [0, 16], [4, -16]], containers={"-3,64,-3": dict(cobblestone=40, bread=20, oak_log=1)},
+        stock=dict(crafting_table=1, stone_pickaxe=1, iron_sword=1), player=farmhand()),
+        ["settled", "Hermione counting", "Caesar idea_make", "Caesar needs", "withdrew", "Caesar supplied", "smelting", "made"], None),
+    "charcoal from no trees of his own": (dict(orders=2, seconds=90, policy=ALERT, trees=[[14, 0], [14, 5], [14, -5], [19, 0]], containers={"-3,64,-3": dict(cobblestone=40, bread=20, oak_log=1)},
+        stock=dict(crafting_table=1, stone_pickaxe=1, iron_sword=1), player=farmhand()), ["settled", "Hermione counting", "Caesar idea_make", "Caesar needs", "withdrew", "stuck"], None),
+    "torches from charcoal": (dict(stock=dict(charcoal=1, stick=1), holds="torch", player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, make 4 torches")])), ["Caesar supplied", "made"], None),
+    "charcoal in the mining room": (dict(MINER, orders=4, seconds=150, policy=dict(SHORT, mine=dict(trip=8, room=dict(trip=24))), holds="torch",
+        containers={"-3,64,-3": dict(cobblestone=60, torch=16, stone_pickaxe=3, bread=9, oak_log=120)}, brews="charcoal",
+        player=miner(dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"))), None, None),
+    "goes on after an action failed badly": (dict(MINER, orders=3, policy=SHORT, fault="stone", player=miner()),
+        [*OUTSET, "Magellan tunnel", "Cortes tunnel", "ascending", "mined", "returned"], None),
+    # The bag is full, and the owner has put the chest somewhere else since Hermione looked into it.
+    "full bag and the chest was moved": (dict(orders=3, seconds=110, stock=BAG, containers={"-3,64,-3": dict(oak_planks=2, stick=1, cobblestone=9)},
+        player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(say="Agent, take stock", replies=1),
+            dict(moved={"-3,64,-3": "-3,64,3"}, told=["Hermione: We have", 1]), dict(say="Agent, make 2 stone pickaxes", told=["Hermione: We have", 1])])),
+        None, None),
+    "steps down from a chest": (dict(orders=1, start=[-5.5, 64.875, -5.5], containers={"-6,64,-6": {}, "-7,64,-6": {}, "-6,64,-7": {}, "-5,64,-6": {}, "-6,64,-5": {}},
+        player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, come here")])), None, None),
+    "a creeper while he stands on a chest": (dict(start=[-5.5, 64.875, -5.5], containers={"-6,64,-6": {}}, mobs=[dict(name="creeper", at=[4.5, 64, -5.5], speed=.08)],
+        player=dict(at=[-14.5, 64, 6.5], script=[dict(COME, replies=2)])), None, None),
     "no mine yet": (dict(containers={"-3,64,-3": {}}, player=farmhand(("where is the mine", 1))), None, None),
     "cooks raw meat by himself": (dict(orders=2, seconds=80, policy=ALERT, containers={"-3,64,-3": dict(oak_log=20, coal=8, cobblestone=8, mutton=3)}, stock=dict(stone_pickaxe=1, iron_sword=1, crafting_table=1, bread=4), holds="cooked_mutton",
         player=farmhand()), None, None),
@@ -682,6 +713,7 @@ def run(name):
     talk = talk and all(end["containers"][at] == held for at, held in spec.get("chest", {}).items())
     talk = talk and end.get("furnace") == spec.get("furnace")
     talk = talk and spec.get("holds", "white_bed") in {**end["stock"], **({} if "holds" in spec else {"white_bed": 1})}
+    talk = talk and spec.get("brews") in (None, *(item for held in (end.get("containers") or {}).values() for item in held))
     talk = talk and spec.get("regrown") in (None, sum(block == "wheat:0" for block in end["blocks"].values()))
     talk = talk and spec.get("wheat") in (None, sum(block == "wheat:0" for block in end["blocks"].values()))
     talk = talk and spec.get("planted") in (None, *end["blocks"].values())

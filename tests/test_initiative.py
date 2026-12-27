@@ -30,6 +30,9 @@ class InitiativeTests(unittest.TestCase):
         self.assertEqual(found(dict(iron_sword=1), craft=lambda name, n: False), [])
         self.assertEqual(found(craft=lambda name, n: name == "bread" and n <= 2), ["make bread"])
         self.assertEqual(found(dict(EQUIPPED, **COOKED), craft=lambda name, n: True), [])
+        # Coal is as good as charcoal, and the other way round.
+        self.assertEqual(found(dict(EQUIPPED, **COOKED), dict(oak_log=16), craft=lambda name, n: True), ["make charcoal", "stock coal"])
+        self.assertEqual(found(stored=dict(oak_log=16, charcoal=16)), [])
         self.assertEqual(found(stored=dict(oak_log=9, spruce_log=7)), ["stock coal"])
 
     def test_the_lowest_stock_comes_first(self):

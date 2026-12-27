@@ -99,3 +99,17 @@ test('under gravel he digs himself free from the head down, until nothing follow
   assert.equal(buried(live),false)
   assert.equal(await unbury(live,new AbortController().signal),0)
 })
+test('ore up in the corner of a tunnel is hit from below', async () => {
+  const names = {'4,12,1':'iron_ore'}, base = world(names), eye = () => base.entity.position.offset(0,1.62,0)
+  let aim = null
+  const pick = {name:'stone_pickaxe',maxDurability:131,durabilityUsed:0,slot:1}, gone = new Set(), dug = []
+  const bot = {...base,heldItem:pick,inventory:{items:() => [pick],emptySlotCount:() => 5},canDigBlock:() => true,
+    blockAt:p => gone.has(p.toString()) ? {name:'air',position:p,boundingBox:'empty',shapes:[]} : {...base.blockAt(p),canHarvest:() => true},
+    lookAt:async p => { aim = p }, on() {}, off() {}, stopDigging() {}, clearControlStates() {},
+    setControlState() {}, look:async () => {}, waitForTicks:async () => {}, dig:async b => { gone.add(b.position.toString()); dug.push(b.name) }}
+  // A plain walk along the line of sight.
+  bot.world = {raycast:(from,way,far) => { for (let d=0;d<far;d+=.005) { const p = from.plus(way.scaled(d)); if (bot.blockAt(p.floored()).boundingBox === 'block') return {position:p.floored()} } return null }}
+  bot.blockAtCursor = far => bot.world.raycast(eye(),aim.minus(eye()).normalize(),far)
+  const result = await delve(bot,{ores:[[4,12,1]]},new AbortController().signal)
+  assert.deepEqual([result.taken,dug],[[[4,12,1]],['stone','iron_ore']])
+})

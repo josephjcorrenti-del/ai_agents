@@ -187,14 +187,17 @@ def verify(request, events, knowledge=None):
     if request["action"] == "emerge":
         return (result.get("sealed") is False and result["state"]["position"][1]
                 == events[1]["state"]["position"][1] + result["climbed"])
+    if request["action"] == "alight":
+        # On a full block, or on farmland or a path.
+        return result["state"]["position"][1] % 1 in (0, 15/16)
     if request["action"] == "fight":
         return type(result.get("fought", {}).get("hits")) is int
     if request["action"] == "smelt":
         plan, (before, after) = request["plan"], (events[1]["state"], result["state"])
         made = count(after, plan["product"]) - count(before, plan["product"])
         return (0 < made <= plan["quantity"] and after["health"] >= before["health"]
-                and count(before, knowledge.recipes[plan["product"]]["inputs"][0]["item"]) - made
-                == count(after, knowledge.recipes[plan["product"]]["inputs"][0]["item"]))
+                and count(before, plan["input"]) - made == count(after, plan["input"])
+                and knowledge.recipes[plan["product"]]["inputs"][0]["item"] in (plan["input"], "$log"))
     if request["action"] == "tend":
         tended = result.get("tended", {})
         return (all(type(tended.get(key)) is int and 0 <= tended[key] <= len(request["plan"]["targets"]) for key in ("cut", "planted"))

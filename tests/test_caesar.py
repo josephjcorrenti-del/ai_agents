@@ -6,6 +6,7 @@ from math import dist
 from minecraft_agent_core import hermione
 from minecraft_agent_core.caesar import decide, orders, returnable
 from minecraft_agent_core.expedition import homeward, triangles, waypoints
+from minecraft_interface.stations import known_containers
 from minecraft_knowledge.resolver import resolve
 from minecraft_knowledge.vanilla import DEFAULT
 
@@ -70,6 +71,21 @@ class HermioneTests(unittest.TestCase):
         known = hermione.ledger(lines, WORLD)
         self.assertEqual(hermione.stock(known), dict(dirt=3, beef=1))
         self.assertEqual(hermione.stock(hermione.near(known, (0, 64, 0), 4)), dict(dirt=3))
+
+    def test_a_chest_that_is_gone_is_forgotten_with_what_was_in_it(self):
+        def gone(at, action="look", **scope):
+            return json.dumps(dict(passed=False, timestamp="2026-12-26T21:31:26+00:00", action=action, failure="chest-changed", plan=dict(position=at),
+                                   observation=dict(scope=dict(WORLD, dimension="overworld", **scope))))
+
+        a, b, c = [0, 64, 0], [1, 64, 0], [5, 64, 0]
+        seen = json.dumps(dict(passed=True, containers=[a, b, c], observation=dict(scope=dict(WORLD, dimension="overworld"))))
+        lines = [seen, row([a, b], dict(dirt=5)), row([c], dict(beef=1))]
+        self.assertEqual(hermione.stock(hermione.ledger([*lines, gone(b)], WORLD)), dict(beef=1))
+        self.assertEqual(known_containers([*lines, gone(b)], WORLD), [(0, 64, 0), (5, 64, 0)])
+        # A furnace, another world, and one that was put back there.
+        for later in ([gone(b, "smelt")], [gone(b, world="two")], [gone(b), seen, row([a, b], dict(dirt=5))]):
+            self.assertEqual(hermione.stock(hermione.ledger([*lines, *later], WORLD)), dict(dirt=5, beef=1))
+            self.assertEqual(set(known_containers([*lines, *later], WORLD)), {(0, 64, 0), (1, 64, 0), (5, 64, 0)})
 
     def test_old_and_unknown_chests_need_a_look(self):
         known = hermione.ledger([row([[0, 64, 0]], {}, age=30), row([[5, 64, 0]], {}, age=1)], WORLD)

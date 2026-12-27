@@ -49,6 +49,8 @@ is optional.
   needs from the chests at home, and says what is missing. The room gets a quarter of our logs, coal and charcoal, a stack of each at most. With it he digs up to 128 blocks on a trip
   instead of 48. He makes torches and pickaxes there, leaves ore in the furnace while he digs, and brings the ingots home.
 - For iron, coal or copper, a “make” or “get” order sends him to the mine first. He comes home as soon as he has enough. Without a mine, or when a trip finds none, he searches the land.
+- “Adam, make charcoal” burns logs in the furnace at home. He also does it by himself when coal and charcoal run low, there and in the mining room, and makes torches from it.
+- When there is no room for new tunnels beside the stairs, he makes the old ones longer and digs branches off them.
 - He digs through sand and gravel in his way, and frees himself when some falls on him.
 - What you ask for goes before an old order that he took up again by himself. The old one follows later.
 - When something is not in sight he first visits places where he has seen it, then searches in triangles around home: 32 blocks out, 32 sideways,

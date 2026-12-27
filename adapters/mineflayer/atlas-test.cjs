@@ -92,11 +92,11 @@ test('a furnace someone else uses is left alone', async () => {
     Object.assign(bot,{inventory:{items:() => stock,emptySlotCount:() => 9},closeWindow:async () => { closed++ },
       openFurnace:async () => ({inputItem:() => null,outputItem:() => null,fuelItem:() => ({type:1,count:1}),fuel:0,...busy,
         takeFuel:() => assert.fail('touched'),putFuel:() => assert.fail('touched'),putInput:() => assert.fail('touched')})})
-    await assert.rejects(smelt(bot,{position:[2,64,0],product:'iron_ingot',fuel:'oak_planks',quantity:2},signal),/furnace-busy/)
+    await assert.rejects(smelt(bot,{position:[2,64,0],product:'iron_ingot',input:'raw_iron',fuel:'oak_planks',quantity:2},signal),/furnace-busy/)
     assert.equal(closed,1)
   }
-  for (const change of [{fuel:'raw_iron'},{product:'stick'},{quantity:9},{quantity:0}]) {
-    await assert.rejects(smelt(world(),{position:[2,64,0],product:'iron_ingot',fuel:'oak_planks',quantity:2,...change},signal),/invalid-command/)
+  for (const change of [{fuel:'raw_iron'},{input:'oak_log'},{product:'charcoal'},{product:'stick'},{quantity:9},{quantity:0}]) {
+    await assert.rejects(smelt(world(),{position:[2,64,0],product:'iron_ingot',input:'raw_iron',fuel:'oak_planks',quantity:2,...change},signal),/invalid-command/)
   }
 })
 test('fuel lying in a cold furnace is put back, even when smelting fails', async () => {
@@ -106,7 +106,7 @@ test('fuel lying in a cold furnace is put back, even when smelting fails', async
     openFurnace:async () => ({inputItem:() => null,outputItem:() => null,fuelItem:() => fuel,fuel:0,
       takeFuel:async () => { fuel = null },putFuel:async (type,meta,count) => { fuel = {type,count} },
       putInput:async () => { throw Error('window-lost') }})})
-  await assert.rejects(smelt(bot,{position:[2,64,0],product:'iron_ingot',fuel:'oak_planks',quantity:2},signal))
+  await assert.rejects(smelt(bot,{position:[2,64,0],product:'iron_ingot',input:'raw_iron',fuel:'oak_planks',quantity:2},signal))
   assert.equal(closed,1)
   assert.deepEqual(fuel,{type:77,count:3})
 })

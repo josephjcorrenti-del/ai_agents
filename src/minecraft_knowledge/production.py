@@ -23,6 +23,6 @@ def expand_wood(raw, knowledge):
     planks = wood["product"]
     recipes = {planks: Recipe(planks, wood["made"], ((raw, 1),))}
     for product, rule in knowledge.recipes.items():
-        inputs = tuple((planks if i["item"] == "$planks" else i["item"], i["count"]) for i in rule["inputs"])
+        inputs = tuple(({"$planks": planks, "$log": raw}.get(i["item"], i["item"]), i["count"]) for i in rule["inputs"])
         recipes[product] = Recipe(product, rule["made"], inputs, rule.get("station"))
     return recipes

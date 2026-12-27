@@ -58,7 +58,7 @@ async function fell(bot, {target,above=false}, signal, halted=() => false) {
       const b = hit && read(bot,hit.position)
       if (!b || !(hit.position.equals(at) || is('leaves',b))) break
       await bot.lookAt(hit.position.equals(at) ? middle : hit.position.offset(.5,.5,.5),true)
-      await bot.dig(b,'ignore')
+      try { await bot.dig(b,'ignore') } catch { break } // Out of reach after all. The other logs may still work.
       if (hit.position.equals(at)) { felled += Number(!logs.includes(read(bot,at)?.name)); break }
     }
   }

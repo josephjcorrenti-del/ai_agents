@@ -80,7 +80,8 @@ function checkMechanics({trees,wood,recipes,gather,tools,blocks,families,crops,f
   need(planks.length,'no wood')
   need(!planks.some(p => products.includes(p)),'a plank recipe is defined twice')
   for (const [name,rule] of Object.entries(recipes)) {
-    need(rule.inputs.every(({item}) => item === '$planks' || known.includes(item)),`${name} needs an unknown item`)
+    need(rule.inputs.every(({item}) => ['$planks','$log'].includes(item) || known.includes(item)),`${name} needs an unknown item`)
+    need(within([...Object.keys(rule.or ?? {}),...Object.values(rule.or ?? {})],known),`${name} takes an unknown item instead`)
     need(!rule.station || products.includes(rule.station),`${name} has an unknown station`)
   }
   for (const [item,rule] of Object.entries(gather)) {

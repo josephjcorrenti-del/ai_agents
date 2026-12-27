@@ -10,6 +10,7 @@ WAYS = {"north": (0, -1), "east": (1, 0), "south": (0, 1), "west": (-1, 0)}
 SEEN = 24  # Beyond this many steps in one go he looks around again.
 GLOW = 14  # How far the adapter notices torches, in blocks.
 PORCH = 8  # Steps under the open sky that still belong to the mine.
+ENOUGH = "it is long enough"
 BURNS = 8  # Things one piece of coal or charcoal smelts.
 CAVE = 3   # What an open place costs per way out beyond two. Stairs and tunnels are narrow, caves are not.
 
@@ -43,7 +44,8 @@ class Mine:
                 self.places = {tuple(p) for p in value["places"]}
                 self.ores = {tuple(at): str(name) for at, name in value["ores"]}
                 self.refused = {tuple(at): str(why) for at, why in value["refused"]}
-                self.tunnels = [dict(start=tuple(t["start"]), direction=str(t["direction"]), length=int(t["length"]), why=str(t["why"]))
+                self.tunnels = [dict(start=tuple(t["start"]), direction=str(t["direction"]), length=int(t["length"]), why=str(t["why"]),
+                                     **({"limit": int(t["limit"])} if "limit" in t else {}))
                                 for t in value["tunnels"] if t["direction"] in WAYS]
                 self.spawners = {tuple(p) for p in value["spawners"]}
                 self.sky = {tuple(p) for p in value["sky"]}
@@ -55,7 +57,10 @@ class Mine:
                                      placed=[(str(name), tuple(at)) for name, at in room["placed"]],
                                      chests=[(tuple(tuple(p) for p in blocks), {str(n): int(c) for n, c in items.items()}) for blocks, items in room["chests"]])
                     self.lots()  # Raises when it makes no sense.
-                if value.get("version") == 1:
+                if value.get("version", 1) < 3:
+                    # He did not know how to aim at ore from below then.
+                    self.refused = {at: why for at, why in self.refused.items() if why != "hidden"}
+                if value.get("version", 1) == 1:
                     # He could not dig through gravel then. These tunnels get another try.
                     for tunnel in self.tunnels:
                         if tunnel["why"] in ("falls", "floor", "strange"):
@@ -70,6 +75,7 @@ class Mine:
         self.sky = set()  # Places without a roof.
         self.lights = set()
         self.room, self.nooks = None, []  # The room he made, and places where none could be.
+        self.blind = {}  # Ore he could not reach, and where he stood then. Forgotten between sessions.
         self.shut, self.doubts = set(), set()  # Steps that were refused on this trip, and those that failed once.
 
     def begin(self, entrance):
@@ -84,7 +90,7 @@ class Mine:
             return
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         draft = self.path.with_suffix(".tmp")
-        draft.write_text(json.dumps(dict(version=2, entrance=self.entrance, toured=self.toured, trips=self.trips, places=sorted(self.places), sky=sorted(self.sky), room=self.room, nooks=self.nooks, lights=sorted(self.lights),
+        draft.write_text(json.dumps(dict(version=3, entrance=self.entrance, toured=self.toured, trips=self.trips, places=sorted(self.places), sky=sorted(self.sky), room=self.room, nooks=self.nooks, lights=sorted(self.lights),
                                          ores=sorted(self.ores.items()), refused=sorted(self.refused.items()), tunnels=self.tunnels,
                                          spawners=sorted(self.spawners))) + "\n", encoding="utf-8")
         os.replace(draft, self.path)
@@ -189,6 +195,8 @@ class Mine:
             x, y, z = at
             stands = [(x, y-2, z)] + [(x+dx, y-h, z+dz) for dx, dz in WAYS.values() for h in (0, 1, 2)]
             for stand in stands:
+                if stand in self.blind.get(at, ()):
+                    continue
                 if stand in cost:
                     found.append((cost[stand], at, stand, []))
                     continue
@@ -205,11 +213,18 @@ class Mine:
         _, at, stand, cells = min(found, key=lambda f: (f[0], len(f[3]), f[1], f[2]))
         return at, stand, cells, self.trace(parent, stand)
 
+    def miss(self, at, here, why):
+        """This ore did not come loose from here. Out of sight is not out of reach, so he may try from two more places."""
+        spots = self.blind.setdefault(at, set())
+        spots.add(here)
+        if why != "hidden" or len(spots) >= 3:
+            self.refused[at] = why
+
     def beside_ores(self, here):
         """Every ore within arm's reach of this place."""
         x, y, z = here
         close = {(x, y+2, z), (x, y+3, z)} | {(x+dx, y+h, z+dz) for dx, dz in WAYS.values() for h in (0, 1, 2)}
-        return [at for at in sorted(close & set(self.ores)) if at not in self.refused]
+        return [at for at in sorted(close & set(self.ores)) if at not in self.refused and here not in self.blind.get(at, ())]
 
     @staticmethod
     def head(tunnel):
@@ -238,12 +253,49 @@ class Mine:
                 if any(t["direction"] == direction and dist(t["start"], place) < rules["apart"]*1.4 and abs(t["start"][1]-place[1]) < rules["apart"] for t in self.tunnels):
                     continue
                 found.append((abs(place[1]-depth), sum(t["direction"] == direction for t in self.tunnels), n, place, direction))
-        if not found:
+        # First what lies at the wanted height: a new tunnel off the stairs, a longer one, then branches to its sides.
+        options = [((off//rules["apart"], 0, off, *rest), dict(start=place, direction=direction, length=0, why="")) for off, *rest, place, direction in found]
+        for t in self.tunnels:
+            off = abs(t["start"][1]-depth)
+            if t["why"] != ENOUGH or self.head(t) not in self.places:
+                continue
+            if "limit" not in t and t["length"] < rules["length"] and self.clearance(self.head(t), t["direction"], rules["length"]-t["length"], rules) >= rules["apart"]:
+                options.append(((off//rules["apart"], 1, off, t["length"], t["start"], t["direction"]), t))
+            if "limit" in t:
+                continue  # Branches have none of their own.
+            dx, dz = WAYS[t["direction"]]
+            for k in range(rules["apart"], t["length"]+1, rules["apart"]):
+                x, y, z = place = t["start"][0]+dx*k, t["start"][1], t["start"][2]+dz*k
+                if place not in self.places or {place, (x, y+1, z)} & self.lights:
+                    continue
+                for direction, (a, b) in WAYS.items():
+                    if a*dx+b*dz or any(o["start"] == place and o["direction"] == direction for o in self.tunnels):
+                        continue
+                    room = self.clearance(place, direction, rules["branch"], rules)
+                    if room >= rules["apart"]:
+                        options.append(((off//rules["apart"], 2, off, k, t["start"], t["direction"], direction), dict(start=place, direction=direction, length=0, why="", limit=room)))
+        if not options:
             return None
-        *_, place, direction = min(found)
-        tunnel = dict(start=place, direction=direction, length=0, why="")
-        self.tunnels.append(tunnel)
+        _, tunnel = min(options, key=lambda option: option[0])
+        tunnel["why"] = ""
+        if tunnel not in self.tunnels:
+            self.tunnels.append(tunnel)
         return tunnel
+
+    def clearance(self, start, direction, most, rules):
+        """How far he can dig from here before he comes close to another open place, his room or a spawner."""
+        (x, y, z), (dx, dz) = start, WAYS[direction]
+        used = self.places | ({at for _, at in self.room["placed"]} if self.room else set())
+        for i in range(1, most+1):
+            if not self.quiet((x+dx*i, y, z+dz*i), rules["keep_off"]):
+                return i-1
+            if any((x+dx*i-dz*side, y+up, z+dz*i+dx*side) in used for side in (-1, 0, 1) for up in range(-2, 3)):
+                return max(0, i-2)
+        return most
+
+    @staticmethod
+    def limit(tunnel, rules):
+        return tunnel.get("limit", rules["length"])
 
     def lots(self):
         """Where things are in the room: cells to dig one after the other, stations as (item, stand, place), the torch, and the place to stand at.
@@ -306,12 +358,12 @@ class Mine:
         """The next blocks of ground to clear."""
         dx, dz = WAYS[tunnel["direction"]]
         x, y, z = self.head(tunnel)
-        return [(x+dx*i, y, z+dz*i) for i in range(1, min(most, rules["length"]-tunnel["length"])+1)]
+        return [(x+dx*i, y, z+dz*i) for i in range(1, min(most, self.limit(tunnel, rules)-tunnel["length"])+1)]
 
 
 def shortage(stock, rules):
-    """What there is least of, compared with what we want to have. The one listed first wins a tie."""
-    return min(rules["wants"], key=lambda name: stock.get(name, 0)/rules["wants"][name])
+    """What there is least of, compared with what we want to have. The one listed first wins a tie. Charcoal is as good as coal."""
+    return min(rules["wants"], key=lambda name: (stock.get(name, 0) + (stock.get("charcoal", 0) if name == "coal" else 0))/rules["wants"][name])
 
 
 def family(name, knowledge):
@@ -348,6 +400,16 @@ def worth(stock, knowledge):
 def charge(stock, knowledge):
     """What to put in the furnace: (raw item, how many, fuel), or None. Some coal is kept for torches."""
     rules = knowledge.policy["mine"]
+    if stock.get("coal", 0)+stock.get("charcoal", 0) < rules["room"]["reserve"]:
+        # Without fuel nothing else works, so logs become charcoal first. Some stay for tools and torches.
+        log = max(knowledge.tree_logs, key=lambda n: stock.get(n, 0))
+        spare = sum(stock.get(n, 0) for n in knowledge.tree_logs)-rules["room"]["logs"]
+        if stock.get("charcoal"):
+            n, fuel = BURNS*min(2, stock["charcoal"]), "charcoal"
+        else:
+            n, fuel = BURNS, knowledge.wood[log]["product"]
+        if (n := min(n, spare, stock.get(log, 0)-2)) >= 4:
+            return log, n, fuel
     raws = sorted((n for n in smelted(knowledge) if stock.get(n)), key=lambda n: (n not in rules["wants"], list(rules["wants"]).index(n) if n in rules["wants"] else 0, n))
     for fuel, spare in (("charcoal", 0), ("coal", rules["room"]["reserve"])):
         lumps = stock.get(fuel, 0)-spare
@@ -356,5 +418,6 @@ def charge(stock, knowledge):
     return None
 
 
-def lumps(quantity):
-    return ceil(quantity/BURNS)
+def lumps(quantity, fuel="coal"):
+    """How much of a fuel it takes. A plank burns for one and a half things."""
+    return ceil(quantity/BURNS) if fuel in ("coal", "charcoal") else ceil(quantity/1.5)

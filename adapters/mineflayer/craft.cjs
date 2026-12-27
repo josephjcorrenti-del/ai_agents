@@ -27,10 +27,12 @@ async function craft(bot, plan, signal) {
   const plank = Object.hasOwn(wood,ingredient) ? wood[ingredient] : null
   const rule = Object.hasOwn(recipes,product) ? recipes[product] : null
   const planks = Object.values(wood).map(r => r.product)
+  // Some recipes take one thing or another, such as charcoal for coal. The change of the inventory tells which.
+  const swapped = item => { const other = rule?.or?.[item]; return other && (before[other] || 0) > (after[other] || 0) ? other : item }
   // The exact inventory change names the wood used for any later plank input.
   const spent = planks.find(name => (before[name] || 0) > (after[name] || 0))
   const parts = plank ? [[ingredient,1]] : (rule?.inputs ?? []).map(({item,count},i) =>
-    [item !== '$planks' ? item : i ? spent : planks.includes(ingredient) ? ingredient : null, count])
+    [item !== '$planks' ? swapped(item) : i ? spent : planks.includes(ingredient) ? ingredient : null, count])
   if (!input || !output) throw Error('invalid-command')
   if (plank && plank.product !== product) throw Error('recipe-unavailable')
   const known = parts.length && parts[0][0] === ingredient && used === parts[0][1] && made === (plank ?? rule).made &&
