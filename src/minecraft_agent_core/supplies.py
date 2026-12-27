@@ -1,14 +1,11 @@
 """Read-only prerequisite planning for a vanilla crafting table."""
-from minecraft_interface.configuration import arguments, from_args
 import argparse
-import json
-from pathlib import Path
 
 from ai_agent_core.task_core import Task
-from minecraft_interface.inventory import latest, totals
-from minecraft_interface.resources import approaches
-from minecraft_interface.player import ROOT, validate
+from .inventory import latest, totals
+from .resources import approaches
 from minecraft_knowledge.vanilla import DEFAULT, knowledge_for
+from ai_agent_core.state import folder as private
 
 
 def table_plan(stock, knowledge=None):
@@ -99,6 +96,8 @@ async def check_table(config, cache, execute):
 
 
 def main():
+    from minecraft_interface.configuration import arguments, from_args
+    from minecraft_interface.player import validate
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("goal", choices=["crafting_table"])
     arguments(parser)
@@ -107,7 +106,7 @@ def main():
     try:
         config = from_args(args)
         validate(config)
-        with (Path.home() / ".local/state/ai_agents/sessions.jsonl").open() as log:
+        with (private() / "sessions.jsonl").open() as log:
             stamp, stock = latest(log, config, args.dimension)
     except (ValueError, OSError) as error:
         parser.exit(1, f"Plan unavailable: {error}\n")

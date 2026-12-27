@@ -257,7 +257,10 @@ The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 
 - [x] Verify live: coal out of the floor, near (−66, 51, −665), with the seam behind it: 43 pieces (2026-12-27, `experiment_003`).
 - [x] Verify live: “go coal mining” (2026-12-27, `experiment_003`), with 44 coal.
 - [x] Verify live: coal comes home from the mining room: 25 pieces (2026-12-27, `experiment_003`).
-- [ ] Use stone and iron pickaxes until they break, the most worn first. Keep only worn diamond or enchanted ones. Worn stone ones pile up at home.
+- [x] Use stone and iron pickaxes until they break, the most worn first, and take them from home in one go.
+- [x] Verify live: the worn stone pickaxes at home get used up and no longer pile up. Several trips on 2026-12-27 (`experiment_003`). The last one broke two without stopping a dig.
+- [ ] Put a worn diamond or enchanted pickaxe in the chest at home. So far he only stops using it. He has none yet.
+- [ ] Gathering that decides more by itself and follows fewer fixed steps. The owner's focus for the branch `legion`.
 - [ ] Go on mining through the night and storms until the owner calls him, instead of waiting below the entrance. “Go to sleep” must work down there too.
 - [ ] With building: a fixed bed at home for his respawn point, as part of a home circuit, and perhaps one in the mining room. He picks up his bed after sleeping.
 - [x] Dig across the tunnels first, and hang torches by the light level. The level he works out was the server's own at seven distances from a torch, on a private vanilla server (2026-12-27).
@@ -385,7 +388,8 @@ Extraction items from the earlier lists are merged here.
 - [x] Add a recipe, change exploration, vary agents and select a world's production method through JSON alone, shown by tests.
 - [x] Plan required tools as prerequisites and carry a crafting table before travelling, shown in simulation from an empty inventory.
 - [x] Verify live production after knowledge extraction on the owner's account, before switching to the agent account. Stone pickaxe made 2026-12-23, over several orders and with fixes between them. One uninterrupted order from an empty inventory followed on 2026-12-24.
-- [ ] Add mod and modpack mechanics scopes when 017 or 019 needs them.
+- [ ] Add mod and modpack mechanics scopes when 017 or 019 needs them. The loader accepts another `rules` name and names such as `create:brass_ingot`. Missing: a field for it in the server record, and knowing ore and tools by data instead of by the end of their names.
+- [ ] Start Factorio as a project of its own beside Minecraft. Where it goes is in architecture.md, “Another game, or mods”.
 - [ ] Add a Java loader against knowledge/conformance when the first Java consumer starts.
 - [ ] Let adapter-side excavation follow the agent's tool preference. It currently uses the least valuable tool first.
 - [ ] Persist action outcomes, failure conditions and terrain changes; invalidate affected routes.
@@ -403,7 +407,10 @@ Extraction items from the earlier lists are merged here.
 - [x] Place a table on a slope or beside a staircase when two other ways out remain. Found live, tested on the recorded ground.
 - [x] Mine cobblestone live from a staircase and return (2026-12-23, `experiment_002`, 3 cobblestone).
 - [ ] Verify all of these live (crossing plants already worked). Consider returning to a remembered crafting table instead of making another.
-- [ ] Remove the circular dependency between minecraft_interface and minecraft_agent_core. The session command loop belongs with the agents.
+- [x] Remove the circular dependency between minecraft_interface and minecraft_agent_core. `tests/test_boundaries.py` keeps it that way.
+- [x] Place another chest when the last full one stands beside a field. He goes to the home spot first (seen 2026-12-27 16:00 UTC, fixed in simulation).
+- [x] Verify live: another chest at home when all are full. Placed 2026-12-27 18:42 UTC (`experiment_003`).
+- [ ] Split `live.py`. First take out what is the same for any game: hearing orders, interrupting, resuming and finding own work. Then one file for each trade, such as mining and farming. Needed before a second game starts.
 
 ## Configuration refactor
 

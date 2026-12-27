@@ -3,7 +3,8 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from minecraft_agent_core.initiative import Diary, ideas
+from ai_agent_core.diary import Diary
+from minecraft_agent_core.initiative import ideas
 from minecraft_agent_core.mine import Mine, allowance, charge, excess, fillers, lumps, shortage, supplies, worth
 from minecraft_agent_core.production import production
 from minecraft_agent_core.places import MINE, recall, remark
@@ -113,13 +114,13 @@ class MineTest(unittest.TestCase):
         mine, at = known(ores=[("iron_ore", (20, 45, 1), False)]), (20, 45, 1)
         for trip in range(4):
             mine.trips = trip
-            mine.begin(mine.entrance)
-            mine.begin(mine.entrance)  # Going on after a call is not a new trip.
+            mine.begin(mine.entrance, RULES["tries"])
+            mine.begin(mine.entrance, RULES["tries"])  # Going on after a call is not a new trip.
             self.assertEqual(at in mine.refused, trip == 3)
             mine.refuse(at, "no way there") if trip < 3 else None
         mine.refused[at] = "lava"
         mine.trips, mine.tries = 9, {}
-        mine.begin(mine.entrance)
+        mine.begin(mine.entrance, RULES["tries"])
         self.assertIn(at, mine.refused)
 
     def test_tunnels_leave_the_stairs_sideways_near_the_wanted_height(self):
@@ -155,6 +156,16 @@ class MineTest(unittest.TestCase):
         self.assertEqual(len(begun), 2*32//RULES["apart"])
         self.assertEqual((branch["length"], branch["why"]), (32, ""))
         self.assertEqual(len(mine.cells(branch, RULES, 64)), RULES["length"]-32)
+
+    def test_a_tunnel_that_failed_for_no_known_reason_is_tried_on_the_next_trip(self):
+        mine = known(ores=[])
+        mine.begin(mine.entrance)
+        mine.tunnels = [dict(start=(30, 34, 0), direction=way, length=2, why=why) for way, why in (("north", "refused"), ("south", "water"))]
+        mine.begin(mine.entrance)  # Going on after a call is not a new trip.
+        self.assertEqual([t["why"] for t in mine.tunnels], ["refused", "water"])
+        mine.trips += 1
+        mine.begin(mine.entrance)
+        self.assertEqual([t["why"] for t in mine.tunnels], ["", "water"])
 
     def test_across_a_tunnel_goes_before_a_new_one_off_the_stairs(self):
         mine = known(places=STAIRS+[(34, 30, -n) for n in range(33)])
@@ -308,7 +319,7 @@ class RoomTest(unittest.TestCase):
         self.assertEqual(charge(dict(raw_copper=11, oak_log=47, charcoal=2), DEFAULT), ("oak_log", 16, "charcoal"))
         self.assertEqual(charge(dict(raw_copper=11, oak_log=30, charcoal=18), DEFAULT), ("raw_copper", 11, "charcoal"))
         self.assertIsNone(charge(dict(raw_copper=11, oak_log=9), DEFAULT))  # The last logs are for tools.
-        self.assertEqual((lumps(8, "oak_planks"), lumps(16, "charcoal")), (6, 2))
+        self.assertEqual((lumps(8, "oak_planks", DEFAULT), lumps(16, "charcoal", DEFAULT)), (6, 2))
 
     def test_torches_from_charcoal_and_charcoal_from_logs(self):
         steps = production(dict(charcoal=2, stick=2), "torch", 8, {"crafting_table"}, DEFAULT)

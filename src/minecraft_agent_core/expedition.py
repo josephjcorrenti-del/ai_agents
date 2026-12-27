@@ -1,6 +1,6 @@
 """Search pattern around a place: out, sideways, and back on the diagonal. Then the next direction, then further out."""
 from math import hypot
-from minecraft_interface.player import DIRECTIONS
+from .routes import DIRECTIONS
 
 
 def triangles(rules):

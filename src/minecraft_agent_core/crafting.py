@@ -4,9 +4,9 @@ from math import floor
 
 from ai_agent_core.methods import NoMethod, Strategy
 from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
-from minecraft_interface.inventory import totals
-from minecraft_interface.plan import LEVEL, route
-from minecraft_interface.player import DIRECTIONS
+from .inventory import totals
+from .routes import LEVEL, route
+from .routes import DIRECTIONS
 from minecraft_knowledge.vanilla import DEFAULT
 from .approach import Approach, approach_path
 from .production import Step, production

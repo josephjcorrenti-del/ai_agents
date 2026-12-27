@@ -1,5 +1,5 @@
 import unittest
-from minecraft_interface.world_map import Level, merge_chunk
+from minecraft_agent_core.world_map import Level, merge_chunk
 from minecraft_agent_core.stone_search import chunk_route
 from minecraft_interface.player import verify
 

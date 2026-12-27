@@ -1,8 +1,8 @@
 """Bounded gathering orders. Each confirmed pickup requires a fresh target."""
 from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
-from minecraft_interface.inventory import totals
-from minecraft_interface.plan import route
-from minecraft_interface.resources import approaches, count
+from .inventory import totals
+from .routes import route
+from .resources import approaches, count
 from minecraft_knowledge.vanilla import DEFAULT
 
 

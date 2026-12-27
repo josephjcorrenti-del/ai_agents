@@ -65,6 +65,11 @@ test('soft ground is dug with a shovel or by hand, never with a pickaxe', async 
   assert.equal(await held(bag(pick,['iron_shovel',250],['stone_shovel',131],['torch'])),'stone_shovel')
   assert.equal(await held(bag(pick,['torch'])),'torch')
   assert.equal(await held(bag(pick)),undefined)
+  // Cheap tools are used until they break. A diamond one is put aside while it can still be mended.
+  const worn = (name,max,left) => ({name,maxDurability:max,durabilityUsed:max-left,slot:name.length})
+  assert.equal(await held([worn('stone_shovel',131,1)]),'stone_shovel')
+  assert.equal(await held([worn('diamond_shovel',1561,101)]),'diamond_shovel')
+  assert.equal(await held([worn('diamond_shovel',1561,100)],null),undefined)
   assert(soft({material:'mineable/shovel'}) && !soft({material:'mineable/pickaxe'}))
 })
 test('stations in the mine stand on rock beside him, and never under the open sky', () => {
@@ -158,4 +163,16 @@ test('the light level falls by one with every block and does not pass through ro
   const bot = world({'0,11,0':'wall_torch',...second})
   bot.registry = require('minecraft-data')('1.21.1')
   assert.deepEqual([[0,11,0],[0,10,0],[4,10,0],[0,11,2]].map(p => light(bot,new Vec3(...p))),[14,13,9,0])
+})
+
+test('after his pickaxe has broken he waits until he knows, and takes the next', async () => {
+  const {bot,names} = digger({}), items = bot.inventory.items(), used = []
+  items[0].durabilityUsed = 130
+  items.push({name:'stone_pickaxe',maxDurability:131,durabilityUsed:0,slot:9,count:1})
+  let ticks = 0, broken = null
+  bot.dig = async b => { used.push(bot.heldItem.slot); names[b.position.toArray().join()] = 'air'; if (bot.heldItem.slot === 1) { broken = bot.heldItem; ticks = 0 } }
+  bot.waitForTicks = async n => { ticks += n; if (broken && ticks >= 3 && items.includes(broken)) { items.splice(items.indexOf(broken),1); bot.heldItem = null } }
+  names['2,12,0'] = names['3,12,0'] = 'coal_ore'
+  await delve(bot,{ores:[[2,12,0],[3,12,0]]},new AbortController().signal)
+  assert.deepEqual(used,[1,9])
 })

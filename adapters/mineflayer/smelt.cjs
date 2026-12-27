@@ -62,13 +62,14 @@ async function smelt(bot, {position,product,input,fuel,quantity}, signal, halted
   signal.throwIfAborted()
 }
 
-const coals = ['charcoal','coal'], each = 8 // One of these smelts eight things.
+// How many things one piece of this fuel smelts. Unknown for what is no fuel.
+const burns = fuel => Object.hasOwn(current().fuels,fuel) ? current().fuels[fuel] : Object.values(current().wood).some(w => w.product === fuel) ? current().fuels.$planks : undefined
 
 // Take out of his own furnace what is done, fill it up, and leave it burning. Used in the mine, where he has other work meanwhile.
 async function stoke(bot, {position,input,fuel,quantity}, signal) {
-  const rule = Object.values(current().recipes).find(r => r.smelt && takes(r,input)), planks = Object.values(current().wood).some(w => w.product === fuel)
-  if (quantity && (!rule || !coals.includes(fuel) && !planks) || !Number.isInteger(quantity) || quantity < 0 || quantity > 64) throw Error('invalid-command')
-  const pos = new Vec3(...position), block = bot.blockAt(pos,false), coal = Math.ceil(quantity/(planks ? 1.5 : each))
+  const rule = Object.values(current().recipes).find(r => r.smelt && takes(r,input)), each = burns(fuel)
+  if (quantity && (!rule || !each) || !Number.isInteger(quantity) || quantity < 0 || quantity > 64) throw Error('invalid-command')
+  const pos = new Vec3(...position), block = bot.blockAt(pos,false), coal = quantity ? Math.ceil(quantity/each) : 0
   if (block?.name !== (rule?.station ?? 'furnace')) throw Error('chest-changed')
   if (bot.currentWindow || bot.inventory.emptySlotCount() < 1 || quantity && (count(bot,input) < quantity || count(bot,fuel) < coal)) throw Error('chest-blocked')
   const point = aim(bot,pos)

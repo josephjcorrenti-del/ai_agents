@@ -17,15 +17,16 @@ import stat
 from minecraft_knowledge.resolver import supported
 from minecraft_knowledge.vanilla import DEFAULT, knowledge_for
 from .server_manager import ensure_ready
-from .inventory import totals
-from .observations import history, observation
+from minecraft_agent_core.inventory import totals
+from minecraft_agent_core.observations import history, observation
 from .status import query
-from .resources import count, display_resources, valid_scan
-from .survey import display, valid_survey
+from minecraft_agent_core.resources import count, display_resources, valid_scan
+from minecraft_agent_core.survey import display, valid_survey
+from ai_agent_core.state import folder as private
+from minecraft_agent_core.routes import DIRECTIONS
 
 ROOT = Path(__file__).resolve().parents[2]
 BRIDGE = ROOT / "adapters/mineflayer/bridge.cjs"
-DIRECTIONS = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
 
 
 def validate(config):
@@ -280,7 +281,7 @@ async def exchange(request, cache, bridge=BRIDGE):
 
 @contextmanager
 def profile_cache(config):
-    root = Path.home() / ".local/state/ai_agents/auth"
+    root = private() / "auth"
     key = hashlib.sha256(config["username"].casefold().encode()).hexdigest()[:24]
     for folder in (root, root / key):
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -418,9 +419,10 @@ def command_loop(config, cache):
 
 
 def prepare_navigation(config, x, z):
-    from .plan import latest_survey, route
+    from minecraft_agent_core.routes import route
+    from .plan import latest_survey
 
-    log = Path.home() / ".local/state/ai_agents/sessions.jsonl"
+    log = private() / "sessions.jsonl"
     stamp, sample = latest_survey(log, config, "overworld")
     path = route(sample, (x, z))
     if len(path) == 1:
@@ -432,7 +434,7 @@ def prepare_navigation(config, x, z):
 
 
 async def navigate(config, cache, plan):
-    from .plan import detour
+    from minecraft_agent_core.routes import detour
 
     for attempt in range(2):
         events = []
@@ -507,7 +509,7 @@ async def assignment_session(config, cache, goal, *, work=False):
         assignment = LiveTravel(goal, command)
     run = assignment.run
     print(f"Task {run.id}: {run.task.objective}")
-    folder = Path.home() / ".local/state/ai_agents"
+    folder = private()
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (folder / "tasks.jsonl").open("a", encoding="utf-8") as log:
         record = dict(task_id=run.id, world=config["world"], goal=goal, source="session")
@@ -612,7 +614,7 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
         if record["failure"] == "terrain-obstruction":
             record["completed"] = last["result"]["completed"]
             record["obstruction_survey"] = last["result"]["survey"]
-    folder = Path.home() / ".local/state/ai_agents"
+    folder = private()
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / "sessions.jsonl"
     record["observation"] = observation(config, events)

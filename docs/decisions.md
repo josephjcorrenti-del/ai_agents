@@ -304,7 +304,7 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 266 | Ore he cannot see from where he stands is tried from up to three places before he gives it up. |
 | 267 | Charcoal counts as coal, for stocks and for torches. With fewer than 8 of both at home he makes charcoal from logs, and fells his own trees for it when logs are short. By himself he does not go looking for other trees. In the mining room logs become charcoal when fewer than 8 pieces of fuel are left. Eight logs always stay there. |
 | 268 | With fewer than four free places in his bag he empties it into the chests at home before a job, if he is within 32 blocks. A chest he finds gone is forgotten with its contents. From a chest, a bed or a slab he steps down before anything else. |
-| 269 | Iron pickaxes and better are kept for ore that nothing cheaper in the bag can break. Ordinary rock gets a stone one, also when that means going home for another. When he knows of ore that was too hard, he takes the better pickaxe named in the policy along, or has it made from what is at home. |
+| 269 | Iron pickaxes and better are kept for ore that nothing cheaper in the bag can break. Ordinary rock gets a stone one, also when that means going home for another. When he knows of ore that was too hard, he takes the better pickaxe named in the policy along, or has it made from what is at home. Refines 260. |
 | 270 | Ore he gave up on gets another chance on later trips, three in all. Ore too hard for him waits for a better pickaxe. What water, lava, a cave or loose ground protects stays. |
 | 271 | The floor of a hole that ore left behind may be dug, when nobody can walk to it and he does not stand in it. Any other floor stays. |
 | 272 | He goes up and down in one go, on hills as well as in the mine, and stops on the next block when called or when a mob comes. Where that is not safe he takes the steps one by one. |
@@ -319,6 +319,11 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 281 | “Go coal mining” names what the trip is for: coal, iron or copper. |
 | 282 | On a trip he keeps enough actions back to reach the mining room from where he is and see to it, out of what is left for the mine and for the whole order. |
 | 283 | A message too long for one chat line is sent as several, split between words. Nothing is cut off. |
+| 284 | Pickaxes and shovels of iron or cheaper are used until they break, the most worn first. Diamond ones and better are put aside with 100 uses left, so that they can be mended. Enchanted ones are never used in the mine. Refines 269 and 279. |
+| 285 | From a chest he takes the most worn tools first, and in one go no more than the trip needs. He starts for home with 8 uses left in all his cheap pickaxes together. |
+| 286 | What someone may want to tune is data: which tools he uses, how long he waits, how far he goes out of his way. Facts of the game, such as what a fuel smelts, are in the mechanics. Safety limits stay in code. Refines 151 and 162. |
+| 287 | Packages depend on each other in one direction only: core, Minecraft knowledge, Minecraft decisions, connection. A test checks it. What knows no game belongs in the core, so that modded Minecraft and a second game can be added beside what is there. |
+| 288 | When a tool breaks he waits until the server has told him before he digs on. Otherwise the next block stays and he walks into it. A tunnel that ended for no known reason is tried again on the next trip. Refines 284. |
 
 ## Earlier IDs
 

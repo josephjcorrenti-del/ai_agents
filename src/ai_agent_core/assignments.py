@@ -6,7 +6,8 @@ from pathlib import Path
 
 
 class Assignments:
-    def __init__(self, path=None):
+    def __init__(self, path=None, queued=("chart",)):
+        self.queued = queued  # Kinds of orders of which the newest goes first and the others wait for it.
         self.path, self.items = path and Path(path), []
         if self.path:
             try:
@@ -22,7 +23,7 @@ class Assignments:
         if entry is None:
             entry = dict(kind=kind, goal=goal)
             self.items.append(entry)
-        if kind == "chart":
+        if kind in self.queued:
             # The side asked for last is charted first.
             self.items.remove(entry)
             place = next((n for n, i in enumerate(self.items) if i["kind"] == kind), len(self.items))
@@ -62,8 +63,8 @@ class Assignments:
     def next(self):
         """The oldest open order that is due. One charting order waits for the one before it, even while that one rests."""
         now, opened = self.now(), [i for i in self.items if i["state"] == "open"]
-        charting = next((i for i in opened if i["kind"] == "chart"), None)
-        return next((i for i in opened if i["due"] <= now and (i["kind"] != "chart" or i is charting)), None)
+        first = {kind: next((i for i in opened if i["kind"] == kind), None) for kind in self.queued}
+        return next((i for i in opened if i["due"] <= now and (i["kind"] not in first or i is first[i["kind"]])), None)
 
     def save(self):
         if self.path:

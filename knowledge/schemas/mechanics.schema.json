@@ -22,7 +22,8 @@
     "crops",
     "found",
     "leftovers",
-    "trees"
+    "trees",
+    "fuels"
   ],
   "properties": {
     "schema_version": {
@@ -177,7 +178,7 @@
               "properties": {
                 "item": {
                   "type": "string",
-                  "pattern": "^(\\$(planks|log)|[a-z0-9_]+)$"
+                  "pattern": "^(\\$(planks|log)|([a-z0-9_.-]+:)?[a-z0-9_]+)$"
                 },
                 "count": {
                   "type": "integer",
@@ -620,12 +621,23 @@
           }
         }
       }
+    },
+    "fuels": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^(\\$|[a-z0-9_.-]+:)?[a-z0-9_]+$"
+      },
+      "additionalProperties": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      }
     }
   },
   "$defs": {
     "name": {
       "type": "string",
-      "pattern": "^[a-z0-9_]+$"
+      "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
     }
   }
 }

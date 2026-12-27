@@ -6,15 +6,16 @@ What the code does today. What is planned is in [todo-list.md](todo-list.md), an
 
 | Package | Responsibility |
 |---|---|
-| `src/ai_agent_core` | Knows nothing about Minecraft. `task_core` runs bounded tasks, `methods` chooses a method for a situation, `choice` ranks candidates. |
-| `src/minecraft_knowledge` | Loads, checks and merges `knowledge/`, and expands recipes. |
-| `src/minecraft_agent_core` | What agents decide: planning, searching, farming, danger, shelter, understanding orders, own work. |
+| `src/ai_agent_core` | Knows no game. `task_core` runs bounded tasks, `methods` chooses a method for a situation, `choice` ranks candidates, `assignments` keeps open orders, `diary` paces own work, `experience` remembers what worked, `records` and `schema` read and check JSON, `state` says where private files live. |
+| `src/minecraft_knowledge` | Loads, checks and merges `knowledge/`, expands recipes, and knows how items are named, also those of a mod. |
+| `src/minecraft_agent_core` | What agents decide: planning, routes and maps, searching, farming, danger, shelter, understanding orders, own work. |
 | `src/minecraft_interface` | Configuration, the player session, private state, and the live session that connects orders, plans and the adapter. |
 | `adapters/mineflayer` | The Node process that plays: packets, physics, sight, and a check of every action against the live world. |
 | `knowledge` | Shared JSON, see below. |
 
-`ai_agent_core` imports nothing from the Minecraft packages. `minecraft_agent_core` and `minecraft_interface`
-import each other, which is on the to-do list to untangle.
+Each package imports only from those above it in this order: `ai_agent_core`, `minecraft_knowledge`, `minecraft_agent_core`,
+`minecraft_interface`. `tests/test_boundaries.py` checks it. The commands `travel`, `supplies` and `recall` read the
+configuration only when they are started.
 
 Named in the decisions but not built: `knowledge_core`, `environment_core`, `policy_core`, `inference_core`,
 `telemetry_core` and the separate `agent_research` project. No language model is used. Every choice is made by
@@ -38,7 +39,7 @@ The adapter allows 300 actions after each message from the owner, and lets the p
 | Agent | Role | Body |
 |---|---|---|
 | Adam | Carries out the work | Yes, one signed-in account |
-| Caesar | Plans, keeps open orders and proposes useful work (`caesar.py`, `assignments.py`, `initiative.py`) | No |
+| Caesar | Plans, keeps open orders and proposes useful work (`caesar.py`, `initiative.py`, and `assignments.py` of the core) | No |
 | Hermione | Keeps the records: chests, recipes and places (`hermione.py`, `cookbook.py`, `places.py`), and of the mine: ways, tunnels, ore left behind, dangers, and the room with what its chest holds (`mine.py`) | No |
 | Magellan, Columbus, Cortes, Buzz | Choose where to search and chart: north, east, south, west (`explorers.py`, `chart.py`). Each also announces the tunnels in its direction | No |
 
@@ -100,7 +101,7 @@ A player record may name an `agent`, which selects its policy override.
 | Path | Content |
 |---|---|
 | index.json | Supported scopes, the default scope and their files |
-| minecraft/java-1.21.1.json | Mechanics: protocol, recipes, wood, gather rules, tools, weapons, foods, mobs, crops, trees and block groups |
+| minecraft/java-1.21.1.json | Mechanics: protocol, recipes, fuels, wood, gather rules, tools, weapons, foods, mobs, crops, trees and block groups |
 | minecraft/policy.json | Defaults: methods, budgets, priorities, distances, the team, own work, chat phrases and replies |
 | worlds/ID.json, agents/ID.json | Optional policy overrides, matched to the world label and the player's `agent` field. No world has one yet |
 | schemas/ | JSON Schema for each file |
@@ -137,9 +138,32 @@ expressions or code. `CraftOrder` supplies the facts and the skills.
 | Crops, trees, foods, mobs and weapons | Where to stand, what is ripe, whether a tree grew by itself: checks on live blocks |
 | Distances, stocks, pauses and priorities of an agent's own work | Carrying the work out and stopping for an order or danger |
 
-Known exceptions in code: the adapter can place and use a crafting table, a furnace, a chest and a bed, so
-their names appear where those skills are implemented. Version 1 harvest requests may omit the item, which
+Known exceptions in code: the adapter can place and use a crafting table, a furnace, a chest, a bed, a torch and a water bucket, so
+their names appear where those skills are implemented. Kinds of tools and ore are told by the end of the name, such as `_pickaxe`, `_hoe`
+and `_ore`. Safety limits and required hazards stay in code on purpose (decision 162). Version 1 harvest requests may omit the item, which
 then means `red_sand`.
+
+## Another game, or mods
+
+Nothing of this is built. This is where it would go, and what still stands in the way.
+
+**Minecraft with mods**
+
+- A mechanics file of its own for each set of rules, listed in `index.json` with its own `rules` name. `resolve(rules=...)` already finds
+  it. The server record has no field for it yet.
+- Names such as `create:brass_ingot` pass every check, and he says “brass ingot”.
+- New tools, fuels, foods, mobs, crops and recipes are data. New blocks need an entry in the block groups when they hurt or fall.
+- In the way: the client library knows only the blocks and items of the game itself (on the to-do list), and an ore or tool whose name does not
+  end in `_ore` or `_pickaxe` is not recognized.
+
+**Another game, such as Factorio**
+
+- Packages beside those of Minecraft: `factorio_knowledge`, `factorio_agent_core`, `factorio_interface`, an adapter under `adapters/`,
+  and `knowledge/factorio/` with its own index and schemas. They import only `ai_agent_core`.
+- Ready to use from `ai_agent_core`: tasks with budgets, methods and priorities from data, open orders, pacing of own work, experience,
+  strict JSON with layered overrides and schemas, private state.
+- In the way: `live.py` is one function of about 3,200 lines. Hearing orders, interrupting, resuming and finding own work are the same for any game,
+  but sit in it together with everything about Minecraft. Take that loop out before the second game starts, not after.
 
 ### Changing behavior
 

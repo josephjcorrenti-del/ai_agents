@@ -11,11 +11,7 @@ SEEN = 24  # Beyond this many steps in one go he looks around again.
 GLOW = 14  # How far the adapter notices torches, in blocks.
 PORCH = 8  # Steps under the open sky that still belong to the mine.
 ENOUGH = "it is long enough"
-BURNS = 8  # Things one piece of coal or charcoal smelts.
 AGAIN = {"no way there", "hidden", "refused", "unknown", "floor"}  # Reasons that another trip may find gone.
-TRIES = 3  # Trips on which he tries for the same ore.
-ASIDE = 24  # Steps he goes for common ore that he did not come for.
-FARTHER = 100  # Steps he goes farther for what he came for than for other ore.
 CAVE = 3   # What an open place costs per way out beyond two. Stairs and tunnels are narrow, caves are not.
 
 
@@ -84,8 +80,8 @@ class Mine:
         self.blind = {}  # Ore he could not reach, and where he stood then. Forgotten between sessions.
         self.shut, self.doubts = set(), set()  # Steps that were refused on this trip, and those that failed once.
 
-    def begin(self, entrance):
-        """Start a trip. Another entrance is another mine."""
+    def begin(self, entrance, tries=1):
+        """Start a trip. Another entrance is another mine. Ore he gave up on is tried on so many trips in all."""
         if self.entrance is None or dist(self.entrance, entrance) > 8:
             self.clear(tuple(entrance))
         self.shut.clear()
@@ -93,9 +89,12 @@ class Mine:
         if self.reviewed != self.trips:
             # A new trip: ore he gave up on gets another chance, but not for ever.
             self.reviewed = self.trips
-            for at in [at for at, why in self.refused.items() if why in AGAIN and self.tries.get(at, 1) < TRIES]:
+            for at in [at for at, why in self.refused.items() if why in AGAIN and self.tries.get(at, 1) < tries]:
                 del self.refused[at]
                 self.blind.pop(at, None)
+            for tunnel in self.tunnels:
+                if tunnel["why"] == "refused":  # Something went wrong there. The rock may be fine.
+                    tunnel["why"] = ""
 
     def refuse(self, at, why):
         """Leave this ore for now."""
@@ -253,10 +252,10 @@ class Mine:
         if goal:
             # Other common ore only when it is not far. Rare ore is worth the stairs.
             common = tuple(name.removeprefix("raw_")+"_ore" for name in rules["wants"])
-            found = [f for f in found if self.ores[f[1]].endswith(wanted) or f[0] <= ASIDE or not self.ores[f[1]].endswith(common)]
+            found = [f for f in found if self.ores[f[1]].endswith(wanted) or f[0] <= rules["aside"] or not self.ores[f[1]].endswith(common)]
             if not found:
                 return None
-        _, at, stand, cells = min(found, key=lambda f: (f[0] + FARTHER*(not self.ores[f[1]].endswith(wanted)), len(f[3]), f[1], f[2]))
+        _, at, stand, cells = min(found, key=lambda f: (f[0] + rules["farther"]*(not self.ores[f[1]].endswith(wanted)), len(f[3]), f[1], f[2]))
         return at, stand, cells, self.trace(parent, stand)
 
     def miss(self, at, here, why):
@@ -471,19 +470,25 @@ def charge(stock, knowledge):
         log = max(knowledge.tree_logs, key=lambda n: stock.get(n, 0))
         spare = sum(stock.get(n, 0) for n in knowledge.tree_logs)-rules["room"]["logs"]
         if stock.get("charcoal"):
-            n, fuel = BURNS*min(2, stock["charcoal"]), "charcoal"
+            n, fuel = burns("charcoal", knowledge)*min(2, stock["charcoal"]), "charcoal"
         else:
-            n, fuel = BURNS, knowledge.wood[log]["product"]
+            n, fuel = burns("charcoal", knowledge), knowledge.wood[log]["product"]
         if (n := min(n, spare, stock.get(log, 0)-2)) >= 4:
             return log, n, fuel
     raws = sorted((n for n in smelted(knowledge) if stock.get(n)), key=lambda n: (n not in rules["wants"], list(rules["wants"]).index(n) if n in rules["wants"] else 0, n))
     for fuel, spare in (("charcoal", 0), ("coal", rules["room"]["reserve"])):
         lumps = stock.get(fuel, 0)-spare
         if raws and lumps > 0:
-            return raws[0], min(stock[raws[0]], rules["room"]["stack"], lumps*BURNS), fuel
+            return raws[0], min(stock[raws[0]], rules["room"]["stack"], int(lumps*burns(fuel, knowledge))), fuel
     return None
 
 
-def lumps(quantity, fuel="coal"):
-    """How much of a fuel it takes. A plank burns for one and a half things."""
-    return ceil(quantity/BURNS) if fuel in ("coal", "charcoal") else ceil(quantity/1.5)
+def burns(fuel, knowledge):
+    """How many things one piece of this fuel smelts."""
+    fuels = knowledge.mechanics["fuels"]
+    return fuels.get(fuel, fuels["$planks"])
+
+
+def lumps(quantity, fuel, knowledge):
+    """How much of a fuel it takes."""
+    return ceil(quantity/burns(fuel, knowledge))

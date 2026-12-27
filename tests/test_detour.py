@@ -2,7 +2,7 @@ import asyncio
 import unittest
 from unittest.mock import patch
 
-from minecraft_interface.plan import detour
+from minecraft_agent_core.routes import detour
 from minecraft_interface.player import navigate
 
 

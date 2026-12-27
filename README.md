@@ -41,9 +41,9 @@ is optional.
   and his logs too when he has fewer planks than a bed needs.
 - “Hermione, what do we have?” checks the chests at home and lists what is there and what Adam carries.
 - “Adam, this is the mine”, said while you stand at the top of its stairs, tells him where your mine is. “Adam, go mining” sends him on a trip, and “go coal mining” or “go mining for iron” says what for:
-  he takes a stone pickaxe, torches and food from the chests, walks down, takes the ore in sight, then digs a straight tunnel to one side and brings
+  he takes stone pickaxes, the most worn first and as many as the trip needs, torches and food from the chests, walks down, takes the ore in sight, then digs a straight tunnel to one side and brings
   everything home. He looks for what the chests hold least of: iron, coal or copper. He leaves the stairs whole, stays 16 blocks away from a spawner, and turns
-  back for lava, water, open caves, creepers, hunger, low health, a worn pickaxe or when the torches run out. Cobblestone is dropped only when the bag is
+  back for lava, water, open caves, creepers, hunger, low health, or when his pickaxes are nearly used up or the torches run out. Cobblestone is dropped only when the bag is
   full. The next trip goes on where the last one ended. When it is dark outside he waits in the mine. “Come here” also works down there.
 - After one safe trip he makes a little room in the mine: a double chest, a furnace and a crafting table, off the stairs near height 20. Caesar takes what it
   needs from the chests at home, and says what is missing. The room gets a quarter of our logs, coal and charcoal, a stack of each at most. With it he digs up to 128 blocks on a trip
@@ -53,6 +53,7 @@ is optional.
 - When there is no room for new tunnels, he makes the old ones longer.
 - He keeps an iron pickaxe for ore that stone cannot break, such as gold, redstone and diamond. When he knows of some, he takes the pickaxe from
   the chest or makes one from the iron at home. Ore he had to give up gets another try on later trips.
+- Stone and iron tools are used until they break. A diamond pickaxe is put aside with 100 uses left, so that you can mend it, and an enchanted one is never used in the mine.
 - He also takes ore out of the floor and the steps, and puts cobblestone or other rubble in its place.
 - He digs across his tunnels first, four blocks apart, before he starts new ones or makes old ones longer. He hangs a torch where the light level is 1 or less.
 - By himself he makes a tool or weapon only when there is material for three. Otherwise he asks, and “Adam, make 1 iron pickaxe” is the answer.
@@ -121,7 +122,8 @@ While he listens, he also looks after himself:
 
 - **Food:** he eats between orders when hungry or hurt. Raw pork, raw chicken and rotten flesh are never eaten.
 - **Danger:** he runs from hostile mobs, toward you when possible, then continues the order. With a
-  sword or axe and at least 14 health he stands and fights a lone zombie, husk, spider, silverfish or slime. He
+  sword or axe and at least 14 health he stands and fights a lone zombie, husk, zombie villager, spider, cave spider,
+  silverfish or slime. He
   fights others only when cornered or followed, and never a creeper. Badly hurt with danger close by, he signs out.
 - **Night:** at dusk he digs a sealed hole three blocks deep, and climbs out in the morning to continue.
 
@@ -429,7 +431,7 @@ No automatic retry, crafting or movement.
 ### Gathering orders
 
 Use `gather <resource> <quantity>` in the Mint session. Quantities are additional
-items. Vanilla 1.21.1 supports 1–4 sand or red_sand and one supported tree log per order.
+items. Vanilla 1.21.1 supports 1–4 sand, red_sand, cobblestone, coal or raw_iron and one supported tree log per order.
 Sand and red sand prefer a raised block with a level approach. As a fallback,
 Adam can cut one adjacent surface block from stable footing. He checks
 the retained footing, a clear step back, the sides and bottom of the cut,

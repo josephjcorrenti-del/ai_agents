@@ -1991,7 +1991,7 @@
               },
               "additionalProperties": {
                 "type": "string",
-                "pattern": "^\\$?[a-z0-9_]+$"
+                "pattern": "^(\\$|[a-z0-9_.-]+:)?[a-z0-9_]+$"
               }
             },
             "crops": {
@@ -2002,7 +2002,7 @@
               },
               "additionalProperties": {
                 "type": "string",
-                "pattern": "^[a-z0-9_]+$"
+                "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
               }
             },
             "materials": {
@@ -2013,7 +2013,7 @@
               },
               "additionalProperties": {
                 "type": "string",
-                "pattern": "^\\$?[a-z0-9_]+$"
+                "pattern": "^(\\$|[a-z0-9_.-]+:)?[a-z0-9_]+$"
               }
             },
             "courtesy": {
@@ -2075,7 +2075,7 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^[a-z0-9_]+$"
+            "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
           },
           "minItems": 1
         },
@@ -2084,7 +2084,7 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^[a-z0-9_]+$"
+            "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
           }
         },
         "eat_below": {
@@ -2136,7 +2136,7 @@
           "type": "object",
           "propertyNames": {
             "type": "string",
-            "pattern": "^[a-z0-9_]+$"
+            "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
           },
           "additionalProperties": {
             "type": "integer",
@@ -2149,7 +2149,7 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^[a-z0-9_]+$"
+            "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
           }
         },
         "steps": {
@@ -2213,7 +2213,7 @@
               "uniqueItems": true,
               "items": {
                 "type": "string",
-                "pattern": "^[a-z0-9_]+$"
+                "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
               }
             },
             "health": {
@@ -2247,7 +2247,8 @@
         "dusk",
         "steps",
         "attempts",
-        "retry"
+        "retry",
+        "bed_seconds"
       ],
       "properties": {
         "dusk": {
@@ -2269,6 +2270,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 600
+        },
+        "bed_seconds": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 3600
         }
       }
     },
@@ -2318,7 +2324,10 @@
         "rounds",
         "search",
         "seeds",
-        "plot"
+        "plot",
+        "hoe",
+        "grow",
+        "lost"
       ],
       "properties": {
         "range": {
@@ -2366,6 +2375,20 @@
               "maximum": 24
             }
           }
+        },
+        "hoe": {
+          "type": "string",
+          "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
+        },
+        "grow": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24
+        },
+        "lost": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
         }
       }
     },
@@ -2387,7 +2410,8 @@
         "products",
         "full_minutes",
         "first",
-        "same"
+        "same",
+        "ask_minutes"
       ],
       "properties": {
         "names": {
@@ -2501,7 +2525,7 @@
           "type": "object",
           "propertyNames": {
             "type": "string",
-            "pattern": "^\\$?[a-z0-9_]+$"
+            "pattern": "^(\\$|[a-z0-9_.-]+:)?[a-z0-9_]+$"
           },
           "additionalProperties": {
             "type": "integer",
@@ -2548,6 +2572,11 @@
           "additionalProperties": {
             "$ref": "#/$defs/name"
           }
+        },
+        "ask_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10080
         }
       }
     },
@@ -2636,7 +2665,7 @@
         },
         "return_for": {
           "type": "string",
-          "pattern": "^\\$?[a-z0-9_]+$"
+          "pattern": "^(\\$|[a-z0-9_.-]+:)?[a-z0-9_]+$"
         },
         "idle_seconds": {
           "type": "integer",
@@ -2814,7 +2843,10 @@
         "leg",
         "health",
         "hunger",
-        "daylight"
+        "daylight",
+        "short_swim",
+        "float_seconds",
+        "ledge"
       ],
       "properties": {
         "reach": {
@@ -2866,6 +2898,21 @@
           "type": "integer",
           "minimum": 1000,
           "maximum": 10000
+        },
+        "short_swim": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 12000
+        },
+        "float_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "ledge": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
         }
       }
     },
@@ -2875,7 +2922,9 @@
       "required": [
         "first_swim",
         "swim",
-        "drop"
+        "drop",
+        "hop",
+        "direct"
       ],
       "properties": {
         "first_swim": {
@@ -2892,6 +2941,16 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 2
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 64
+        },
+        "direct": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 96
         }
       }
     },
@@ -2902,7 +2961,8 @@
         "near",
         "range",
         "size",
-        "search"
+        "search",
+        "homeward"
       ],
       "properties": {
         "near": {
@@ -2924,6 +2984,11 @@
           "type": "integer",
           "minimum": 4,
           "maximum": 40
+        },
+        "homeward": {
+          "type": "integer",
+          "minimum": 20,
+          "maximum": 150
         }
       }
     },
@@ -2968,7 +3033,18 @@
         "wants",
         "depths",
         "room",
-        "branch"
+        "branch",
+        "pickaxe",
+        "shovel",
+        "care",
+        "picks",
+        "last_uses",
+        "holes",
+        "fights",
+        "hurry_seconds",
+        "tries",
+        "aside",
+        "farther"
       ],
       "properties": {
         "trip": {
@@ -3008,7 +3084,7 @@
         },
         "better": {
           "type": "string",
-          "pattern": "^[a-z0-9_]+$"
+          "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
         },
         "wear": {
           "type": "integer",
@@ -3044,7 +3120,7 @@
           "type": "object",
           "propertyNames": {
             "type": "string",
-            "pattern": "^\\$?[a-z0-9_]+$"
+            "pattern": "^(\\$|[a-z0-9_.-]+:)?[a-z0-9_]+$"
           },
           "additionalProperties": {
             "type": "integer",
@@ -3056,7 +3132,7 @@
           "type": "object",
           "propertyNames": {
             "type": "string",
-            "pattern": "^\\$?[a-z0-9_]+$"
+            "pattern": "^(\\$|[a-z0-9_.-]+:)?[a-z0-9_]+$"
           },
           "additionalProperties": {
             "type": "integer",
@@ -3076,7 +3152,10 @@
             "reserve",
             "supplies",
             "stations",
-            "logs"
+            "logs",
+            "nearby",
+            "errand",
+            "nooks"
           ],
           "properties": {
             "depth": {
@@ -3113,7 +3192,7 @@
               "type": "array",
               "items": {
                 "type": "string",
-                "pattern": "^\\$?[a-z0-9_]+$"
+                "pattern": "^(\\$|[a-z0-9_.-]+:)?[a-z0-9_]+$"
               }
             },
             "stations": {
@@ -3146,6 +3225,21 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 64
+            },
+            "nearby": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "errand": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 60
+            },
+            "nooks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
             }
           }
         },
@@ -3153,6 +3247,80 @@
           "type": "integer",
           "minimum": 4,
           "maximum": 64
+        },
+        "pickaxe": {
+          "type": "string",
+          "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
+        },
+        "shovel": {
+          "type": "string",
+          "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
+        },
+        "care": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "spare_above",
+            "mend_above",
+            "mend_at"
+          ],
+          "properties": {
+            "spare_above": {
+              "type": "integer",
+              "minimum": 131,
+              "maximum": 2031
+            },
+            "mend_above": {
+              "type": "integer",
+              "minimum": 250,
+              "maximum": 2031
+            },
+            "mend_at": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          }
+        },
+        "picks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "last_uses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "holes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "fights": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "hurry_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120
+        },
+        "tries": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "aside": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "farther": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
         }
       }
     }
@@ -3160,7 +3328,7 @@
   "$defs": {
     "name": {
       "type": "string",
-      "pattern": "^[a-z0-9_]+$"
+      "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
     }
   }
 }

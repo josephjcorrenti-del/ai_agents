@@ -136,7 +136,7 @@
       "patience": 100
     }
   },
-  "shelter": {"dusk": 12000, "steps": 12, "attempts": 14, "retry": 60},
+  "shelter": {"dusk": 12000, "steps": 12, "attempts": 14, "retry": 60, "bed_seconds": 300},
   "council": {
     "planner": "caesar",
     "keeper": "hermione",
@@ -145,7 +145,7 @@
   "campaign_priority": ["unseen", "hunt_count", "gather_count", "step_count", "preference"],
   "campaign": {"rounds": 40, "fresh_minutes": 10, "return_for": "$bed", "idle_seconds": 45, "retry_seconds": 60, "tries": 5},
   "hunt": {"rounds": 60, "misses": 2},
-  "travel": {"first_swim": 3, "swim": 12, "drop": 2},
+  "travel": {"first_swim": 3, "swim": 12, "drop": 2, "hop": 64, "direct": 96},
   "chart": {
     "reach": 400,
     "view": 5,
@@ -156,7 +156,10 @@
     "leg": 24,
     "health": 16,
     "hunger": 12,
-    "daylight": 5000
+    "daylight": 5000,
+    "short_swim": 2000,
+    "float_seconds": 20,
+    "ledge": 24
   },
   "expedition": {
     "local": [32, 64],
@@ -187,6 +190,7 @@
     "keep": {"crafting_table": 1, "dirt": 8, "torch": 16, "stone_shovel": 1},
     "tools": ["stone_pickaxe", "iron_sword"],
     "enough": 3,
+    "ask_minutes": 1440,
     "products": {"bread": 4, "cooked_mutton": 4, "cooked_beef": 4, "cooked_porkchop": 4, "cooked_chicken": 4, "charcoal": 8},
     "same": {"charcoal": "coal", "coal": "charcoal"},
     "stocks": {"$log": 16, "coal": 8, "wheat_seeds": 8},
@@ -202,7 +206,18 @@
     "detour": 3,
     "light": 1,
     "torches": 32,
+    "pickaxe": "stone_pickaxe",
     "better": "iron_pickaxe",
+    "shovel": "stone_shovel",
+    "care": {"spare_above": 200, "mend_above": 1000, "mend_at": 100},
+    "picks": 9,
+    "last_uses": 8,
+    "holes": 16,
+    "fights": 3,
+    "hurry_seconds": 15,
+    "tries": 3,
+    "aside": 24,
+    "farther": 100,
     "wear": 130,
     "health": 12,
     "keep_off": 16,
@@ -211,10 +226,10 @@
     "depths": {"raw_iron": 16, "coal": 44, "raw_copper": 48},
     "rubble": 256,
     "filler": 4,
-    "room": {"depth": 20, "trip": 128, "share": 4, "stack": 64, "spare": 32, "reserve": 8, "logs": 8, "supplies": ["$log", "coal", "charcoal"], "stations": {"chest": 2, "furnace": 1, "crafting_table": 1}}
+    "room": {"nearby": 24, "errand": 20, "nooks": 4, "depth": 20, "trip": 128, "share": 4, "stack": 64, "spare": 32, "reserve": 8, "logs": 8, "supplies": ["$log", "coal", "charcoal"], "stations": {"chest": 2, "furnace": 1, "crafting_table": 1}}
   },
-  "grove": {"near": 8, "range": 32, "size": 12, "search": 18},
-  "farm": {"range": 64, "rounds": 60, "search": 32, "seeds": 8, "plot": {"near": 6, "range": 40, "size": 24}},
+  "grove": {"near": 8, "range": 32, "size": 12, "search": 18, "homeward": 60},
+  "farm": {"range": 64, "rounds": 60, "search": 32, "seeds": 8, "hoe": "wooden_hoe", "grow": 4, "lost": 4, "plot": {"near": 6, "range": 40, "size": 24}},
   "food": {
     "eat": ["cooked_porkchop", "cooked_beef", "cooked_mutton", "cooked_chicken", "cooked_salmon", "bread", "baked_potato", "cooked_cod", "cooked_rabbit", "apple", "carrot", "beef", "mutton"],
     "avoid": ["porkchop", "chicken", "rotten_flesh"],

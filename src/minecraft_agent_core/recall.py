@@ -1,13 +1,13 @@
 """Recall a previously seen log and revisit its observation point."""
 import json
 from dataclasses import dataclass
-from pathlib import Path
 
 from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
-from minecraft_interface.plan import route
-from minecraft_interface.resources import valid_scan
+from .routes import route
+from .resources import valid_scan
 from minecraft_knowledge.vanilla import DEFAULT, knowledge_for
 from .supplies import supported_logs
+from ai_agent_core.state import folder as private
 
 
 @dataclass(frozen=True)
@@ -73,7 +73,7 @@ def recall(lines, config):
 
 
 def saved_log(config):
-    with (Path.home() / ".local/state/ai_agents/sessions.jsonl").open() as lines:
+    with (private() / "sessions.jsonl").open() as lines:
         return recall(lines, config)
 
 

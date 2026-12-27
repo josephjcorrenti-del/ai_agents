@@ -2,9 +2,9 @@
 from itertools import product
 
 from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
-from minecraft_interface.observations import block
-from minecraft_interface.plan import route
-from minecraft_interface.player import DIRECTIONS
+from .observations import block
+from .routes import route
+from .routes import DIRECTIONS
 from minecraft_knowledge.vanilla import DEFAULT
 from .recall import visible_logs
 

@@ -2,7 +2,7 @@ import json
 import unittest
 
 from minecraft_agent_core.supplies import table_plan
-from minecraft_interface.inventory import latest, totals
+from minecraft_agent_core.inventory import latest, totals
 
 
 class SupplyTests(unittest.TestCase):

@@ -2,14 +2,14 @@
 import json
 from collections import Counter, defaultdict
 from math import hypot
-from pathlib import Path
 
 from ai_agent_core.choice import Estimate
 from ai_agent_core.task_core import TaskBlocked
-from minecraft_interface.plan import LEVEL, route
+from .routes import LEVEL, route
 from minecraft_knowledge.vanilla import DEFAULT, knowledge_for
 from .approach import approach_path
 from .landscape import Landscape, potential
+from ai_agent_core.state import folder as private
 
 
 def distance(a, b):
@@ -306,7 +306,7 @@ class WoodSearch:
 
 def history(config):
     search = WoodSearch(knowledge_for(config))
-    path = Path.home()/".local/state/ai_agents/sessions.jsonl"
+    path = private() / "sessions.jsonl"
     if not path.exists():
         return search
     scope = {k: config[k] for k in ("host","port","world","version","username")}

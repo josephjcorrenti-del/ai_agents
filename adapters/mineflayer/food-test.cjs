@@ -99,3 +99,22 @@ test('a full bag can be emptied, but nothing more goes in', async () => {
   assert.deepEqual(await store(bot,{position:plan.position,items:{dirt:64}},signal),{dirt:64})
   assert.deepEqual([held.dirt,chest],[0,{beef:9,dirt:64}])
 })
+
+test('worn tools leave the chest first, enchanted ones last, and no more than needed', async () => {
+  const id = registry.itemsByName.stone_pickaxe.id, enchanted = [{name:'mending',lvl:1}]
+  const run = async (plan,tools,free=9) => {
+    const {bot} = setup({chest:{}}), taken = [], report = {}
+    const list = tools.map(([durabilityUsed,enchants=[]],slot) => ({name:'stone_pickaxe',type:id,count:1,slot,maxDurability:131,durabilityUsed,enchants}))
+    bot.inventory.emptySlotCount = () => free-taken.length
+    bot.openContainer = async () => ({containerItems:() => list.filter(i => !taken.includes(i.slot)),inventoryStart:27,inventoryEnd:63})
+    bot.transfer = async o => { assert.equal(o.sourceEnd,o.sourceStart+1); taken.push(o.sourceStart) }
+    const got = await withdraw(bot,{position:[2,64,0],...plan},signal,report)
+    return [taken,got.stone_pickaxe,report.uses?.stone_pickaxe]
+  }
+  const chest = [[0],[129],[0],[100],[129,enchanted]]
+  assert.deepEqual(await run({items:{stone_pickaxe:5},uses:{stone_pickaxe:130}},chest),[[1,3,0],3,164])
+  assert.deepEqual(await run({items:{stone_pickaxe:2},uses:{stone_pickaxe:130}},chest),[[1,3],2,33])
+  assert.deepEqual(await run({items:{stone_pickaxe:5}},chest),[[1,3,0,2,4],5,undefined])
+  assert.deepEqual(await run({items:{stone_pickaxe:5}},chest,3),[[1,3],2,undefined])
+  await assert.rejects(run({items:{stone_pickaxe:1},uses:{stone_pickaxe:0}},chest),/invalid-command/)
+})

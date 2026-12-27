@@ -6,7 +6,6 @@ import tempfile
 import unittest
 from copy import deepcopy
 from pathlib import Path
-from unittest.mock import patch
 
 from ai_agent_core.choice import rank
 from ai_agent_core.methods import NoMethod, Strategy
@@ -18,7 +17,7 @@ from minecraft_agent_core.gather import mining_plan, trunk_target
 from minecraft_agent_core.production import production
 from minecraft_interface import player
 from minecraft_interface.configuration import resolve as configure
-from minecraft_interface.plan import grid_route, route
+from minecraft_agent_core.routes import grid_route, route
 from minecraft_knowledge.resolver import ROOT, compose, resolve
 from minecraft_knowledge.vanilla import DEFAULT
 from sim_world import SimWorld

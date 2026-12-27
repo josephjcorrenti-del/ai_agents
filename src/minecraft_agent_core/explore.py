@@ -1,20 +1,20 @@
 """Bounded scouting. Memory ranks destinations, live terrain authorizes travel."""
-from pathlib import Path
 
 from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
-from minecraft_interface.plan import route
-from minecraft_interface.world_map import rebuild
+from .routes import route
+from .world_map import rebuild
 from .supplies import supported_logs
 from .recall import visible_trunk
 
 from minecraft_knowledge.vanilla import DEFAULT
 
 from ai_agent_core.choice import rank
+from ai_agent_core.state import folder as private
 
 
 def remembered_cells(config):
     # The player records the fresh scan before returning control to this task.
-    path = Path.home() / ".local/state/ai_agents/sessions.jsonl"
+    path = private() / "sessions.jsonl"
     with path.open(encoding="utf-8") as log:
         level, center, *_ = rebuild(log, config, "overworld")
     from minecraft_knowledge.chunks import ChunkPolicy, active_cells
@@ -196,7 +196,7 @@ class Explore:
                 a,c = path[-1]
                 cell = sample["rows"][5+c-z][5+a-x]
                 if self.vertical and cell in ("+","-"):
-                    from minecraft_interface.player import DIRECTIONS
+                    from .routes import DIRECTIONS
                     direction = next(d for d,v in DIRECTIONS.items() if v==(a-x,c-z))
                     self.move_action = "up" if cell=="+" else "down"
                     landing = (a,y+(1 if cell=="+" else -1),c)
@@ -240,7 +240,7 @@ class SessionTerrain:
         self.level = self.center = None
 
     def observe(self, events):
-        from minecraft_interface.world_map import Level, merge_chunk
+        from .world_map import merge_chunk
         from datetime import datetime, timezone
         result = events[-1]["result"]
         sample = result.get("survey")
@@ -248,7 +248,7 @@ class SessionTerrain:
             return
         center = tuple(sample["center"])
         if self.level is None or self.center[1] != center[1]:
-            path = Path.home() / ".local/state/ai_agents/sessions.jsonl"
+            path = private() / "sessions.jsonl"
             with path.open(encoding="utf-8") as log:
                 self.level, _, *_ = rebuild(log,self.config,"overworld")
         else:

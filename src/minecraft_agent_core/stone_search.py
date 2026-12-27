@@ -66,8 +66,8 @@ class StoneSearch:
 def chunk_route(scan, seen, knowledge=None):
     """Use fresh chunk geometry for longer level legs, never stale terrain."""
     policy = (knowledge or DEFAULT).policy
-    from minecraft_interface.plan import LEVEL, grid_route
-    from minecraft_interface.world_map import Level, merge_chunk
+    from .routes import LEVEL, grid_route
+    from .world_map import Level, merge_chunk
     sample = scan["survey"]
     x,y,z = sample["center"]
     level = Level()
@@ -94,8 +94,8 @@ def chunk_route(scan, seen, knowledge=None):
 def relocation_route(scan, visited, knowledge=None):
     """A new work site need not reveal previously unknown terrain."""
     policy = (knowledge or DEFAULT).policy
-    from minecraft_interface.plan import LEVEL, grid_route
-    from minecraft_interface.world_map import Level, merge_chunk
+    from .routes import LEVEL, grid_route
+    from .world_map import Level, merge_chunk
     sample = scan["survey"]
     x, y, z = sample["center"]
     level = Level()

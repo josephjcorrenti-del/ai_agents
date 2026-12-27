@@ -110,11 +110,12 @@ async function store(bot, {position,items}, signal, report) {
   },report)
   return stored
 }
-// Take exact amounts of named items, or as much of each as there is.
-async function withdraw(bot, {position,items}, signal, report) {
+// Take exact amounts of named items, or as much of each as there is. Of tools the most worn go first, enchanted ones last.
+// `uses` says for how many blocks a tool is needed: he takes no more of them than that takes, and no enchanted one.
+async function withdraw(bot, {position,items,uses={}}, signal, report={}) {
   const wanted = Object.entries(items ?? {})
   if (!wanted.length || !wanted.every(([name,n]) => Object.hasOwn(bot.registry.itemsByName,name) && Number.isInteger(n) && n > 0) ||
-      wanted.reduce((sum,[,n]) => sum+n,0) > 64) throw Error('invalid-command')
+      wanted.reduce((sum,[,n]) => sum+n,0) > 64 || !Object.values(uses).every(n => Number.isInteger(n) && n > 0)) throw Error('invalid-command')
   if (bot.inventory.emptySlotCount() <= wanted.length) throw Error('chest-blocked')
   const withdrawn = {}
   await opened(bot,position,signal,async window => {
@@ -123,6 +124,21 @@ async function withdraw(bot, {position,items}, signal, report) {
       const amount = Math.min(n,window.containerItems().filter(i => i.type === id).reduce((sum,i) => sum+i.count,0))
       if (!amount) continue
       signal.throwIfAborted()
+      if (bot.registry.itemsByName[name].maxDurability) {
+        const left = i => i.maxDurability-(i.durabilityUsed ?? 0), magic = i => i.enchants?.length ? 1 : 0
+        const tools = window.containerItems().filter(i => i.type === id && !(uses[name] && magic(i))).sort((a,b) => magic(a)-magic(b) || left(a)-left(b))
+        let got = 0
+        for (const tool of tools.slice(0,amount)) {
+          // One place in the bag stays free, for what he digs.
+          if (uses[name] && got >= uses[name] || bot.inventory.emptySlotCount() < 2) break
+          signal.throwIfAborted()
+          await bot.transfer({window,itemType:id,metadata:null,count:1,sourceStart:tool.slot,sourceEnd:tool.slot+1,destStart:window.inventoryStart,destEnd:window.inventoryEnd})
+          got += left(tool)
+          withdrawn[name] = (withdrawn[name] ?? 0)+1
+        }
+        if (uses[name]) report.uses = {...report.uses,[name]:got}
+        continue
+      }
       await window.withdraw(id,null,amount)
       withdrawn[name] = amount
     }

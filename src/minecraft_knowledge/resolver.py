@@ -1,10 +1,10 @@
 """Resolve mechanics, then default, world and agent policy. Anything invalid stops before use."""
-import json
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from .schema import check
+from ai_agent_core.records import load, merge
+from ai_agent_core.schema import check
 
 ROOT = Path(__file__).resolve().parents[2] / "knowledge"
 # Overrides cannot raise these, even if a schema file is edited (decision 154).
@@ -31,33 +31,6 @@ SAFE_GROUPS = ("open", "gravity", "excavation_stable", "exposed_neighbor", "side
                "loose_neighbor", "stump_soil", "station_floor", "station_wall")
 
 
-def unique(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"Duplicate knowledge key: {key}")
-        result[key] = value
-    return result
-
-
-def not_a_number(text):
-    raise ValueError(f"Invalid number: {text}")
-
-
-def load(root, name):
-    return json.loads((Path(root) / name).read_text(encoding="utf-8"), object_pairs_hook=unique,
-                      parse_constant=not_a_number)
-
-
-def merge(base, changes):
-    """Objects merge by key. Lists and values replace, so an ordering is always complete."""
-    result = dict(base)
-    for key, value in changes.items():
-        both = isinstance(value, dict) and isinstance(result.get(key), dict)
-        result[key] = merge(result[key], value) if both else value
-    return result
-
-
 def require(condition, reason):
     if not condition:
         raise ValueError(f"Invalid knowledge: {reason}")
@@ -69,6 +42,7 @@ def check_mechanics(value):
     planks = {rule["product"] for rule in value["wood"].values()}
     require(not set(value["found"]) & (set(recipes) | set(gather)), "a found item can be made or gathered")
     known = set(value["found"]) | set(recipes) | set(gather) | planks | set(value["wood"])
+    require("$planks" in value["fuels"] and set(value["fuels"]) - {"$planks"} <= known, "a fuel is unknown")
     require(value["wood"], "no wood")
     require(not planks & set(recipes), "a plank recipe is defined twice")
     for name, rule in recipes.items():
@@ -151,6 +125,9 @@ def check_policy(value, mechanics):
     require(value["grove"]["near"] < value["grove"]["range"] and value["grove"]["range"] <= GROVE_RANGE, "the tree farm has no room")
     digging = value["mine"]
     require(set(digging["wants"]) == set(digging["depths"]) and set(digging["wants"]) <= {*mechanics["gather"], *mechanics["found"]}, "something to mine for is unknown")
+    require({digging["pickaxe"], digging["shovel"], value["farm"]["hoe"]} <= set(mechanics["recipes"]), "a tool for the mine or the farm has no recipe")
+    require(digging["pickaxe"] in mechanics["tools"]["hard_pickaxe"], "the pickaxe for the mine cannot break iron ore")
+    require(digging["care"]["spare_above"] < digging["care"]["mend_above"] > digging["care"]["mend_at"], "tools would be put aside too early")
     require(digging["better"] in mechanics["recipes"] and digging["better"].endswith("_pickaxe"), "the better pickaxe for the mine has no recipe")
     require(digging["actions"] <= MINE_ACTIONS and digging["health"] > value["danger"]["leave_below"], "a trip to the mine would go too far")
     chart = value["chart"]

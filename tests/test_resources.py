@@ -1,6 +1,6 @@
 import unittest
 
-from minecraft_interface.resources import approaches, valid_scan
+from minecraft_agent_core.resources import approaches, valid_scan
 
 
 class ResourceTests(unittest.TestCase):

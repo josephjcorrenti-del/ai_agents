@@ -3,11 +3,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from minecraft_agent_core.assignments import Assignments
+from ai_agent_core.assignments import Assignments
 from minecraft_agent_core.atlas import Atlas
 from minecraft_agent_core.caesar import better_weapon, decide
 from minecraft_agent_core.come import Ground, leg
-from minecraft_agent_core.experience import Experience
+from ai_agent_core.experience import Experience
 from minecraft_knowledge.vanilla import DEFAULT
 from test_knowledge import GROVE, play
 

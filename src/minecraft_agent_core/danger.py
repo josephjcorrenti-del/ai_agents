@@ -3,8 +3,8 @@ from collections import deque
 from math import hypot
 
 from ai_agent_core.task_core import Task, TaskRun
-from minecraft_interface.inventory import totals
-from minecraft_interface.player import DIRECTIONS
+from .inventory import totals
+from .routes import DIRECTIONS
 from .come import SOFT, Ground, leg
 
 ACTIONS = frozenset({"survey", "navigate", "up", "down", "glide", "fight"})

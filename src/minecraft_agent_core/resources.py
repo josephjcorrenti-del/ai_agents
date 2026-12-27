@@ -1,6 +1,7 @@
 """Validate a local resource scan and find level approaches without moving."""
 from minecraft_knowledge.vanilla import DEFAULT
 from .survey import valid_survey
+from minecraft_knowledge.names import valid
 
 
 def valid_scan(result, position, knowledge=None):
@@ -14,7 +15,7 @@ def valid_scan(result, position, knowledge=None):
     targets = result.get("targets")
     if not isinstance(counts, dict) or not isinstance(targets, list):
         return False
-    if any(not name.isidentifier() or type(n) is not int or n <= 0 for name, n in counts.items()):
+    if any(not valid(name) or type(n) is not int or n <= 0 for name, n in counts.items()):
         return False
     if sum(counts.values()) != sum(c in ".p+-" for row in sample["rows"] for c in row):
         return False
@@ -51,7 +52,7 @@ def valid_scan(result, position, knowledge=None):
 
 
 def approaches(result):
-    from .plan import route
+    from .routes import route
 
     options = []
     for target in result["targets"]:

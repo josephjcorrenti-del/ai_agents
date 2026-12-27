@@ -4,7 +4,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from minecraft_agent_core.farm import claim
-from minecraft_agent_core.initiative import Diary, ideas, surplus
+from ai_agent_core.diary import Diary
+from minecraft_agent_core.initiative import ideas, surplus
 from minecraft_knowledge.vanilla import DEFAULT
 
 EQUIPPED = dict(stone_pickaxe=1, iron_sword=1)

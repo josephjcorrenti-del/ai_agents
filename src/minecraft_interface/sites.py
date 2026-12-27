@@ -2,11 +2,11 @@
 import json
 import os
 from datetime import datetime, timezone
-from pathlib import Path
+from ai_agent_core.state import folder as private
 
 
 def path():
-    return Path.home() / ".local/state/ai_agents/sites.json"
+    return private() / "sites.json"
 
 
 def scope(config):

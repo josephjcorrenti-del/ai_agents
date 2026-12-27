@@ -1,14 +1,11 @@
 """Offline travel exercise. No adapter calls or changes to the session log."""
-from minecraft_interface.configuration import arguments, from_args
 import argparse
 import asyncio
-import json
-from pathlib import Path
 
 from ai_agent_core.task_core import Retryable, State, Task, TaskRun
-from minecraft_interface.plan import LEVEL, grid_route
-from minecraft_interface.player import ROOT, validate
-from minecraft_interface.world_map import rebuild
+from .routes import LEVEL, grid_route
+from .world_map import rebuild
+from ai_agent_core.state import folder as private
 
 
 class SimulatedTravel:
@@ -52,6 +49,8 @@ async def simulate(trip, run):
 
 
 def main():
+    from minecraft_interface.configuration import arguments, from_args
+    from minecraft_interface.player import validate
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("x", type=int)
     parser.add_argument("z", type=int)
@@ -61,7 +60,7 @@ def main():
     try:
         config = from_args(args)
         validate(config)
-        with (Path.home() / ".local/state/ai_agents/sessions.jsonl").open() as log:
+        with (private() / "sessions.jsonl").open() as log:
             level, (x, y, z), stamp, _ = rebuild(log, config, "overworld")
         goal = args.x, args.z
         obstacle = tuple(args.obstacle) if args.obstacle else None

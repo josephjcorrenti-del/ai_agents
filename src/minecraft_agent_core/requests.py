@@ -2,6 +2,8 @@
 import re
 from difflib import get_close_matches
 
+from minecraft_knowledge.names import label
+
 
 def words(text):
     return re.sub(r"[^a-z0-9' ]+", " ", text.lower().replace("\u2019", "'")).split()
@@ -116,7 +118,7 @@ def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), fou
         if crop in crops and phrase in [fill(text, crop=word) for text in requests["phrases"]["plot"]]:
             return "plot", crop, 1
     for name in (*materials, *found):
-        plain_name = name.removeprefix("raw_").replace("_", " ")
+        plain_name = label(name.removeprefix("raw_"))
         if any(phrase == fill(text, ore=word) for text in requests["phrases"]["dig_for"] for word in (plain_name, plain_name+" ore")):
             return "mining", name, 1
     # "There is raw iron in the chest" is worth a look, whatever comes in between.
@@ -182,7 +184,7 @@ def item(rest, rules, known, aliases, loose=False):
     rest, count = [word for word in rest if word not in rules["ignore"]], number(rest, rules)
     if count is not None:
         rest = rest[1:]
-    names = {name.replace("_", " "): name for name in known} | aliases
+    names = {label(name): name for name in known} | aliases
     wanted = " ".join(rest)
     found = names.get(wanted) or names.get(wanted.removesuffix("s"))
     if not found and loose and len(wanted) >= 5:

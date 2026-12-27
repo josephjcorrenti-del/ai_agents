@@ -4,7 +4,7 @@ from ai_agent_core.task_core import State, Task, TaskRun
 from minecraft_agent_core.travel import SimulatedTravel
 from test_plan import BEACH
 from test_world_map import SECOND, CONFIG, row
-from minecraft_interface.world_map import rebuild
+from minecraft_agent_core.world_map import rebuild
 
 
 class TravelTests(unittest.IsolatedAsyncioTestCase):

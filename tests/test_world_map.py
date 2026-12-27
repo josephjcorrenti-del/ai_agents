@@ -3,8 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from minecraft_interface.observations import history
-from minecraft_interface.world_map import grid_route, rebuild
+from minecraft_agent_core.observations import history
+from minecraft_agent_core.routes import grid_route
+from minecraft_agent_core.world_map import rebuild
 from test_plan import BEACH
 
 SECOND = {"center": [22, 63, -6], "rows": [
@@ -66,7 +67,7 @@ class WorldMapTests(unittest.TestCase):
         self.assertTrue(all(level.terrain[cell] == "." for cell in path))
 
     def test_death_invalidates_position_and_stock_until_fresh_read(self):
-        from minecraft_interface.inventory import latest
+        from minecraft_agent_core.inventory import latest
         start = json.loads(row(BEACH))
         start["inventory"] = [{"name": "red_sand", "count": 1}]
         logs = [json.dumps(start), json.dumps(dict(start, passed=False, failure="death"))]

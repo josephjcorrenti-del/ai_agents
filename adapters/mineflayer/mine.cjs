@@ -3,7 +3,7 @@
 // what to dig is decided by the planner. Every block is checked here, before it is touched.
 const {Vec3} = require('vec3')
 const {classify} = require('./terrain.cjs')
-const {is} = require('./knowledge.cjs')
+const {is, current} = require('./knowledge.cjs')
 const {elevation, clear} = require('./elevation.cjs')
 const {navigate, center} = require('./navigate.cjs')
 const {sideAim} = require('./mining.cjs')
@@ -12,7 +12,6 @@ const reach = 20 // How far he looks along open ways.
 const most = 600 // Places reported at once.
 const sight = 16
 const glow = 14 // How far torches and spawners are noticed.
-const spare = 2 // Uses left in a pickaxe.
 const ways = {west:[-1,0],east:[1,0],north:[0,-1],south:[0,1]}
 const axes = Object.values(ways)
 const six = [[0,1,0],[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]]
@@ -26,7 +25,9 @@ const wet = b => ['water','bubble_column'].includes(b.name) || String(b.getPrope
 const stands = (bot,p) => classify(read(bot,p.offset(0,-1,0)),'floor') === 'clear' && free(read(bot,p)) && free(read(bot,p.offset(0,1,0)))
 const pickaxes = bot => bot.inventory.items().filter(i => i.name.endsWith('_pickaxe') && !i.enchants?.length)
 const left = i => (i.maxDurability ?? 0)-(i.durabilityUsed ?? 0)
-const fine = i => i.maxDurability > 200 // Iron and better. Kept for ore that nothing cheaper in his bag can break.
+const fine = i => i.maxDurability > care().spare_above // Iron and better. Kept for ore that nothing cheaper in his bag can break.
+const care = () => current().policy.mine.care // From how many uses on a tool is spared, and when it is put aside to be mended.
+const usable = i => left(i) > (i.maxDurability > care().mend_above ? care().mend_at : 0) // Everything cheaper is used until it breaks.
 const cheap = (a,b) => a.maxDurability-b.maxDurability || left(a)-left(b)
 
 // A place for a station in a room he dug: next to him on the same level, on solid rock, below ground.
@@ -94,7 +95,7 @@ function light(bot, here) {
 
 function prospect(bot) {
   const here = bot.entity.position.floored(), eye = bot.entity.position.offset(0,bot.entity.eyeHeight || 1.62,0)
-  const ores = [], near = [], lights = [], spawners = [], picks = pickaxes(bot).filter(i => left(i) > spare)
+  const ores = [], near = [], lights = [], spawners = [], picks = pickaxes(bot).filter(usable)
   for (let x=-sight;x<=sight;x++) for (let y=-sight;y<=sight;y++) for (let z=-sight;z<=sight;z++) {
     const p = here.offset(x,y,z), b = read(bot,p)
     if (!b) continue
@@ -285,9 +286,17 @@ const soft = b => b.material === 'mineable/shovel'
 // A shovel for soft ground, or something that does not wear out. Never a pickaxe.
 async function spade(bot) {
   const items = bot.inventory.items()
-  const tool = items.filter(i => i.name.endsWith('_shovel') && !i.enchants?.length && left(i) > spare).sort(cheap)[0] ?? items.find(i => !i.maxDurability)
+  const tool = items.filter(i => i.name.endsWith('_shovel') && !i.enchants?.length && usable(i)).sort(cheap)[0] ?? items.find(i => !i.maxDurability)
   if (!tool) { if (bot.heldItem) await bot.unequip('hand') }
   else if (bot.heldItem?.slot !== tool.slot) await bot.equip(tool,'hand')
+}
+
+// Dig, and when the tool breaks wait until he knows. The server knows at once. With a tool that is gone the next block would not break.
+async function strike(bot, b) {
+  await bot.dig(b,true)
+  const tool = bot.heldItem
+  if (!tool?.maxDurability || left(tool) > 1) return
+  for (let ticks=0;ticks<20 && bot.heldItem?.slot === tool.slot && bot.heldItem.name === tool.name;ticks++) await bot.waitForTicks(1)
 }
 
 // Dig one block. Return 'dug', or why not.
@@ -315,8 +324,8 @@ async function cut(bot, p, own, signal, clearing=false, patch=false) {
   if (free(b)) return 'dug'
   if (soft(b)) await spade(bot)
   else {
-    const usable = pickaxes(bot).filter(i => left(i) > spare), tool = usable.filter(i => b.canHarvest(i.type)).sort(cheap)[0]
-    if (!usable.length) return 'worn'
+    const picks = pickaxes(bot).filter(usable), tool = picks.filter(i => b.canHarvest(i.type)).sort(cheap)[0]
+    if (!picks.length) return 'worn'
     if (!tool) return 'hard'
     if (fine(tool) && !ore(b)) return 'worn'
     if (bot.heldItem?.slot !== tool.slot) await bot.equip(tool,'hand')
@@ -331,7 +340,7 @@ async function cut(bot, p, own, signal, clearing=false, patch=false) {
   const stop = () => bot.stopDigging()
   signal.addEventListener('abort',stop,{once:true})
   bot.on('health',stop)
-  try { await bot.dig(b,true) } catch { return 'stopped' } finally { signal.removeEventListener('abort',stop); bot.off('health',stop) }
+  try { await strike(bot,b) } catch { return 'stopped' } finally { signal.removeEventListener('abort',stop); bot.off('health',stop) }
   if (!free(read(bot,p)) && !(clearing && falls(read(bot,p)))) return 'stopped'
   own.add(p.toString())
   return 'dug'
@@ -362,7 +371,7 @@ async function unbury(bot, signal) {
     if (!p) { still++; await bot.waitForTicks(1); continue }
     still = 0
     await spade(bot)
-    try { await bot.dig(read(bot,p),true); dug++ } catch { await bot.waitForTicks(2) }
+    try { await strike(bot,read(bot,p)); dug++ } catch { await bot.waitForTicks(2) }
   }
   return dug
 }

@@ -1,9 +1,6 @@
 import importlib.util
-import subprocess
-import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 SCRIPT = (
     Path(__file__).resolve().parents[1]

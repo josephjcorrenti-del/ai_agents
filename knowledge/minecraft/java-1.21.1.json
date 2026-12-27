@@ -127,6 +127,7 @@
     "pumpkin": {"block": "pumpkin", "stem": "pumpkin_stem", "attached": "attached_pumpkin_stem", "seed": "pumpkin_seeds", "soil": "farmland"},
     "melon_slice": {"block": "melon", "stem": "melon_stem", "attached": "attached_melon_stem", "seed": "melon_seeds", "soil": "farmland"}
   },
+  "fuels": {"charcoal": 8, "coal": 8, "$planks": 1.5},
   "sights": ["iron_ore", "coal_ore", "copper_ore", "gold_ore", "lapis_ore", "redstone_ore", "diamond_ore", "emerald_ore", "chest", "barrel", "furnace", "crafting_table"],
   "pens": ["_fence", "_fence_gate", "_wall"],
   "leftovers": ["milk_bucket", "water_bucket", "lava_bucket", "honey_bottle", "dragon_breath"],

@@ -6,7 +6,6 @@ from .atlas import WALKABLE
 BESIDE = 1  # What falls this many blocks around him is picked up without another step.
 NEIGHBOR = 3  # A plant this close decides what is planted beside it.
 PLOT = 2  # Blocks from the middle of a field he laid out to its edge.
-LOST = 4  # Places in a row he could not get to before he gives up on a field.
 STOP = 4  # What one stop costs him, in blocks of walking.
 BATCH = 32  # Places the adapter takes in one go.
 

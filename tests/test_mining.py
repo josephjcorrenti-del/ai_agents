@@ -1,7 +1,7 @@
 import unittest
 from ai_agent_core.task_core import TaskBlocked
 from minecraft_agent_core.gather import Gather, mining_plan
-from minecraft_interface.resources import valid_mining
+from minecraft_agent_core.resources import valid_mining
 from minecraft_agent_core.production import production
 
 

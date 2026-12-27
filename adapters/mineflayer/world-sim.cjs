@@ -124,9 +124,9 @@ function createBot(options) {
   bot.setQuickBarSlot = n => { held = bot.QUICK_BAR_START+n }
   const gain = name => {
     const stack = items().find(i => i.name === name)
-    if (stack) return void stack.count++
+    if (stack && !data.itemsByName[name].maxDurability) return void stack.count++ // Tools do not stack.
     const slot = slots.findIndex((s,i) => i >= 10 && i < 36 && !s)
-    slots[slot] = {name,count:1,slot,type:data.itemsByName[name].id}
+    return slots[slot] = {name,count:1,slot,type:data.itemsByName[name].id}
   }
   // Drops follow vanilla: a random toss, gravity, friction, and pickup within one block
   // sideways and half a block vertically after ten ticks.
@@ -212,6 +212,13 @@ function createBot(options) {
     }
     const tool = bot.heldItem, yields = block.canHarvest(tool?.type ?? null)
     await bot.waitForTicks(5)
+    if (tool?.gone) {
+      // The server knows that this tool has broken. It gives the block back.
+      const was = read(block.position).name
+      put(block.position,'air'); spec.ghosts = (spec.ghosts ?? 0)+1
+      void bot.waitForTicks(2).then(() => put(block.position,was))
+      return
+    }
     put(block.position,'air'); loosen(block.position)
     for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       const beside = block.position.offset(dx,0,dz), stem = read(beside).name
@@ -226,7 +233,11 @@ function createBot(options) {
     const above = block.position.offset(0,1,0)
     if (read(above).name === 'short_grass') put(above,'air')
     if (block.name.endsWith('_bed')) for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) if (read(block.position.offset(dx,0,dz)).name === block.name) put(block.position.offset(dx,0,dz),'air')
-    if (tool?.maxDurability && ++tool.durabilityUsed >= tool.maxDurability) slots[held] = null
+    // As from a real server, he hears a little later that a tool has broken.
+    if (tool?.maxDurability && tool.durabilityUsed+1 >= tool.maxDurability) {
+      tool.gone = true
+      void bot.waitForTicks(2).then(() => { const at = slots.indexOf(tool); if (at >= 0) slots[at] = null })
+    } else if (tool?.maxDurability) tool.durabilityUsed++
     if (['short_grass','tall_grass'].includes(block.name)) { if (random() < 1/8) drop(block.position,'wheat_seeds') }
     else if (yields && block.name !== 'oak_leaves') drop(block.position,drops[block.name] ?? block.name)
   }
@@ -287,9 +298,27 @@ function createBot(options) {
   for (const at of Object.keys(spec.containers ?? {})) put(new Vec3(...at.split(',').map(Number)),'chest')
   bot.openContainer = async block => {
     const stock = spec.containers[key(block.position.x,block.position.y,block.position.z)]
+    // Wear of the tools in here, as uses gone. The last ones in the chest are the worn ones.
+    const worn = ((spec.worn ??= {})[key(block.position.x,block.position.y,block.position.z)] ??= {})
+    const used = (name,n) => { const known = worn[name] ?? []; return [...Array(Math.max(0,n-known.length)).fill(0),...known] }
+    const listed = () => Object.entries(stock).flatMap(([name,count]) => {
+      const type = data.itemsByName[name].id, maxDurability = data.itemsByName[name].maxDurability
+      return maxDurability ? used(name,count).map(durabilityUsed => ({name,count:1,type,maxDurability,durabilityUsed,enchants:[]})) : [{name,count,type}]
+    }).map((item,slot) => ({...item,slot}))
+    let cells = listed() // As in a real chest, what is taken out leaves its place empty.
     await bot.waitForTicks(2)
+    bot.transfer = async ({itemType,sourceStart}) => {
+      const tool = cells[sourceStart]
+      if (tool?.type !== itemType || !tool.maxDurability) throw Error('Simulated chest has no such tool')
+      cells[sourceStart] = null
+      const wear = used(tool.name,stock[tool.name])
+      wear.splice(wear.indexOf(tool.durabilityUsed),1)
+      worn[tool.name] = wear
+      Object.assign(gain(tool.name),{maxDurability:tool.maxDurability,durabilityUsed:tool.durabilityUsed,enchants:[]})
+      if (!--stock[tool.name]) delete stock[tool.name]
+    }
     bot.currentWindow = {
-      containerItems: () => Object.entries(stock).map(([name,count]) => ({name,count,type:data.itemsByName[name].id})),
+      containerItems: () => cells.filter(i => i && stock[i.name]).map(i => i.maxDurability ? i : {...i,count:stock[i.name]}),
       withdraw: async (type,_,count) => {
         const {name} = data.items[type]
         if (!(stock[name] >= count)) throw Error('Simulated chest is short')
@@ -301,14 +330,16 @@ function createBot(options) {
         if (packed.has(key(block.position.x,block.position.y,block.position.z))) throw Error('Simulated chest is full')
         for (;count;count--) {
           const at = slots.findIndex(s => s?.name === name)
+          if (data.itemsByName[name].maxDurability) worn[name] = [...used(name,stock[name] ?? 0),slots[at].durabilityUsed ?? 0]
           if (!--slots[at].count) slots[at] = null
           stock[name] = (stock[name] ?? 0)+1
         }
+        cells = listed()
       }
     }
     return bot.currentWindow
   }
-  const ovens = new Map(), burns = {coal:1600,charcoal:1600} // What is left in a furnace keeps burning.
+  const ovens = new Map(), burns = Object.fromEntries(Object.entries(current().fuels).map(([k,n]) => [k,n*200])) // What is left in a furnace keeps burning.
   bot.openFurnace = async block => {
     const at = key(block.position.x,block.position.y,block.position.z)
     if (!ovens.has(at)) ovens.set(at,{input:null,fuel:spec.furnace?.fuel ?? null,output:null,cooked:0,heat:0})
@@ -316,7 +347,7 @@ function createBot(options) {
     const typed = item => item && {...item,type:data.itemsByName[item.name].id}
     const burn = () => {
       if (!cell.input || !cell.fuel && !cell.heat) return
-      if (!cell.heat) { cell.heat = burns[cell.fuel.name] ?? 300; if (!--cell.fuel.count) cell.fuel = null }
+      if (!cell.heat) { cell.heat = burns[cell.fuel.name] ?? burns.$planks; if (!--cell.fuel.count) cell.fuel = null }
       cell.heat--
       if (++cell.cooked%200) return
       cell.output = {name:Object.entries(current().recipes).find(([,r]) => r.smelt && (r.inputs[0].item === cell.input.name || r.inputs[0].item === '$log' && current().wood[cell.input.name]))[0],count:(cell.output?.count ?? 0)+1}

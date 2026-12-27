@@ -6,7 +6,7 @@ from collections import deque
 from math import floor, hypot
 from pathlib import Path
 
-from minecraft_interface.player import DIRECTIONS
+from .routes import DIRECTIONS
 
 GRID = 4  # Blocks between the columns looked at, as in the coarse view of the atlas.
 STEEP = 6  # A greater difference in height between two of these columns is a cliff.

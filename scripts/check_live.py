@@ -424,6 +424,8 @@ SCENARIOS = {
         player=farmhand(("make two glass", 1))), None, None),
     "another chest when home is full": (dict(orders=2, seconds=80, full=True, blocks=pool(range(5, 9), range(-3, 4), "sand"), containers={"-3,64,-3": dict(oak_log=6)}, stock=dict(crafting_table=1),
         player=farmhand(("get two sand", 1))), ["settled", "getting", "withdrew", "chested", "delivered"], None),
+    "another chest from the edge of a field": (dict(orders=2, seconds=100, full=True, blocks=pool(range(5, 9), range(-3, 4), "sand") | {f"{x},63,{z}": "farmland:7" for x in range(-9, 3) for z in range(-12, -4)},
+        containers={"-3,64,-6": dict(oak_log=6)}, stock=dict(crafting_table=1), player=farmhand(("get two sand", 1))), ["settled", "getting", "withdrew", "chested", "delivered"], None),
     "a third chest beside two full double ones": (dict(orders=2, seconds=80, full=True, blocks=pool(range(5, 9), range(-3, 4), "sand"),
         containers={"-3,64,-3": dict(oak_log=6), "-3,64,-2": dict(oak_log=6), "-3,64,2": dict(dirt=64), "-3,64,3": dict(dirt=64)}, stock=dict(crafting_table=1),
         player=farmhand(("get two sand", 1))), ["settled", "getting", "withdrew", "chested", "delivered"], None),
@@ -467,6 +469,9 @@ SCENARIOS = {
         blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"25,44,-4": "coal_ore", "25,44,-5": "coal_ore"}, whole=["25,44,-4", "25,44,-5"], player=miner()), None, None),
     "takes ore out of a step of the stairs": (dict(MINER, orders=3, seconds=150, policy=SHORT, brews="raw_copper", stock=dict(iron_sword=1, cobblestone=6),
         blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"15,54,0": "copper_ore"}, whole=["15,54,0"], player=miner()), None, None),
+    "uses worn pickaxes up": (dict(MINER, orders=3, seconds=150, policy=dict(ALERT, mine=dict(trip=40), initiative=dict(idle_seconds=9999)), wears=6,
+        containers={"-3,64,-3": dict(cobblestone=60, torch=40, stone_pickaxe=8, bread=9, oak_log=9)}, worn={"-3,64,-3": dict(stone_pickaxe=[130, 129, 130, 130, 129, 130])},
+        blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")}, player=miner()), None, None),
     "goes coal mining when asked": (dict(MINER, orders=3, seconds=150, policy=dict(ALERT, mine=dict(trip=12), initiative=dict(idle_seconds=9999)), brews="coal", stock=dict(iron_sword=1, cobblestone=9),
         blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"15,54,0": "coal_ore"}, whole=["15,54,0"],
         player=dict(FARMER, script=[*miner()["script"][:2], dict(replies=2, say="Agent, go coal mining")])), None, None),
@@ -751,6 +756,10 @@ def run(name):
     talk = talk and end.get("furnace") == spec.get("furnace")
     talk = talk and spec.get("holds", "white_bed") in {**end["stock"], **({} if "holds" in spec else {"white_bed": 1})}
     talk = talk and spec.get("brews") in (None, *(item for held in (end.get("containers") or {}).values() for item in held))
+    # So many worn pickaxes had to be used up. None may have been made, and one new one must still be in the chest.
+    if spec.get("wears"):
+        talk = talk and sum("stone pickaxe" in line and "out of the chest" in line for line in said) == 1 and not any("I have the" in line and "pickaxe" in line for line in said)
+        talk = talk and 1 <= sum(held.get("stone_pickaxe", 0) for held in end["containers"].values()) <= 8-spec["wears"]
     # So much coal must lie in the chests at home, not in the mine.
     talk = talk and sum(held.get("coal", 0) for at, held in (end.get("containers") or {}).items() if int(at.split(",")[1]) > 60) >= spec.get("hoard", 0)
     # Ore he took out of a floor, with something else in its place.
@@ -763,7 +772,7 @@ def run(name):
         talk = any(item.endswith("_bed") for item in end["stock"])
         wool = sum(n for item, n in end["stock"].items() if item.endswith("_wool")) + 3*talk
         text.write(f"\nHunted {len(end.get('hunted', ()))}, wool won {wool}, sheep left {len(end['animals'])}, on the ground {end['items']}\n")
-    good = (code == 0 or left) and talk and not end.get("died") and not end.get("knocked") and beside in (None, arrived) and "porkchop" not in end.get("eaten", [])
+    good = (code == 0 or left) and talk and not end.get("died") and not end.get("knocked") and not end.get("ghosts") and beside in (None, arrived) and "porkchop" not in end.get("eaten", [])
     return name, good, end.get("said"), [round(n, 1) for n in end["start"]], text.getvalue()
 
 

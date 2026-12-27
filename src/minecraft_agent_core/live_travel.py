@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from math import dist, floor
 
 from ai_agent_core.task_core import Retryable, Task, TaskRun
-from minecraft_interface.plan import detour, route
+from .routes import detour, route
 
 
 class TravelStopped(RuntimeError):

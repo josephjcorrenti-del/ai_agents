@@ -3,7 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from minecraft_interface.plan import directions, latest_survey, route
+from minecraft_agent_core.routes import directions, route
+from minecraft_interface.plan import latest_survey
 
 BEACH = {"center": [18, 63, -2], "rows": [
     "###+#++....", "###+++..p.p", "##++++..p..", "+++++p.....",

@@ -3,7 +3,7 @@ import unittest
 
 from ai_agent_core.task_core import State
 from minecraft_agent_core.explore import Explore, footprint, next_route
-from minecraft_interface.world_map import rebuild
+from minecraft_agent_core.world_map import rebuild
 from test_world_map import CONFIG, row
 
 

@@ -2,7 +2,7 @@
 from collections import deque
 
 from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
-from minecraft_interface.player import DIRECTIONS
+from .routes import DIRECTIONS
 from .come import SOFT, Ground, leg
 
 ACTIONS = frozenset({"survey", "navigate", "up", "down", "burrow"})

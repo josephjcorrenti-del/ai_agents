@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from minecraft_interface.observations import compare, observation
+from minecraft_agent_core.observations import compare, observation
 
 
 class RouteHistory(unittest.TestCase):

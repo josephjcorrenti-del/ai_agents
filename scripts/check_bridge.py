@@ -2,7 +2,7 @@
 import asyncio
 import tempfile
 from minecraft_interface.player import BRIDGE, exchange, verify
-from minecraft_interface.plan import detour
+from minecraft_agent_core.routes import detour
 from minecraft_agent_core.live_travel import LiveTravel
 from minecraft_agent_core.gather import Gather
 from minecraft_agent_core.crafting import CraftTable

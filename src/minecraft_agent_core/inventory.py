@@ -1,6 +1,7 @@
 """Inventory snapshots contain counts only. Never infer a full inventory from a delta."""
 from collections import Counter
 import json
+from minecraft_knowledge.names import valid
 
 
 def totals(items):
@@ -11,7 +12,7 @@ def totals(items):
         if not isinstance(stack, dict):
             raise ValueError("Invalid stack")
         name, amount = stack.get("name"), stack.get("count")
-        if not isinstance(name, str) or not name.isidentifier() or type(amount) is not int or amount < 1:
+        if not valid(name) or type(amount) is not int or amount < 1:
             raise ValueError("Invalid item or count")
         counts[name] += amount
     return dict(sorted(counts.items()))

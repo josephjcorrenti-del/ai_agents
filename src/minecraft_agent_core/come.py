@@ -4,10 +4,10 @@ from collections import Counter
 from math import floor, hypot
 
 from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
-from minecraft_interface.player import DIRECTIONS
+from .routes import DIRECTIONS
 from minecraft_knowledge.vanilla import DEFAULT
 from .atlas import LOW, STEERED, WALKABLE
-from .experience import Experience
+from ai_agent_core.experience import Experience
 
 # Refusals that leave Adam standing. Anything else ends the connection.
 SOFT = {"terrain-obstruction", "unsafe-ledge", "unstable-start", "start-mismatch", "route-changed", "stalled",

@@ -1,8 +1,8 @@
 """Read shared facility observations from the existing session journal."""
 import json
-from pathlib import Path
 
 from minecraft_agent_core.hermione import vanished
+from ai_agent_core.state import folder as private
 
 
 def known_tables(lines, config):
@@ -48,7 +48,7 @@ def known_containers(lines, config):
 
 
 def nearby_memory(config, read=known_tables):
-    path = Path.home() / ".local/state/ai_agents/sessions.jsonl"
+    path = private() / "sessions.jsonl"
     if not path.exists():
         return []
     with path.open(encoding="utf-8") as log:

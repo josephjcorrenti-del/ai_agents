@@ -33,7 +33,7 @@ function parse(text) {
 }
 const load = (root,name) => parse(fs.readFileSync(path.join(root,name),'utf8'))
 
-// The same JSON Schema subset as minecraft_knowledge/schema.py. Unsupported keywords are errors.
+// The same JSON Schema subset as ai_agent_core/schema.py. Unsupported keywords are errors.
 function check(value, schema, root=schema, at='$') {
   const need = (ok,reason) => { if (!ok) throw Error(`Invalid knowledge at ${at}: ${reason}`) }
   const rules = {
@@ -72,11 +72,12 @@ const within = (part,whole) => part.every(v => whole.includes(v))
 const families = (mechanics,source) => Object.entries(mechanics.families)
   .filter(([,members]) => within(members,Object.keys(mechanics[source]))).map(([name]) => '$'+name)
 
-function checkMechanics({trees,wood,recipes,gather,tools,blocks,families,crops,found}) {
+function checkMechanics({fuels,trees,wood,recipes,gather,tools,blocks,families,crops,found}) {
   const products = Object.keys(recipes)
   const planks = Object.values(wood).map(r => r.product)
   need(!found.some(f => products.includes(f) || own(gather,f)),'a found item can be made or gathered')
   const known = [...products,...found,...Object.keys(gather),...planks,...Object.keys(wood)]
+  need(own(fuels,'$planks') && Object.keys(fuels).every(f => f === '$planks' || known.includes(f)),'a fuel is unknown')
   need(planks.length,'no wood')
   need(!planks.some(p => products.includes(p)),'a plank recipe is defined twice')
   for (const [name,rule] of Object.entries(recipes)) {
@@ -143,6 +144,9 @@ function checkPolicy(policy,mechanics) {
   need(policy.grove.near < policy.grove.range,'the tree farm has no room')
   need(Object.keys(policy.mine.wants).sort().join() === Object.keys(policy.mine.depths).sort().join() &&
     within(Object.keys(policy.mine.wants),[...Object.keys(mechanics.gather),...mechanics.found]),'something to mine for is unknown')
+  need(within([policy.mine.pickaxe,policy.mine.shovel,policy.farm.hoe],Object.keys(mechanics.recipes)),'a tool for the mine or the farm has no recipe')
+  need(mechanics.tools.hard_pickaxe.includes(policy.mine.pickaxe),'the pickaxe for the mine cannot break iron ore')
+  need(policy.mine.care.spare_above < policy.mine.care.mend_above && policy.mine.care.mend_above > policy.mine.care.mend_at,'tools would be put aside too early')
   need(own(mechanics.recipes,policy.mine.better) && policy.mine.better.endsWith('_pickaxe'),'the better pickaxe for the mine has no recipe')
   need(policy.mine.health > policy.danger.leave_below,'a trip to the mine would go too far')
   need(policy.chart.daylight >= 25*policy.chart.out,'a voyage would not be over by nightfall')
@@ -216,9 +220,9 @@ function resolve({version,world,agent,root=ROOT}={}) {
 // One adapter process serves one game version.
 let active
 function use(options) {
-  const {mechanics} = resolve(options)
+  const {mechanics,policy} = resolve(options)
   const blocks = Object.fromEntries(Object.entries(mechanics.blocks).map(([k,v]) => [k,new Set(v)]))
-  active = {...mechanics,blocks}
+  active = {...mechanics,blocks,policy}
   return active
 }
 const current = () => active ?? use()
