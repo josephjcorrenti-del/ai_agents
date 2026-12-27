@@ -201,7 +201,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     from minecraft_agent_core import food
     from minecraft_agent_core.shelter import Shelter
     from minecraft_agent_core.places import MINE, recall, remark
-    from minecraft_agent_core.requests import GUESS, addressed, closest, fill, intents, object_of, understood
+    from minecraft_agent_core.requests import GUESS, addressed, chat_lines, closest, fill, intents, object_of, understood
     from minecraft_agent_core.wood_search import history as wood_history
     from . import player
     from minecraft_knowledge.resolver import resolve as resolve_knowledge
@@ -297,9 +297,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         text = fill(requests["replies"][reply], **values)
         print(f"{by or requests['name']}: {text}", flush=True)
         note("said", by=by or requests["name"], text=text)
-        if by:
-            text = f"{by}: {text}"[:100]
-        await ask("say", dict(text=text))
+        for line in chat_lines(text, by or ""):
+            await ask("say", dict(text=line))
         if reply in requests["located"]:
             await say("whereabouts", **dict(zip("xyz", (floor(n) for n in body["position"]))))
 

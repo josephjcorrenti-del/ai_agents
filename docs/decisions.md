@@ -318,6 +318,7 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 280 | When he leaves the mine, the room keeps a quarter of all our coal and charcoal, a stack at most, and the rest goes home. Before that it kept up to a stack, and the chests at home stayed short. Refines 258. |
 | 281 | “Go coal mining” names what the trip is for: coal, iron or copper. |
 | 282 | On a trip he keeps enough actions back to reach the mining room from where he is and see to it, out of what is left for the mine and for the whole order. |
+| 283 | A message too long for one chat line is sent as several, split between words. Nothing is cut off. |
 
 ## Earlier IDs
 

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from minecraft_agent_core.come import Ground
-from minecraft_agent_core.requests import intent, intents
+from minecraft_agent_core.requests import chat_lines, intent, intents
 from minecraft_interface.configuration import resolve
 from minecraft_interface.player import verify
 from minecraft_knowledge.resolver import ROOT, load, resolve as knowledge
@@ -40,6 +40,20 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(order("Adam, go iron mining"), ("mining", "raw_iron", 1))
         self.assertEqual(order("Adam, go mining"), "mining")
         self.assertEqual(order("Adam, mine coal"), ("get", "coal", 1))
+
+    def test_a_long_message_becomes_several_lines(self):
+        text = ("I put 39 andesite, 25 coal, 38 cobblestone, 32 copper ingot, 31 diorite, 66 granite, 3 iron ingot, "
+                "8 stone pickaxes, 14 torch in the chest.")
+        for by in ("", "Hermione"):
+            lines = chat_lines(text, by)
+            start = f"{by}: " if by else ""
+            self.assertEqual(len(lines), 2)
+            self.assertTrue(all(len(line) <= 100 and line.startswith(start) for line in lines))
+            self.assertEqual(" ".join(line[len(start):] for line in lines), text)
+        self.assertEqual(chat_lines("I'm here."), ["I'm here."])
+        self.assertEqual(chat_lines("x"*100), ["x"*100])
+        # A line may not begin with a sign, such as that of a coordinate.
+        self.assertEqual(chat_lines("go to -70 18", most=8), ["go", "to -70", "18"])
 
     def test_directions_come_from_the_list_of_explorers(self):
         rules = knowledge(agent="adam").policy["requests"]

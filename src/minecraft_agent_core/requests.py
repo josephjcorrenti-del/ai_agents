@@ -192,7 +192,18 @@ def item(rest, rules, known, aliases, loose=False):
 
 
 def fill(reply, **values):
-    """Complete a reply and keep it to one plain line that fits the chat."""
+    """Complete a reply, in plain characters."""
     for key, value in values.items():
         reply = reply.replace("{" + key + "}", str(value))
-    return re.sub(r"[^ -~]", "", reply)[:100]
+    return re.sub(r"[^ -~]", "", reply)
+
+
+def chat_lines(text, by="", most=100):
+    """Split a reply into lines that fit the chat, between words. The chat takes no line that begins with a sign."""
+    start, lines = f"{by}: " if by else "", []
+    room = most-len(start)
+    while len(text) > room:
+        cut = max((m.start() for m in re.finditer(r" (?=[A-Za-z0-9])", text[:room+2]) if 0 < m.start() <= room), default=room)
+        lines.append(start+text[:cut].rstrip())
+        text = text[cut:].lstrip()
+    return [*lines, start+text] if text else lines

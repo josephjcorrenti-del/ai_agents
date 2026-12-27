@@ -256,7 +256,7 @@ The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 
 - [ ] Verify live: fewer stairs. On three trips on 2026-12-27 they took 22 to 35 percent of the time, and he climbed up to 279 blocks.
 - [x] Verify live: coal out of the floor, near (−66, 51, −665), with the seam behind it: 43 pieces (2026-12-27, `experiment_003`).
 - [x] Verify live: “go coal mining” (2026-12-27, `experiment_003`), with 44 coal.
-- [ ] Verify live: coal comes home from the mining room. On 2026-12-27 his actions ran out one step from it, with 64 coal in the chest. He keeps enough back now. Shown in simulation.
+- [x] Verify live: coal comes home from the mining room: 25 pieces (2026-12-27, `experiment_003`).
 - [ ] Use stone and iron pickaxes until they break, the most worn first. Keep only worn diamond or enchanted ones. Worn stone ones pile up at home.
 - [ ] Go on mining through the night and storms until the owner calls him, instead of waiting below the entrance. “Go to sleep” must work down there too.
 - [ ] With building: a fixed bed at home for his respawn point, as part of a home circuit, and perhaps one in the mining room. He picks up his bed after sleeping.
