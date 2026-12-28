@@ -2,7 +2,7 @@
 import math
 import re
 
-TYPES = {"object": dict, "array": list, "string": str}
+TYPES = {"object": dict, "array": list, "string": str, "boolean": bool}
 NOTES = {"$schema", "$defs", "title", "description"}
 
 

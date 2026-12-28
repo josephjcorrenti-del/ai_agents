@@ -24,12 +24,24 @@ def surplus(carried, knowledge):
     keep = dict.fromkeys(tools, 1) | dict.fromkeys(knowledge.policy["food"]["eat"], knowledge.policy["food"]["carry"])
     keep |= dict.fromkeys(knowledge.members("$bed"), 1) if "bed" in mechanics["families"] else {}
     keep |= rules["keep"]
+    # Whatever is missing in dirt to close himself in at night he keeps in cobblestone.
+    keep["cobblestone"] = max(keep.get("cobblestone", 0), knowledge.policy["shelter"]["blocks"]-carried.get("dirt", 0))
     return {name: n-keep.get(name, 0) for name, n in carried.items() if n > keep.get(name, 0)}
 
 
-def ideas(carried, stored, farms, knowledge, diary, craft, ore=None):
+def fed(stock, knowledge):
+    return any(stock.get(name) for name in knowledge.policy["food"]["eat"])
+
+
+def pressing(idea, fed, knowledge):
+    """Short jobs, and food when there is none, do not wait for anything else. No model is asked about them either."""
+    return idea.kind in knowledge.policy["initiative"]["first"] or not fed and (idea.kind == "farm" or idea.goal in knowledge.policy["food"]["eat"])
+
+
+def ideas(carried, stored, farms, knowledge, diary, craft, ore=None, elsewhere=None):
     """Everything worth doing now, best first. `stored` is what the chests at home hold, `farms` whether crops are known near home,
-    `craft` tells whether so many of an item can be made from what there is, `ore` what to go mining for, if there is a mine he knows."""
+    `craft` tells whether so many of an item can be made from what there is, `ore` what to go mining for, if there is a mine he knows,
+    `elsewhere` what lies in the outposts. That need not be gathered again, but it is not at hand either."""
     rules, found = knowledge.policy["initiative"], []
     if any(owned_sapling in knowledge.mechanics["trees"]["saplings"] for owned_sapling in (*carried, *stored)):
         found.append(Idea("trees"))
@@ -38,7 +50,7 @@ def ideas(carried, stored, farms, knowledge, diary, craft, ore=None):
     if sum(surplus(carried, knowledge).values()) >= rules["clutter"]:
         found.append(Idea("tidy"))
     found += [Idea("tool", name) for name in rules["tools"] if not carried.get(name) and craft(name, 1 if stored.get(name) else rules["enough"])]
-    owned = Counter(stored)
+    owned, all_there = Counter(stored), Counter(stored) + Counter(elsewhere or {})
     for goal, least in rules["products"].items():
         same = rules["same"].get(goal)
         have = owned[goal] + carried.get(goal, 0) + (owned[same] + carried.get(same, 0) if same else 0)
@@ -48,19 +60,21 @@ def ideas(carried, stored, farms, knowledge, diary, craft, ore=None):
             found.append(Idea("make", goal, count, have))
     seeds = {crop.get("seed") for crop in knowledge.mechanics["crops"].values()}
     for goal, least in rules["stocks"].items():
-        have = sum(owned[name] for name in (*knowledge.members(goal), *filter(None, [rules["same"].get(goal)])))
+        have = sum(all_there[name] for name in (*knowledge.members(goal), *filter(None, [rules["same"].get(goal)])))
         if have < least and (farms or goal not in seeds):
             found.append(Idea("stock", goal, min(knowledge.policy["objective_max"], least-have), have))
+    found.append(Idea("explore"))
     found = [idea for idea in found if not diary.rests(idea.key)]
     if ore and not diary.rests("mine"):
-        found.append(Idea("mine", ore, 1, owned[ore] + carried.get(ore, 0)))
+        found.append(Idea("mine", ore, 1, all_there[ore] + carried.get(ore, 0)))
+    found = [idea for idea in found if idea.kind in rules["priority"]]  # Not every agent does every kind of work.
     order, never = rules["priority"], datetime.min.replace(tzinfo=timezone.utc)
-    fed = any(owned[name] + carried.get(name, 0) for name in knowledge.policy["food"]["eat"])
+    eats = fed(owned + Counter(carried), knowledge)
 
     def turn(idea):
-        """Short jobs, and food when there is none, do not wait. Everything else takes turns: what was done longest ago comes first."""
-        pressing = idea.kind in rules["first"] or not fed and (idea.kind == "farm" or idea.goal in knowledge.policy["food"]["eat"])
-        return not pressing, diary.last.get(idea.kind, never) if not pressing else never
+        """What presses comes first. Everything else takes turns: what was done longest ago comes first."""
+        hurry = pressing(idea, eats, knowledge)
+        return not hurry, diary.last.get(idea.kind, never) if not hurry else never
 
     # Of several stocks, the one that is lowest for what is wanted comes first.
     return sorted(found, key=lambda i: (*turn(i), order.index(i.kind), i.have/rules["stocks"][i.goal] if i.kind == "stock" else 0))

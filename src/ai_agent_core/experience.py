@@ -1,7 +1,8 @@
 """What an agent has tried and how it went. It adds to the rules of the game and never overrides them."""
 import json
-import os
 from pathlib import Path
+
+from . import state
 
 
 class Experience:
@@ -44,7 +45,4 @@ class Experience:
 
     def save(self):
         if self.path:
-            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            draft = self.path.with_suffix(".tmp")
-            draft.write_text(json.dumps(dict(version=1, known=self.known), indent=1) + "\n", encoding="utf-8")
-            os.replace(draft, self.path)
+            state.write(self.path, json.dumps(dict(version=1, known=self.known), indent=1) + "\n")

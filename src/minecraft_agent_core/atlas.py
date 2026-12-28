@@ -1,9 +1,10 @@
 """What agents have seen of a world, by chunk, kept between sessions. Heights are where the feet would be."""
 import json
-import os
 from datetime import datetime, timezone
 from math import dist
 from pathlib import Path
+
+from ai_agent_core import state
 
 WALKABLE = ".plcifd"
 STEERED = "ifd"  # Ice, farmland and paths are crossed with the action glide.
@@ -23,20 +24,51 @@ class Atlas:
     def __init__(self, folder=None):
         self.folder = folder and Path(folder)
         self.chunks, self.changed = {}, set()
+        self.stamps, self.gone = {}, {}  # When each file was written that we read, and places of things found gone since.
         self.fresh = set()  # Ores and the like in sight at the last survey.
 
     def load(self, key):
         """A chunk record, read from disk the first time. None when nobody has been near."""
         if key not in self.chunks:
-            record = None
-            if self.folder:
-                try:
-                    record = json.loads((self.folder / f"{key[0]}.{key[1]}.json").read_text(encoding="utf-8"))
-                    record = record if valid(record) else None
-                except (OSError, ValueError, KeyError, TypeError):
-                    record = None
-            self.chunks[key] = record
+            self.chunks[key], self.stamps[key] = self.disk(key)
         return self.chunks[key]
+
+    def file(self, key):
+        return self.folder / f"{key[0]}.{key[1]}.json"
+
+    def stamp(self, key):
+        try:
+            return self.file(key).stat().st_mtime_ns if self.folder else None
+        except OSError:
+            return None
+
+    def disk(self, key):
+        stamp = self.stamp(key)
+        if stamp is not None:
+            try:
+                record = json.loads(self.file(key).read_text(encoding="utf-8"))
+                return (record if valid(record) else None), stamp
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        return None, stamp
+
+    def join(self, key, other):
+        """Add what another agent wrote about a chunk to our own record. The latest view of the land counts, and things seen by either."""
+        own, gone = self.chunks.get(key), self.gone.get(key, set())
+        if not other:
+            return own
+        if not own:
+            return other
+        # A detailed view beats a coarse one, then the later one counts.
+        first, second = (own, other) if (own["step"] == 1, own.get("seen", "")) >= (other["step"] == 1, other.get("seen", "")) else (other, own)
+        sights = {name: list(places) for name, places in own["sights"].items()}
+        for name, places in other["sights"].items():
+            sights.setdefault(name, []).extend(p for p in places if p not in sights.get(name, ()) and (name, tuple(p)) not in gone)
+        animals = list(own["animals"])
+        for animal in other["animals"]:
+            if ("", tuple(int(n // 1) for n in animal["at"])) not in gone and not any(a["item"] == animal["item"] and dist(a["at"], animal["at"]) <= 6 for a in animals):
+                animals.append(animal)
+        return dict(second, **first) | dict(sights=sights, animals=sorted(animals, key=lambda a: a.get("seen", ""))[-KEPT:])
 
     def take(self, report, animals=(), now=None):
         """Merge what the adapter reports. A coarse view never replaces a detailed one."""
@@ -136,20 +168,26 @@ class Atlas:
         if record := self.load(self.key(at)):
             place = [int(n // 1) for n in at]
             for name in names:
+                self.gone.setdefault(self.key(at), set()).add((name, tuple(place)))
                 if [int(n // 1) for n in record["blocks"].get(name, {}).get("at", ())] == place:
                     del record["blocks"][name]
                 if place in record["sights"].get(name, ()):
                     record["sights"][name].remove(place)
+            self.gone.setdefault(self.key(at), set()).update(("", tuple(int(n // 1) for n in a["at"])) for a in record["animals"] if a["item"] in names and dist(a["at"], at) <= 8)
             record["animals"] = [a for a in record["animals"] if a["item"] not in names or dist(a["at"], at) > 8]
             self.changed.add(self.key(at))
 
     def flush(self):
         if not self.folder:
             return
-        self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        for key in self.changed:
-            target = self.folder / f"{key[0]}.{key[1]}.json"
-            draft = target.with_suffix(".tmp")
-            draft.write_text(json.dumps(self.chunks[key], separators=(",", ":")), encoding="utf-8")
-            os.replace(draft, target)
+        with state.locked(self.folder / "atlas"):
+            for key in self.changed:
+                if self.stamp(key) != self.stamps.get(key):
+                    self.chunks[key] = self.join(key, self.disk(key)[0])
+                state.write(self.file(key), json.dumps(self.chunks[key], separators=(",", ":")))
+                self.stamps[key] = self.stamp(key)
         self.changed.clear()
+        self.gone.clear()
+        # What others have seen meanwhile.
+        for key in [key for key in self.chunks if self.stamp(key) != self.stamps.get(key)]:
+            self.chunks[key], self.stamps[key] = self.disk(key)

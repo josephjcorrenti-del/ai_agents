@@ -5,7 +5,8 @@ from pathlib import Path
 
 from ai_agent_core.diary import Diary
 from minecraft_agent_core.initiative import ideas
-from minecraft_agent_core.mine import Mine, allowance, charge, excess, fillers, lumps, shortage, supplies, worth
+from minecraft_agent_core.bases import allowance, supplies
+from minecraft_agent_core.mine import Mine, charge, excess, fillers, lumps, shortage, worth
 from minecraft_agent_core.production import production
 from minecraft_agent_core.places import MINE, recall, remark
 from minecraft_knowledge.vanilla import DEFAULT
@@ -25,6 +26,7 @@ def known(**options):
     mine.take(view(**options), (0, 64, 0))
     return mine
 
+GOODS = RULES["room"]["supplies"]
 
 class MineTest(unittest.TestCase):
     def test_follows_the_stairs_and_not_a_cave_beside_them(self):
@@ -244,14 +246,14 @@ class RoomTest(unittest.TestCase):
     def furnished(self):
         mine = known()
         self.assertTrue(mine.plot(RULES))
-        mine.room["dug"] = True
-        mine.room["placed"] = [(item, at) for item, _, at in mine.lots()["put"]]
+        mine.room.dug = True
+        mine.room.placed = [(item, at) for item, _, at in mine.room.lots()["put"]]
         return mine
 
     def test_the_room_lies_beside_the_stairs_and_can_be_dug_in_one_go(self):
         mine = known()
         self.assertTrue(mine.plot(RULES))
-        start, lots = mine.room["start"], mine.lots()
+        start, lots = mine.room.start, mine.room.lots()
         self.assertGreaterEqual(start[1], 24)
         self.assertIn(start, STAIRS)
         chain = [start, *lots["dig"]]
@@ -268,23 +270,23 @@ class RoomTest(unittest.TestCase):
     def test_a_bad_place_is_not_tried_twice_and_spawners_are_avoided(self):
         mine = known()
         mine.plot(RULES)
-        first = mine.room["start"], mine.room["direction"]
+        first = mine.room.start, mine.room.direction
         mine.nooks.append(first)
         mine.plot(RULES)
-        self.assertNotEqual((mine.room["start"], mine.room["direction"]), first)
+        self.assertNotEqual((mine.room.start, mine.room.direction), first)
         self.assertFalse(known(spawners=[(n, 64-n, 0) for n in range(0, 40, 8)]).plot(RULES))
 
     def test_the_room_is_remembered(self):
         with tempfile.TemporaryDirectory() as home:
             mine = self.furnished()
             mine.path = Path(home)/"m.json"
-            a, b = mine.spots("chest")
-            mine.note(dict(blocks=[list(a), list(b)], items=dict(coal=5)))
+            a, b = mine.room.spots("chest")
+            mine.room.note(dict(blocks=[list(a), list(b)], items=dict(coal=5)))
             mine.save()
             again = Mine(mine.path)
             self.assertTrue(again.ready())
             self.assertEqual((again.held(), again.lacking(RULES["room"]["stations"])), (dict(coal=5), {}))
-            again.lose(a)
+            again.room.lose(a)
             self.assertFalse(again.ready())
             self.assertEqual((again.held(), again.lacking(RULES["room"]["stations"])), ({}, dict(chest=1)))
 
@@ -299,9 +301,9 @@ class RoomTest(unittest.TestCase):
             self.assertEqual([t["why"] for t in Mine(mine.path).tunnels], ["", "", "", "water", "cave"])
 
     def test_a_quarter_of_what_we_have_but_no_more_than_a_stack(self):
-        self.assertEqual(supplies(dict(oak_log=60, spruce_log=20, coal=600, charcoal=3), {}, {}, DEFAULT), dict(oak_log=20, coal=64))
+        self.assertEqual(supplies(GOODS, dict(oak_log=60, spruce_log=20, coal=600, charcoal=3), {}, {}, DEFAULT), dict(oak_log=20, coal=64))
         # What is there already counts.
-        self.assertEqual(supplies(dict(oak_log=60, coal=600), dict(oak_log=20, coal=60), {}, DEFAULT), dict(coal=4))
+        self.assertEqual(supplies(GOODS, dict(oak_log=60, coal=600), dict(oak_log=20, coal=60), {}, DEFAULT), dict(coal=4))
 
     def test_the_room_keeps_a_quarter_of_the_coal(self):
         self.assertEqual(allowance("coal", {}, dict(coal=19), dict(coal=42), DEFAULT), 15)

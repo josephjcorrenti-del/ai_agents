@@ -1,4 +1,4 @@
-"""Find diggable ground nearby and dig in for the night."""
+"""Close oneself in for the night: behind blocks on level ground, or without blocks in a hole."""
 from collections import deque
 
 from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
@@ -36,7 +36,8 @@ class Shelter:
     def __init__(self, command, knowledge):
         self.command, self.rules = command, knowledge.policy["shelter"]
         self.ground, self.spoiled, self.hidden = Ground(), set(), False
-        self.run = TaskRun(Task("Dig in for the night", ACTIONS, self.rules["attempts"]+2))
+        self.shell = []  # Blocks he placed around himself.
+        self.run = TaskRun(Task("Close myself in for the night", ACTIONS, self.rules["attempts"]+2))
 
     async def execute(self):
         return await self.run.execute(self.step, lambda: self.hidden, capabilities=ACTIONS)
@@ -49,21 +50,29 @@ class Shelter:
         self.ground.observe(result["survey"])
         start = tuple(result["survey"]["center"])
         here = start[0], start[2]
-        spots = {tuple(p) for p in result.get("spots") or []} - self.spoiled
+        # Digging leaves a shaft and steps behind, so it is only for when he has no blocks or no place for them.
+        huts = {tuple(p) for p in result.get("huts") or []} - self.spoiled
+        spots = huts or {tuple(p) for p in result.get("spots") or []} - self.spoiled
         if here in spots:
-            passed, events = await self.command("burrow", dict(shelter=True))
+            passed, events = await self.command("burrow", dict(shelter=True, hut=True) if huts else dict(shelter=True))
+            self.shell += events[-1]["result"].get("shell") or []
             if passed:
                 self.hidden = True
-                return "Dug in and sealed the roof"
+                return "Put blocks around himself" if huts else "Dug in and sealed the roof"
             failure = events[-1]["result"].get("failure")
             self.spoiled.add(here)
+            if self.shell:
+                # Half a shelter is only in the way.
+                passed, events = await self.command("emerge", dict(shell=self.shell))
+                self.shell = events[-1]["result"].get("shell", self.shell)
+                return "Took the blocks away again"
             if failure != "shelter-blocked" or events[-1]["result"]["state"]["position"][1] < start[1]:
                 raise RuntimeError(f"burrow stopped ({failure})")
             return "Could not dig here"
         path = route(self.ground, start, spots, self.rules["steps"])
         move = path and leg(self.ground, start, path, 10, events[1]["state"]["health"])
         if not move:
-            raise TaskBlocked("No solid ground to dig into nearby")
+            raise TaskBlocked("No place to shelter nearby")
         action, plan, cells = move
         plan.pop("daylightOnly")
         passed, events = await self.command(action, dict(plan, shelter=True))

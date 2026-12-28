@@ -1,9 +1,9 @@
 """The explorers without a body. Each looks after the triangles in one direction and sends the walker along them."""
 import json
-import os
 from math import hypot
 from pathlib import Path
 
+from ai_agent_core import state
 from ai_agent_core.choice import rank
 from .expedition import triangles, waypoints
 
@@ -79,7 +79,4 @@ class Explorers:
         """Only searches around home are worth keeping. Others start wherever he happens to be."""
         if self.path:
             kept = {what: dict(origin=e["origin"], legs=e["legs"]) for what, e in self.searches.items() if e["home"]}
-            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            draft = self.path.with_suffix(".tmp")
-            draft.write_text(json.dumps(dict(version=1, pattern=self.pattern, searches=kept), indent=1) + "\n", encoding="utf-8")
-            os.replace(draft, self.path)
+            state.write(self.path, json.dumps(dict(version=1, pattern=self.pattern, searches=kept), indent=1) + "\n")

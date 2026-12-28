@@ -26,6 +26,7 @@ const {herd,strike,shake} = require('./hunt.cjs')
 const {containers,take,eat,store,withdraw,look} = require('./food.cjs')
 const {watch,fight} = require('./danger.cjs')
 const {sealed,spots,burrow,emerge,evening,storm} = require('./shelter.cjs')
+const hut = require('./hut.cjs')
 const {rest} = require('./bed.cjs')
 const {alight,perched} = require('./alight.cjs')
 const {climb} = require('./pit.cjs')
@@ -203,7 +204,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         if (live && request.plan?.seek !== undefined) result.seen = seek(bot,request.plan.seek)
       } else if (action === 'survey') {
         result = {survey: survey(bot), chunkSurvey: require('./survey.cjs').chunkSurvey(bot)}
-        if (live) Object.assign(result,{speaker:ear.locate(), containers:containers(bot), animals:herd(bot), site:freeSpot(bot), afloat:afloat(bot), perched:perched(bot), atlas:chart(Math.min(6,Math.max(2,Math.floor(request.plan?.view) || 2))), threats:guard.nearby(4), spots:evening(bot) ? spots(bot) : [], ...(request.plan?.fields === true ? fields(bot) : {}), ...(request.plan?.beds === true ? {beds:beds(bot)} : {}), ...(request.plan?.trees === true ? {grove:grove(bot)} : {}), ...(request.plan?.mine === true ? {mine:prospect(bot)} : {}), ...(request.plan?.forage ? wild(bot,request.plan.forage) : {})})
+        if (live) Object.assign(result,{speaker:ear.locate(), containers:containers(bot), animals:herd(bot), site:freeSpot(bot), afloat:afloat(bot), perched:perched(bot), atlas:chart(Math.min(6,Math.max(2,Math.floor(request.plan?.view) || 2))), threats:guard.nearby(4), spots:evening(bot) ? spots(bot) : [], huts:evening(bot) ? hut.huts(bot) : [], ...(request.plan?.fields === true ? fields(bot) : {}), ...(request.plan?.beds === true ? {beds:beds(bot)} : {}), ...(request.plan?.trees === true ? {grove:grove(bot)} : {}), ...(request.plan?.mine === true ? {mine:prospect(bot)} : {}), ...(request.plan?.forage ? wild(bot,request.plan.forage) : {})})
       } else if (action === 'take' && live) {
         const report = {}, taken = await take(bot,request.plan,controller.signal,report)
         result = {taken, ...report, state: snapshot(bot)}
@@ -217,7 +218,13 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         if (!housing()) return await refuse('interrupted')
         arm(60000,'action-timeout')
         await center(bot,controller.signal)
-        result = {depth:await burrow(bot,controller.signal), sealed:sealed(bot), state:snapshot(bot)}
+        if (request.plan?.hut === true) {
+          const shell = []
+          let failure = null
+          try { await hut.shut(bot,controller.signal,shell) } catch (error) { if (!soft.includes(error.message)) throw error; failure = error.message }
+          // Also when it did not work: what he placed has to be taken away again.
+          result = {depth:0, shell, sealed:sealed(bot), state:snapshot(bot), ...(failure ? {failure} : {})}
+        } else result = {depth:await burrow(bot,controller.signal), sealed:sealed(bot), state:snapshot(bot)}
       } else if (action === 'rest' && live) {
         if (!housing()) return await refuse('interrupted')
         arm(120000,'action-timeout')
@@ -226,7 +233,9 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
       } else if (action === 'emerge' && live) {
         arm(60000,'action-timeout')
         await center(bot,controller.signal)
-        result = {climbed:await emerge(bot,controller.signal), sealed:sealed(bot), state:snapshot(bot)}
+        const shell = request.plan?.shell ? await hut.open(bot,request.plan.shell,controller.signal,() => guard.threatened()) : []
+        const climbed = request.plan?.shell && !hut.inside(bot) ? 0 : await emerge(bot,controller.signal)
+        result = {climbed, shell, sealed:sealed(bot), state:snapshot(bot)}
       } else if (action === 'fight' && live) {
         if (!urgent()) return await refuse('interrupted')
         const fought = await fight(bot,request.plan,controller.signal)

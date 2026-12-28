@@ -22,7 +22,7 @@ from minecraft_agent_core.observations import history, observation
 from .status import query
 from minecraft_agent_core.resources import count, display_resources, valid_scan
 from minecraft_agent_core.survey import display, valid_survey
-from ai_agent_core.state import folder as private
+from ai_agent_core.state import append, folder as private
 from minecraft_agent_core.routes import DIRECTIONS
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -156,7 +156,7 @@ def verify(request, events, knowledge=None):
                      or math.dist(result["state"]["position"], (x + .5, plan["y"], z + .5)) <= .25))
     if request["action"] == "burrow":
         return (result.get("sealed") is True and result["state"]["position"][1]
-                == events[1]["state"]["position"][1] - result["depth"])
+                == events[1]["state"]["position"][1] - result["depth"] and (not request["plan"].get("hut") or bool(result.get("shell"))))
     if request["action"] == "rest":
         rest = result.get("rest") or {}
         return all(type(rest.get(key)) is bool for key in ("slept", "packed")) and (rest["packed"] or "at" in rest)
@@ -333,7 +333,7 @@ def command_loop(config, cache):
     print("Commands: " + usage(knowledge))
     print("Private authentication cache is retained between sessions; prompt expires after 15 minutes.")
     while True:
-        print("adam> ", end="", flush=True)
+        print(config["username"] + "> ", end="", flush=True)
         if not select.select([sys.stdin], [], [], 900)[0]:
             print("Idle timeout.")
             return 0
@@ -654,8 +654,7 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
         print("Known block. First scan from this exact position.")
     elif record["observation"]:
         print("First route scan at this position.")
-    with path.open("a", encoding="utf-8") as log:
-        print(json.dumps(record), file=log)
+    append(path, json.dumps(record))
     print("PASS" if passed else "FAIL", action, f"Peak Node RSS {record['peak_rss_kib']/1024:.1f} MiB")
     if "rss_kib" in record:
         print(f"Current Node RSS {record['rss_kib']/1024:.1f} MiB; heap {record['heap_kib']/1024:.1f} MiB")

@@ -157,12 +157,111 @@ function surface(bot) {
   return null
 }
 
+// Whether someone who falls in here gets out again: to a bank with a way on, or out onto wide water. In a gully neither is there.
+const wide = 400
+function escapes(bot, x, y, z) {
+  const at = (a,h,b) => bot.blockAt(new Vec3(a,y+h,b),false), queue = [[x,z]], seen = new Set([x+','+z])
+  while (queue.length) {
+    const [c,d] = queue.shift()
+    for (const [dx,dz] of Object.values(axes)) {
+      const a = c+dx, b = d+dz
+      if (seen.has(a+','+b) || Math.max(Math.abs(a-x),Math.abs(b-z)) > 24) continue
+      const land = [1,0].find(h => classify(at(a,h-1,b),'floor') === 'clear' && [0,1].every(k => classify(at(a,h+k,b),'feet') !== 'blocked'))
+      if (land !== undefined && leads(at,a,land,b)) return true
+      if (!water(at(a,0,b)) || !calm(at,a,0,b,1) || classify(at(a,1,b),'feet') !== 'clear') continue
+      seen.add(a+','+b)
+      if (seen.size >= wide) return true
+      queue.push([a,b])
+    }
+  }
+  return false
+}
+
+// Air, or a vine to slip through: it only slows him down.
+const thin = b => classify(b,'feet') === 'clear' || b?.name === 'vine'
+
+// The water straight below a column that is open from here down, or null. Water breaks a fall from any height.
+function below(bot, x, y, z) {
+  const at = h => bot.blockAt(new Vec3(x,h,z),false)
+  if (![0,1].every(h => thin(at(y+h)))) return null
+  let h = y-1
+  while (thin(at(h)) && !water(at(h))) h--
+  if (!water(at(h)) || !calm((a,k,b) => bot.blockAt(new Vec3(a,k,b),false),x,h,z,1)) return null
+  return [1,2,3].some(n => is('hazard',at(h-n)) || at(h-n)?.name === 'bubble_column') ? null : h
+}
+
+// Where to jump from: [the steps to the edge, the open column beside it, the water below]. Any whole block will do to stand on, leaves too.
+const near = 60
+function ledge(bot, to) {
+  const here = bot.entity.position.floored(), queue = [[here,null]], seen = new Set([here.toString()]), dry = new Set()
+  const firm = p => bot.blockAt(p,false)?.boundingBox === 'block' && !is('hazard',bot.blockAt(p,false))
+  const free = p => thin(bot.blockAt(p,false))
+  const away = p => Math.hypot(p.x-to[0],p.z-to[1])
+  while (queue.length && seen.size < near) {
+    const node = queue.shift(), [p] = node
+    for (const [dx,dz] of Object.values(axes).sort((a,b) => away(p.offset(a[0],0,a[1]))-away(p.offset(b[0],0,b[1])))) {
+      const beside = p.offset(dx,0,dz), key = beside.x+','+beside.z, y = dry.has(key) ? null : below(bot,beside.x,p.y,beside.z)
+      if (y !== null && escapes(bot,beside.x,y,beside.z)) {
+        const steps = []
+        for (let n=node;n[1];n=n[1]) steps.unshift(n[0])
+        return [steps,beside,y]
+      }
+      if (y !== null) dry.add(key)
+      // One block up, or down by as much as does not hurt.
+      const next = [0,1,-1,-2,-3].map(h => beside.offset(0,h,0)).find(q => firm(q.offset(0,-1,0)) &&
+        (q.y <= p.y || free(p.offset(0,2,0))) && Array.from({length:Math.max(p.y-q.y,0)+2},(_,h) => q.offset(0,h,0)).every(free))
+      if (!next || seen.has(next.toString())) continue
+      seen.add(next.toString())
+      queue.push([next,node])
+    }
+  }
+  return null
+}
+
+// Go to the edge and drop into the water. He keeps over the open column on the way down, so that nothing catches him.
+async function leap(bot, to, signal) {
+  const found = bot.entity.onGround && ledge(bot,to), health = bot.health
+  if (!found) throw Error('unstable-start')
+  const [steps,over] = found
+  const towards = async (goal, done, slow) => {
+    for (let tick=0;tick<(slow ? 400 : 60);tick++) {
+      signal.throwIfAborted()
+      if (bot.health < health) throw Error('health-dropped')
+      const p = bot.entity.position, left = Math.hypot(goal.x-p.x,goal.z-p.z)
+      if (done(left)) return true
+      await bot.look(Math.atan2(p.x-goal.x,p.z-goal.z),0,true)
+      bot.setControlState('forward',left > .12 && (!slow || tick%3 === 0))
+      bot.setControlState('jump',!slow && goal.y > p.y+.5 && bot.entity.onGround)
+      await bot.waitForTicks(1)
+    }
+    return false
+  }
+  try {
+    for (const p of steps) {
+      const goal = p.offset(.5,0,.5)
+      if (!await towards(goal,left => left < .2 && bot.entity.onGround && Math.abs(bot.entity.position.y-p.y) < .1,false)) throw Error('stalled')
+    }
+    bot.clearControlStates()
+    await bot.waitForTicks(4)
+    // From here on nothing stops him: an order or a mob must not leave him halfway.
+    if (!await towards(over.offset(.5,0,.5),() => bot.entity.isInWater,true)) throw Error('swim-failed')
+  } finally { bot.clearControlStates() }
+}
+
 // Swim over open water to a point on it, in or out of sight of land, around whatever lies between.
 async function cross(bot, {to}, signal) {
   if (!Array.isArray(to) || to.length !== 2 || !to.every(Number.isSafeInteger)) throw Error('invalid-command')
-  const here = bot.entity.position.floored(), y = surface(bot), health = bot.health
+  let here = bot.entity.position.floored(), y = surface(bot), jumped = false
   if (Math.max(Math.abs(to[0]-here.x),Math.abs(to[1]-here.z)) > longest) throw Error('invalid-command')
+  if (y === null) {
+    await leap(bot,to,signal)
+    jumped = true
+    for (let tick=0;tick<60 && bot.entity.velocity.y < -.1;tick++) await bot.waitForTicks(1)
+    here = bot.entity.position.floored()
+    y = surface(bot)
+  }
   if (y === null || !bot.entity.onGround && !afloat(bot)) throw Error('unstable-start')
+  const health = bot.health
   const at = (x,h,z) => bot.blockAt(new Vec3(x,y+h,z),false), known = new Map()
   const open = (x,z) => {
     const key = x+','+z
@@ -194,7 +293,8 @@ async function cross(bot, {to}, signal) {
       const [x,z] = key.split(',').map(Number)
       if (key !== start && score(x,z) < nearest) { nearest = score(x,z); goal = key }
     }
-    if (goal === to.join()) throw Error('no-water-route')
+    if (goal === to.join() && !jumped) throw Error('no-water-route')
+    if (goal === to.join()) return {to:[here.x,here.z],ticks:0,afloat:true} // Down from there is something already.
     to = goal.split(',').map(Number)
   }
   const way = []
@@ -232,4 +332,4 @@ async function cross(bot, {to}, signal) {
 function afloat(bot) {
   return !!bot.entity.isInWater || !bot.entity.onGround && [0,1,2].some(h => water(bot.blockAt(bot.entity.position.offset(0,-h,0).floored(),false)))
 }
-module.exports = {swim, cross, afloat, crossing, shore}
+module.exports = {swim, cross, afloat, crossing, shore, ledge}

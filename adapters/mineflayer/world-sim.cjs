@@ -464,6 +464,7 @@ function createBot(options) {
   }
 
   const physics = Physics(data,{getBlock:read})
+  let highest = bot.entity.position.y
   let open = true
   const embedded = () => {
     const {x,y,z} = bot.entity.position
@@ -476,6 +477,10 @@ function createBot(options) {
     if (!open) return
     const before = bot.entity.position.clone(), free = !embedded()
     physics.simulatePlayer(new PlayerState(bot,controls),{getBlock:read}).apply(bot)
+    // As in the game, more than three blocks down hurts, unless water breaks the fall.
+    if (bot.entity.isInWater) highest = bot.entity.position.y
+    else if (!bot.entity.onGround) highest = Math.max(highest,bot.entity.position.y)
+    else { const deep = Math.ceil(highest-bot.entity.position.y-3-1e-6); highest = bot.entity.position.y; if (deep > 0) { spec.fell = (spec.fell ?? 0)+deep; hurt(deep) } }
     if (free && embedded()) {
       // Rounding in the physics can let him slip into a block. A server puts him back.
       bot.entity.position.update(before)

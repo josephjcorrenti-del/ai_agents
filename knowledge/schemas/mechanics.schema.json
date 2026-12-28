@@ -234,7 +234,8 @@
         "thin",
         "rock",
         "falls",
-        "rubble"
+        "rubble",
+        "undergrowth"
       ],
       "properties": {
         "log": {
@@ -430,6 +431,14 @@
           "uniqueItems": true
         },
         "rubble": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "undergrowth": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/name"

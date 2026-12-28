@@ -1,11 +1,11 @@
 """Where the known land ends, and where to look across the water. The explorers use it to chart a whole island."""
 import heapq
 import json
-import os
 from collections import deque
 from math import floor, hypot
 from pathlib import Path
 
+from ai_agent_core import state
 from .routes import DIRECTIONS
 
 GRID = 4  # Blocks between the columns looked at, as in the coarse view of the atlas.
@@ -59,11 +59,8 @@ class Chart:
 
     def save(self):
         if self.path:
-            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            draft = self.path.with_suffix(".tmp")
-            draft.write_text(json.dumps(dict(version=1, skipped=sorted(self.skipped), visited=sorted(self.visited),
-                                             headings=sorted(self.headings), away=self.away)) + "\n", encoding="utf-8")
-            os.replace(draft, self.path)
+            state.write(self.path, json.dumps(dict(version=1, skipped=sorted(self.skipped), visited=sorted(self.visited),
+                                             headings=sorted(self.headings), away=self.away)) + "\n")
 
     def read(self, atlas):
         """Take in the atlas: land, open water or something else for every fourth column."""

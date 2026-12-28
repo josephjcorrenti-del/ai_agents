@@ -1,12 +1,13 @@
 """What is known of a mine, and what to do in it next. Only places that were seen open or dug by the agent are walked on."""
 import heapq
 import json
-import os
 from collections import Counter
 from math import ceil, dist
 from pathlib import Path
 
-WAYS = {"north": (0, -1), "east": (1, 0), "south": (0, 1), "west": (-1, 0)}
+from ai_agent_core import state
+from .bases import WAYS, MiningRoom
+
 SEEN = 24  # Beyond this many steps in one go he looks around again.
 GLOW = 14  # How far the adapter notices torches, in blocks.
 PORCH = 8  # Steps under the open sky that still belong to the mine.
@@ -36,6 +37,7 @@ class Mine:
     """The open places of one mine, the ore seen from them and the tunnels dug so far. Kept between sessions."""
     def __init__(self, path=None):
         self.path = path and Path(path)
+        self.read = self.stamp()
         self.clear(None)
         if self.path:
             try:
@@ -54,10 +56,7 @@ class Mine:
                 self.toured, self.trips = bool(value["toured"]), int(value["trips"])
                 self.nooks = [(tuple(at), str(way)) for at, way in value.get("nooks", ())]
                 if room := value.get("room"):
-                    self.room = dict(start=tuple(room["start"]), direction=str(room["direction"]), dug=bool(room["dug"]), lit=bool(room["lit"]),
-                                     placed=[(str(name), tuple(at)) for name, at in room["placed"]],
-                                     chests=[(tuple(tuple(p) for p in blocks), {str(n): int(c) for n, c in items.items()}) for blocks, items in room["chests"]])
-                    self.lots()  # Raises when it makes no sense.
+                    self.room = MiningRoom.restore("mining room", room)  # Raises when it makes no sense.
                 if value.get("version", 1) < 3:
                     # He did not know how to aim at ore from below then.
                     self.refused = {at: why for at, why in self.refused.items() if why != "hidden"}
@@ -105,15 +104,24 @@ class Mine:
         """Whether there is ore he knows and could not break."""
         return any(why == "hard" and at in self.ores for at, why in self.refused.items())
 
+    def stamp(self):
+        try:
+            return self.path.stat().st_mtime_ns if self.path else None
+        except OSError:
+            return None
+
+    def refresh(self):
+        """Read what another agent has added since. Only for one who is not at work in there."""
+        if self.stamp() != self.read:
+            self.__init__(self.path)
+
     def save(self):
         if not self.path:
             return
-        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        draft = self.path.with_suffix(".tmp")
-        draft.write_text(json.dumps(dict(version=3, entrance=self.entrance, toured=self.toured, trips=self.trips, places=sorted(self.places), sky=sorted(self.sky), room=self.room, nooks=self.nooks, lights=sorted(self.lights),
+        state.write(self.path, json.dumps(dict(version=3, entrance=self.entrance, toured=self.toured, trips=self.trips, places=sorted(self.places), sky=sorted(self.sky), room=self.room and self.room.record(), nooks=self.nooks, lights=sorted(self.lights),
                                          ores=sorted(self.ores.items()), refused=sorted(self.refused.items()), tries=sorted(self.tries.items()), tunnels=self.tunnels,
-                                         spawners=sorted(self.spawners))) + "\n", encoding="utf-8")
-        os.replace(draft, self.path)
+                                         spawners=sorted(self.spawners))) + "\n")
+        self.read = self.stamp()
 
     def take(self, view, here):
         """Add what he sees from here. Ore close by that is not there any more has gone. In a corner it may only be out of sight."""
@@ -331,7 +339,7 @@ class Mine:
     def clearance(self, start, direction, most, rules):
         """How far he can dig from here before he comes close to another open place, his room or a spawner."""
         (x, y, z), (dx, dz) = start, WAYS[direction]
-        used = self.places | ({at for _, at in self.room["placed"]} if self.room else set())
+        used = self.places | ({at for _, at in self.room.placed} if self.room else set())
         for i in range(1, most+1):
             if not self.quiet((x+dx*i, y, z+dz*i), rules["keep_off"]):
                 return i-1
@@ -343,18 +351,6 @@ class Mine:
     def limit(tunnel, rules):
         return tunnel.get("limit", rules["length"])
 
-    def lots(self):
-        """Where things are in the room: cells to dig one after the other, stations as (item, stand, place), the torch, and the place to stand at.
-        A passage of two blocks, then three by three. Chest and furnace along the far wall, the table beside the way in."""
-        (x, y, z), (dx, dz) = self.room["start"], WAYS[self.room["direction"]]
-
-        def at(i, j):
-            return x+dx*i-dz*j, y, z+dz*i+dx*j
-
-        dig = [(1, 0), (2, 0), (3, 0), (3, 1), (4, 1), (5, 1), (5, 0), (5, -1), (4, -1), (3, -1), (3, 0), (4, 0)]
-        put = [("chest", (4, -1), (5, -1)), ("chest", (4, 0), (5, 0)), ("furnace", (4, 1), (5, 1)), ("crafting_table", (3, 0), (3, 1))]
-        return dict(dig=[at(*c) for c in dig], put=[(item, at(*s), at(*p)) for item, s, p in put], torch=at(3, -1), post=at(4, 0))
-
     def plot(self, rules):
         """Choose where the room goes: beside the main way down, near the wanted height, with nothing open around it."""
         spine, found = self.spine(), []
@@ -365,40 +361,26 @@ class Mine:
             for n, (direction, (dx, dz)) in enumerate(WAYS.items()):
                 if any((q[0]-place[0])*dx + (q[2]-place[2])*dz for q in along) or (place, direction) in self.nooks:
                     continue
-                around = [(place[0]+dx*a-dz*b, place[1]+h, place[2]+dz*a+dx*b) for a in range(1, 7) for b in range(-2, 3) for h in range(-2, 3)]
+                around = MiningRoom.ground(place, direction)
                 # The steps themselves pass beside the first block.
                 if not any(p in self.places and p not in spine for p in around):
                     found.append((abs(place[1]-rules["room"]["depth"]), n, place, direction))
         if not found:
             return False
         *_, place, direction = min(found)
-        self.room = dict(start=place, direction=direction, dug=False, lit=False, placed=[], chests=[])
+        self.room = MiningRoom("mining room", place, direction)
         return True
 
     def ready(self):
-        return self.room is not None and self.room["dug"] and len(self.room["placed"]) == len(self.lots()["put"])
+        return self.room is not None and self.room.ready()
 
     def lacking(self, stations):
-        """The furniture that is not standing yet, by name."""
-        placed = [name for name, _ in self.room["placed"]] if self.room else []
-        return {name: n-placed.count(name) for name, n in stations.items() if n > placed.count(name)}
-
-    def spots(self, item):
-        return [at for name, at in self.room["placed"] if name == item]
-
-    def lose(self, at):
-        """A station that is not there any more."""
-        self.room["placed"] = [p for p in self.room["placed"] if p[1] != at]
-        self.room["chests"] = [c for c in self.room["chests"] if at not in c[0]]
-
-    def note(self, contents):
-        """What a chest in the room holds, as seen just now."""
-        blocks = tuple(tuple(p) for p in contents["blocks"])
-        self.room["chests"] = [c for c in self.room["chests"] if not set(blocks) & set(c[0])] + [(blocks, dict(contents["items"]))]
+        """The furniture a room still needs, also when there is no room yet."""
+        return self.room.lacking(stations) if self.room else dict(stations)
 
     def held(self):
         """Everything in the chests of the room when they were last open."""
-        return sum((Counter(items) for _, items in self.room["chests"]), Counter()) if self.room else Counter()
+        return self.room.held() if self.room else Counter()
 
     def cells(self, tunnel, rules, most):
         """The next blocks of ground to clear."""
@@ -423,30 +405,6 @@ def excess(stock, knowledge):
 def shortage(stock, rules):
     """What there is least of, compared with what we want to have. The one listed first wins a tie. Charcoal is as good as coal."""
     return min(rules["wants"], key=lambda name: (stock.get(name, 0) + (stock.get("charcoal", 0) if name == "coal" else 0))/rules["wants"][name])
-
-
-def family(name, knowledge):
-    return knowledge.tree_logs if name == "$log" else [name]
-
-
-def supplies(home, room, carried, knowledge):
-    """What to bring for the room: of logs, coal and charcoal the agreed share of all we have, a stack of each at most, less what is there or on him."""
-    rules, wanted = knowledge.policy["mine"]["room"], {}
-    for goal in rules["supplies"]:
-        names = family(goal, knowledge)
-        here, at_home = sum(room.get(n, 0)+carried.get(n, 0) for n in names), sum(home.get(n, 0) for n in names)
-        lack = min(rules["stack"], (here+at_home)//rules["share"]) - here
-        for name in sorted(names, key=lambda n: (-home.get(n, 0), n)):
-            if (n := min(lack, home.get(name, 0))) > 0:
-                wanted[name] = n
-                lack -= n
-    return wanted
-
-
-def allowance(goal, home, room, carried, knowledge):
-    """How much of this fuel the room keeps when he leaves: the agreed share of all we have, a stack at most. The rest goes home."""
-    rules = knowledge.policy["mine"]["room"]
-    return min(rules["stack"], (home.get(goal, 0)+room.get(goal, 0)+carried.get(goal, 0))//rules["share"])
 
 
 def smelted(knowledge):
@@ -479,7 +437,7 @@ def charge(stock, knowledge):
     for fuel, spare in (("charcoal", 0), ("coal", rules["room"]["reserve"])):
         lumps = stock.get(fuel, 0)-spare
         if raws and lumps > 0:
-            return raws[0], min(stock[raws[0]], rules["room"]["stack"], int(lumps*burns(fuel, knowledge))), fuel
+            return raws[0], min(stock[raws[0]], knowledge.policy["outpost"]["stack"], int(lumps*burns(fuel, knowledge))), fuel
     return None
 
 

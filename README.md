@@ -70,7 +70,8 @@ is optional.
 - “Adam, explore” or “Magellan, chart the island” charts the land first: the explorers send him along the edge of
   what is known, up to 400 blocks from home. Then he swims out, to land in sight first, otherwise up to 128 blocks
   in each direction, and back when there is only water. He starts swimming only in the morning or around noon,
-  healthy and fed. New land is charted too. “Go home” brings him back over the water. When his actions run out he
+  healthy and fed. From a tree or a cliff he jumps into the water, from any height, as long as he can get out of
+  it again. New land is charted too. “Go home” brings him back over the water. When his actions run out he
   says so and goes on by himself later. “Stop” out on the water brings him to land first.
 - “Adam, explore east” (or any direction that has an explorer) charts only that side of home, including the water
   there. An order given while he is busy comes next, unless you say “stop”. An earlier “explore” stays on the list for later.
@@ -125,7 +126,7 @@ While he listens, he also looks after himself:
   sword or axe and at least 14 health he stands and fights a lone zombie, husk, zombie villager, spider, cave spider,
   silverfish or slime. He
   fights others only when cornered or followed, and never a creeper. Badly hurt with danger close by, he signs out.
-- **Night:** at dusk he digs a sealed hole three blocks deep, and climbs out in the morning to continue.
+- **Night:** at dusk he closes himself in with up to ten blocks of dirt or cobblestone, takes them back in the morning and continues. Without blocks, or without a place for them, he digs a sealed hole three blocks deep.
 
 Distances, food choices and times are in `knowledge/minecraft/policy.json`.
 
@@ -165,6 +166,26 @@ bash scripts/check_player.sh
 ```
 
 Each command signs in once. Walk already reports the initial state, so inspect is optional. Disconnect the graphical player first. This controls the configured player’s survival character in the selected experiment and can change its saved position. Choose a safe daylight location with seven clear blocks ahead on flat stone or grass blocks. Stay away from mobs, drops, fluids and other players. The route check covers terrain only. Do not use the baseline world.
+
+### Two agents
+
+Each agent needs a Minecraft account, an entry in `players` with its file in `knowledge/agents`, and one in `authorization`.
+Give each a terminal of its own:
+
+```bash
+python -m minecraft_interface.player session --experiment experiment_003 --player adam
+python -m minecraft_interface.player session --experiment experiment_003 --player eve
+```
+
+Restart all of them after an update, because they share files. Eve explores by herself, with Bell in the north, Baret in the east,
+Coleman in the south and Ride in the west. She also tidies up, helps on the farm and makes tools she lacks. Adam does the rest and answers
+for Caesar and Hermione. One agent at a time works in the mine or on one kind of crop.
+
+### A language model that gives advice
+
+With a private `config/inference.json` (see the example) a model that Ollama serves is asked which job it would do next. The rules still
+decide. Its answer is written down beside theirs. Compare them with `python -m minecraft_interface.advice`. Name the model your other
+programs use, or Ollama keeps swapping them. Without that file no model is asked.
 
 Private configuration uses four JSON files in config/ (or --config-dir):
 servers, experiments, players and authorization. Copy the corresponding

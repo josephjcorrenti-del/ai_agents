@@ -1,9 +1,9 @@
 """The keeper's recipe book, which the planner uses: what the server says can be made. It adds to shared knowledge and never replaces the rules of play."""
 import json
-import os
 from collections import Counter
 from pathlib import Path
 
+from ai_agent_core import state
 from minecraft_knowledge.resolver import extend
 
 GRID = ("shaped", "loose")  # Made by hand or at a crafting table. The rest can only be looked up.
@@ -27,10 +27,7 @@ class Cookbook:
             return False
         self.recipes, self.strange = recipes, strange
         if self.path:
-            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            draft = self.path.with_suffix(".tmp")
-            draft.write_text(json.dumps(dict(version=1, recipes=recipes, strange=strange), separators=(",", ":")), encoding="utf-8")
-            os.replace(draft, self.path)
+            state.write(self.path, json.dumps(dict(version=1, recipes=recipes, strange=strange), separators=(",", ":")))
         return True
 
     @property

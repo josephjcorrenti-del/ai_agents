@@ -324,6 +324,20 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 286 | What someone may want to tune is data: which tools he uses, how long he waits, how far he goes out of his way. Facts of the game, such as what a fuel smelts, are in the mechanics. Safety limits stay in code. Refines 151 and 162. |
 | 287 | Packages depend on each other in one direction only: core, Minecraft knowledge, Minecraft decisions, connection. A test checks it. What knows no game belongs in the core, so that modded Minecraft and a second game can be added beside what is there. |
 | 288 | When a tool breaks he waits until the server has told him before he digs on. Otherwise the next block stays and he walks into it. A tunnel that ended for no known reason is tried again on the next trip. Refines 284. |
+| 289 | A base is described in three layers: what every base has, home included, what every outpost adds, and what a mining outpost adds. |
+| 290 | What is short is counted over home and the outposts. What can be used at home counts only what lies there. |
+| 291 | A language model may be asked which job comes next, in suggest-only mode: the rules decide and act, its answer is written down beside theirs with what came of the job. Letting it decide needs a comparison first, and the owner's word. |
+| 292 | A model only chooses from the list of jobs the rules allow. It never sees or starts single actions. Pressing jobs, such as food when there is none, are not put to it. A slow, absent or senseless model changes nothing. |
+| 293 | Which model runs where is a private setting of the machine (`config/inference.json`). Without it no model is asked. |
+| 294 | At night and in storms he closes himself in above ground, behind loose blocks he carries, and takes them back afterwards. He digs down only without blocks or without a place for them. A pillar was not chosen: skeletons, spiders and phantoms reach him there. |
+| 295 | He leaves crops, torches, doors and the owner's walls alone when he closes himself in, and only takes away blocks he remembers placing. |
+| 296 | Use the model another program on the machine already has loaded, with none of our own load settings, so that Ollama does not swap models. Here that is `qwen2.5:3b`. |
+| 297 | Each agent has files of its own for orders, own work, explorers, the chart and its shelter. Map, home, places, plots, recipes, chests and the mine belong to the world and are shared. Adam keeps the old file names. |
+| 298 | Shared files are replaced as a whole, and changed under a lock. Two views of the same land are joined: the later one counts, and things seen by either stay unless one found them gone. |
+| 299 | One agent at a time works in the mine or on one kind of crop. Whoever comes second leaves it alone. The system frees such a claim when a session ends. |
+| 300 | One agent leads (`council.leads`) and answers for Caesar and Hermione. Every agent answers to their own name and those of their own explorers. |
+| 301 | What an agent does by themselves is the list `initiative.priority` in their agent file. Eve explores, tidies up, helps on the farm and makes tools. |
+| 302 | Agents jump into water from any height and from any surface, treetops included. Not into a gully: down there must be a bank with a way on, or at least 400 blocks of open water. They step down at most three blocks at a time to get to an edge, may pass through vines, and leave out water with a current, magma or anything solid in the way. |
 
 ## Earlier IDs
 

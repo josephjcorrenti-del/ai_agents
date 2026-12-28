@@ -11,6 +11,7 @@ class Configuration(dict):
     _trial = False
     _managed = False
     _commander = None
+    inference = None  # Which model may be asked, when this machine has one.
 
     def matches(self):
         return self._binding is not None and all(self.get(k) == v for k, v in self._binding.items())
@@ -77,6 +78,7 @@ def resolve(directory, experiment, player):
     config.experiment = experiment
     config.player = player
     config.directory = directory.resolve()
+    config.inference = read(directory, "inference") if (directory / "inference.json").exists() else None
     config.folder = Path(server["directory"]).expanduser().resolve() if server.get("directory") else None
     # Grants bind the full resolved identity, not just mutable lookup names.
     bound = {k: config[k] for k in ("host", "port", "version", "world", "username")}

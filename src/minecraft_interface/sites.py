@@ -1,7 +1,8 @@
 """Named places per world. Home points at one of them and may be unset. Kept with the private state, not in Git."""
 import json
-import os
 from datetime import datetime, timezone
+
+from ai_agent_core import state
 from ai_agent_core.state import folder as private
 
 
@@ -31,27 +32,22 @@ def home(config):
 
 def settle(config, position, dimension="overworld"):
     """Record a place where the agent stands and make it home. Earlier homes stay known as sites."""
-    value = read()
-    world = value["worlds"].setdefault(scope(config), dict(sites=[], home=None))
-    position = [int(n) for n in position]
-    site = next((s for s in world["sites"] if s["position"] == position and s["dimension"] == dimension), None)
-    if site is None:
-        site = dict(id=f"site-{len(world['sites'])+1}", dimension=dimension, position=position, purpose="home",
-                    recorded=datetime.now(timezone.utc).isoformat())
-        world["sites"].append(site)
-    world["home"] = site["id"]
-    write(value)
+    with state.locked(path()):
+        value = read()
+        world = value["worlds"].setdefault(scope(config), dict(sites=[], home=None))
+        position = [int(n) for n in position]
+        site = next((s for s in world["sites"] if s["position"] == position and s["dimension"] == dimension), None)
+        if site is None:
+            site = dict(id=f"site-{len(world['sites'])+1}", dimension=dimension, position=position, purpose="home",
+                        recorded=datetime.now(timezone.utc).isoformat())
+            world["sites"].append(site)
+        world["home"] = site["id"]
+        write(value)
     return site
 
 
 def write(value):
-    target = path()
-    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    draft = target.with_suffix(".tmp")
-    draft.unlink(missing_ok=True)
-    draft.touch(mode=0o600)
-    draft.write_text(json.dumps(value, indent=1) + "\n", encoding="utf-8")
-    os.replace(draft, target)
+    state.write(path(), json.dumps(value, indent=1) + "\n")
 
 
 def kept(config, kind):
@@ -59,7 +55,14 @@ def kept(config, kind):
     return read()["worlds"].get(scope(config), {}).get(kind, [])
 
 
+def change(config, kind, new):
+    """Replace the records of one kind by what `new` makes of them. Nobody else can change them meanwhile."""
+    with state.locked(path()):
+        value = read()
+        world = value["worlds"].setdefault(scope(config), dict(sites=[], home=None))
+        world[kind] = new(world.get(kind, []))
+        write(value)
+
+
 def keep(config, kind, entries):
-    value = read()
-    value["worlds"].setdefault(scope(config), dict(sites=[], home=None))[kind] = entries
-    write(value)
+    change(config, kind, lambda _: entries)

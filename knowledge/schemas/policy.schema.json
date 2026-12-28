@@ -42,7 +42,9 @@
     "chart",
     "grove",
     "marks",
-    "mine"
+    "mine",
+    "outpost",
+    "advice"
   ],
   "properties": {
     "schema_version": {
@@ -1273,7 +1275,10 @@
             "room_ready",
             "room_short",
             "room_failed",
-            "room_made"
+            "room_made",
+            "owned_there",
+            "idea_explore",
+            "claimed"
           ],
           "properties": {
             "coming": {
@@ -1907,6 +1912,18 @@
             "room_made": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "owned_there": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "idea_explore": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "claimed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
           }
         },
@@ -2248,7 +2265,8 @@
         "steps",
         "attempts",
         "retry",
-        "bed_seconds"
+        "bed_seconds",
+        "blocks"
       ],
       "properties": {
         "dusk": {
@@ -2275,6 +2293,11 @@
           "type": "integer",
           "minimum": 30,
           "maximum": 3600
+        },
+        "blocks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
         }
       }
     },
@@ -2424,7 +2447,8 @@
             "stock",
             "make",
             "trees",
-            "mine"
+            "mine",
+            "explore"
           ],
           "properties": {
             "tidy": {
@@ -2454,6 +2478,10 @@
             "mine": {
               "type": "string",
               "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
+            },
+            "explore": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
             }
           }
         },
@@ -2480,7 +2508,7 @@
         "priority": {
           "type": "array",
           "uniqueItems": true,
-          "minItems": 7,
+          "minItems": 1,
           "items": {
             "enum": [
               "tidy",
@@ -2489,7 +2517,8 @@
               "mine",
               "stock",
               "make",
-              "trees"
+              "trees",
+              "explore"
             ]
           }
         },
@@ -2559,7 +2588,8 @@
               "mine",
               "stock",
               "make",
-              "trees"
+              "trees",
+              "explore"
             ]
           },
           "uniqueItems": true
@@ -2598,6 +2628,8 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "files",
+        "leads",
         "planner",
         "keeper",
         "explorers"
@@ -2638,6 +2670,13 @@
               "pattern": "^[A-Za-z0-9_]+$"
             }
           }
+        },
+        "files": {
+          "type": "string",
+          "pattern": "^(-[a-z0-9]+)?$"
+        },
+        "leads": {
+          "type": "boolean"
         }
       }
     },
@@ -3146,16 +3185,11 @@
           "required": [
             "depth",
             "trip",
-            "share",
-            "stack",
             "spare",
             "reserve",
             "supplies",
             "stations",
-            "logs",
-            "nearby",
-            "errand",
-            "nooks"
+            "logs"
           ],
           "properties": {
             "depth": {
@@ -3167,16 +3201,6 @@
               "type": "integer",
               "minimum": 4,
               "maximum": 256
-            },
-            "share": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 64
-            },
-            "stack": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 64
             },
             "spare": {
               "type": "integer",
@@ -3225,21 +3249,6 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 64
-            },
-            "nearby": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 100
-            },
-            "errand": {
-              "type": "integer",
-              "minimum": 10,
-              "maximum": 60
-            },
-            "nooks": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 10
             }
           }
         },
@@ -3321,6 +3330,119 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 500
+        }
+      }
+    },
+    "outpost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "share",
+        "stack",
+        "nearby",
+        "errand",
+        "tries"
+      ],
+      "properties": {
+        "share": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "stack": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "nearby": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "errand": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 60
+        },
+        "tries": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      }
+    },
+    "advice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "seconds",
+        "system",
+        "gives"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "off",
+            "suggest"
+          ]
+        },
+        "seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "system": {
+          "type": "string",
+          "pattern": "^[A-Za-z][ -~]{0,999}$"
+        },
+        "gives": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "trees",
+            "farm",
+            "tidy",
+            "make",
+            "tool",
+            "mine",
+            "stock",
+            "explore"
+          ],
+          "properties": {
+            "trees": {
+              "type": "string",
+              "pattern": "^[A-Za-z][ -~]{0,99}$"
+            },
+            "farm": {
+              "type": "string",
+              "pattern": "^[A-Za-z][ -~]{0,99}$"
+            },
+            "tidy": {
+              "type": "string",
+              "pattern": "^[A-Za-z][ -~]{0,99}$"
+            },
+            "make": {
+              "type": "string",
+              "pattern": "^[A-Za-z][ -~]{0,99}$"
+            },
+            "tool": {
+              "type": "string",
+              "pattern": "^[A-Za-z][ -~]{0,99}$"
+            },
+            "mine": {
+              "type": "string",
+              "pattern": "^[A-Za-z][ -~]{0,99}$"
+            },
+            "stock": {
+              "type": "string",
+              "pattern": "^[A-Za-z][ -~]{0,99}$"
+            },
+            "explore": {
+              "type": "string",
+              "pattern": "^[A-Za-z][ -~]{0,99}$"
+            }
+          }
         }
       }
     }

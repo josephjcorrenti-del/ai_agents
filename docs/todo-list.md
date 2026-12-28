@@ -300,6 +300,22 @@ Phase 2, a small room in the mine, so that he can stay down longer. Built on 202
 
 ## Workstations and outposts
 
+- [x] Split the code for the mining room, which is the first outpost, into layers, in small steps:
+  - What every base has, home included: name, position, safe arrival, chests and their contents, table, furnace, light, storing, fetching and adding a chest when full. A bed later, with spawn points.
+  - What every outpost has: its home, what it is stocked with and may keep, what goes back home, when a visit pays, and how its site is chosen and built.
+  - What a mining outpost has: dug beside the stairs, away from spawners and water, smelting while he digs, torches and pickaxes, fuel and logs, a stop before the way up.
+  - Home adds the farm, the trees and the owner's things. The saved mine and room must carry over.
+- [x] Have Caesar count what lies in the outposts too. Coal in the mining room does not count now, so he sends for coal we already have (seen 2026-12-27).
+- [x] Eve, a second agent with a body and an account of her own, who explores with her own explorers while Adam farms (decisions 297-301).
+- [x] Jump into water from any height and any surface, unless there is no way out down there (decision 302). Shown on the real tree Eve was stuck on, with a copy of the world (2026-12-27).
+- [ ] Verify live: Eve jumps from her tree and gets home.
+- [ ] Verify live: Adam and Eve at the same time. Nothing lost from the map, places or chests, no two in the mine, and only one answer to an order.
+- [ ] Let two agents share one large field. Now each takes a crop of their own.
+- [ ] Let Caesar hand out orders to a certain agent. Now each session asks Caesar for its own work.
+- [x] Hide without digging down, which left shafts and stairs all over the base. He closes himself in with dirt or cobblestone and takes it back in the morning (decision 294).
+- [ ] Verify live: a night and a storm behind his own blocks, with nothing left behind, and Caesar counting what lies in the mining room.
+- [ ] Let an outpost get another chest when its two are full.
+- [ ] Compare the suggestions of the model with the rules (`python -m minecraft_interface.advice`) after a few days of play, then decide whether it may choose. A better model may run on another computer or behind an API.
 - [x] Verify craft wooden_pickaxe 1 on Mint, including table placement or reuse, reconnect, and a repeat with no additional consumption.
 - [ ] Plan outposts roughly every 500 blocks along the cardinal axes from home. Make spacing configurable and adjust for terrain, travel demand and existing facilities.
 - [ ] Propose additional outposts near harvestable resources, transport routes and hazards. Compare travel savings with construction and resupply costs.

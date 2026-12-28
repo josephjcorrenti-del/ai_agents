@@ -8,14 +8,17 @@ import random
 import re
 import sys
 import tempfile
+import threading
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from math import hypot
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from minecraft_interface import live, player
+from minecraft_knowledge.resolver import resolve
 from minecraft_interface.configuration import Configuration
 from minecraft_knowledge.resolver import merge
 from minecraft_knowledge.vanilla import DEFAULT
@@ -35,6 +38,7 @@ def wall(cells, height=3):
 
 NEARBY = dict(expedition=dict(local=[], step=24, rings=1, hop=12))
 ISLAND = dict(chart=dict(out=64, view=3))
+TREETOP = {f"40,{y},0": "oak_log" for y in range(60, 71)} | {f"{x},71,{z}": "oak_leaves" for x in range(39, 42) for z in range(-1, 2)}
 EAGER = dict(NEARBY, campaign=dict(idle_seconds=5, retry_seconds=5, tries=2))
 SEARCHING, SAILING, FIGHTING = "searching", "sailing", "fighting"
 ORE = {f"{x},64,{z}": "iron_ore" for x, z in ((10, -3), (13, -5), (11, 5))}
@@ -219,6 +223,17 @@ SCENARIOS = {
     "night during work": (dict(MEADOW, player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, make a stone pickaxe"),
         dict(replies=1, wait=150, time=12100), dict(replies=3, wait=100, time=1000)])),
         ["Caesar needs", "dusk", "hidden", "morning", "made"], None),
+    "night behind his own blocks": (dict(stock=dict(dirt=16), untouched=True, player=dict(at=[25.5, 64, .5], script=[COME, dict(after=6, time=12100),
+        dict(replies=3, wait=100, time=1000)])), ["coming", "dusk", "hidden", "morning", "coming", "arrived"], True),
+    "a zombie outside his shelter": (dict(time=12500, stock=dict(dirt=16), untouched="blocks", mobs=[dict(name="zombie", at=[20.5, 64, .5], speed=.1, hurts=3)], player=dict(at=[9.5, 64, .5],
+        script=[dict(COME, replies=2), dict(replies=3, wait=400, gone=True), dict(replies=3, wait=100, time=1000)])), None, None),
+    # Eve chooses to look around, with explorers and files of her own.
+    "Eve explores by herself": (dict(orders=2, seconds=60, policy=merge(resolve(DEFAULT.version, agent="eve").policy, dict(ALERT, requests=dict(name="Agent"))),
+        containers={"-3,64,-3": dict(stone_pickaxe=1, bread=5)}, stock=dict(stone_pickaxe=1, iron_sword=1, bread=4), player=farmhand(("stop", 6))), "eve", None),
+    "signed out inside his blocks": (dict(time=12500, stock=dict(dirt=16), untouched=True, player=dict(at=[9.5, 64, .5], script=[]), seconds=20, cut=True,
+        later=[dict(wait=60, time=1000), dict(COME, wait=300)]), None, True),
+    "his blocks on uneven ground": (dict(time=12500, stock=dict(cobblestone=6, dirt=6, stone_pickaxe=1), blocks={"1,64,0": "short_grass", "-1,64,0": "oak_log", "0,64,-1": "torch"},
+        player=dict(at=[9.5, 64, .5], script=[dict(replies=2, wait=100, time=1000), dict(COME, replies=3)])), ["dusk", "hidden", "morning", "coming", "arrived"], True),
     "shelter beside a hill": (dict(time=12500, blocks={"-1,64,-2": "furnace"}, terraces=[
         dict(axis="x", rise=1, **{"from": x}) for x in range(3, 9)], player=dict(at=[-9.5, 64, .5], script=[
         dict(replies=2, wait=50, time=1000), dict(COME, replies=3)])), ["dusk", "hidden", "morning", "coming", "arrived"], True),
@@ -430,7 +445,7 @@ SCENARIOS = {
         containers={"-3,64,-3": dict(oak_log=6), "-3,64,-2": dict(oak_log=6), "-3,64,2": dict(dirt=64), "-3,64,3": dict(dirt=64)}, stock=dict(crafting_table=1),
         player=farmhand(("get two sand", 1))), ["settled", "getting", "withdrew", "chested", "delivered"], None),
     "a trip to the mine": (dict(MINER, orders=3, policy=SHORT, player=miner()), [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned"], None),
-    "goes back to the mine by himself": (dict(MINER, orders=4, policy=dict(ALERT, mine=dict(trip=8)), containers={"-3,64,-3": dict(cobblestone=70, torch=40, stone_pickaxe=3, bread=9, coal=10, wheat_seeds=9, iron_sword=1, crafting_table=1)},
+    "goes back to the mine by himself": (dict(MINER, advised=True, orders=4, policy=dict(ALERT, mine=dict(trip=8)), containers={"-3,64,-3": dict(cobblestone=70, torch=40, stone_pickaxe=3, bread=9, coal=10, wheat_seeds=9, iron_sword=1, crafting_table=1)},
         player=miner(dict(replies=15, say="Agent, stop"))),
         [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned", "Caesar idea_mine", "withdrew", "Caesar room_short", "descending", "Magellan tunnel", "stopped"], None),
     "wins a fight in the mine and goes on": (dict(MINER, orders=3, policy=SHORT, mobs=[dict(name="zombie", at=[24.5, 47, .5])], player=miner()),
@@ -448,7 +463,7 @@ SCENARIOS = {
         containers={"-3,64,-3": dict(cobblestone=60, torch=40, stone_pickaxe=3, bread=9, oak_log=80, coal=60, charcoal=12)},
         player=miner(dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"))),
         [*OUTSET[:5], "Caesar supplied", "withdrew", "made", "descending", "Magellan tunnel", "ascending", "mined", "returned", "Caesar idea_mine", "withdrew",
-         *["Caesar supplied", "withdrew", "made"]*3, *["withdrew"]*3, "descending", "room_begin", "Hermione room_ready", "Magellan tunnel", "ascending", "unmined", "returned"], None),
+         "Caesar supplied", "withdrew", "made", "Caesar supplied", "made", "Caesar supplied", "withdrew", "made", *["withdrew"]*3, "descending", "room_begin", "Hermione room_ready", "Magellan tunnel", "ascending", "unmined", "returned"], None),
     "digs through gravel": (dict(MINER, orders=3, policy=SHORT, blocks=STAIRS | {f"26,{y},-2": "gravel" for y in range(45, 51)}
         | {"26,44,-3": "gravel", "26,45,-3": "gravel", "26,43,-4": "gravel"}, player=miner()),
         [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned"], None),
@@ -511,9 +526,9 @@ SCENARIOS = {
         ["settled", "Hermione counting", "Caesar supplied", "withdrew", "smelting", "smelting", "made"], None),
     "charcoal from his own trees": (dict(orders=2, seconds=110, policy=ALERT, holds="charcoal", trees=[[0, -16], [0, -12], [0, 12], [0, 16], [4, -16]], containers={"-3,64,-3": dict(cobblestone=40, bread=20, oak_log=1)},
         stock=dict(crafting_table=1, stone_pickaxe=1, iron_sword=1), player=farmhand()),
-        ["settled", "Hermione counting", "Caesar idea_make", "Caesar needs", "withdrew", "Caesar supplied", "smelting", "made"], None),
+        ["settled", "Hermione counting", "withdrew", "Caesar idea_make", "Caesar needs", "withdrew", "Caesar supplied", "smelting", "made"], None),
     "charcoal from no trees of his own": (dict(orders=2, seconds=90, policy=ALERT, trees=[[14, 0], [14, 5], [14, -5], [19, 0]], containers={"-3,64,-3": dict(cobblestone=40, bread=20, oak_log=1)},
-        stock=dict(crafting_table=1, stone_pickaxe=1, iron_sword=1), player=farmhand()), ["settled", "Hermione counting", "Caesar idea_make", "Caesar needs", "withdrew", "stuck"], None),
+        stock=dict(crafting_table=1, stone_pickaxe=1, iron_sword=1), player=farmhand()), ["settled", "Hermione counting", "withdrew", "Caesar idea_make", "Caesar needs", "withdrew", "stuck"], None),
     "torches from charcoal": (dict(stock=dict(charcoal=1, stick=1), holds="torch", player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, make 4 torches")])), ["Caesar supplied", "made"], None),
     "charcoal in the mining room": (dict(MINER, orders=4, seconds=150, policy=dict(SHORT, mine=dict(trip=8, room=dict(trip=24))), holds="torch",
         containers={"-3,64,-3": dict(cobblestone=60, torch=16, stone_pickaxe=3, bread=9, oak_log=120)}, brews="charcoal",
@@ -542,7 +557,7 @@ SCENARIOS = {
         blocks=plot(lambda x, z: "wheat:7" if x == 4 else "wheat:3"), player=farmhand(("where are you", 1))),
         ["settled", "whereabouts", "Hermione counting", "Caesar idea_farm", "farming", "farmed", "returned"], None),
     "puts things away by himself": (dict(orders=2, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=8)}, chest={"-3,64,-3": dict(oak_log=16, coal=8, dirt=12, egg=3)},
-        stock=dict(stone_pickaxe=1, iron_sword=1, dirt=20, egg=3), player=farmhand()), ["settled", "Hermione counting", "Caesar idea_tidy", "returned"], None),
+        stock=dict(stone_pickaxe=1, iron_sword=1, dirt=28, egg=3), player=farmhand()), ["settled", "Hermione counting", "Caesar idea_tidy", "returned"], None),
     "fetches wood by himself": (dict(MEADOW, orders=2, seconds=80, policy=ALERT, containers={"-3,64,-3": dict(oak_log=13, coal=8)}, stock=dict(stone_pickaxe=1, iron_sword=1),
         chest={"-3,64,-3": dict(oak_log=16, coal=8)}, player=farmhand()), ["settled", "Hermione counting", "Caesar idea_stock", "getting", "delivered"], None),
     "an order goes before his own work": (dict(orders=4, seconds=80, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=8)}, stock=dict(stone_pickaxe=1, iron_sword=1),
@@ -557,6 +572,11 @@ SCENARIOS = {
         player=dict(at=[30.5, 64, .5], script=[dict(say="Agent, come here")])), ["coming", "arrived"], True),
     "the owner stands in a field": (dict(blocks={f"{x},{y},{z}": name for x in range(8, 21) for z in range(-6, 7) for y, name in ((63, "farmland"), (64, "wheat"))},
         player=dict(at=[14.5, 63.9375, .5], script=[dict(say="Agent, come here")])), ["coming", "arrived"], True),
+    # Signed in on top of a tree that stands in the water, eight blocks up. Water breaks the fall.
+    "down from a tree in the sea": (dict(start=[40.5, 72, .5], sea=[[0, 30, -22, 18]], policy=ISLAND, unhurt=True, blocks=TREETOP, player=dict(at=[20.5, 64, .5], script=[COME])), None, True),
+    # Water at the foot of the tree, but walls around it: down there he would be caught.
+    "no jump into a gully": (dict(start=[40.5, 72, .5], sea=[[0, 30, -22, 18]], policy=ISLAND, unhurt=True, seconds=40, blocks=TREETOP | {f"{x},{y},{z}": "stone" for x in range(36, 46) for z in range(-4, 6)
+        for y in range(60, 68) if x in (36, 45) or z in (-4, 5)}, player=dict(at=[20.5, 64, .5], script=[COME])), "treed", None),
     "walled in, with the sea around": (dict(sea=[[-26, 60, -22, 18]], policy=ISLAND, blocks={f"{x},{y},{z}": "stone" for x in range(10, 15)
         for z in range(-2, 3) for y in (64, 65, 66) if x in (10, 14) or z in (-2, 2)}, player=dict(at=[12.5, 64, .5], script=[dict(say="Agent, come here")])),
         ["blocked"], None),
@@ -692,6 +712,29 @@ def matches(said, replies):
         re.fullmatch(re.sub(r"\\\{\w+\\\}", ".+", re.escape(r)), s) for s, r in zip(said, replies))
 
 
+@contextlib.contextmanager
+def adviser():
+    """A model server that always wants the last job on the list. Gives the settings for it."""
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            choice = asked["format"]["properties"]["choice"]["enum"][-1]
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps(dict(message=dict(content=json.dumps(dict(reason="A test.", choice=choice))))).encode())
+
+        def log_message(self, *_):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield dict(provider="ollama", url=f"http://127.0.0.1:{server.server_port}", model="simulated")
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def run(name):
     spec, replies, beside = (random_world(name) if isinstance(name, int) else
                              hunted_world(int(name[4:])) if name.startswith("mob ") else
@@ -722,15 +765,17 @@ def run(name):
         text = io.StringIO()
         with patch.dict(os.environ, HOME=home), patch.object(player, "ensure_ready", ready), \
                 patch.object(player, "BRIDGE", player.BRIDGE.with_name("world-sim.cjs")), \
-                contextlib.redirect_stdout(text):
+                contextlib.redirect_stdout(text), adviser() if spec.get("advised") else contextlib.nullcontext() as config.inference:
             code = asyncio.run(limited())
             if later := spec.get("later"):  # Sign out, and go on in a new session with the same files.
                 left_off = json.loads((cache / "world.json").read_text())
                 left_off["player"]["script"] = later
                 (cache / "world.json").write_text(json.dumps(left_off))
                 spec["orders"] = 1
-                code = code or asyncio.run(limited())
+                code = (None if spec.get("cut") else code) or asyncio.run(limited())
         end = json.loads((cache / "world.json").read_text())
+        noted = Path(home) / ".local" / "state" / "ai_agents" / "advice.jsonl"
+        advised = [json.loads(line) for line in noted.read_text().splitlines()] if noted.exists() else []
     (x, y, z), (a, b, c) = end["start"], end["player"]["at"]
     moves = [s["to"] for s in end["player"].get("script", ()) if "to" in s]
     a, b, c = moves[-1] if moves else (a, b, c)
@@ -745,7 +790,11 @@ def run(name):
     told = [line for i, line in enumerate(said) if not (place.fullmatch(line) and i-1 in troubles)]
     if name not in SCENARIOS:  # What he learns on random ground depends on the ground.
         told = [line for line in told if not any(matches([line], [text]) for key, text in known.items() if key.startswith("learned_"))]
-    if replies == "charting_on":  # Twice, and with every direction left to one of the explorers.
+    if replies == "treed":  # He stays up there.
+        talk, replies = y == 72, None
+    elif replies == "eve":
+        talk, replies = any(matches([line], [known["idea_explore"]]) for line in (l.removeprefix("Caesar: ") for l in told)) and "Hermione: "+known["counting"] in told, None
+    elif replies == "charting_on":  # Twice, and with every direction left to one of the explorers.
         talk, replies = placed and told.count(known["charting_on"]) == 2 and any(" I'm charting the " in line for line in told), None
     elif replies == "landfall":  # Over the water, a look around, and home again.
         shore = [any(known[r] in line for line in told) for r in ("landfall", "returning", "beyond")]
@@ -760,6 +809,15 @@ def run(name):
     if spec.get("wears"):
         talk = talk and sum("stone pickaxe" in line and "out of the chest" in line for line in said) == 1 and not any("I have the" in line and "pickaxe" in line for line in said)
         talk = talk and 1 <= sum(held.get("stone_pickaxe", 0) for held in end["containers"].values()) <= 8-spec["wears"]
+    # The model was asked. The replies show that it changed nothing.
+    if spec.get("advised"):
+        talk = talk and any("choice" in row for row in advised)
+    if spec.get("unhurt"):
+        talk = talk and end.get("fell", 0) == 0
+    # Nothing dug and nothing left standing: every block is as before, and he has his dirt again unless he had to run.
+    if spec.get("untouched"):
+        natural = {at: block for at, block in end["blocks"].items() if block != ("air" if int(at.split(",")[1]) > 63 else "grass_block")}
+        talk = talk and not natural and (spec["untouched"] == "blocks" or end["stock"].get("dirt", 0) == spec["stock"]["dirt"])
     # So much coal must lie in the chests at home, not in the mine.
     talk = talk and sum(held.get("coal", 0) for at, held in (end.get("containers") or {}).items() if int(at.split(",")[1]) > 60) >= spec.get("hoard", 0)
     # Ore he took out of a floor, with something else in its place.

@@ -12,7 +12,7 @@ const SAFE_GROUPS = ['open','gravity','excavation_stable','exposed_neighbor','si
 const plain = v => v !== null && typeof v === 'object' && !Array.isArray(v)
 const types = {
   object: plain, array: Array.isArray, string: v => typeof v === 'string',
-  integer: Number.isSafeInteger, number: Number.isFinite
+  integer: Number.isSafeInteger, number: Number.isFinite, boolean: v => typeof v === 'boolean'
 }
 const own = (o,k) => Object.hasOwn(o,k)
 

@@ -6,9 +6,9 @@ What the code does today. What is planned is in [todo-list.md](todo-list.md), an
 
 | Package | Responsibility |
 |---|---|
-| `src/ai_agent_core` | Knows no game. `task_core` runs bounded tasks, `methods` chooses a method for a situation, `choice` ranks candidates, `assignments` keeps open orders, `diary` paces own work, `experience` remembers what worked, `records` and `schema` read and check JSON, `state` says where private files live. |
+| `src/ai_agent_core` | Knows no game. `task_core` runs bounded tasks, `methods` chooses a method for a situation, `choice` ranks candidates, `assignments` keeps open orders, `diary` paces own work, `inference_core` asks a model to choose from a list, `state` lets several agents share files, `experience` remembers what worked, `records` and `schema` read and check JSON, `state` says where private files live. |
 | `src/minecraft_knowledge` | Loads, checks and merges `knowledge/`, expands recipes, and knows how items are named, also those of a mod. |
-| `src/minecraft_agent_core` | What agents decide: planning, routes and maps, searching, farming, danger, shelter, understanding orders, own work. |
+| `src/minecraft_agent_core` | What agents decide: planning, routes and maps, searching, farming, danger, shelter, bases and outposts, understanding orders, own work, and what a model is told. |
 | `src/minecraft_interface` | Configuration, the player session, private state, and the live session that connects orders, plans and the adapter. |
 | `adapters/mineflayer` | The Node process that plays: packets, physics, sight, and a check of every action against the live world. |
 | `knowledge` | Shared JSON, see below. |

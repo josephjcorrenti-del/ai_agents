@@ -672,6 +672,7 @@
       "cobblestone", "cobbled_deepslate", "smooth_basalt", "dripstone_block"
     ],
     "falls": ["sand", "red_sand", "gravel"],
+    "undergrowth": ["short_grass", "tall_grass", "fern", "large_fern", "dead_bush", "snow"],
     "rubble": ["cobblestone", "cobbled_deepslate", "granite", "diorite", "andesite", "tuff", "calcite", "dirt", "gravel"]
   }
 }

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "kind": "override",
+  "scope": {
+    "domain": "minecraft",
+    "layer": "agent",
+    "id": "eve"
+  },
+  "policy": {
+    "requests": {
+      "name": "Eve"
+    },
+    "council": {
+      "files": "-eve",
+      "leads": false,
+      "explorers": {
+        "north": "bell",
+        "east": "baret",
+        "south": "coleman",
+        "west": "ride"
+      }
+    },
+    "initiative": {
+      "priority": [
+        "tidy",
+        "explore",
+        "farm",
+        "tool"
+      ]
+    }
+  }
+}
