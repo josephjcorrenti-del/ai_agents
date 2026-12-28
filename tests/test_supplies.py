@@ -75,3 +75,13 @@ class PressTests(unittest.TestCase):
         single, double = frozenset({(0, 64, 0)}), frozenset({(4, 64, 0), (5, 64, 0)})
         self.assertEqual(full({single: dict(items=dict(dirt=27*64)), double: dict(items=dict(dirt=27*64))}), {(0, 64, 0)})
         self.assertEqual(full({single: dict(items=dict(dirt=26*64)), double: dict(items=dict(dirt=53*64, egg=1))}), {(4, 64, 0), (5, 64, 0)})
+        self.assertEqual(full({single: dict(items=dict(iron_pickaxe=9), free=0), double: dict(items=dict(dirt=54*64), free=2)}), {(0, 64, 0)})
+
+    def test_a_chest_that_took_a_part_is_counted_again(self):
+        from minecraft_agent_core.hermione import ledger
+        config = dict(host="h", port=1, version="v", world="w")
+        def row(action, passed, items, minute):
+            return json.dumps(dict(timestamp=f"2026-01-01T00:0{minute}:00+00:00", action=action, passed=passed, observation=dict(scope=dict(config, dimension="overworld")),
+                                   contents=dict(blocks=[[0, 64, 0]], items=items, free=0)))
+        known = ledger([row("look", True, dict(dirt=5), 0), row("store", False, dict(dirt=64), 1), row("withdraw", False, dict(dirt=1), 2)], config)
+        self.assertEqual([(e["items"], e["free"]) for e in known.values()], [(dict(dirt=64), 0)])

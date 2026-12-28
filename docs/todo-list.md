@@ -249,7 +249,8 @@ Asked for by the owner on 2026-12-28, to be done right after mining. In this ord
 - [x] Seen live: 102 hay, 70 copper, 57 raw copper and 21 lapis blocks in one round (2026-12-28).
 - [x] Go back to the table when the last chest is out of its reach. He wanted a new table beside the stairs and gave up on the iron. Shown in simulation (2026-12-28).
 - [x] Seen live: Eve pressed 15 iron and 8 hay blocks (2026-12-28).
-- [ ] Verify live: he goes back to the table after the chest by the stairs. It failed there again with the old code (2026-12-28).
+- [x] Seen live: he pressed 66 blocks of all six kinds in two rounds, and none was refused for want of a table (2026-12-28).
+- [x] Notice what a chest took when it could not take all, and how many slots are free. Seven loads were counted only at the next look (live, 2026-12-28). Shown in unit tests.
 - [ ] Rule 2: what fills 16 stacks or more gets a chest of its own, such as cobblestone and wheat seeds. What grows is kept near its field, and gets a new chest there from two stacks on.
 - [ ] Rule 3: like things together, such as logs, planks and sticks.
 - [ ] Rule 4: one chest only for what is not sorted.

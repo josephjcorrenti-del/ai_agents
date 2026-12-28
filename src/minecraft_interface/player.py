@@ -620,7 +620,8 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
     record["observation"] = observation(config, events)
     if passed and "stations" in last["result"]:
         record["stations"] = last["result"]["stations"]
-    if passed and valid_contents(last["result"].get("contents")):
+    # A chest that took only a part of it was opened all the same.
+    if (passed or action == "store") and valid_contents(last["result"].get("contents")):
         record["contents"] = last["result"]["contents"]
     if passed and last["result"].get("containers"):
         record["containers"] = last["result"]["containers"]

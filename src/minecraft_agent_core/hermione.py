@@ -30,7 +30,7 @@ def ledger(lines, config):
                     del known[old]
                 continue
             scope = row["observation"]["scope"]
-            if (not row["passed"] or scope["dimension"] != "overworld"
+            if (not row["passed"] and row.get("action") != "store" or scope["dimension"] != "overworld"
                     or any(scope[k] != config[k] for k in ("host", "port", "version", "world"))):
                 continue
             found = row["contents"]
@@ -38,7 +38,7 @@ def ledger(lines, config):
             items = {str(name): int(n) for name, n in found["items"].items()}
             for old in [k for k in known if k & blocks]:
                 del known[old]
-            known[blocks] = dict(items=items, seen=datetime.fromisoformat(row["timestamp"]))
+            known[blocks] = dict(items=items, seen=datetime.fromisoformat(row["timestamp"]), free=found.get("free"))
         except (ValueError, TypeError, KeyError, AttributeError):
             continue
     return known
@@ -56,8 +56,12 @@ def near(known, place, radius):
 
 
 def full(known):
-    """Places of the chests that had no free slot when last opened. Things that do not stack to 64 take more room than counted here."""
-    return {p for blocks, entry in known.items() if sum(-(-n//64) for n in entry["items"].values()) >= 27*len(blocks) for p in blocks}
+    """Places of the chests that had no free slot when last opened. Where that was not noted, it is worked out from what is in them."""
+    def room(blocks, entry):
+        free = entry.get("free")
+        return 27*len(blocks)-sum(-(-n//64) for n in entry["items"].values()) if free is None else free
+
+    return {p for blocks, entry in known.items() if room(blocks, entry) <= 0 for p in blocks}
 
 
 PACK = 9  # So many go into one block, and come out of it again.

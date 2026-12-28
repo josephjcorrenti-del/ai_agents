@@ -30,8 +30,11 @@ function contents(block, window) {
   const {type,facing} = block.getProperties?.() ?? {}, p = block.position, items = {}
   const round = ['north','east','south','west'], ways = [[0,-1],[1,0],[0,1],[-1,0]]
   const [x,z] = type === 'left' ? ways[(round.indexOf(facing)+1)%4] : type === 'right' ? ways[(round.indexOf(facing)+3)%4] : [0,0]
-  for (const {name,count} of window.containerItems?.() ?? []) items[name] = (items[name] ?? 0)+count
-  return {blocks:[[p.x,p.y,p.z],...(x || z ? [[p.x+x,p.y,p.z+z]] : [])],items}
+  const held = window.containerItems?.() ?? []
+  for (const {name,count} of held) items[name] = (items[name] ?? 0)+count
+  // Tools and the like take a slot each, so only the window itself tells how many are free.
+  const free = Number.isInteger(window.inventoryStart) ? {free:window.inventoryStart-held.length} : {}
+  return {blocks:[[p.x,p.y,p.z],...(x || z ? [[p.x+x,p.y,p.z+z]] : [])],items,...free}
 }
 
 // Open a container in reach, use it, and always close it again.
