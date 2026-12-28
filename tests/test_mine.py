@@ -6,7 +6,7 @@ from pathlib import Path
 from ai_agent_core.diary import Diary
 from minecraft_agent_core.initiative import ideas
 from minecraft_agent_core.bases import allowance, supplies
-from minecraft_agent_core.mine import Mine, charge, excess, fillers, lumps, shortage, worth
+from minecraft_agent_core.mine import Mine, charge, excess, fillers, lumps, plenty, shortage, treasures, worth
 from minecraft_agent_core.production import production
 from minecraft_agent_core.places import MINE, recall, remark
 from minecraft_knowledge.vanilla import DEFAULT
@@ -264,6 +264,15 @@ class MineTest(unittest.TestCase):
     def test_shortage(self):
         self.assertEqual(shortage({}, RULES), "raw_iron")
         self.assertEqual(shortage(dict(raw_iron=40, raw_copper=90), RULES), "coal")
+
+    def test_low_only_below_what_is_wanted(self):
+        self.assertLess(plenty("coal", dict(coal=20, charcoal=4), RULES), 1)
+        self.assertGreaterEqual(plenty("coal", dict(coal=150), RULES), 1)
+
+    def test_what_the_room_has_no_use_for_goes_home(self):
+        held = dict(diamond=8, lapis_lazuli=189, brown_wool=1, coal=40, spruce_log=52, oak_planks=2, stick=4, torch=9, cobblestone=32, chest=1,
+                    raw_iron=70, iron_ingot=5, stone_pickaxe=1, stone_shovel=1, redstone=0)
+        self.assertEqual(treasures(held, DEFAULT), dict(diamond=8, lapis_lazuli=189, brown_wool=1))
 
     def test_naming_the_mine(self):
         requests = dict(DEFAULT.policy["requests"], name="Adam")

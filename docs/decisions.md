@@ -341,6 +341,7 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 303 | Up to `mine.crew` agents (2) work in the mine at once, which refines 299. Each claims a height, with a tunnel's distance above and below it, and by themselves an ore. One at a time uses or builds the mining room. The others wait there for a minute at most. An order from the owner may send both for the same ore. |
 | 304 | Agents in the mine join their maps every few seconds. What either added or removed holds. What is too hard is each agent's own judgement, because it depends on the pickaxe they carry. |
 | 305 | Side tunnels also leave a tunnel that ended early, up to two blocks before its end. An ore is only looked for within `mine.reach` of its height, or as near to it as the stairs come. When nothing is left there they do not go by themselves. |
+| 306 | At the end of a trip everything the mining room has no use for goes home. Fuel, logs, planks, stations and what `mine.room.keeps` names stay. |
 
 ## Earlier IDs
 

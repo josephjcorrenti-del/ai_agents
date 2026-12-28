@@ -486,6 +486,11 @@ SCENARIOS = {
         containers={"-3,64,-3": dict(cobblestone=60, torch=40, stone_pickaxe=3, bread=9, oak_log=80, coal=24)},
         blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {f"{x},{y},1": "coal_ore" for x in (15, 16, 17) for y in (70-x, 71-x)},
         player=miner(dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"))), None, None),
+    "goes home first when he is sent to the mine from far away": (dict(MINER, orders=4, seconds=150, policy=SHORT, player=dict(FARMER, script=[*miner()["script"][:2],
+        dict(replies=2, to=[38.5, 64, .5], say="Agent, come here"), dict(told=["I'm here", 1], wait=40, say="Agent, go mining")])),
+        ["settled", "Hermione noted", "coming", "arrived", *OUTSET[2:], "Magellan tunnel", "ascending", "mined", "returned"], None),
+    "says that there is enough": (dict(MINER, orders=3, policy=SHORT, player=miner(), shuns=["low on"], containers={"-3,64,-3": dict(cobblestone=8, torch=20, stone_pickaxe=1, bread=5, coal=90, iron_ingot=70, copper_ingot=70)}),
+        [*OUTSET[:3], "Caesar idea_mine_more", *OUTSET[4:], "Magellan tunnel", "ascending", "mined", "returned"], None),
     "asks for the iron pickaxe before a trip": (dict(MINER, orders=7, seconds=170, policy=SHORT, brews="redstone",
         blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"20,52,1": "redstone_ore"},
         containers={"-3,64,-3": dict(cobblestone=8, torch=40, stone_pickaxe=3, bread=9, stick=4)}, stock=dict(iron_sword=1, crafting_table=1),
@@ -510,7 +515,7 @@ SCENARIOS = {
         player=miner(dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"))), None, None),
     "empties the chest in the mining room": (dict(MINER, orders=5, seconds=200, policy=dict(ALERT, mine=dict(trip=8, room=dict(trip=24)), initiative=dict(idle_seconds=9999)), brews="coal", hoard=40,
         containers={"-3,64,-3": dict(cobblestone=60, torch=64, stone_pickaxe=5, bread=9, oak_log=80)}, blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")},
-        player=miner(dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"), dict(told=["Back from the mine", 2], wait=300, deep=dict(coal=60), say="Agent, go mining"))), None, None),
+        player=miner(dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"), dict(told=["Back from the mine", 2], wait=300, deep=dict(coal=60, diamond=3), say="Agent, go mining")), treasure=dict(diamond=3)), None, None),
     "keeps actions back for the mining room": (dict(MINER, orders=5, seconds=240, policy=dict(ALERT, mine=dict(trip=8, room=dict(trip=200)), initiative=dict(idle_seconds=9999), expedition=dict(actions=110)), brews="coal", hoard=40,
         containers={"-3,64,-3": dict(cobblestone=60, torch=64, stone_pickaxe=5, bread=9, oak_log=80)}, blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")},
         player=miner(dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"), dict(told=["Back from the mine", 2], wait=300, deep=dict(coal=60), say="Agent, go mining"))), None, None),
@@ -861,6 +866,8 @@ def run(name):
         talk = talk and not natural and (spec["untouched"] == "blocks" or end["stock"].get("dirt", 0) == spec["stock"]["dirt"])
     # So much coal must lie in the chests at home, not in the mine.
     talk = talk and sum(held.get("coal", 0) for at, held in (end.get("containers") or {}).items() if int(at.split(",")[1]) > 60) >= spec.get("hoard", 0)
+    # The same for what the mining room has no use for.
+    talk = talk and all(sum(held.get(item, 0) for at, held in end["containers"].items() if int(at.split(",")[1]) > 60) >= n for item, n in spec.get("treasure", {}).items())
     # Ore he took out of a floor, with something else in its place.
     talk = talk and all(end["blocks"].get(at, "air") in DEFAULT.mechanics["blocks"]["rubble"] for at in spec.get("whole", ()))
     talk = talk and spec.get("regrown") in (None, sum(block == "wheat:0" for block in end["blocks"].values()))

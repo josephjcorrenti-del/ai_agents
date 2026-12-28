@@ -20,7 +20,7 @@ from minecraft_agent_core import advice
 from minecraft_agent_core.initiative import fed, ideas, surplus
 from minecraft_agent_core.initiative import pressing as pressing_job
 from minecraft_agent_core.bases import Home, allowance, family, owned, supplies
-from minecraft_agent_core.mine import ENOUGH, SEEN, Mine, Mining, charge, excess, fillers, lumps, shortage, smelted, worth
+from minecraft_agent_core.mine import ENOUGH, SEEN, Mine, Mining, charge, excess, fillers, lumps, plenty, shortage, smelted, treasures, worth
 from minecraft_knowledge.vanilla import knowledge_for
 from . import sites
 from minecraft_agent_core.inventory import totals
@@ -924,13 +924,18 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     async def outfit(job):
         """Take along what a trip to the mine needs, from the chests at home. Return what ended it early."""
         rules, site = knowledge.policy["mine"], sites.home(config)
+        if site and gap(site["position"], body["position"]) > knowledge.policy["home"]["near"]:
+            # From far away no walk leads straight to a chest.
+            arrived, ending = await go_home()
+            if not arrived:
+                return ending or "lost"
         if site and (ending := await check_chests(knowledge.policy["initiative"]["check_minutes"], None)):
             return ending
         if job.goal is None:
             have = worth(owned(bases(), totals(body["inventory"])), knowledge)
             # He was sent, so he goes also when there is little left to find.
             job.goal = shortage(have, rules, sought()) or shortage(have, rules)
-            await say("idea_mine", by=planner, item=spoken(job.goal.replace("raw_", "")))
+            await say(lead(job.goal, have), by=planner, item=spoken(job.goal.replace("raw_", "")))
 
         async def uses():
             """How many blocks his pickaxes are still good for that can break iron ore."""
@@ -1190,6 +1195,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             home = {n: min(held[n], posts["stack"]) for n in smelted(knowledge).values() if held[n]}
             home |= {n: min(held[n]-posts["stack"], posts["stack"]) for n in smelted(knowledge) if held[n] > posts["stack"]}
             home |= {n: held[n]-most for n, most in shares.items() if held[n] > most}
+            home |= treasures(held, knowledge)
             await fetch_below(home)
         mine.save()
 
@@ -1211,6 +1217,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         busy = {int(y) for y in claims.others("mine-height-")}
         after, rules = claims.others("mine-goal-"), knowledge.policy["mine"]
         return [goal for goal in rules["wants"] if goal not in after and mine.offers(goal, rules, busy)]
+
+    def lead(goal, have):
+        """How Caesar sends somebody to the mine. He only says that we are low on something when we are."""
+        return "idea_mine" if plenty(goal, have, knowledge.policy["mine"]) < 1 else "idea_mine_more"
 
     async def go_mining(job):
         """One trip to the mine, when there is a place for him."""
@@ -2733,9 +2743,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if not options:
                 return False
             idea, carried = options[0], totals(body["inventory"])
-            await say("idea_"+idea.kind, by=planner, item=idea_label(idea).removeprefix("raw ") if idea.kind == "mine" else idea_label(idea),
+            before = worth(owned(bases(), carried), knowledge)
+            await say(lead(idea.goal, before) if idea.kind == "mine" else "idea_"+idea.kind, by=planner, item=idea_label(idea).removeprefix("raw ") if idea.kind == "mine" else idea_label(idea),
                       items="1 "+plural(idea.goal.removeprefix("$"), 1) if idea.have == 1 else plural(idea.goal.removeprefix("$"), idea.have))
-            asked, before = seek_advice(options), worth(owned(bases(), carried), knowledge)
+            asked = seek_advice(options)
             diary.did(idea.kind)
             job = (Planting() if idea.kind == "trees" else Mining(idea.goal) if idea.kind == "mine" else Farming(knowledge.mechanics["crops"], every=True) if idea.kind == "farm" else "tidy" if idea.kind == "tidy" else
                    "chart" if idea.kind == "explore" else Campaign(idea.goal, idea.quantity + carried.get(idea.goal, 0), body["position"]) if idea.kind in ("make", "tool") else Errand(idea.goal, idea.quantity, body, knowledge))

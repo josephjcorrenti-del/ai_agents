@@ -7,7 +7,7 @@ from math import ceil, dist
 from pathlib import Path
 
 from ai_agent_core import state
-from .bases import WAYS, MiningRoom
+from .bases import WAYS, MiningRoom, family
 
 SEEN = 24  # Beyond this many steps in one go he looks around again.
 GLOW = 14  # How far the adapter notices torches, in blocks.
@@ -455,8 +455,21 @@ def excess(stock, knowledge):
 def shortage(stock, rules, among=None):
     """What there is least of, compared with what we want to have. The one listed first wins a tie. Charcoal is as good as coal.
     `among` leaves only some to choose from. None when there are none."""
-    return min((n for n in rules["wants"] if among is None or n in among),
-               key=lambda name: (stock.get(name, 0) + (stock.get("charcoal", 0) if name == "coal" else 0))/rules["wants"][name], default=None)
+    return min((n for n in rules["wants"] if among is None or n in among), key=lambda name: plenty(name, stock, rules), default=None)
+
+
+def plenty(name, stock, rules):
+    """What part of the wanted amount there is. Below one we are low on it."""
+    return (stock.get(name, 0) + (stock.get("charcoal", 0) if name == "coal" else 0))/rules["wants"][name]
+
+
+def treasures(held, knowledge):
+    """What lies in the mining room and is of no use there, such as diamonds. Ore, ingots and the supplies have rules of their own."""
+    room, mechanics = knowledge.policy["mine"]["room"], knowledge.mechanics
+    used = {*mechanics["blocks"]["rubble"], *knowledge.planks, *room["keeps"], *room["stations"], *mechanics["weapons"]}
+    used |= {name for names in mechanics["tools"].values() for name in names} | {name for pair in smelted(knowledge).items() for name in pair}
+    used |= {name for goal in room["supplies"] for name in family(goal, knowledge)}
+    return {name: n for name, n in held.items() if n > 0 and name not in used and not name.endswith(("_pickaxe", "_shovel"))}
 
 
 def smelted(knowledge):

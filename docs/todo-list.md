@@ -19,8 +19,8 @@ Original IDs trace the work to the review. They do not set execution order.
 
 The order of work. Each line stands for open items further down. New wishes are added to the list first and then get their place here.
 
-1. Finish mining: what is still open under “Mining” from 2026-12-28.
-2. Chests: find, place, count and sort them all, and make double ones.
+1. Chests: find, place, count and sort them all, make double ones, and make the home base bigger.
+2. See the open mining items of 2026-12-28 live, beside the other work.
 3. Walk on slabs and stairs.
 4. Farm rounds that brought something in count as done.
 5. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
@@ -287,10 +287,13 @@ The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 
 - [x] Two agents in the mine at the same time (decisions 303 and 304). Live on 2026-12-28: Adam at height 44 for coal, Eve at 20 and 8 for iron. Both used the room, and the map kept what either dug.
 - [ ] Verify live: they pass each other on the stairs. On the first trip together they only met at home. The simulator has one agent, so this has not been tested at all.
 - [ ] Verify live: one waits while the other uses the mining room. Shown in simulation (2026-12-28).
-- [ ] Find out whether height 44 is worth it for coal. On the first trip most side tunnels to the north ended at caves, and Eve found more coal lower down. Both trips together gained about 13 coal.
-- [ ] Go home before packing for the mine. Sent from about 290 blocks away, Eve gave up with “I can't get at the chest” (2026-12-28).
-- [ ] Only say “we're low on” something when it is. Caesar names whatever there is least of, also with about 150 coal in the chests (2026-12-28).
-- [ ] Bring diamonds and lapis lazuli home from the mining room. Only ingots, raw metal and coal go home so far.
+- [x] Find out whether height 44 is worth it for coal. It is not: mostly copper, and used up after four trips (2026-12-28).
+- [ ] Look for coal at another height, probably higher up. There are about 177 pieces, so this can wait.
+- [x] Go home before packing for the mine. Sent from about 290 blocks away, Eve gave up with “I can't get at the chest” (2026-12-28). Shown in simulation from about 40 blocks.
+- [x] Verify live: the same from far away. Eve walked home, packed and went down (2026-12-28, `experiment_003`).
+- [x] Only say “we're low on” something when it is. Caesar named whatever there is least of, also with about 150 coal in the chests (2026-12-28).
+- [x] Bring home from the mining room whatever is of no use there (`mine.room.keeps` and the supplies stay). Shown in simulation (2026-12-28).
+- [x] Verify live: the eight diamonds and all the lapis lazuli came home (2026-12-28, `experiment_003`).
 
 Phase 2, a small room in the mine, so that he can stay down longer. Built on 2026-12-26 and shown in simulation, over four trips in a copy of the real world, and in parts on a private vanilla server: a double chest, the furnace burning while he is away, and crafting at night. The items stay open until they are seen live.
 

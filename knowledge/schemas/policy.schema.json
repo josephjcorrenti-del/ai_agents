@@ -1261,6 +1261,7 @@
             "chested",
             "mineless",
             "idea_mine",
+            "idea_mine_more",
             "descending",
             "following",
             "leftover",
@@ -1850,6 +1851,10 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "idea_mine": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "idea_mine_more": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
@@ -3200,6 +3205,7 @@
             "spare",
             "reserve",
             "supplies",
+            "keeps",
             "stations",
             "logs"
           ],
@@ -3223,6 +3229,13 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 64
+            },
+            "keeps": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
+              }
             },
             "supplies": {
               "type": "array",

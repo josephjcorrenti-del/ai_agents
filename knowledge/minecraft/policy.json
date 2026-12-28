@@ -230,7 +230,7 @@
     "depths": {"raw_iron": 16, "coal": 44, "raw_copper": 48},
     "rubble": 256,
     "filler": 4,
-    "room": {"depth": 20, "trip": 128, "spare": 32, "reserve": 8, "logs": 8, "supplies": ["$log", "coal", "charcoal"], "stations": {"chest": 2, "furnace": 1, "crafting_table": 1}}
+    "room": {"depth": 20, "trip": 128, "spare": 32, "reserve": 8, "logs": 8, "supplies": ["$log", "coal", "charcoal"], "keeps": ["stick", "torch"], "stations": {"chest": 2, "furnace": 1, "crafting_table": 1}}
   },
   "advice": {
     "mode": "suggest",
@@ -363,6 +363,7 @@
       "unlocated": "I can't see where you are. Say it like this: mark -10 64 20 as {item}.",
       "mineless": "I don't know where the mine is. Stand at the top of it and say \"this is the mine\".",
       "idea_mine": "We're low on {item}. Look for it in the mine, {me}.",
+      "idea_mine_more": "We have enough, but least of {item}. Look for more in the mine, {me}.",
       "idea_explore": "We do not know all the land yet. Have a look around, {me}.",
       "claimed": "Somebody else is busy with the {item}, so I leave it alone.",
       "descending": "I'm going down the mine.",
