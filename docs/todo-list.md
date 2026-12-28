@@ -219,7 +219,7 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Count a farm round that brought something in as done, also when he runs out of actions before the field is finished. On 2026-12-26 he said “No wheat so far” with 140 wheat in his bag, and the round counted as failed, so the next one waits six hours instead of coming at its usual time.
 - [x] Look after every field. Rounds always began with the beets and the wheat and ran out of actions, so sugar cane and pumpkins were left out from 2026-12-27 on. A round now begins with what has waited longest. Shown in simulation (2026-12-28).
 - [x] Seen live: Eve cut 38 sugar cane and 34 pumpkins before the beets (2026-12-28).
-- [ ] When a farm block has been trampled to dirt, hoe it again and plant it (owner, 2026-12-28).
+- [ ] When a farm block has been trampled to dirt, hoe it again and plant it (owner, 2026-12-28). Two in the beet field are now: (-84, 64, -711) and (-84, 64, -713).
 - [x] Add a third chest when two double chests are full. He tries every chest once, a double one as one chest, and then makes another. Done live (2026-12-26, `experiment_003`).
 - [x] Open chests and put things away with a full bag, and empty it before a job. Shown in simulation (2026-12-26). After a creeper blew up a chest his bag was full, and he could open none.
 - [x] Forget a chest that is gone, with what was in it, and go on with the others. Shown in simulation (2026-12-26).
@@ -245,7 +245,7 @@ Asked for by the owner on 2026-12-28, to be done right after mining. In this ord
 - [ ] Join the single ones that stand there already. They have to be emptied, taken up and placed again. They put single ones beside each other: four stand in a row from (−83, 64, −703) to (−83, 64, −706). They face the wrong way, so they do not join (confirmed by the owner). Emptying and taking up chests that hold things needs care, so ask the owner first.
 - [x] Rule 1: press into blocks all there is a stack or more of. Nothing is kept loose (owner, 2026-12-28). Blocks count as what is in them, and he opens them when loose ones run out. Hermione gives the order. Shown in simulation (2026-12-28).
 - [ ] Hermione has raw food cooked and ore smelted when there is no other use for it, such as 500 raw copper. Decide what counts as another use, and how much fuel it may cost.
-- [ ] A chest the owner stands on at home was never seen by either agent (2026-12-28). Every chest they did see is known and was opened. Find out where it is and why they never see it, and let them store in it.
+- [x] Put things into chests with room first. They tried the nearest ones first, though these were full, and came last to the almost empty one at (-85, 64, -712). Shown in simulation (2026-12-28).
 - [x] Seen live: 102 hay, 70 copper, 57 raw copper and 21 lapis blocks in one round (2026-12-28).
 - [x] Go back to the table when the last chest is out of its reach. He wanted a new table beside the stairs and gave up on the iron. Shown in simulation (2026-12-28).
 - [x] Seen live: Eve pressed 15 iron and 8 hay blocks (2026-12-28).

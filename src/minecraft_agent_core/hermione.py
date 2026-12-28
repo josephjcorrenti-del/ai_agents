@@ -55,6 +55,11 @@ def near(known, place, radius):
     return {blocks: entry for blocks, entry in known.items() if min(dist(p, place) for p in blocks) <= radius}
 
 
+def full(known):
+    """Places of the chests that had no free slot when last opened. Things that do not stack to 64 take more room than counted here."""
+    return {p for blocks, entry in known.items() if sum(-(-n//64) for n in entry["items"].values()) >= 27*len(blocks) for p in blocks}
+
+
 PACK = 9  # So many go into one block, and come out of it again.
 
 

@@ -1743,7 +1743,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         """Put what `held` names into the chests at home, he being there. Return what ended it early."""
         tried, shut, added = set(), False, False
         while held():  # Ends because every chest is tried once and at most one is added.
-            chest = food.nearest(nearby_memory(config, known_containers), home, knowledge.policy["home"]["radius"], tried)
+            # Those with room first. A full one may still take a little of what it holds already.
+            chests, radius = nearby_memory(config, known_containers), knowledge.policy["home"]["radius"]
+            chest = food.nearest(chests, home, radius, tried | hermione.full(stored())) or food.nearest(chests, home, radius, tried)
             if chest is None:
                 # All chests are full, or there is none.
                 if shut or added or not (added := await add_chest(home, held())):

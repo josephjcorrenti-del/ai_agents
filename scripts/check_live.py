@@ -599,6 +599,8 @@ SCENARIOS = {
         stock=dict(stone_pickaxe=1, oak_planks=8), player=farmhand(("make a chest", 1), ("compress everything", 2))), None, None),
     "opens a block when loose ones run out": (dict(orders=2, seconds=60, holds="torch", containers={"-3,64,-3": dict(coal_block=2, stick=9)}, chest={"-3,64,-3": dict(coal_block=1, stick=7)},
         player=farmhand(("make eight torches", 1))), None, None),
+    "leaves out a chest that is full": (dict(orders=2, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=8, cobblestone=1600), "6,64,-3": dict(egg=2)},
+        chest={"-3,64,-3": dict(oak_log=16, coal=8, cobblestone=1600), "6,64,-3": dict(dirt=12, egg=5)}, stock=dict(stone_pickaxe=1, iron_sword=1, dirt=28, egg=3), player=farmhand()), None, None),
     "puts things away by himself": (dict(orders=2, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=8)}, chest={"-3,64,-3": dict(oak_log=16, coal=8, dirt=12, egg=3)},
         stock=dict(stone_pickaxe=1, iron_sword=1, dirt=28, egg=3), player=farmhand()), ["settled", "Hermione counting", "Caesar idea_tidy", "returned"], None),
     "fetches wood by himself": (dict(MEADOW, orders=2, seconds=80, policy=ALERT, containers={"-3,64,-3": dict(oak_log=13, coal=8)}, stock=dict(stone_pickaxe=1, iron_sword=1),

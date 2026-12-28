@@ -69,3 +69,9 @@ class PressTests(unittest.TestCase):
         self.assertIsNone(press(dict(coal=63, coal_block=5, cobblestone=5000), self.PACKS, self.RULES))
         self.assertEqual(press(dict(coal=64), self.PACKS, self.RULES), ("coal", 7))
         self.assertEqual(press(dict(coal=192, copper_ingot=700), self.PACKS, self.RULES), ("copper_ingot", 77))
+
+    def test_a_full_chest_is_known_as_such(self):
+        from minecraft_agent_core.hermione import full
+        single, double = frozenset({(0, 64, 0)}), frozenset({(4, 64, 0), (5, 64, 0)})
+        self.assertEqual(full({single: dict(items=dict(dirt=27*64)), double: dict(items=dict(dirt=27*64))}), {(0, 64, 0)})
+        self.assertEqual(full({single: dict(items=dict(dirt=26*64)), double: dict(items=dict(dirt=53*64, egg=1))}), {(4, 64, 0), (5, 64, 0)})
