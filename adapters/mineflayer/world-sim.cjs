@@ -15,7 +15,7 @@ const {scoutStream} = require('./bridge.cjs')
 
 const file = path.join(process.argv[2],'world.json')
 const spec = JSON.parse(fs.readFileSync(file))
-const drops = {stone:'cobblestone',grass_block:'dirt',iron_ore:'raw_iron',coal_ore:'coal',copper_ore:'raw_copper',gold_ore:'raw_gold',deepslate:'cobbled_deepslate',deepslate_iron_ore:'raw_iron',deepslate_coal_ore:'coal',deepslate_copper_ore:'raw_copper',lapis_ore:'lapis_lazuli',redstone_ore:'redstone',deepslate_gold_ore:'raw_gold',melon:'melon_slice'}
+const drops = {stone:'cobblestone',grass_block:'dirt',iron_ore:'raw_iron',coal_ore:'coal',copper_ore:'raw_copper',gold_ore:'raw_gold',deepslate:'cobbled_deepslate',deepslate_iron_ore:'raw_iron',deepslate_coal_ore:'coal',deepslate_copper_ore:'raw_copper',lapis_ore:'lapis_lazuli',redstone_ore:'redstone',diamond_ore:'diamond',deepslate_gold_ore:'raw_gold',melon:'melon_slice'}
 const key = (x,y,z) => x+','+y+','+z
 
 // Ground is grass over dirt over stone. Terraces raise it from a given X or Z onward.

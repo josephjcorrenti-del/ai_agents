@@ -3058,6 +3058,8 @@
         "trip",
         "length",
         "apart",
+        "reach",
+        "crew",
         "cover",
         "detour",
         "light",
@@ -3100,6 +3102,16 @@
           "type": "integer",
           "minimum": 3,
           "maximum": 16
+        },
+        "reach": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "crew": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
         },
         "cover": {
           "type": "integer",

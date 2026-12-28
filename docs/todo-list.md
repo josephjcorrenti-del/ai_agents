@@ -19,11 +19,13 @@ Original IDs trace the work to the review. They do not set execution order.
 
 The order of work. Each line stands for open items further down. New wishes are added to the list first and then get their place here.
 
-1. Walk on slabs and stairs.
-2. Farm rounds that brought something in count as done.
-3. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
-4. Places: walk to a named place, and keep away from marked dangers.
-5. Settle in at home: the last open work under “Presence and home bases”.
+1. Finish mining: what is still open under “Mining” from 2026-12-28.
+2. Chests: find, place, count and sort them all, and make double ones.
+3. Walk on slabs and stairs.
+4. Farm rounds that brought something in count as done.
+5. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
+6. Places: walk to a named place, and keep away from marked dangers.
+7. Settle in at home: the last open work under “Presence and home bases”.
 
 ## Phase 0 execution order
 
@@ -220,10 +222,23 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Forget a chest that is gone, with what was in it, and go on with the others. Shown in simulation (2026-12-26).
 - [x] Step down from a chest, also to get away from a mob. Shown in simulation (2026-12-26). On top of one he could not move for 15 minutes, until a creeper came.
 - [x] Verify live: he empties his bag into the moved chests and goes mining (2026-12-26, `experiment_003`).
-- [ ] Private chests: the owner names a chest, and nobody opens it, takes from it or counts it. Wanted by the owner on 2026-12-27, together with sorting.
 - [x] Ask before using up scarce material for a tool. Shown in simulation (2026-12-27).
 - [ ] Extend the sharing rule, a quarter and a stack at most, to everything else he takes by himself, such as torches. Settle first what counts as borrowed and comes back.
-- [ ] Let Hermione sort the chests: like things together, a chest for each kind of goods, and a limit for what piles up. Wheat seeds alone take about 21 places (1,292 on 2026-12-26).
+
+## Chests
+
+Asked for by the owner on 2026-12-28, to be done right after mining. In this order:
+
+- [ ] Find every chest. Two reasons why some are missed (2026-12-28):
+  - One look reports 16 chest blocks at most, and at home that limit is reached.
+  - At home only chests within 8 blocks of the home spot count. The one at (−85, 64, −712) and (−85, 64, −713) is seen on every look and was never opened.
+  - A chest is only noticed from a place where he can see it. Walk round until all have been seen.
+- [ ] Give every chest a place it belongs to: home, mine, outpost or scattered. Keep that between sessions, show it on request, and let the owner correct it.
+- [ ] Count what is in each: Hermione opens all of them, and says on request where they are, what each holds and how full it is.
+- [ ] Make double chests. They put single ones beside each other: four stand in a row from (−83, 64, −703) to (−83, 64, −706). They face the wrong way, so they do not join (confirmed by the owner). Place the second half with the same facing, across the row, and join what stands there already.
+- [ ] Let Hermione sort: like things together, a chest for each kind of goods, and a limit for what piles up. Wheat seeds alone took about 21 places (1,292 on 2026-12-26).
+- [ ] Make the home base bigger. Only what lies within 8 blocks of the home spot counts as home now (`home.radius`), and that is full. Check what else uses that distance, such as the furnace, the table and where new chests go.
+- [ ] Private chests: the owner names a chest, and nobody opens it, takes from it or counts it. Wanted by the owner on 2026-12-27, together with sorting.
 
 ## Mining
 
@@ -249,11 +264,11 @@ The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 
 - [x] Run from a creeper above ground without stopping on every step. In the same 160 random monster worlds 1 ends in his death, before it was 4 (simulated, 2026-12-26).
 - [x] Walk the stairs faster. On a private vanilla server 16 steps take 8 to 9 seconds instead of 20 to 25 (2026-12-26). The same goes for hills.
 - [x] Verify live: stairs in one go, 16 steps in 8 seconds (2026-12-27, `experiment_003`).
-- [ ] Verify live: hills in one go.
+- [x] Verify live: hills in one go. 76 of 86 runs over three blocks or more of height worked, up to eight (2026-12-27 and 2026-12-28, `experiment_003`).
 - [x] Take ore out of the floor and close the hole. Nine coal ore lay in his tunnel floors, and he came home without coal (2026-12-27). Shown in simulation and on a private vanilla server (2026-12-27).
 - [x] Verify live: copper out of floors and steps, nine of them, each hole closed (2026-12-27, `experiment_003`).
 - [x] Do not pace between two places for ore that shows only from one of them. He did so for more than a minute at (−82, 52, −672) on 2026-12-27.
-- [ ] Verify live: fewer stairs. On three trips on 2026-12-27 they took 22 to 35 percent of the time, and he climbed up to 279 blocks.
+- [x] Verify live: fewer stairs. Before, he climbed up to 279 blocks on a trip. On 14 trips on 2026-12-27 and 2026-12-28 it was mostly 86 to 128, up and down together, and 220 at most.
 - [x] Verify live: coal out of the floor, near (−66, 51, −665), with the seam behind it: 43 pieces (2026-12-27, `experiment_003`).
 - [x] Verify live: “go coal mining” (2026-12-27, `experiment_003`), with 44 coal.
 - [x] Verify live: coal comes home from the mining room: 25 pieces (2026-12-27, `experiment_003`).
@@ -264,18 +279,30 @@ The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 
 - [ ] Go on mining through the night and storms until the owner calls him, instead of waiting below the entrance. “Go to sleep” must work down there too.
 - [ ] With building: a fixed bed at home for his respawn point, as part of a home circuit, and perhaps one in the mining room. He picks up his bed after sleeping.
 - [x] Dig across the tunnels first, and hang torches by the light level. The level he works out was the server's own at seven distances from a torch, on a private vanilla server (2026-12-27).
-- [ ] Verify live: tunnels across, and torches by light level.
-- [ ] Bring gold home. Six raw gold stay in the chest of the mining room (2026-12-27).
+- [x] Verify live: tunnels across, and torches by light level. Every night trip of 2026-12-27, with about 90 torches (`experiment_003`).
+- [x] Bring gold home: six gold ingots (2026-12-27, `experiment_003`).
+
+- [x] Verify live: a diamond he had to leave. He took the iron pickaxe from the chest and went straight to it, at (−86, 9, −660) (2026-12-28, `experiment_003`). Eight diamonds lie in the mining room.
+- [x] Dig side tunnels off a tunnel that ended at water or a cave (decision 305). Live on 2026-12-28 at height 44, where 18 were possible.
+- [x] Two agents in the mine at the same time (decisions 303 and 304). Live on 2026-12-28: Adam at height 44 for coal, Eve at 20 and 8 for iron. Both used the room, and the map kept what either dug.
+- [ ] Verify live: they pass each other on the stairs. On the first trip together they only met at home. The simulator has one agent, so this has not been tested at all.
+- [ ] Verify live: one waits while the other uses the mining room. Shown in simulation (2026-12-28).
+- [ ] Find out whether height 44 is worth it for coal. On the first trip most side tunnels to the north ended at caves, and Eve found more coal lower down. Both trips together gained about 13 coal.
+- [ ] Go home before packing for the mine. Sent from about 290 blocks away, Eve gave up with “I can't get at the chest” (2026-12-28).
+- [ ] Only say “we're low on” something when it is. Caesar names whatever there is least of, also with about 150 coal in the chests (2026-12-28).
+- [ ] Bring diamonds and lapis lazuli home from the mining room. Only ingots, raw metal and coal go home so far.
 
 Phase 2, a small room in the mine, so that he can stay down longer. Built on 2026-12-26 and shown in simulation, over four trips in a copy of the real world, and in parts on a private vanilla server: a double chest, the furnace burning while he is away, and crafting at night. The items stay open until they are seen live.
 
 - [x] Dig the room beside the stairs and put a furnace, a crafting table and a double chest in it. Done live on 2026-12-26, in about two minutes. It is made on the first trip after the chests at home hold what it needs.
-- [ ] Stock it with a quarter of our logs, coal and charcoal, a stack of each at most, and top it up on every trip. Stocked live on 2026-12-26; topping up from home is not seen yet.
+- [x] Stock it with a quarter of our logs, coal and charcoal, a stack of each at most, and top it up on every trip. Stocked live on 2026-12-26. Coal is topped up from home, 3 to 7 pieces a trip (2026-12-27).
 - [x] Craft torches and pickaxes there before they run out, smelt ore while he digs, empty the bag into the chest, and bring the ingots home at the end of a trip. Done live (2026-12-26, `experiment_003`): 30 copper and 4 iron ingots on one trip.
 - [x] Bring a stone shovel for dirt, gravel and clay. Iron pickaxes and better are kept for ore that nothing cheaper in the bag can break.
 
 - [x] New ground for the mine: tunnels up to 48 blocks long, then branches off them. Done live on 2026-12-26; most of the coal came from the branches.
 - [x] Verify live: iron ore at (−70, −3, −623), left behind earlier because he did not aim at its underside (2026-12-26, `experiment_003`).
+- [x] Do not sign out while smelting four things or more. The session waited 40 seconds for an answer, and four pieces take a little longer. It ended Adam's session on 2026-12-28. Now the adapter's own limits always run out first.
+- [ ] Verify live: smelting four things or more in one go.
 - [ ] Verify live: charcoal at home. In the mining room he made 16 from 16 logs and burned some of it (2026-12-26).
 
 - [x] Get out of a pit without help, by digging steps. Shown on a private vanilla server (2026-12-26).
@@ -309,7 +336,8 @@ Phase 2, a small room in the mine, so that he can stay down longer. Built on 202
 - [x] Eve, a second agent with a body and an account of her own, who explores with her own explorers while Adam farms (decisions 297-301).
 - [x] Jump into water from any height and any surface, unless there is no way out down there (decision 302). Shown on the real tree Eve was stuck on, with a copy of the world (2026-12-27).
 - [ ] Verify live: Eve jumps from her tree and gets home.
-- [ ] Verify live: Adam and Eve at the same time. Nothing lost from the map, places or chests, no two in the mine, and only one answer to an order.
+- [ ] Verify live: Adam and Eve at the same time. Nothing lost from the map, places or chests, no two at one height in the mine, and only one answer to an order.
+- [ ] Find a spot for the table at home. He tries beside the chest he took the last thing from, which can be a walkway one block wide. He should go back to open ground and try once more.
 - [ ] Let two agents share one large field. Now each takes a crop of their own.
 - [ ] Let Caesar hand out orders to a certain agent. Now each session asks Caesar for its own work.
 - [x] Hide without digging down, which left shafts and stairs all over the base. He closes himself in with dirt or cobblestone and takes it back in the morning (decision 294).

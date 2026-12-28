@@ -2,6 +2,7 @@
 import heapq
 import json
 from collections import Counter
+from copy import deepcopy
 from math import ceil, dist
 from pathlib import Path
 
@@ -67,6 +68,7 @@ class Mine:
                             tunnel["why"] = ""
             except (OSError, ValueError, KeyError, TypeError):
                 self.clear(None)
+        self.base = self.snapshot()  # What the file said when he last read or wrote it.
 
     def clear(self, entrance):
         self.entrance = entrance
@@ -106,9 +108,34 @@ class Mine:
 
     def stamp(self):
         try:
-            return self.path.stat().st_mtime_ns if self.path else None
+            return ((found := self.path.stat()).st_mtime_ns, found.st_ino) if self.path else None
         except OSError:
             return None
+
+    def snapshot(self):
+        """What is shared with other agents, in a form that can be compared and joined."""
+        return deepcopy(dict(entrance=self.entrance, trips=self.trips, places=self.places, sky=self.sky, lights=self.lights, spawners=self.spawners, nooks=set(self.nooks),
+                             ores=self.ores, refused=self.refused, tries=self.tries, tunnels={(t["start"], t["direction"]): t for t in self.tunnels},
+                             room=dict(room=self.room.record()) if self.room else {}, toured=self.toured))
+
+    def join(self, theirs):
+        """Add what another agent has written since he last read the file."""
+        base, ours, other = self.base, self.snapshot(), theirs.snapshot()
+        if not base["entrance"] == ours["entrance"] == other["entrance"]:
+            return  # Another mine. What he knows now replaces it.
+        both = {key: state.merged(base[key], ours[key], other[key]) for key in
+                ("places", "sky", "lights", "spawners", "nooks", "ores", "refused", "tries", "tunnels", "room")}
+        # Each knows best what is too hard for the pickaxe he carries.
+        for at in base["ores"].keys() & ours["ores"].keys():
+            if ours["refused"].get(at) == "hard":
+                both["refused"][at] = "hard"
+            elif both["refused"].get(at) == "hard":
+                del both["refused"][at]
+        for key in ("places", "sky", "lights", "spawners", "ores", "refused", "tries"):
+            setattr(self, key, both[key])
+        self.nooks, self.tunnels = sorted(both["nooks"]), list(both["tunnels"].values())
+        self.room = MiningRoom.restore("mining room", both["room"]["room"]) if both["room"] else None
+        self.toured, self.trips = ours["toured"] or other["toured"], other["trips"]+ours["trips"]-base["trips"]
 
     def refresh(self):
         """Read what another agent has added since. Only for one who is not at work in there."""
@@ -116,8 +143,16 @@ class Mine:
             self.__init__(self.path)
 
     def save(self):
+        """Join what he knows with what others have written meanwhile, and write it down."""
         if not self.path:
             return
+        with state.locked(self.path):
+            if self.stamp() != self.read:
+                self.join(Mine(self.path))
+            self.write()
+        self.base = self.snapshot()
+
+    def write(self):
         state.write(self.path, json.dumps(dict(version=3, entrance=self.entrance, toured=self.toured, trips=self.trips, places=sorted(self.places), sky=sorted(self.sky), room=self.room and self.room.record(), nooks=self.nooks, lights=sorted(self.lights),
                                          ores=sorted(self.ores.items()), refused=sorted(self.refused.items()), tries=sorted(self.tries.items()), tunnels=self.tunnels,
                                          spawners=sorted(self.spawners))) + "\n")
@@ -287,9 +322,11 @@ class Mine:
         x, y, z = tunnel["start"]
         return x+dx*tunnel["length"], y, z+dz*tunnel["length"]
 
-    def tunnel(self, depth, rules):
-        """The tunnel to go on with, or a new one off the main way down at about this height. None when there is no room."""
+    def openings(self, depth, rules, reach=None, busy=()):
+        """The tunnels he could go on with or begin, each with how it ranks for this height. `reach` leaves out what lies that much further
+        from it than the main way down comes. `busy` are heights where another agent digs. He keeps clear of those above and below too."""
         spine, found = self.spine(), []
+        most = min((abs(p[1]-depth) for p in spine), default=0)+reach if reach is not None else float("inf")
         for i, place in enumerate(spine):
             # There has to be some ground overhead, and room beside the steps.
             if place[1] > self.entrance[1]-rules["cover"] or not self.quiet(place, rules["keep_off"]):
@@ -311,14 +348,15 @@ class Mine:
             off = abs(t["start"][1]-depth)
             if not t["why"] and self.head(t) in self.places:
                 options.append(((off//rules["apart"], -1, off, t["start"], t["direction"]), t))
-            if t["why"] != ENOUGH or self.head(t) not in self.places:
+            if not t["why"] or self.head(t) not in self.places:
                 continue
-            if "limit" not in t and t["length"] < rules["length"] and self.clearance(self.head(t), t["direction"], rules["length"]-t["length"], rules) >= rules["apart"]:
+            if t["why"] == ENOUGH and "limit" not in t and t["length"] < rules["length"] and self.clearance(self.head(t), t["direction"], rules["length"]-t["length"], rules) >= rules["apart"]:
                 options.append(((off//rules["apart"], 2, off, t["length"], t["start"], t["direction"]), t))
             if "limit" in t:
                 continue  # Branches have none of their own.
             dx, dz = WAYS[t["direction"]]
-            for k in range(rules["apart"], t["length"]+1, rules["apart"]):
+            # Where it ended at water or a cave, he keeps away from its end.
+            for k in range(rules["apart"], t["length"]+1-2*(t["why"] != ENOUGH), rules["apart"]):
                 x, y, z = place = t["start"][0]+dx*k, t["start"][1], t["start"][2]+dz*k
                 if place not in self.places or {place, (x, y+1, z)} & self.lights:
                     continue
@@ -328,6 +366,18 @@ class Mine:
                     room = self.clearance(place, direction, rules["branch"], rules)
                     if room >= rules["apart"]:
                         options.append(((off//rules["apart"], 0, off, k, t["start"], t["direction"], direction), dict(start=place, direction=direction, length=0, why="", limit=room)))
+        return [(rank, t) for rank, t in options if abs(t["start"][1]-depth) <= most and all(abs(t["start"][1]-y) >= rules["apart"] for y in busy)]
+
+    def offers(self, goal, rules, busy=()):
+        """Whether there is still something to find for this: a tunnel to dig near its height, or ore he knows and can get at."""
+        if not self.toured or self.openings(rules["depths"][goal], rules, rules["reach"], busy):
+            return True
+        found = (top := self.beside(self.entrance, 6)) and self.ore(top, rules, True, goal)
+        return bool(found) and self.ores[found[0]].endswith(goal.removeprefix("raw_")+"_ore")
+
+    def tunnel(self, depth, rules, reach=None, busy=()):
+        """The tunnel to go on with, or a new one off the main way down at about this height. None when there is no room."""
+        options = self.openings(depth, rules, reach, busy)
         if not options:
             return None
         _, tunnel = min(options, key=lambda option: option[0])
@@ -402,9 +452,11 @@ def excess(stock, knowledge):
     return {n: k for n in knowledge.mechanics["blocks"]["rubble"] if (k := min(stock.get(n, 0), extra) if n in solid else stock.get(n, 0)) > 0}
 
 
-def shortage(stock, rules):
-    """What there is least of, compared with what we want to have. The one listed first wins a tie. Charcoal is as good as coal."""
-    return min(rules["wants"], key=lambda name: (stock.get(name, 0) + (stock.get("charcoal", 0) if name == "coal" else 0))/rules["wants"][name])
+def shortage(stock, rules, among=None):
+    """What there is least of, compared with what we want to have. The one listed first wins a tie. Charcoal is as good as coal.
+    `among` leaves only some to choose from. None when there are none."""
+    return min((n for n in rules["wants"] if among is None or n in among),
+               key=lambda name: (stock.get(name, 0) + (stock.get("charcoal", 0) if name == "coal" else 0))/rules["wants"][name], default=None)
 
 
 def smelted(knowledge):

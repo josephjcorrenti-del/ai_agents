@@ -230,6 +230,37 @@ class MineTest(unittest.TestCase):
         mine.shut.add(((5, 59, 0), (6, 58, 0)))
         self.assertIsNone(mine.way((0, 64, 0), (10, 54, 0)))
 
+    def test_side_tunnels_also_leave_a_tunnel_that_ended_at_water(self):
+        level = [(30, 34, n) for n in range(1, 21)]
+        mine = known(places=STAIRS+level)
+        mine.tunnels = [dict(start=(30, 34, 0), direction="south", length=20, why="water")]
+        branch = mine.tunnel(34, RULES)
+        self.assertEqual((branch["start"][1], branch["limit"] > 0), (34, True))
+        starts = {t["start"][2] for _, t in mine.openings(34, RULES) if "limit" in t}
+        self.assertEqual(starts, {4, 8, 12, 16})  # Not at 20, where the water is.
+        self.assertFalse(any(t is mine.tunnels[0] for _, t in mine.openings(34, RULES)))  # Nor does he go on into it.
+
+    def test_only_heights_within_reach_and_where_nobody_digs(self):
+        mine = known()
+        heights = {t["start"][1] for _, t in mine.openings(40, RULES, 6)}
+        self.assertTrue(heights and all(34 <= y <= 46 for y in heights))
+        self.assertFalse({37, 38, 39, 40, 41, 42, 43} & {t["start"][1] for _, t in mine.openings(40, RULES, 6, {40})})
+        self.assertIsNone(mine.tunnel(40, RULES, 6, range(34, 47)))
+        # Stairs that do not go down far enough are used as far as they go.
+        self.assertTrue(known(places=STAIRS[:20]).openings(0, RULES, 4))
+
+    def test_goes_only_for_what_the_mine_still_offers(self):
+        mine = known()
+        self.assertTrue(mine.offers("coal", RULES, range(99)))  # He has not seen it all yet.
+        mine.toured = True
+        self.assertTrue(mine.offers("coal", RULES))
+        self.assertFalse(mine.offers("coal", RULES, range(99)))
+        mine.ores[20, 45, 1] = "coal_ore"
+        self.assertTrue(mine.offers("coal", RULES, range(99)))
+        self.assertFalse(mine.offers("raw_iron", RULES, range(99)))
+        self.assertEqual(shortage({}, RULES, ["raw_copper", "coal"]), "coal")
+        self.assertIsNone(shortage({}, RULES, []))
+
     def test_shortage(self):
         self.assertEqual(shortage({}, RULES), "raw_iron")
         self.assertEqual(shortage(dict(raw_iron=40, raw_copper=90), RULES), "coal")

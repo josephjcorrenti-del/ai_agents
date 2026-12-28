@@ -338,6 +338,9 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 300 | One agent leads (`council.leads`) and answers for Caesar and Hermione. Every agent answers to their own name and those of their own explorers. |
 | 301 | What an agent does by themselves is the list `initiative.priority` in their agent file. Eve explores, tidies up, helps on the farm and makes tools. |
 | 302 | Agents jump into water from any height and from any surface, treetops included. Not into a gully: down there must be a bank with a way on, or at least 400 blocks of open water. They step down at most three blocks at a time to get to an edge, may pass through vines, and leave out water with a current, magma or anything solid in the way. |
+| 303 | Up to `mine.crew` agents (2) work in the mine at once, which refines 299. Each claims a height, with a tunnel's distance above and below it, and by themselves an ore. One at a time uses or builds the mining room. The others wait there for a minute at most. An order from the owner may send both for the same ore. |
+| 304 | Agents in the mine join their maps every few seconds. What either added or removed holds. What is too hard is each agent's own judgement, because it depends on the pickaxe they carry. |
+| 305 | Side tunnels also leave a tunnel that ended early, up to two blocks before its end. An ore is only looked for within `mine.reach` of its height, or as near to it as the stairs come. When nothing is left there they do not go by themselves. |
 
 ## Earlier IDs
 

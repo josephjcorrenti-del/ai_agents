@@ -179,7 +179,10 @@ python -m minecraft_interface.player session --experiment experiment_003 --playe
 
 Restart all of them after an update, because they share files. Eve explores by herself, with Bell in the north, Baret in the east,
 Coleman in the south and Ride in the west. She also tidies up, helps on the farm and makes tools she lacks. Adam does the rest and answers
-for Caesar and Hermione. One agent at a time works in the mine or on one kind of crop.
+for Caesar and Hermione. One agent at a time works on one kind of crop.
+
+Two agents can work in the mine at the same time (`mine.crew`). They share its map, dig at different heights, and take turns in the
+mining room. By themselves they go for different ores. Eve goes mining when you tell her to.
 
 ### A language model that gives advice
 

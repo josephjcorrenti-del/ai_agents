@@ -17,7 +17,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from minecraft_interface import live, player
+from ai_agent_core import state
+from minecraft_interface import live, player, sites
 from minecraft_knowledge.resolver import resolve
 from minecraft_interface.configuration import Configuration
 from minecraft_knowledge.resolver import merge
@@ -472,6 +473,19 @@ SCENARIOS = {
         containers={"-3,64,-3": dict(cobblestone=8, torch=40, stone_pickaxe=3, bread=9, stick=4)}, stock=dict(iron_sword=1, crafting_table=1),
         player=miner(dict(told=["Back from the mine", 1], wait=100, put=dict(iron_ingot=9, stick=8)), dict(told=["Back from the mine", 1], wait=200, say="Agent, take stock"),
                      dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"))), None, None),
+    "fetches the iron pickaxe from the chest for a diamond": (dict(MINER, orders=5, seconds=150, policy=SHORT, brews="diamond",
+        blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"20,52,1": "diamond_ore"},
+        containers={"-3,64,-3": dict(cobblestone=8, torch=40, stone_pickaxe=3, bread=9)},
+        player=miner(dict(told=["Back from the mine", 1], wait=100, put=dict(iron_pickaxe=1)), dict(told=["Back from the mine", 1], wait=200, say="Agent, take stock"),
+                     dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"))), None, None),
+    # Somebody else digs for iron at the height he would choose himself.
+    "mines beside another agent": (dict(MINER, orders=3, policy=SHORT, player=miner(), theirs=["mine-1", "mine-room", "mine-goal-raw_iron", "mine-height-45"], shuns=["for iron", *(f"height {y}." for y in range(42, 49))]),
+        [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned"], None),
+    "no place left in the mine": (dict(MINER, orders=3, policy=SHORT, player=miner(), theirs=["mine-1", "mine-2"]), ["settled", "Hermione noted", "claimed"], None),
+    "waits for another agent in the mining room": (dict(MINER, orders=4, seconds=190, policy=dict(SHORT, mine=dict(trip=8, room=dict(trip=24))), brews="coal", hoard=20, occupied=20,
+        containers={"-3,64,-3": dict(cobblestone=60, torch=40, stone_pickaxe=3, bread=9, oak_log=80, coal=24)},
+        blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {f"{x},{y},1": "coal_ore" for x in (15, 16, 17) for y in (70-x, 71-x)},
+        player=miner(dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"))), None, None),
     "asks for the iron pickaxe before a trip": (dict(MINER, orders=7, seconds=170, policy=SHORT, brews="redstone",
         blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"20,52,1": "redstone_ore"},
         containers={"-3,64,-3": dict(cobblestone=8, torch=40, stone_pickaxe=3, bread=9, stick=4)}, stock=dict(iron_sword=1, crafting_table=1),
@@ -755,15 +769,40 @@ def run(name):
         async def ready(*_):
             return SimpleNamespace(version=DEFAULT.version, protocol=DEFAULT.protocol, latency_ms=0)
 
+        async def occupy():
+            """Another agent goes into the mining room as soon as it is ready."""
+            while "room in the mine is ready" not in text.getvalue() or not others.take("mine-room"):
+                await asyncio.sleep(.02)
+            looks = len(others.looked)
+            await asyncio.sleep(spec["occupied"])
+            others.waited = len(others.looked)-looks
+            others.free("mine-room")
+
         async def limited():
+            guest = asyncio.create_task(occupy()) if spec.get("occupied") else None
             try:
                 async with asyncio.timeout(spec.get("seconds", 50)):
                     return await live.live_session(config, cache, orders=spec.get("orders", 1))
             except TimeoutError:
                 return "timed out"
+            finally:
+                if guest:
+                    guest.cancel()
 
         text = io.StringIO()
-        with patch.dict(os.environ, HOME=home), patch.object(player, "ensure_ready", ready), \
+        others = state.Claims(Path(home) / ".local/state/ai_agents/claims" / state.key(sites.scope(config)))
+        others.looked, others.waited, taken = [], 0, state.Claims.taken
+
+        def watched(claims, what):
+            """Note how often he found the room occupied."""
+            found = taken(claims, what)
+            if found and what == "mine-room":
+                others.looked.append(what)
+            return found
+
+        for what in spec.get("theirs", ()):
+            others.take(what)
+        with patch.dict(os.environ, HOME=home), patch.object(state.Claims, "taken", watched), patch.object(player, "ensure_ready", ready), \
                 patch.object(player, "BRIDGE", player.BRIDGE.with_name("world-sim.cjs")), \
                 contextlib.redirect_stdout(text), adviser() if spec.get("advised") else contextlib.nullcontext() as config.inference:
             code = asyncio.run(limited())
@@ -812,6 +851,8 @@ def run(name):
     # The model was asked. The replies show that it changed nothing.
     if spec.get("advised"):
         talk = talk and any("choice" in row for row in advised)
+    talk = talk and not any(words in line for words in spec.get("shuns", ()) for line in told)
+    talk = talk and (not spec.get("occupied") or others.waited >= 2)
     if spec.get("unhurt"):
         talk = talk and end.get("fell", 0) == 0
     # Nothing dug and nothing left standing: every block is as before, and he has his dirt again unless he had to run.

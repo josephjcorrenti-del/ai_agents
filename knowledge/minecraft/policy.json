@@ -204,6 +204,8 @@
     "length": 48,
     "branch": 24,
     "apart": 4,
+    "reach": 12,
+    "crew": 2,
     "cover": 8,
     "detour": 3,
     "light": 1,

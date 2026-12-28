@@ -10,8 +10,14 @@ class ScoutLink:
         self.mode = "--work" if work else "--scout"
         self.process = self.login = None
 
+    def patience(self, request):
+        """Seconds to wait for an answer. The adapter has a limit of its own for every action, and that one must run out first."""
+        if self.process is None:
+            return 410
+        return 130 if request["action"] in ("excavate", "burrow", "emerge") else 40
+
     async def exchange(self, request):
-        async with asyncio.timeout(410 if self.process is None else (130 if request["action"] in ("excavate", "burrow", "emerge") else 40)):
+        async with asyncio.timeout(self.patience(request)):
             if self.process is None:
                 env = {k:v for k,v in os.environ.items() if k not in {"DEBUG","NODE_DEBUG","NODE_OPTIONS"}}
                 self.process = await asyncio.create_subprocess_exec(

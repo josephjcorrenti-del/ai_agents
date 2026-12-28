@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from ai_agent_core import state
 from minecraft_agent_core.atlas import Atlas
-from minecraft_agent_core.bases import Home, owned
+from minecraft_agent_core.bases import Home, MiningRoom, owned
 from minecraft_agent_core.initiative import ideas
 from minecraft_agent_core.mine import Mine
 from minecraft_interface import sites
@@ -26,7 +26,17 @@ def add_marks(home, name):
 
 
 def claim(home, answer):
-    answer.put(state.Claims(Path(home)).take("mine"))
+    claims = state.Claims(Path(home))
+    answer.put(claims.take("mine"))
+    claims.free("mine")
+
+
+def dig_along(home, x):
+    mine = Mine(Path(home) / "mine.json")
+    for n in range(25):
+        mine.places.add((x, 0, n))
+        mine.trips += 1
+        mine.save()
 
 
 class SharedFileTests(unittest.TestCase):
@@ -81,6 +91,67 @@ class SharedFileTests(unittest.TestCase):
         theirs.save()
         ours.refresh()
         self.assertEqual(ours.trips, 4)
+
+    def two_miners(self):
+        first = Mine(self.home / "mine.json")
+        first.begin((0, 64, 0))
+        first.places, first.ores = {(0, 64, 0), (1, 63, 0)}, {(5, 5, 5): "coal_ore", (6, 6, 6): "diamond_ore"}
+        first.refused[6, 6, 6] = "hard"
+        first.tunnels = [dict(start=(1, 63, 0), direction="south", length=1, why="")]
+        first.save()
+        return first, Mine(self.home / "mine.json")
+
+    def test_two_at_work_in_the_mine_lose_nothing(self):
+        ours, theirs = self.two_miners()
+        ours.places.add((2, 62, 0))
+        ours.tunnels[0]["length"] = 7
+        ours.trips += 1
+        del ours.ores[5, 5, 5]
+        theirs.places.add((3, 61, 0))
+        theirs.places.discard((1, 63, 0))
+        theirs.tunnels.append(dict(start=(3, 61, 0), direction="north", length=2, why="water"))
+        theirs.trips += 1
+        theirs.room = MiningRoom("mining room", (3, 61, 0), "north")
+        room = theirs.room.record()
+        for mine in (ours, theirs, ours):
+            mine.save()
+        for mine in (ours, theirs, Mine(self.home / "mine.json")):
+            self.assertEqual(mine.places, {(0, 64, 0), (2, 62, 0), (3, 61, 0)})
+            self.assertEqual([t["length"] for t in mine.tunnels], [7, 2])
+            self.assertEqual((mine.trips, set(mine.ores)), (2, {(6, 6, 6)}))
+            self.assertEqual(mine.room.record(), room)
+
+    def test_each_knows_what_is_too_hard_for_the_own_pickaxe(self):
+        iron, stone = self.two_miners()
+        del iron.refused[6, 6, 6]
+        iron.save()
+        stone.places.add((9, 9, 9))
+        stone.save()
+        self.assertTrue(stone.too_hard())
+        iron.save()
+        self.assertFalse(iron.too_hard())
+
+    def test_two_processes_dig_in_one_mine(self):
+        self.two_miners()
+        both = [multiprocessing.Process(target=dig_along, args=(self.home, x)) for x in (50, 60)]
+        [p.start() for p in both]
+        [p.join() for p in both]
+        mine = Mine(self.home / "mine.json")
+        self.assertEqual((mine.trips, len(mine.places)), (50, 52))
+
+    def test_miners_keep_apart(self):
+        first, second, third = (state.Claims(self.home) for _ in range(3))
+        crew = ["mine-1", "mine-2"]
+        self.assertEqual([any(c.take(p) for p in crew) for c in (first, second, third)], [True, True, False])
+        first.take("mine-height-44")
+        first.take("mine-goal-coal")
+        self.assertEqual((second.others("mine-height-"), second.others("mine-goal-")), ({"44"}, {"coal"}))
+        self.assertEqual(first.others("mine-height-"), set())
+        first.free("mine-height-44")
+        self.assertEqual(second.others("mine-height-"), set())
+        for claims in (first, second):
+            for what in list(claims.held):
+                claims.free(what)
 
 
 class EveTests(unittest.TestCase):

@@ -42,6 +42,14 @@ def locked(path):
         yield
 
 
+def merged(base, ours, theirs):
+    """Two agents went on from the same set or dictionary, the `base`. What either added, changed or removed since holds. Ours counts where both changed it."""
+    if isinstance(ours, set):
+        return (theirs | (ours-base)) - (base-ours)
+    result = {key: value for key, value in theirs.items() if key in ours or key not in base}
+    return result | {key: value for key, value in ours.items() if key not in base or base[key] != value}
+
+
 class Claims:
     """Work that only one agent does at a time. The system frees a claim when the session ends, however that happens."""
     def __init__(self, folder):
@@ -64,6 +72,11 @@ class Claims:
     def free(self, what):
         if lock := self.held.pop(what, None):
             lock.close()
+
+    def others(self, prefix):
+        """What other agents hold of the claims that begin like this, without the prefix."""
+        names = sorted(path.stem for path in self.folder.glob(prefix+"*.lock"))
+        return {name.removeprefix(prefix) for name in names if self.taken(name)}
 
     def taken(self, what):
         """Whether another agent is at it."""
