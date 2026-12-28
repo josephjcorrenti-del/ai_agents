@@ -241,6 +241,21 @@ function createBot(options) {
     if (['short_grass','tall_grass'].includes(block.name)) { if (random() < 1/8) drop(block.position,'wheat_seeds') }
     else if (yields && block.name !== 'oak_leaves') drop(block.position,drops[block.name] ?? block.name)
   }
+  // As on a server: it faces him, and joins a single one beside it that faces the same way. Clockwise comes first.
+  const round = ['north','east','south','west'], steps = [[0,-1],[1,0],[0,1],[-1,0]]
+  const lay = (p,facing,type) => put(p,'chest:'+(['north','south','west','east'].indexOf(facing)*6+['single','left','right'].indexOf(type)*2+1))
+  const chest = p => {
+    const looks = [0,3,2,1][((Math.round(bot.entity.yaw/(Math.PI/2))%4)+4)%4], front = (looks+2)%4, facing = round[front]
+    for (const [turn,mine,other] of [[1,'left','right'],[3,'right','left']]) {
+      const [x,z] = steps[(front+turn)%4], q = p.offset(x,0,z), beside = read(q), known = beside.name === 'chest' && beside.getProperties()
+      if (!known || known.type !== 'single' || known.facing !== facing) continue
+      lay(q,facing,other)
+      ;(spec.halves ??= {})[key(p.x,p.y,p.z)] = key(q.x,q.y,q.z)
+      packed.delete(key(q.x,q.y,q.z)) // Now there is room again.
+      return lay(p,facing,mine)
+    }
+    lay(p,facing,'single')
+  }
   bot.placeBlock = async (block,face) => {
     const item = bot.heldItem
     if (planted[item.name] && (block.name !== 'farmland' || read(block.position.plus(face)).name !== 'air')) throw Error('Simulated planting refused')
@@ -251,7 +266,8 @@ function createBot(options) {
       // As from a real server, the head end arrives later than the foot.
       void bot.waitForTicks(3).then(() => put(at.offset(way[0],0,way[1]),item.name))
     }
-    put(block.position.plus(face),planted[item.name] ? planted[item.name]+':0' : item.name)
+    if (item.name === 'chest') chest(block.position.plus(face))
+    else put(block.position.plus(face),planted[item.name] ? planted[item.name]+':0' : item.name)
     if (item.name === 'torch') hung.set(block.position.plus(face),block.position)
     if (item.name === 'chest') { const p = block.position.plus(face); (spec.containers ??= {})[key(p.x,p.y,p.z)] = {} }
     if (!--item.count) slots[held] = null
@@ -295,11 +311,12 @@ function createBot(options) {
 
   // Containers keep their contents between connections. With `full` the first ones take nothing more.
   const packed = new Set(spec.full ? Object.keys(spec.containers ?? {}) : [])
-  for (const at of Object.keys(spec.containers ?? {})) put(new Vec3(...at.split(',').map(Number)),'chest')
+  for (const at of Object.keys(spec.containers ?? {})) put(new Vec3(...at.split(',').map(Number)),spec.halves?.[at] ? 'chest:23' : Object.values(spec.halves ?? {}).includes(at) ? 'chest:21' : 'chest') // Double ones face east.
   bot.openContainer = async block => {
-    const stock = spec.containers[key(block.position.x,block.position.y,block.position.z)]
+    const own = key(block.position.x,block.position.y,block.position.z), home = spec.halves?.[own] ?? own
+    const stock = spec.containers[home]
     // Wear of the tools in here, as uses gone. The last ones in the chest are the worn ones.
-    const worn = ((spec.worn ??= {})[key(block.position.x,block.position.y,block.position.z)] ??= {})
+    const worn = ((spec.worn ??= {})[home] ??= {})
     const used = (name,n) => { const known = worn[name] ?? []; return [...Array(Math.max(0,n-known.length)).fill(0),...known] }
     const listed = () => Object.entries(stock).flatMap(([name,count]) => {
       const type = data.itemsByName[name].id, maxDurability = data.itemsByName[name].maxDurability
@@ -327,7 +344,7 @@ function createBot(options) {
       },
       deposit: async (type,_,count) => {
         const {name} = data.items[type]
-        if (packed.has(key(block.position.x,block.position.y,block.position.z))) throw Error('Simulated chest is full')
+        if (packed.has(home)) throw Error('Simulated chest is full')
         for (;count;count--) {
           const at = slots.findIndex(s => s?.name === name)
           if (data.itemsByName[name].maxDurability) worn[name] = [...used(name,stock[name] ?? 0),slots[at].durabilityUsed ?? 0]

@@ -229,15 +229,19 @@ The order of work. Each line stands for open items further down. New wishes are 
 
 Asked for by the owner on 2026-12-28, to be done right after mining. In this order:
 
-- [ ] Find every chest. Two reasons why some are missed (2026-12-28):
+- [x] Find every chest. Shown in tests (2026-12-28). A look reports up to 64 chest blocks, 16 blocks round the home spot count as home, and after the last known chest he looks round once more. Why some were missed:
   - One look reports 16 chest blocks at most, and at home that limit is reached.
   - At home only chests within 8 blocks of the home spot count. The one at (−85, 64, −712) and (−85, 64, −713) is seen on every look and was never opened.
-  - A chest is only noticed from a place where he can see it. Walk round until all have been seen.
+  - A chest is only noticed from a place where he can see it.
+- [x] Verify live: the one at (−85, 64, −712) and (−85, 64, −713) was opened, and all eleven known at home (2026-12-28, `experiment_003`).
+- [ ] Walk round at home until every chest has been seen, if some are still missed.
 - [ ] Give every chest a place it belongs to: home, mine, outpost or scattered. Keep that between sessions, show it on request, and let the owner correct it.
 - [ ] Count what is in each: Hermione opens all of them, and says on request where they are, what each holds and how full it is.
-- [ ] Make double chests. They put single ones beside each other: four stand in a row from (−83, 64, −703) to (−83, 64, −706). They face the wrong way, so they do not join (confirmed by the owner). Place the second half with the same facing, across the row, and join what stands there already.
+- [x] Make double chests: a new one goes beside a single one and is placed from its front, so that the two join. Shown in simulation (2026-12-28).
+- [ ] Verify live: the next chest they add at home joins a single one.
+- [ ] Join the single ones that stand there already. They have to be emptied, taken up and placed again. They put single ones beside each other: four stand in a row from (−83, 64, −703) to (−83, 64, −706). They face the wrong way, so they do not join (confirmed by the owner). Emptying and taking up chests that hold things needs care, so ask the owner first.
 - [ ] Let Hermione sort: like things together, a chest for each kind of goods, and a limit for what piles up. Wheat seeds alone took about 21 places (1,292 on 2026-12-26).
-- [ ] Make the home base bigger. Only what lies within 8 blocks of the home spot counts as home now (`home.radius`), and that is full. Check what else uses that distance, such as the furnace, the table and where new chests go.
+- [ ] Make the home base bigger. What counts as home went from 8 to 16 blocks round the home spot on 2026-12-28 (`home.radius`), which also holds for the furnace and the table. Still to do: more room to build in, and a place for each kind of thing.
 - [ ] Private chests: the owner names a chest, and nobody opens it, takes from it or counts it. Wanted by the owner on 2026-12-27, together with sorting.
 
 ## Mining
@@ -340,7 +344,9 @@ Phase 2, a small room in the mine, so that he can stay down longer. Built on 202
 - [x] Jump into water from any height and any surface, unless there is no way out down there (decision 302). Shown on the real tree Eve was stuck on, with a copy of the world (2026-12-27).
 - [ ] Verify live: Eve jumps from her tree and gets home.
 - [ ] Verify live: Adam and Eve at the same time. Nothing lost from the map, places or chests, no two at one height in the mine, and only one answer to an order.
-- [ ] Find a spot for the table at home. He tries beside the chest he took the last thing from, which can be a walkway one block wide. He should go back to open ground and try once more.
+- [x] Find a spot for the table at home. Without room beside the chest he goes back to the home spot and tries once more. Shown in simulation (2026-12-28).
+- [ ] Verify live: the same at the chests in `experiment_003`.
+- [x] Give an order that had to wait as many actions as any other. Eve's second trip to the mine ended at once (2026-12-28).
 - [ ] Let two agents share one large field. Now each takes a crop of their own.
 - [ ] Let Caesar hand out orders to a certain agent. Now each session asks Caesar for its own work.
 - [x] Hide without digging down, which left shafts and stairs all over the base. He closes himself in with dirt or cobblestone and takes it back in the morning (decision 294).

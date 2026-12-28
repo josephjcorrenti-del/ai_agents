@@ -443,8 +443,15 @@ SCENARIOS = {
     "another chest from the edge of a field": (dict(orders=2, seconds=100, full=True, blocks=pool(range(5, 9), range(-3, 4), "sand") | {f"{x},63,{z}": "farmland:7" for x in range(-9, 3) for z in range(-12, -4)},
         containers={"-3,64,-6": dict(oak_log=6)}, stock=dict(crafting_table=1), player=farmhand(("get two sand", 1))), ["settled", "getting", "withdrew", "chested", "delivered"], None),
     "a third chest beside two full double ones": (dict(orders=2, seconds=80, full=True, blocks=pool(range(5, 9), range(-3, 4), "sand"),
-        containers={"-3,64,-3": dict(oak_log=6), "-3,64,-2": dict(oak_log=6), "-3,64,2": dict(dirt=64), "-3,64,3": dict(dirt=64)}, stock=dict(crafting_table=1),
+        containers={"-3,64,-3": dict(oak_log=6), "-3,64,-2": {}, "-3,64,2": dict(dirt=64), "-3,64,3": {}}, halves={"-3,64,-2": "-3,64,-3", "-3,64,3": "-3,64,2"}, doubles=2, stock=dict(crafting_table=1),
         player=farmhand(("get two sand", 1))), ["settled", "getting", "withdrew", "chested", "delivered"], None),
+    "makes a double chest": (dict(orders=2, seconds=80, full=True, doubles=1, blocks=pool(range(5, 9), range(-3, 4), "sand"), containers={"-3,64,-3": dict(oak_log=6)}, stock=dict(crafting_table=1),
+        player=farmhand(("get two sand", 1))), ["settled", "getting", "withdrew", "chested", "delivered"], None),
+    "a table when the chest stands in a narrow lane": (dict(orders=2, seconds=80, holds="wooden_pickaxe", containers={"0,64,-11": dict(oak_log=9)},
+        blocks={f"{x},{y},{z}": "stone" for x in (-1, 1) for z in range(-12, -2) for y in (64, 65)} | {f"0,{y},-12": "stone" for y in (64, 65)},
+        player=farmhand(("make a wooden pickaxe", 1))), None, None),
+    "two trips in a row": (dict(MINER, orders=4, seconds=110, policy=dict(SHORT, expedition=dict(actions=30)), containers={"-3,64,-3": dict(cobblestone=8, torch=48, stone_pickaxe=3, bread=9)}, player=miner(dict(told=["down the mine", 1], say="Agent, go mining"))),
+        [*OUTSET, "queued", "Magellan tunnel", "ascending", "mined", "returned", "Caesar idea_mine", "withdrew", "Caesar room_short", "descending", "Magellan tunnel", "ascending", "unmined", "returned"], None),
     "a trip to the mine": (dict(MINER, orders=3, policy=SHORT, player=miner()), [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned"], None),
     "goes back to the mine by himself": (dict(MINER, advised=True, orders=4, policy=dict(ALERT, mine=dict(trip=8)), containers={"-3,64,-3": dict(cobblestone=70, torch=40, stone_pickaxe=3, bread=9, coal=10, wheat_seeds=9, iron_sword=1, crafting_table=1)},
         player=miner(dict(replies=15, say="Agent, stop"))),
@@ -847,6 +854,7 @@ def run(name):
         talk = placed and (replies is None or matches(told, [expected(r, known) for r in replies or ()]))
     talk = talk and all(end["containers"][at] == held for at, held in spec.get("chest", {}).items())
     talk = talk and end.get("furnace") == spec.get("furnace")
+    talk = talk and ("doubles" not in spec or len(end.get("halves") or {}) == spec["doubles"])
     talk = talk and spec.get("holds", "white_bed") in {**end["stock"], **({} if "holds" in spec else {"white_bed": 1})}
     talk = talk and spec.get("brews") in (None, *(item for held in (end.get("containers") or {}).values() for item in held))
     # So many worn pickaxes had to be used up. None may have been made, and one new one must still be in the chest.

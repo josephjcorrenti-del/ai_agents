@@ -178,7 +178,7 @@
     "actions": 270,
     "interruptions": 8
   },
-  "home": {"range": 128, "radius": 8, "legs": 90, "near": 32, "room": 4},
+  "home": {"range": 128, "radius": 16, "legs": 90, "near": 32, "room": 4},
   "loose": {"rounds": 30},
   "initiative": {
     "idle_seconds": 60,

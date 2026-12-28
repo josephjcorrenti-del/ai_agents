@@ -342,6 +342,8 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 304 | Agents in the mine join their maps every few seconds. What either added or removed holds. What is too hard is each agent's own judgement, because it depends on the pickaxe they carry. |
 | 305 | Side tunnels also leave a tunnel that ended early, up to two blocks before its end. An ore is only looked for within `mine.reach` of its height, or as near to it as the stairs come. When nothing is left there they do not go by themselves. |
 | 306 | At the end of a trip everything the mining room has no use for goes home. Fuel, logs, planks, stations and what `mine.room.keeps` names stay. |
+| 307 | A chest placed at home joins a single one that stands there, when there is room beside it. He places it from the front, because two chests join only when they face the same way. |
+| 308 | An order that waited its turn gets a fresh number of actions. It counts as one of the five renewals the adapter allows before the owner speaks again. |
 
 ## Earlier IDs
 

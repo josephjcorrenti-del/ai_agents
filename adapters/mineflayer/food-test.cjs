@@ -118,3 +118,23 @@ test('worn tools leave the chest first, enchanted ones last, and no more than ne
   assert.deepEqual(await run({items:{stone_pickaxe:5}},chest,3),[[1,3],2,undefined])
   await assert.rejects(run({items:{stone_pickaxe:1},uses:{stone_pickaxe:0}},chest),/invalid-command/)
 })
+test('a chest joins a single one from its front, whichever way that faces', () => {
+  const {joins} = require('./station.cjs'), Block = require('prismarine-block')('1.21.1')
+  const lay = (name,at,props) => { const b = props ? Block.fromProperties(name,props,0) : Block.fromStateId(registry.blocksByName[name].defaultState,0); b.position = at; return b }
+  const world = (facing,type,wall) => ({entities:{},entity:{position:new Vec3(.5,64,.5)},blockAt:p => {
+    const at = p.floored()
+    if (at.equals(new Vec3(5,64,5))) return lay('chest',at,{facing,type,waterlogged:false})
+    return lay(at.y < 64 || wall?.(at) ? 'stone' : 'air',at)
+  }})
+  for (const [facing,x,z] of [['north',0,-1],['south',0,1],['west',-1,0],['east',1,0]]) {
+    const found = joins(world(facing,'single'),[[5,64,5]])
+    assert.equal(found.length,2)
+    for (const {spot,stand} of found) {
+      assert.deepEqual([stand[0]-spot[0],stand[2]-spot[2]],[x,z]) // In front, so that it faces him.
+      assert.equal(Math.abs((spot[0]-5)*x+(spot[2]-5)*z),0) // Beside the first one, not in front of it.
+      assert.equal(Math.abs(spot[0]-5)+Math.abs(spot[2]-5),1)
+    }
+  }
+  assert.deepEqual(joins(world('north','left'),[[5,64,5]]),[]) // That one is double already.
+  assert.deepEqual(joins(world('north','single',at => at.x === 4 || at.x === 6),[[5,64,5]]),[]) // No room beside it.
+})

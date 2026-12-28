@@ -21,15 +21,16 @@ function aim(bot,p,top=false) {
 }
 function visible(bot,p) { return !!aim(bot,p) }
 
-function site(bot,p,roomy=false) {
-  const base = bot.entity.position.floored()
+// Without `from` he places it from where he is.
+function site(bot,p,roomy=false,from=null) {
+  const base = from ?? bot.entity.position.floored()
   const air = q => read(bot,q)?.name === 'air'
   const level = q => classify(read(bot,q.offset(0,-1,0)),'floor') === 'clear' &&
     [q,q.offset(0,1,0)].every(v => classify(read(bot,v),'feet') !== 'blocked')
   if (p.y !== base.y || Math.abs(p.x-base.x)+Math.abs(p.z-base.z) !== 1 ||
       !air(p) || classify(read(bot,p.offset(0,-1,0)),'floor') !== 'clear' || !level(base) || !is('station_floor',read(bot,p.offset(0,-1,0)))) return false
   const pos = bot.entity.position
-  if (Math.abs(pos.x-p.x-.5)<.85 && Math.abs(pos.z-p.z-.5)<.85) return false
+  if (!from && Math.abs(pos.x-p.x-.5)<.85 && Math.abs(pos.z-p.z-.5)<.85) return false
   if (Object.values(bot.entities ?? {}).some(e => e !== bot.entity && e.position &&
       e.position.distanceTo(p.offset(.5,.5,.5)) < 1.4)) return false
   // Leave a route on both sides of the station and another exit from the player.
@@ -53,6 +54,25 @@ function freeSpot(bot) {
   const here = bot.entity.position.floored()
   const p = [true,false].flatMap(roomy=>dirs.map(([x,z])=>here.offset(x,0,z)).filter(p=>site(bot,p,roomy)))[0]
   return p ? coords(p) : null
+}
+
+// Two chests become one when they stand side by side and face the same way, and a chest faces whoever places it.
+// So: where a chest would join a single one, and where to stand for that. Nearest first.
+const ways = {north:[0,-1],south:[0,1],west:[-1,0],east:[1,0]}
+function joins(bot, chests) {
+  const here = bot.entity.position
+  return chests.flatMap(([x,y,z]) => {
+    const block = read(bot,new Vec3(x,y,z)), {type,facing} = block?.name === 'chest' && block.getProperties?.() || {}
+    if (type !== 'single' || !ways[facing]) return []
+    const [dx,dz] = ways[facing]
+    return [[dz,dx],[-dz,-dx]].map(([a,b]) => ({spot:[x+a,y,z+b],stand:[x+a+dx,y,z+b+dz],facing}))
+      .filter(({spot,stand}) => read(bot,new Vec3(...spot).offset(0,1,0))?.name === 'air' && site(bot,new Vec3(...spot),false,new Vec3(...stand)))
+  }).sort((a,b) => here.distanceTo(new Vec3(...a.stand))-here.distanceTo(new Vec3(...b.stand))).slice(0,8)
+}
+// Whether what he places while he looks this way will face `facing`.
+function fronts(bot, point, facing) {
+  const x = point.x-bot.entity.position.x, z = point.z-bot.entity.position.z, [dx,dz] = ways[facing]
+  return -(x*dx+z*dz) > Math.abs(x*dz+z*dx)+.1
 }
 
 function stations(bot, hints=[]) {
@@ -79,6 +99,7 @@ function stations(bot, hints=[]) {
 async function place(bot,plan,signal,matches) {
   const pos = new Vec3(...plan.position), name = plan.item ?? 'crafting_table'
   if (!['crafting_table','furnace','chest'].includes(name)) throw Error('invalid-command')
+  if (plan.facing !== undefined && (name !== 'chest' || !Object.hasOwn(ways,plan.facing))) throw Error('invalid-command')
   // In a room of the mine it is the same by day and by night, and he decides himself where he keeps walking.
   const room = plan.below === true && require('./mine.cjs').below(bot)
   const check = () => {
@@ -123,7 +144,7 @@ async function place(bot,plan,signal,matches) {
 
         const eye = bot.entity.position.offset(
           0,bot.entity.eyeHeight || 1.62,0)
-        if (eye.distanceTo(point) > 4) continue
+        if (eye.distanceTo(point) > 4 || plan.facing && !fronts(bot,point,plan.facing)) continue
 
         signal.throwIfAborted()
         await bot.lookAt(point,true)
@@ -147,7 +168,7 @@ async function place(bot,plan,signal,matches) {
   if (!support) throw Error('placement-blocked-aim')
 
   // Which way a chest faces, and so whether two become one, depends on where the server thinks he looks.
-  if (room) await bot.waitForTicks(3)
+  if (room || plan.facing) await bot.waitForTicks(3)
   check()
   if (bot.heldItem?.name !== name) {
     throw Error('placement-blocked-cursor-held-item')
@@ -191,4 +212,4 @@ async function reclaim(bot,plan,signal,matches) {
   if (!matches(bot,plan.after)) throw Error('pickup-unconfirmed')
 }
 
-module.exports = {stations,freeSpot,place,reclaim,visible,site,aim}
+module.exports = {stations,freeSpot,joins,place,reclaim,visible,site,aim}

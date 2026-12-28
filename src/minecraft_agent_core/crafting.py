@@ -249,7 +249,7 @@ class CraftOrder:
         self.crowded.add(self.site)
         path = station_site(self.ground, self.crowded) if self.ground else None
         if not path:
-            raise TaskBlocked("No open level site for a table nearby")
+            raise TaskBlocked("No open level site for a table nearby", "place.no_site")
         self.phase = "navigate"
         self.plan = dict(path=path, y=self.ground["center"][1], daylightOnly=True, minimumHealth=self.health)
 

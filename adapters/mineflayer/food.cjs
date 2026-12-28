@@ -21,7 +21,7 @@ function containers(bot) {
     })
     if (seen) found.push([p.x,p.y,p.z])
   }
-  return found.slice(0,16)
+  return found.slice(0,64)
 }
 
 // Both halves of a double chest hold the same things.

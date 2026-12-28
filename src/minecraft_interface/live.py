@@ -776,6 +776,14 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     async def part(product, quantity):
         """Make something the plan needs. Raises when that fails or is interrupted."""
         order, state = await produce(product, quantity)
+        site = sites.home(config)
+        if state == State.BLOCKED and order.run.reason == "place.no_site" and site and gap(site["position"], body["position"]) <= knowledge.policy["home"]["near"]:
+            # Beside the chests or a field there may be no room for a table. The home spot is open ground.
+            arrived, ending = await go(tuple(site["position"]), near=1.5)
+            if ending:
+                raise Interrupted(ending)
+            if arrived:
+                order, state = await produce(product, quantity)
         if isinstance(state, Interrupted):
             raise state
         if state != State.SUCCEEDED:
@@ -1810,6 +1818,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 passed, events = await execute(None, "look", dict(position=list(chest)))
                 if passed:
                     visited.update(tuple(p) for p in events[-1]["result"]["contents"]["blocks"])
+            if not unread():
+                await execute(None, "survey", None)  # From here he may see some that he did not know.
         return None
 
     def stored():
@@ -1864,6 +1874,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     async def put_down(item):
         """Place a furnace or a chest where it leaves room to walk. Return where."""
         crowded, spot = set(), None
+        if item == "chest" and (spot := await put_beside()):
+            return spot
         for _ in range(knowledge.policy["methods"]["find_site"]["budget"]+1):
             passed, events = await execute(None, "survey", None)
             if not passed:
@@ -1888,6 +1900,28 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             raise TaskBlocked(f"I couldn't place the {item}")
         await execute(None, "survey", None)
         return spot
+
+    async def put_beside():
+        """Place a chest next to a single one, from its front, so that the two become one. Return where, or None when that is not possible."""
+        tried, before = set(), totals(body["inventory"])
+        after = {n: c - (n == "chest") for n, c in before.items() if c > (n == "chest")}
+        for _ in range(knowledge.policy["methods"]["find_site"]["budget"]+1):
+            passed, events = await execute(None, "survey", None)
+            options = [j for j in events[-1]["result"].get("joins", ()) if tuple(j["spot"]) not in tried] if passed else []
+            if not options:
+                return None
+            join = options[0]
+            tried.add(tuple(join["spot"]))
+            arrived, ending = await go(tuple(join["stand"]), near=.8)
+            if ending:
+                raise Interrupted(ending)
+            if arrived and (await execute(None, "place", dict(item="chest", position=join["spot"], facing=join["facing"], before=before, after=after,
+                                                              minimumHealth=body["health"])))[0]:
+                await execute(None, "survey", None)
+                return join["spot"]
+            if totals(body["inventory"]) != before:
+                raise TaskBlocked("I couldn't place the chest")  # Something changed, so do not try again blindly.
+        return None
 
     async def add_chest(home, cargo):
         """Make and place one more chest at home from what is there, without using up what he brings. Return whether it stands."""
@@ -3524,6 +3558,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     complained = True
                     await say("hungry")
             if not wishes and queue and not (link.sealed or dug_in or postponed or link.threats or disturbed()):
+                # An order that had to wait gets as many actions as any other.
+                if heard_now := await hear(0, resume=True):
+                    typed_back.extend(heard_now)
+                    continue
                 wishes = [queue.popleft()]
             for wanted in wishes:
                 resting = False
