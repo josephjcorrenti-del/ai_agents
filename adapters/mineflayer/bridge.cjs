@@ -144,6 +144,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         await reclaim(bot,request.plan,controller.signal,matches)
         result = {removed:true, state:snapshot(bot)}
       } else if (action === 'craft') {
+        if (request.plan?.times > 1) arm(90000,'action-timeout')
         await craft(bot, request.plan, controller.signal)
         if (closing) return
         result = {state: snapshot(bot)}

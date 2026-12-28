@@ -30,6 +30,7 @@
     "danger",
     "shelter",
     "home",
+    "chests",
     "loose",
     "initiative",
     "farm",
@@ -721,6 +722,7 @@
             "rest",
             "ideas",
             "tidy",
+            "press",
             "farm",
             "field",
             "need",
@@ -915,6 +917,15 @@
               }
             },
             "tidy": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "press": {
               "type": "array",
               "minItems": 1,
               "uniqueItems": true,
@@ -1202,12 +1213,15 @@
             "waiting",
             "idea_farm",
             "idea_tidy",
+            "idea_press",
             "idea_tool",
             "may_make",
             "idea_stock",
             "could",
             "idealess",
             "tidied",
+            "pressed",
+            "unpressed",
             "farming",
             "farmed",
             "unripe",
@@ -1610,6 +1624,10 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
+            "idea_press": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
             "may_make": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
@@ -1631,6 +1649,14 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "tidied": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "pressed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unpressed": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
@@ -2447,6 +2473,7 @@
           "additionalProperties": false,
           "required": [
             "tidy",
+            "press",
             "farm",
             "tool",
             "stock",
@@ -2457,6 +2484,10 @@
           ],
           "properties": {
             "tidy": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
+            },
+            "press": {
               "type": "string",
               "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
             },
@@ -2517,6 +2548,7 @@
           "items": {
             "enum": [
               "tidy",
+              "press",
               "farm",
               "tool",
               "mine",
@@ -2588,6 +2620,7 @@
           "items": {
             "enum": [
               "tidy",
+              "press",
               "farm",
               "tool",
               "mine",
@@ -2612,6 +2645,26 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 10080
+        }
+      }
+    },
+    "chests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "press",
+        "loads"
+      ],
+      "properties": {
+        "press": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 27
+        },
+        "loads": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
         }
       }
     },
@@ -3428,6 +3481,7 @@
             "trees",
             "farm",
             "tidy",
+            "press",
             "make",
             "tool",
             "mine",
@@ -3444,6 +3498,10 @@
               "pattern": "^[A-Za-z][ -~]{0,99}$"
             },
             "tidy": {
+              "type": "string",
+              "pattern": "^[A-Za-z][ -~]{0,99}$"
+            },
+            "press": {
               "type": "string",
               "pattern": "^[A-Za-z][ -~]{0,99}$"
             },

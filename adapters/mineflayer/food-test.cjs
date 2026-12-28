@@ -79,7 +79,7 @@ test('storing reports what fitted and closes the chest', async () => {
   assert.deepEqual(await store(bot,{position:plan.position,items:{dirt:5}},signal),{dirt:3})
   assert.deepEqual([held.dirt,held.beef,chest.dirt,bot.closed],[2,2,3,1])
   await assert.rejects(store(bot,{position:plan.position,items:{beef:3}},signal),/chest-blocked/)
-  for (const items of [{},{beef:0},{nonsense:1},{beef:65}]) await assert.rejects(store(bot,{position:plan.position,items},signal),/invalid-command/)
+  for (const items of [{},{beef:0},{nonsense:1},{beef:27*64+1}]) await assert.rejects(store(bot,{position:plan.position,items},signal),/invalid-command/)
 })
 
 test('withdrawing takes what is there and reports what is left', async () => {
@@ -90,7 +90,7 @@ test('withdrawing takes what is there and reports what is left', async () => {
   assert.deepEqual([held.dirt,chest.beef],[3,2])
   assert.deepEqual(report.contents.blocks,[plan.position])
   assert.equal(report.contents.items.beef,2)
-  for (const items of [{},{beef:0},{nonsense:1},{beef:65}]) await assert.rejects(withdraw(bot,{position:plan.position,items},signal),/invalid-command/)
+  for (const items of [{},{beef:0},{nonsense:1},{beef:27*64+1}]) await assert.rejects(withdraw(bot,{position:plan.position,items},signal),/invalid-command/)
 })
 test('a full bag can be emptied, but nothing more goes in', async () => {
   const {bot,held,chest,plan} = setup({chest:{beef:9},stock:{dirt:64},room:0})

@@ -55,5 +55,28 @@ def near(known, place, radius):
     return {blocks: entry for blocks, entry in known.items() if min(dist(p, place) for p in blocks) <= radius}
 
 
+PACK = 9  # So many go into one block, and come out of it again.
+
+
+def loosened(known, packs):
+    """The same chests, with every block counted as what comes out of it."""
+    back = {block: name for name, block in packs.items()}
+
+    def loose(items):
+        total = Counter()
+        for name, n in items.items():
+            total[back.get(name, name)] += n*(PACK if name in back else 1)
+        return dict(total)
+
+    return {blocks: dict(entry, items=loose(entry["items"])) for blocks, entry in known.items()}
+
+
+def press(held, packs, rules):
+    """What to press into blocks next: (item, how many blocks), or None. All that makes whole blocks, from `rules["press"]`
+    stacks on. Less than that takes up one slot either way."""
+    loads = [(held[name]//PACK, name) for name in packs if held.get(name, 0) >= 64*rules["press"]]
+    return max(loads)[::-1] if loads else None
+
+
 def stock(known):
     return dict(sum((Counter(entry["items"]) for entry in known.values()), Counter()))

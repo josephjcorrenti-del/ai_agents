@@ -1,6 +1,7 @@
 import json
 import unittest
 
+from minecraft_knowledge.vanilla import DEFAULT
 from minecraft_agent_core.supplies import table_plan
 from minecraft_agent_core.inventory import latest, totals
 
@@ -51,3 +52,20 @@ class SupplyTests(unittest.TestCase):
         logs.append(json.dumps(dict(record, action="harvest", passed=False)))
         with self.assertRaises(ValueError):
             latest(logs, config, "overworld")
+
+
+class PressTests(unittest.TestCase):
+    PACKS, RULES = DEFAULT.mechanics["packs"], DEFAULT.policy["chests"]
+
+    def test_blocks_count_as_what_comes_out_of_them(self):
+        from minecraft_agent_core import hermione
+        chest = frozenset({(0, 64, 0)})
+        known = {chest: dict(items=dict(coal_block=2, coal=5, dirt=3), seen=None)}
+        self.assertEqual(hermione.stock(hermione.loosened(known, self.PACKS)), dict(coal=23, dirt=3))
+        self.assertEqual(known[chest]["items"], dict(coal_block=2, coal=5, dirt=3))  # What lies there is not changed.
+
+    def test_what_to_press(self):
+        from minecraft_agent_core.hermione import press
+        self.assertIsNone(press(dict(coal=63, coal_block=5, cobblestone=5000), self.PACKS, self.RULES))
+        self.assertEqual(press(dict(coal=64), self.PACKS, self.RULES), ("coal", 7))
+        self.assertEqual(press(dict(coal=192, copper_ingot=700), self.PACKS, self.RULES), ("copper_ingot", 77))

@@ -23,6 +23,7 @@
     "initiative": {
       "priority": [
         "tidy",
+        "press",
         "explore",
         "farm",
         "tool"

@@ -114,6 +114,7 @@ class CraftOrder:
         self.site, self.ground, self.worked = None, None, set()  # One staircase per position.
         self.fetching = self.collecting = False
         self.crowded = set()  # Positions without room for a station.
+        self.bench = None  # The table he used last.
         self.refusals = 0  # Times something was in the way when he was about to place a station.
         self.quantity = quantity
         self.command, self.memory = command, memory
@@ -362,7 +363,7 @@ class CraftOrder:
         raw, used = step.inputs[0]
         self.plan.update(ingredient=raw, used=used, product=step.product, made=step.made)
         if step.station:
-            self.plan["station"] = table["position"]
+            self.plan["station"] = self.bench = table["position"]
         return f"Plan {step.inputs} into {step.made} {step.product}"
 
     async def dig(self, *, recover):

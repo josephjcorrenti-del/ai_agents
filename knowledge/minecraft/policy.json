@@ -179,6 +179,7 @@
     "interruptions": 8
   },
   "home": {"range": 128, "radius": 16, "legs": 90, "near": 32, "room": 4},
+  "chests": {"press": 1, "loads": 8},
   "loose": {"rounds": 30},
   "initiative": {
     "idle_seconds": 60,
@@ -186,7 +187,7 @@
     "every_minutes": 20,
     "rest_minutes": 45,
     "full_minutes": 240,
-    "priority": ["trees", "tidy", "farm", "make", "tool", "mine", "stock"],
+    "priority": ["trees", "tidy", "press", "farm", "make", "tool", "mine", "stock"],
     "first": ["tidy", "tool"],
     "clutter": 8,
     "keep": {"crafting_table": 1, "dirt": 16, "torch": 16, "stone_shovel": 1},
@@ -196,7 +197,7 @@
     "products": {"bread": 4, "cooked_mutton": 4, "cooked_beef": 4, "cooked_porkchop": 4, "cooked_chicken": 4, "charcoal": 8},
     "same": {"charcoal": "coal", "coal": "charcoal"},
     "stocks": {"$log": 16, "coal": 8, "wheat_seeds": 8},
-    "names": {"tidy": "put things away", "explore": "explore", "trees": "plant trees", "farm": "work on the farm", "make": "make {item}", "tool": "make {item}", "stock": "get more {item}", "mine": "mine for {item}"}
+    "names": {"tidy": "put things away", "press": "press {item}", "explore": "explore", "trees": "plant trees", "farm": "work on the farm", "make": "make {item}", "tool": "make {item}", "stock": "get more {item}", "mine": "mine for {item}"}
   },
   "marks": {"sight": 128, "same": 32},
   "mine": {
@@ -239,7 +240,7 @@
     "gives": {
       "trees": "plant saplings, gives logs much later, outdoors",
       "farm": "cut what is ripe and plant again, gives food, outdoors",
-      "tidy": "put things in the chest, gives room in the bag", "explore": "see land nobody has seen yet, outdoors",
+      "tidy": "put things in the chest, gives room in the bag", "press": "press {item} into blocks, gives room in the chests", "explore": "see land nobody has seen yet, outdoors",
       "make": "make {item} from what is in store, indoors",
       "tool": "make a {item} from what is in store, indoors",
       "mine": "dig for {item}, underground and safe at night",
@@ -287,6 +288,7 @@
       "sleep": ["go to sleep", "go to sleep if you can", "sleep", "sleep now", "go to bed", "go to bed now", "get in bed", "get into bed", "get some sleep", "use your bed", "time for bed", "lie down", "take a nap"],
       "rest": ["take a break", "wait for orders", "wait for me", "relax", "have a rest"],
       "ideas": ["any ideas", "what could you do", "what can you do", "what should we do", "what needs doing", "what is there to do"],
+      "press": ["press blocks", "make blocks", "compress", "compress all", "compress it all", "compress everything", "compress the chests", "press everything into blocks"],
       "tidy": ["tidy up", "put your things away", "empty your pockets", "store your things", "unload", "put your stuff away", "put everything away", "put your stuff in the chest", "put your things in the chest", "put everything in the chest", "drop everything off", "drop off your things", "drop your stuff off", "empty your inventory"],
       "fell": ["harvest the tree farm", "harvest the trees", "cut the tree farm", "cut the trees", "cut down the tree farm", "cut down the trees", "chop the tree farm", "chop the trees", "chop down the tree farm", "chop down the trees", "fell the tree farm", "fell the trees", "harvest trees", "harvest my trees", "harvest your trees", "harvest the grown trees", "harvest the wood", "harvest the tree farm and replant", "cut the grown trees", "replace the trees"],
       "trees": ["plant trees", "plant some trees", "plant a tree", "plant more trees", "plant saplings", "plant the saplings", "plant some saplings", "plant your saplings", "replant the trees", "replant trees", "tree farm", "work on the tree farm", "work the tree farm", "tend the tree farm", "tend the trees", "look after the trees", "farm trees", "start a tree farm", "make a tree farm", "build a tree farm", "plant a tree farm", "grow trees", "grow some trees", "do some tree farming"],
@@ -451,6 +453,7 @@
       "self_starting": "All right, I'll find something useful to do.",
       "waiting": "All right, I'll wait for orders.",
       "idea_farm": "Nobody has looked at the farm for a while. See to it, {me}.",
+      "idea_press": "We have a lot of {item}. Press it into blocks, {me}.",
       "idea_tidy": "You carry more than you need. Put it in the chest, {me}.",
       "idea_make": "We have what it takes for some {item}. Make it, {me}.",
       "queued": "I'll do that next.",
@@ -469,6 +472,8 @@
       "idea_stock": "We only have {items} in store. Get some more, {me}.",
       "could": "I could do this: {items}.",
       "idealess": "I can't think of anything useful right now.",
+      "pressed": "I made {items}.",
+      "unpressed": "There is nothing to press into blocks.",
       "tidied": "I have nothing to put away.",
       "farming": "I'll work on the {item}.",
       "farmed": "Done with the {item}: {n} cut, {size} planted.",

@@ -23,6 +23,7 @@
     "found",
     "leftovers",
     "trees",
+    "packs",
     "fuels"
   ],
   "properties": {
@@ -629,6 +630,17 @@
             "$ref": "#/$defs/name"
           }
         }
+      }
+    },
+    "packs": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
       }
     },
     "fuels": {

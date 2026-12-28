@@ -5,6 +5,7 @@ const {is, current} = require('./knowledge.cjs')
 const {aim} = require('./station.cjs')
 const reach = 16
 const most = 16 // Never take more than this at once.
+const load = 27*64 // The most one visit to a chest moves.
 const edible = name => Object.hasOwn(current().foods,name)
 const count = (bot,name,window) => (window?.items?.() ?? bot.inventory.items()).filter(i => i.name === name).reduce((n,i) => n+i.count,0)
 
@@ -96,7 +97,7 @@ async function eat(bot, {item}, signal) {
 async function store(bot, {position,items}, signal, report) {
   const wanted = Object.entries(items ?? {})
   if (!wanted.length || !wanted.every(([name,n]) => Object.hasOwn(bot.registry.itemsByName,name) && Number.isInteger(n) && n > 0) ||
-      wanted.reduce((sum,[,n]) => sum+n,0) > 64) throw Error('invalid-command')
+      wanted.reduce((sum,[,n]) => sum+n,0) > load) throw Error('invalid-command')
   const stored = {}
   await opened(bot,position,signal,async window => {
     for (const [name,n] of wanted) {
@@ -115,7 +116,7 @@ async function store(bot, {position,items}, signal, report) {
 async function withdraw(bot, {position,items,uses={}}, signal, report={}) {
   const wanted = Object.entries(items ?? {})
   if (!wanted.length || !wanted.every(([name,n]) => Object.hasOwn(bot.registry.itemsByName,name) && Number.isInteger(n) && n > 0) ||
-      wanted.reduce((sum,[,n]) => sum+n,0) > 64 || !Object.values(uses).every(n => Number.isInteger(n) && n > 0)) throw Error('invalid-command')
+      wanted.reduce((sum,[,n]) => sum+n,0) > load || !Object.values(uses).every(n => Number.isInteger(n) && n > 0)) throw Error('invalid-command')
   if (bot.inventory.emptySlotCount() <= wanted.length) throw Error('chest-blocked')
   const withdrawn = {}
   await opened(bot,position,signal,async window => {

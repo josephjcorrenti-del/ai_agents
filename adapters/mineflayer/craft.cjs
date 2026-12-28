@@ -18,14 +18,28 @@ function announced(bot, {ingredient,used,product,made,before,after}) {
   return recipe && {...recipe,parts:Object.entries(spent)}
 }
 
+// The same thing up to 16 times in a row. `before` and `after` are for all of them together.
 async function craft(bot, plan, signal) {
+  const {before,after,times=1} = plan
+  if (!Number.isInteger(times) || times < 1 || times > 16) throw Error('invalid-command')
+  if (times === 1) return await once(bot,plan,signal)
+  const names = [...new Set([...Object.keys(before),...Object.keys(after)])]
+  const step = Object.fromEntries(names.map(name => [name,((after[name] || 0)-(before[name] || 0))/times]))
+  if (!Object.values(step).every(Number.isInteger)) throw Error('invalid-command')
+  const held = n => Object.fromEntries(names.map(name => [name,(before[name] || 0)+n*step[name]]).filter(([,count]) => count))
+  for (let n=0;n<times;n++) await once(bot,{...plan,before:held(n),after:held(n+1)},signal)
+}
+
+async function once(bot, plan, signal) {
   signal.throwIfAborted()
   const {ingredient,used,product,made,before,after,minimumHealth} = plan
-  const {wood,recipes} = current()
+  const {wood,recipes,packs} = current()
   const input = bot.registry.itemsByName[ingredient]?.id
   const output = bot.registry.itemsByName[product]?.id
   const plank = Object.hasOwn(wood,ingredient) ? wood[ingredient] : null
-  const rule = Object.hasOwn(recipes,product) ? recipes[product] : null
+  // A block gives back the nine it was made of.
+  const rule = Object.hasOwn(packs ?? {},product) && packs[product] === ingredient ? {made:9,inputs:[{item:ingredient,count:1}]} :
+    Object.hasOwn(recipes,product) ? recipes[product] : null
   const planks = Object.values(wood).map(r => r.product)
   // Some recipes take one thing or another, such as charcoal for coal. The change of the inventory tells which.
   const swapped = item => { const other = rule?.or?.[item]; return other && (before[other] || 0) > (after[other] || 0) ? other : item }

@@ -23,10 +23,9 @@ The order of work. Each line stands for open items further down. New wishes are 
 2. See the open mining items of 2026-12-28 live, beside the other work.
 3. Go spelunking: explore the caverns and take the ore there.
 4. Walk on slabs and stairs.
-5. Farm rounds that brought something in count as done.
-6. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
-7. Places: walk to a named place, and keep away from marked dangers.
-8. Settle in at home: the last open work under “Presence and home bases”.
+5. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
+6. Places: walk to a named place, and keep away from marked dangers.
+7. Settle in at home: the last open work under “Presence and home bases”.
 
 ## Phase 0 execution order
 
@@ -217,7 +216,10 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Go to sleep when told. Shown in simulation (2026-12-25).
 
 - [x] Make sure the farm round takes care of the beets. On his own rounds he cut 24 and later 74, and planted them again (2026-12-26, `experiment_003`). The round makes the field bigger only with four spare seeds, an order with one.
-- [ ] Count a farm round that brought something in as done, also when he runs out of actions before the field is finished. On 2026-12-26 he said “No wheat so far” with 140 wheat in his bag, and the round counted as failed, so the next one waits six hours instead of coming at its usual time.
+- [x] Count a farm round that brought something in as done, also when he runs out of actions before the field is finished. On 2026-12-26 he said “No wheat so far” with 140 wheat in his bag, and the round counted as failed, so the next one waits six hours instead of coming at its usual time.
+- [x] Look after every field. Rounds always began with the beets and the wheat and ran out of actions, so sugar cane and pumpkins were left out from 2026-12-27 on. A round now begins with what has waited longest. Shown in simulation (2026-12-28).
+- [x] Seen live: Eve cut 38 sugar cane and 34 pumpkins before the beets (2026-12-28).
+- [ ] When a farm block has been trampled to dirt, hoe it again and plant it (owner, 2026-12-28).
 - [x] Add a third chest when two double chests are full. He tries every chest once, a double one as one chest, and then makes another. Done live (2026-12-26, `experiment_003`).
 - [x] Open chests and put things away with a full bag, and empty it before a job. Shown in simulation (2026-12-26). After a creeper blew up a chest his bag was full, and he could open none.
 - [x] Forget a chest that is gone, with what was in it, and go on with the others. Shown in simulation (2026-12-26).
@@ -241,9 +243,19 @@ Asked for by the owner on 2026-12-28, to be done right after mining. In this ord
 - [x] Make double chests: a new one goes beside a single one and is placed from its front, so that the two join. Shown in simulation (2026-12-28).
 - [ ] Verify live: the next chest they add at home joins a single one.
 - [ ] Join the single ones that stand there already. They have to be emptied, taken up and placed again. They put single ones beside each other: four stand in a row from (−83, 64, −703) to (−83, 64, −706). They face the wrong way, so they do not join (confirmed by the owner). Emptying and taking up chests that hold things needs care, so ask the owner first.
-- [ ] Let Hermione sort: like things together, a chest for each kind of goods, and a limit for what piles up. Wheat seeds alone took about 21 places (1,292 on 2026-12-26).
+- [x] Rule 1: press into blocks all there is a stack or more of. Nothing is kept loose (owner, 2026-12-28). Blocks count as what is in them, and he opens them when loose ones run out. Hermione gives the order. Shown in simulation (2026-12-28).
+- [ ] Hermione has raw food cooked and ore smelted when there is no other use for it, such as 500 raw copper. Decide what counts as another use, and how much fuel it may cost.
+- [ ] A chest the owner stands on at home was never seen by either agent (2026-12-28). Every chest they did see is known and was opened. Find out where it is and why they never see it, and let them store in it.
+- [x] Seen live: 102 hay, 70 copper, 57 raw copper and 21 lapis blocks in one round (2026-12-28).
+- [x] Go back to the table when the last chest is out of its reach. He wanted a new table beside the stairs and gave up on the iron. Shown in simulation (2026-12-28).
+- [x] Seen live: Eve pressed 15 iron and 8 hay blocks (2026-12-28).
+- [ ] Verify live: he goes back to the table after the chest by the stairs. It failed there again with the old code (2026-12-28).
+- [ ] Rule 2: what fills 16 stacks or more gets a chest of its own, such as cobblestone and wheat seeds. What grows is kept near its field, and gets a new chest there from two stacks on.
+- [ ] Rule 3: like things together, such as logs, planks and sticks.
+- [ ] Rule 4: one chest only for what is not sorted.
+- [ ] Hermione tells Adam or Eve to do all this, and says on request where things are. The rules are the owner's, from 2026-12-28. Nothing is thrown away.
 - [ ] Make the home base bigger. What counts as home went from 8 to 16 blocks round the home spot on 2026-12-28 (`home.radius`), which also holds for the furnace and the table. Still to do: more room to build in, and a place for each kind of thing.
-- [ ] Private chests: the owner names a chest, and nobody opens it, takes from it or counts it. Wanted by the owner on 2026-12-27, together with sorting.
+- [ ] Later: private chests. There are none now (2026-12-28). The owner names a chest, and nobody opens it, takes from it or counts it. Wanted by the owner on 2026-12-27, together with sorting.
 
 ## Mining
 

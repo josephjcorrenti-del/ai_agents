@@ -43,6 +43,7 @@ def check_mechanics(value):
     require(not set(value["found"]) & (set(recipes) | set(gather)), "a found item can be made or gathered")
     known = set(value["found"]) | set(recipes) | set(gather) | planks | set(value["wood"])
     require("$planks" in value["fuels"] and set(value["fuels"]) - {"$planks"} <= known, "a fuel is unknown")
+    require(all(name in known and recipes.get(block, {}).get("inputs") == [{"item": name, "count": 9}] for name, block in value["packs"].items()), "a pack is not made of nine")
     require(value["wood"], "no wood")
     require(not planks & set(recipes), "a plank recipe is defined twice")
     for name, rule in recipes.items():
