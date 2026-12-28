@@ -3101,7 +3101,7 @@
         "length": {
           "type": "integer",
           "minimum": 4,
-          "maximum": 64
+          "maximum": 128
         },
         "apart": {
           "type": "integer",

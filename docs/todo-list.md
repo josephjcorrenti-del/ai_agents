@@ -21,11 +21,12 @@ The order of work. Each line stands for open items further down. New wishes are 
 
 1. Chests: find, place, count and sort them all, make double ones, and make the home base bigger.
 2. See the open mining items of 2026-12-28 live, beside the other work.
-3. Walk on slabs and stairs.
-4. Farm rounds that brought something in count as done.
-5. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
-6. Places: walk to a named place, and keep away from marked dangers.
-7. Settle in at home: the last open work under “Presence and home bases”.
+3. Go spelunking: explore the caverns and take the ore there.
+4. Walk on slabs and stairs.
+5. Farm rounds that brought something in count as done.
+6. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
+7. Places: walk to a named place, and keep away from marked dangers.
+8. Settle in at home: the last open work under “Presence and home bases”.
 
 ## Phase 0 execution order
 
@@ -289,7 +290,19 @@ The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 
 - [x] Verify live: a diamond he had to leave. He took the iron pickaxe from the chest and went straight to it, at (−86, 9, −660) (2026-12-28, `experiment_003`). Eight diamonds lie in the mining room.
 - [x] Dig side tunnels off a tunnel that ended at water or a cave (decision 305). Live on 2026-12-28 at height 44, where 18 were possible.
 - [x] Two agents in the mine at the same time (decisions 303 and 304). Live on 2026-12-28: Adam at height 44 for coal, Eve at 20 and 8 for iron. Both used the room, and the map kept what either dug.
-- [ ] Verify live: they pass each other on the stairs. On the first trip together they only met at home. The simulator has one agent, so this has not been tested at all.
+- [x] Verify live: they pass each other on the stairs. Adam going up and Eve going down, one block apart at y 41, without getting stuck (2026-12-28, `experiment_003`).
+- [x] Make room for more tunnels. On 2026-12-28 every tunnel between y 8 and y 52 was finished or blocked, and trips came home with nothing. Tunnels off the stairs may now be 96 blocks long instead of 48, and ores are looked for up to 20 blocks from their height instead of 12 (decision 309).
+- [x] Verify live: trips bring ore again, from beyond the old ends at heights 16 and 52. Together 16 iron ingots and 8 coal by Adam, 2 iron ingots and 3 coal by Eve (2026-12-28, `experiment_003`).
+- [ ] Two in the mine should not go for the same ore. Both walked to the coal at (−17, 15, −654) and stood in the same place for a while (2026-12-28).
+- [ ] Find more places for coal. At its height only the east side at y 52 is left, about 620 blocks. Water stops the tunnels at 44 and 48. A second stairway, or coal in hillsides, may be better.
+- [ ] Dig the stairs deeper, for diamonds and redstone. They end at y −10. Lava is common near the bottom.
+- [ ] Go spelunking: explore the caverns and take the ore that lies open there. Asked for by the owner on 2026-12-28. The stairs lead through a large one (about 50 by 45 blocks, y 26 to 39, with a spawner at y 36), tunnels broke into 16 more places, and 18 ores beside caves were given up: 11 coal, 4 lapis lazuli, 2 iron, 1 copper. In this order:
+  - Keep a map of each cavern: what was seen, what is lit, ways in and out, drops, water and lava.
+  - Light it from the way in, a piece at a time, and never go further than he has light and a way back.
+  - Armour, a sword, food and full health before he goes in. Fight or get away as in the mine, and stay clear of the spawner.
+  - First take the ore that was given up beside caves, then what he sees from the lit part.
+  - Bridge or close small drops, and leave deep ones and lava alone.
+  - Both together: one lights and digs while the other keeps watch.
 - [ ] Verify live: one waits while the other uses the mining room. Shown in simulation (2026-12-28).
 - [x] Find out whether height 44 is worth it for coal. It is not: mostly copper, and used up after four trips (2026-12-28).
 - [ ] Look for coal at another height, probably higher up. There are about 177 pieces, so this can wait.
@@ -346,6 +359,9 @@ Phase 2, a small room in the mine, so that he can stay down longer. Built on 202
 - [ ] Verify live: Adam and Eve at the same time. Nothing lost from the map, places or chests, no two at one height in the mine, and only one answer to an order.
 - [x] Find a spot for the table at home. Without room beside the chest he goes back to the home spot and tries once more. Shown in simulation (2026-12-28).
 - [ ] Verify live: the same at the chests in `experiment_003`.
+- [x] Caesar no longer sends anyone exploring when all is charted. He leaves it for 4 hours, then longer each time, up to a day. He asked every 20 minutes before (2026-12-28).
+- [ ] An iron sword for Eve that a creeper or the way home interrupted: try again sooner than after 90 minutes.
+- [x] Stay online when something walks into the place where he wants to put a table or a chest. The session ended there before. He looks again, twice at most (2026-12-28).
 - [x] Give an order that had to wait as many actions as any other. Eve's second trip to the mine ended at once (2026-12-28).
 - [ ] Let two agents share one large field. Now each takes a crop of their own.
 - [ ] Let Caesar hand out orders to a certain agent. Now each session asks Caesar for its own work.

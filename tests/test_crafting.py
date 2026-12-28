@@ -176,3 +176,25 @@ class PickTests(unittest.IsolatedAsyncioTestCase):
         task = CraftOrder(command, None, 1, "wooden_pickaxe")
         self.assertEqual(await task.execute(), State.BLOCKED)
         self.assertEqual(actions, ["inspect", "place", "inspect"])
+
+    async def test_something_in_the_way_of_the_table(self):
+        from minecraft_agent_core.crafting import CraftOrder
+        for refusals, ending in ((1, State.SUCCEEDED), (2, State.SUCCEEDED), (9, State.BLOCKED)):
+            stock, table, places = dict(crafting_table=1, stick=2, oak_planks=3), None, 0
+
+            async def command(action, plan):
+                nonlocal stock, table, places
+                state = dict(health=20, inventory=[dict(name=k, count=v) for k, v in stock.items()])
+                if action == "place":
+                    places += 1
+                    if places <= refusals:
+                        return False, [{}, dict(state=state, dimension="overworld"), dict(result=dict(failure="placement-blocked-preconditions", state=state))]
+                    table = dict(position=plan["position"], reachable=True)
+                if action in ("place", "craft"):
+                    stock = plan["after"]
+                return True, [{}, dict(state=state, dimension="overworld"), dict(result=dict(table=table, spot=[1, 64, 0], daylight=True))]
+
+            task = CraftOrder(command, None, 1, "wooden_pickaxe")
+            self.assertEqual(await task.execute(), ending)
+            self.assertEqual(places, min(refusals+1, 3))
+            self.assertEqual("wooden_pickaxe" in stock, ending == State.SUCCEEDED)

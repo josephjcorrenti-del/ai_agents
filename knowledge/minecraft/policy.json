@@ -201,10 +201,10 @@
   "marks": {"sight": 128, "same": 32},
   "mine": {
     "trip": 48,
-    "length": 48,
+    "length": 96,
     "branch": 24,
     "apart": 4,
-    "reach": 12,
+    "reach": 20,
     "crew": 2,
     "cover": 8,
     "detour": 3,

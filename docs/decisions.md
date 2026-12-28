@@ -344,6 +344,7 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 306 | At the end of a trip everything the mining room has no use for goes home. Fuel, logs, planks, stations and what `mine.room.keeps` names stay. |
 | 307 | A chest placed at home joins a single one that stands there, when there is room beside it. He places it from the front, because two chests join only when they face the same way. |
 | 308 | An order that waited its turn gets a fresh number of actions. It counts as one of the five renewals the adapter allows before the owner speaks again. |
+| 309 | Tunnels off the stairs may be 96 blocks long, and an ore is looked for up to 20 blocks from its height. Refines 265 and 305. |
 
 ## Earlier IDs
 

@@ -55,6 +55,7 @@ function clientFault(error,stage) {
 // Refusals that leave the player standing safely. A live session reports them and stays online.
 const soft = ['terrain-obstruction','daylight-required','unsafe-ledge','unstable-start','start-mismatch','route-changed','stalled','outside-tolerance','interrupted','survival-stop',
   'health-dropped','server-correction','walk-timeout',
+  'placement-blocked-preconditions','placement-blocked-inventory','placement-blocked-aim', // Before anything was placed.
   'shelter-blocked','chest-changed','chest-blocked','furnace-busy','target-lost','swim-failed','no-water-route','eat-blocked',
   'pickup-unconfirmed','harvest-precondition','no-sight','unsafe-target','unsafe-neighbor']
 const talk = ['listen','say','survey','inspect','resources','recipes'] // These change nothing in the world.

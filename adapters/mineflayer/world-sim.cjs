@@ -119,7 +119,15 @@ function createBot(options) {
     if (max && item.maxDurability === undefined) Object.assign(item,{maxDurability:max,durabilityUsed:0,enchants:[]})
     return item
   })
-  bot.equip = async item => { held = item.slot }
+  bot.equip = async item => {
+    held = item.slot
+    if (item.name !== spec.nosy) return
+    // Animals come from all sides at the very moment he wants to place this, and go away again.
+    spec.nosy = null
+    const pigs = [[1,0],[-1,0],[0,1],[0,-1]].map(([x,z],i) => ({id:9990+i,name:'pig',position:bot.entity.position.offset(x,0,z)}))
+    for (const pig of pigs) bot.entities[pig.id] = pig
+    void bot.waitForTicks(10).then(() => { for (const pig of pigs) delete bot.entities[pig.id] })
+  }
   bot.unequip = async () => { held = Array.from({length:9},(_,i) => bot.QUICK_BAR_START+i).find(i => !slots[i]) ?? held }
   bot.setQuickBarSlot = n => { held = bot.QUICK_BAR_START+n }
   const gain = name => {

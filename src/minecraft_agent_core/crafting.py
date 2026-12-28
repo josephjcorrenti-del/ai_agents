@@ -114,6 +114,7 @@ class CraftOrder:
         self.site, self.ground, self.worked = None, None, set()  # One staircase per position.
         self.fetching = self.collecting = False
         self.crowded = set()  # Positions without room for a station.
+        self.refusals = 0  # Times something was in the way when he was about to place a station.
         self.quantity = quantity
         self.command, self.memory = command, memory
         self.phase = "inspect"
@@ -150,6 +151,8 @@ class CraftOrder:
         passed, events = await self.command(action, plan)
         if not passed:
             reason = events[-1]["result"].get("failure") if events else None
+            if action == "place" and reason in ("placement-blocked-preconditions", "placement-blocked-aim"):
+                raise TaskBlocked(f"No room for it any more ({reason})", "place.refused")
             if reason in ("daylight-required", "recipe-unavailable", "craft-blocked",
                           "placement-blocked", "station-changed"):
                 raise TaskBlocked(reason)
@@ -398,7 +401,16 @@ class CraftOrder:
             return await self.inspect()
         if self.phase in ("place", "reclaim", "navigate", "craft"):
             action = self.phase
-            await self.checked(action, self.plan)
+            try:
+                await self.checked(action, self.plan)
+            except TaskBlocked as exc:
+                if exc.reason != "place.refused" or self.refusals >= 2:
+                    raise
+                # An animal may have walked there. Nothing was placed, so he looks again.
+                self.refusals += 1
+                self.station = self.placed = None
+                self.expected, self.phase = self.stock, "inspect"
+                return f"{exc}. Looking again"
             self.collecting = False
             self.phase = "inspect"
             return f"{action.capitalize()} completed. Reconnecting to verify table and inventory"

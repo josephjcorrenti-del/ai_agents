@@ -2363,6 +2363,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                         chart.save()
                 else:
                     await (say("beyond", by=planner) if side is None else say("charted_side", by=guides[side], direction=side))
+                    if side is None:
+                        diary.missed("explore", knowledge.policy["initiative"]["full_minutes"])  # Caesar need not send him again soon.
                     job.finished = True
                     return None
                 job.swum = job.sea and outcome is not None
@@ -2800,7 +2802,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             elif job not in ("tidy", "chart") and (not job.finished or idea.kind == "trees" and not job.planted):
                 diary.missed(idea.key, rules["rest_minutes"])
             elif idea.kind != "stock":
-                diary.rest(idea.key, rules["every_minutes"])
+                if not diary.rests(idea.key):  # Unless the work itself has shown that there is none for a longer time.
+                    diary.rest(idea.key, rules["every_minutes"])
             else:
                 diary.misses.pop(idea.key, None)
             return True
