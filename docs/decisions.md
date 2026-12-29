@@ -353,6 +353,23 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 315 | Bodies are tried in a copy of the owner's world on a server of its own. The real world moves over only when the owner says so. |
 | 316 | What fills `chests.own` stacks (16) gets a double chest of its own, by order of the keeper of records. The chest is remembered for that one thing: it goes there first, and nothing else goes in. Such chests count as home wherever they stand. What is dug goes on the way to the mine, but `chests.clear` blocks off its entrance. What grows goes beside its field, or home when the field is close. |
 | 317 | A session notes in `talk.jsonl` why it ended. |
+| 318 | The owner's signs say what a chest is for: the name of one item, `private` or `unsorted`. They go before the keeper's own plan. A sign on a side, on top or on the wall above counts, and one covers both halves. If two signs disagree, private wins. The words are policy data (`signs`). No chest is private without such a sign. |
+| 319 | The adapter itself refuses to open a private chest, whatever the plan says, and nothing is placed beside one. A sign counts from the first time an agent comes near it. |
+| 320 | For a double chest an agent first looks over all the ground within 12 blocks and then walks to the nearest place that will do, but never where a pumpkin or melon would grow. |
+| 321 | An agent held on a ripe pumpkin or melon by the stems around it picks it to get down. The same when one grows in the place where he stands. |
+| 322 | A sign may name groups and several things (extends 318). The groups are policy data (`signs.groups`). Which items are blocks, food or other things, and how high they stack, is in the mechanics (`kinds`, `stacks`) and tested against the game's own data. An item counts with the block it is pressed into. |
+| 323 | A thing goes to the chest with room that is kept for the fewest kinds of things. It is moved there from chests for everything, however little it is, and from a chest for more things. By herself Hermione orders that from one stack on. Work that brings nothing nearer to its place is not repeated. |
+| 324 | Before an agent makes a chest for one thing he uses an empty double chest without a sign. When something he fetches is gone, he plans again with what is left at home and never looks for wood outside for a chest. |
+| 325 | Chests may stand on each other. Only a solid block that fills its whole place keeps the chest below shut. From the ground he reaches the fifth one. Higher ones need a floor or steps to stand on. |
+| 326 | A sign that names a thing or a group goes before the keeper's own plan, and what lies in a chest of hers is moved there. Signs for whole kinds (`blocks`, `non blocks`, `food`) come after her plan. A planned chest that is empty and not needed any more is given up (refines 318 and 323). |
+| 327 | When the chests are sorted, what has no place of its own goes from chests without a sign into the one marked `unsorted`, while that has room. |
+| 328 | Empty chests without a sign are picked up and stored, with a sort or when asked. Not those in a pile, planned for something, with a sign nobody can read, or first seen less than `chests.settled` minutes (10) ago, so that the owner has time for a sign. For loose things at least `chests.reserve` slots (9) stay free. The adapter looks into the chest itself right before. |
+| 329 | "Empty the mining room" sends one agent down only to fetch what was mined: ore, ingots, finds, and coal above the share that stays. Wood, torches, tools and furniture stay for the next trip. |
+| 330 | A session reads the journal once, before it signs in, and after that only what is new. If the adapter signs out because the planner was silent for too long, the agent signs in again and goes on with the order. |
+| 331 | Agents hang signs on the chests they keep for one thing. From then on the sign decides, as if the owner had put it there. They never write `private`, and never touch a chest that has a sign already. |
+| 332 | When every chest with the same sign is full, the next sort puts up another double chest near it with the same sign, also for `unsorted`. Without wood for a sign or a level place he says so and goes on. |
+| 333 | `stone` on a sign means the group `stones`, because that is what people mean by it. |
+| 334 | Pumpkins and melons count as `plants`, by order of the owner (2026-12-29). Carved pumpkins and lanterns stay with the blocks. |
 
 ## Earlier IDs
 

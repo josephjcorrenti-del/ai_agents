@@ -10,7 +10,7 @@ def words(text):
 
 
 VERBS = ("get", "make", "find", "need", "cook", "recipe", "held")
-TEMPLATES = ("mine_here", "stored", "toward", "field", "plot", "dig_for", "mark", "mark_at", "unmark")  # Openings, and phrases with a gap to fill.
+TEMPLATES = ("mine_here", "stored", "toward", "field", "plot", "dig_for", "sort_of", "mark", "mark_at", "unmark")  # Openings, and phrases with a gap to fill.
 CLOSE = .88  # How much alike two phrases must be to count as the same, and two names of things.
 NAME = .8  # How much alike a misspelled name must be, when a line begins with it.
 GUESS = .6  # How much alike a phrase must be to be offered as a guess.
@@ -26,14 +26,14 @@ def addressed(text, requests):
     return [word for word in (said[1:] if first else said[:-1]) if word != "please"]
 
 
-def intent(text, requests, recipes=(), materials=(), directions=(), crops=(), found=()):
+def intent(text, requests, recipes=(), materials=(), directions=(), crops=(), found=(), things=()):
     """Return a phrase key, (verb, item or None, quantity), "unknown", or None when not addressed."""
     rest = addressed(text, requests)
     if rest is None:
         # Short words to someone at work need no name.
         phrase = " ".join(word for word in words(text) if word != "please")
         return next((key for key in ("stop", "resume") if phrase in requests["phrases"][key]), None)
-    return meaning(rest, requests, recipes, materials, directions, crops, found)
+    return meaning(rest, requests, recipes, materials, directions, crops, found, things)
 
 
 def intents(text, requests, *known):
@@ -50,9 +50,9 @@ def understood(found):
     return found not in (None, "unknown") and not (isinstance(found, tuple) and found[0] in VERBS and found[1] is None)
 
 
-def meaning(rest, requests, recipes=(), materials=(), directions=(), crops=(), found=()):
+def meaning(rest, requests, recipes=(), materials=(), directions=(), crops=(), found=(), things=()):
     """What is asked for: as it is said, without polite words, and at last by what comes close to it."""
-    rules, known = requests["items"], (requests, recipes, materials, directions, crops, found)
+    rules, known = requests["items"], (requests, recipes, materials, directions, crops, found, things)
     first = exact(rest, *known)
     if understood(first) or refused(rest, rules):
         return first
@@ -104,7 +104,7 @@ def object_of(rest, requests):
     return " ".join(short[len(verb):]) or "that"
 
 
-def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), found=(), loose=False):
+def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), found=(), things=(), loose=False):
     phrase, rules = " ".join(rest), requests["items"]
     for key, phrases in requests["phrases"].items():
         if key not in (*VERBS, *TEMPLATES) and phrase in phrases:
@@ -121,6 +121,13 @@ def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), fou
         plain_name = label(name.removeprefix("raw_"))
         if any(phrase == fill(text, ore=word) for text in requests["phrases"]["dig_for"] for word in (plain_name, plain_name+" ore")):
             return "mining", name, 1
+    for lead in sorted((text.split("{item}")[0] for text in requests["phrases"]["sort_of"]), key=len, reverse=True):
+        end = next(text.split("{item}")[1] for text in requests["phrases"]["sort_of"] if text.startswith(lead+"{item}"))
+        if phrase.startswith(lead) and phrase.endswith(end):
+            named = phrase[len(lead):len(phrase)-len(end)].split()
+            kind = item(named, rules, [*things, *materials], rules["aliases"] | rules["crops"] | rules["materials"], loose)[0]
+            if kind and kind != "chest":  # "Sort the chest" is about all that is in there.
+                return "sort", kind, 1
     # "There is raw iron in the chest" is worth a look, whatever comes in between.
     if {"chest", "chests"} & set(rest) and key_of(phrase, requests["phrases"]["stored"]) and not key_of(phrase, requests["phrases"]["recipe"]):
         lead = key_of(phrase, requests["phrases"]["stored"])

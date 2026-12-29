@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {Vec3} = require('vec3')
-const {containers, take, eat, store, withdraw, look} = require('./food.cjs')
+const {containers, take, eat, store, withdraw, look, unplace} = require('./food.cjs')
 const registry = require('minecraft-data')('1.21.1')
 const signal = new AbortController().signal
 
@@ -67,6 +67,16 @@ test('eating is confirmed by hunger and inventory', async () => {
   await assert.rejects(eat(setup({stock:{beef:1},food:20}).bot,{item:'beef'},signal),/eat-blocked/)
 })
 
+test('a chest under another one opens, and one under stone does not', async () => {
+  const Block = require('prismarine-block')('1.21.1')
+  for (const [name,opens] of [['chest',true],['oak_stairs',true],['oak_wall_sign',true],['stone',false],['hay_block',false]]) {
+    const {bot,plan} = setup({chest:{beef:9}}), read = bot.blockAt
+    bot.blockAt = (p,...rest) => p.x === plan.position[0] && p.y === plan.position[1]+1 && p.z === plan.position[2] ?
+      Object.assign(Block.fromStateId(registry.blocksByName[name].defaultState,0),{position:p}) : read(p,...rest)
+    const tried = look(bot,{position:plan.position},signal,{})
+    await (opens ? tried : assert.rejects(tried,/chest-blocked/,name))
+  }
+})
 test('storing reports what fitted and closes the chest', async () => {
   const {bot,held,chest,plan} = setup({stock:{dirt:5,beef:2}})
   const open = bot.openContainer
@@ -139,15 +149,39 @@ test('a chest joins a single one from its front, whichever way that faces', () =
   assert.deepEqual(joins(world('north','single',at => at.x === 4 || at.x === 6),[[5,64,5]]),[]) // No room beside it.
 })
 test('a spot for a double chest has room for both halves, and no other chest beside it', () => {
-  const {pairSpot} = require('./station.cjs'), Block = require('prismarine-block')('1.21.1'), {Vec3} = require('vec3'), data = require('minecraft-data')('1.21.1')
+  const {lots} = require('./station.cjs'), Block = require('prismarine-block')('1.21.1'), {Vec3} = require('vec3'), data = require('minecraft-data')('1.21.1')
   const world = (cell=() => null) => ({entities:{},entity:{position:new Vec3(.5,64,.5),onGround:true},blockAt:p => {
     const q = p.floored(), b = Block.fromStateId(data.blocksByName[cell(q.x,q.y,q.z) ?? (q.y < 64 ? 'stone' : 'air')].defaultState,0)
     b.position = q
     return b
   }})
-  const {spot,facing} = pairSpot(world())
-  assert.equal(Math.abs(spot[0])+Math.abs(spot[2]),1)
+  const [{spot,stand,facing}] = lots(world(),2)
+  assert.deepEqual(stand,[0,64,0]) // The nearest one is where he stands.
   assert.deepEqual({north:[0,1],south:[0,-1],west:[1,0],east:[-1,0]}[facing],[spot[0],spot[2]]) // It faces him.
-  assert.equal(pairSpot(world((x,y,z) => y === 64 && (x !== 0 && z !== 0) ? 'stone' : null)),null) // Only one block wide.
-  assert.equal(pairSpot(world((x,y,z) => y === 64 && Math.abs(x)+Math.abs(z) === 2 ? 'chest' : null)),null)
+  assert.deepEqual(lots(world((x,y,z) => y >= 64 && (x !== 0 && z !== 0) ? 'stone' : null),4),[]) // Only one block wide.
+  const beside = (all,x,z) => all.filter(({spot:s}) => Math.abs(s[0]-x)+Math.abs(s[2]-z) < 2)
+  assert.equal(beside(lots(world(),4),2,0).length > 0,true)
+  for (const thing of ['chest','pumpkin_stem']) {
+    const found = lots(world((x,y,z) => y === 64 && x === 2 && z === 0 ? thing : null),4)
+    assert.equal(found.length > 0,true)
+    assert.deepEqual(beside(found,2,0),[]) // Nor where a pumpkin would grow.
+  }
+})
+test('only an empty chest without a sign is taken away', async () => {
+  const at = new Vec3(2,64,0)
+  const ready = (options,extra=()=>null) => {
+    const {bot} = setup(options), blockAt = bot.blockAt
+    let gone = false
+    bot.dug = 0
+    bot.blockAt = p => { const f = p.floored(), name = extra(f) ?? (gone && f.equals(at) ? 'air' : blockAt(p).name); return {...blockAt(p),name,getProperties:() => ({facing:'east'})} }
+    bot.dig = async () => { bot.dug++; gone = true }
+    return bot
+  }
+  const bot = ready()
+  assert.deepEqual(await unplace(bot,{position:[2,64,0]},signal),[[2,64,0]])
+  for (const [options,extra] of [[{chest:{egg:1}}],[{room:1}],[{},p => p.equals(at.offset(1,0,0)) ? 'oak_wall_sign' : null],[{},p => p.equals(at.offset(0,1,0)) ? 'chest' : null]]) {
+    const other = ready(options,extra)
+    await assert.rejects(unplace(other,{position:[2,64,0]},signal),/chest-blocked/)
+    assert.equal(other.dug,0)
+  }
 })

@@ -1,7 +1,9 @@
 """Reconstruct level maps from the local session log."""
 import json
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+
+from ai_agent_core.state import follow
 
 from .observations import block
 from .survey import valid_survey
@@ -44,12 +46,11 @@ def merge_chunk(level, sample, center, stamp):
         level.merge_rows(origin[0],origin[2],rows,stamp)
 
 
-def rebuild(log, config, dimension):
+def gather(log, config, dimension, memory):
+    """Put what the log tells into `memory`: maps by height, how often each block was looked at from, and where he was last."""
     expected = {k: config[k] for k in ("host", "port", "version", "world", "username")}
     expected["dimension"] = dimension
-    levels = {}
-    scans = Counter()
-    last = None
+    levels, scans, last = memory["levels"], memory["scans"], memory["last"]
     for line in log:
         try:
             record = json.loads(line)
@@ -84,6 +85,30 @@ def rebuild(log, config, dimension):
             last = block(position), stamp
         except (KeyError, TypeError, ValueError, OverflowError):
             continue
+    memory["last"] = last
+
+
+def blank():
+    return dict(levels={}, scans=Counter(), last=None)
+
+
+def rebuild(log, config, dimension):
+    memory = blank()
+    gather(log, config, dimension, memory)
+    return standing(memory)
+
+
+def remembered(path, config, dimension):
+    """The same from a log that this session has read before. The map is a copy, to go on with."""
+    who = tuple(config[k] for k in ("host", "port", "version", "world", "username"))
+    memory = follow(path, ("map", dimension, *who), blank, lambda known, lines: gather(lines, config, dimension, known))
+    level, *rest = standing(memory)
+    return replace(level, terrain=dict(level.terrain), observed=dict(level.observed)), *rest
+
+
+def standing(memory):
+    """The map at the height where he was last, that place, when it was and how often he looked from there."""
+    levels, scans, last = memory["levels"], memory["scans"], memory["last"]
     if not last or last[0] is None:
         raise ValueError("No confirmed starting block. Inspect or survey first.")
     (x, y, z), stamp = last

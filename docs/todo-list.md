@@ -254,16 +254,34 @@ Asked for by the owner on 2026-12-28, to be done right after mining. In this ord
 - [x] Notice what a chest took when it could not take all, and how many slots are free. Seven loads were counted only at the next look (live, 2026-12-28). Shown in unit tests.
 - [x] Rule 2: what fills 16 stacks or more gets a chest of its own (decision 316). Hermione orders it, or the owner says “sort the chests”. Shown with the real chests on a copy of the real home (2026-12-28).
 - [x] Seen live: all 6080 cobblestone moved into two double chests of its own (2026-12-28).
-- [ ] Find room for the next chest. For the wheat seeds Adam gave up with "No level place for a chest here", twice (live, 2026-12-28).
+- [x] Find room for the next chest (decision 320). For the wheat seeds Adam gave up with "No level place for a chest here", three times (live, 2026-12-28). On a copy of home as it was then, one round now gathers all 6491 wheat seeds and 1654 beetroot seeds.
 - [ ] Verify live: wheat seeds and beetroot seeds each get their chests, and new ones go there.
+- [x] Get off a pumpkin between its stems (decision 321). Eve stood stuck on one at (-96, 65, -693) on 2026-12-28. Shown on a copy of the real patch.
 - [ ] What grows gets a chest at its field from two stacks on, not only from 16.
   - Agreed on 2026-12-28: first cobblestone (95 stacks) by the mine entrance at (-74, 62, -693), then wheat seeds (90) and beetroot seeds (24) at the edge of their fields, never on farmland or in a walkway. Double chests, with another beside one that is full.
   - Hermione chooses the thing and the place. One agent at a time gathers it out of the mixed chests. Seeds left over are stored, not composted.
-- [ ] Rule 3: like things together, such as logs, planks and sticks.
-- [ ] Rule 4: one chest only for what is not sorted.
+- [x] Rule 3: like things together, such as logs, planks and sticks. The owner marks a chest for a group with a sign, such as `logs`, `food` or `blocks` (decision 322). Shown in simulation.
+- [x] Rule 4: one chest only for what is not sorted. The owner marks it with the sign `unsorted` (decision 318).
 - [ ] Hermione tells Adam or Eve to do all this, and says on request where things are. The rules are the owner's, from 2026-12-28. Nothing is thrown away.
 - [ ] Make the home base bigger. What counts as home went from 8 to 16 blocks round the home spot on 2026-12-28 (`home.radius`), which also holds for the furnace and the table. Still to do: more room to build in, and a place for each kind of thing.
-- [ ] Later: private chests. There are none now (2026-12-28). The owner names a chest, and nobody opens it, takes from it or counts it. Wanted by the owner on 2026-12-27, together with sorting.
+- [x] Signs at chests (decisions 318, 319): an item name, `private` or `unsorted`. Asked for by the owner on 2026-12-28. Shown in simulation, and the reading of signs on a private vanilla server (2026-12-28).
+- [ ] Verify live: a private chest stays shut, a chest with an item name gets only that, and `unsorted` takes the rest.
+- [x] Put up signs at the chests they make themselves (decision 331). Shown in simulation, and the hanging of signs on a private vanilla server (2026-12-29).
+- [x] Another chest with the same sign when those with it are full (decision 332). Shown in simulation (2026-12-29).
+- [x] Keep room for loose things when empty chests are picked up. On 2026-12-29 none was left, because the 19 chests took the last slot.
+- [ ] Verify live: a sign on the beetroot chest, and another chest when one with a sign is full.
+- [ ] Find out why Eve's walks stalled for a moment at the step at (-85, 65, -702) and (-92, 65, -695) (2026-12-29).
+- [x] Seen live on 2026-12-29: 19 empty chests picked up, the third `Wheat seeds` chest in use, and 39 iron ingots fetched from the mining room.
+- [x] Understand signs for a group, such as `logs` or `planks`, and several things on one sign (decisions 322, 323).
+- [x] Use an empty chest before making one, and do not go out for wood when a chest is gone (decision 324). Seen on 2026-12-29.
+- [x] Adam ended with "maximum recursion depth exceeded" on 2026-12-29: with a few loose coal and coal blocks in the chests he planned to open blocks for ever.
+- [x] Eve was stuck inside a pumpkin that had grown where Eve stood (2026-12-29, 13:25 UTC). It is picked now. Shown on a copy of the world.
+- [x] Reach chests in a pile, up to the fifth (decision 325). The third `Wheat seeds` chest was out of reach on 2026-12-29. Shown in simulation.
+- [x] Fetch what was mined from the mining room when asked (decision 329). Shown in simulation (2026-12-29).
+- [x] Move loose things into the `unsorted` chest and pick up empty chests without a sign (decisions 327, 328). Shown in simulation (2026-12-29).
+- [x] Adam signed out on 2026-12-29 (14:15:30 UTC) in the middle of an order. The journal had grown to 95 MB and was read from the start each time, until the adapter gave up on the planner after 10 seconds (decision 330). Shown in tests, and measured on the real journal.
+- [ ] A chest room: chests higher than five need a floor or steps to stand on.
+- [ ] Verify live: `seeds`, `wheat and hay and bread`, the unsorted chest is emptied, "sort cobblestone", and a trip to the mine with coal blocks in the chests.
 
 - [ ] Find out why Adam signed out by himself at 17:55:46 on 2026-12-28, on the way to the mine. Nothing was logged. From now on the reason is noted in `talk.jsonl`.
 

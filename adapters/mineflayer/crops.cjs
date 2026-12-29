@@ -116,4 +116,4 @@ async function tend(bot, {crop:item,targets}, signal, halted=() => false) {
   signal.throwIfAborted()
   return {...result,seeds:rule.seed ? held(bot,rule.seed) : 0}
 }
-module.exports = {fields, tend, visible, fallen, eye, arm}
+module.exports = {fields, tend, state, kept, visible, fallen, eye, arm}

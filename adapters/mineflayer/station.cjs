@@ -2,6 +2,7 @@
 const {Vec3} = require('vec3')
 const {classify} = require('./terrain.cjs')
 const {is} = require('./knowledge.cjs')
+const {barred} = require('./signs.cjs')
 const dirs = [[1,0],[0,1],[-1,0],[0,-1]]
 const coords = p => [p.x,p.y,p.z]
 const read = (bot,p) => bot.blockAt(p,false)
@@ -33,6 +34,8 @@ function site(bot,p,roomy=false,from=null) {
   if (!from && Math.abs(pos.x-p.x-.5)<.85 && Math.abs(pos.z-p.z-.5)<.85) return false
   if (Object.values(bot.entities ?? {}).some(e => e !== bot.entity && e.position &&
       e.position.distanceTo(p.offset(.5,.5,.5)) < 1.4)) return false
+  // Beside a private chest nothing is placed. Another chest would become one with it.
+  if (dirs.some(([x,z]) => barred(bot,read(bot,p.offset(x,0,z))))) return false
   // Leave a route on both sides of the station and another exit from the player.
   const exits=dirs.filter(([x,z]) => level(base.offset(x,0,z)))
   if (level(p) && dirs.every(([x,z]) => level(p.offset(x,0,z))) && exits.length >= 3) return true
@@ -69,18 +72,25 @@ function joins(bot, chests) {
       .filter(({spot,stand}) => read(bot,new Vec3(...spot).offset(0,1,0))?.name === 'air' && site(bot,new Vec3(...spot),false,new Vec3(...stand)))
   }).sort((a,b) => here.distanceTo(new Vec3(...a.stand))-here.distanceTo(new Vec3(...b.stand))).slice(0,8)
 }
-// A place beside him for a chest that a second one can join later, and which way it has to face for that.
-function pairSpot(bot) {
-  const here = bot.entity.position.floored(), chest = q => ['chest','trapped_chest'].includes(read(bot,q)?.name)
-  for (const [facing,[dx,dz]] of Object.entries(ways)) {
-    const p = here.offset(-dx,0,-dz) // It faces him.
-    if (!site(bot,p) || dirs.some(([x,z]) => chest(p.offset(x,0,z)))) continue
-    if ([[dz,dx],[-dz,-dx]].some(([a,b]) => {
-      const q = p.offset(a,0,b)
-      return read(bot,q.offset(0,1,0))?.name === 'air' && site(bot,q,false,here.offset(a,0,b)) && dirs.every(([x,z]) => !chest(q.offset(x,0,z)))
-    })) return {spot:coords(p),facing}
+// Where a chest can stand that a second one can join later: the place, where to stand for it, and which way it has to face.
+// All around him, the nearest first, but not where a pumpkin or melon would grow.
+function lots(bot, reach=12) {
+  const here = bot.entity.position.floored(), found = [], {kept} = require('./crops.cjs')
+  const chest = q => ['chest','trapped_chest'].includes(read(bot,q)?.name)
+  for (let i=-reach;i<=reach;i++) for (let j=-reach;j<=reach;j++) for (let h=-3;h<=3;h++) {
+    const stand = here.offset(i,h,j)
+    if (classify(read(bot,stand.offset(0,-1,0)),'floor') !== 'clear' || classify(read(bot,stand),'feet') === 'blocked') continue
+    for (const [facing,[dx,dz]] of Object.entries(ways)) {
+      const p = stand.offset(-dx,0,-dz) // It faces him.
+      if (!site(bot,p,false,stand) || kept(bot,p) || dirs.some(([x,z]) => chest(p.offset(x,0,z)))) continue
+      if ([[dz,dx],[-dz,-dx]].some(([a,b]) => {
+        const q = p.offset(a,0,b)
+        return read(bot,q.offset(0,1,0))?.name === 'air' && !kept(bot,q) && site(bot,q,false,stand.offset(a,0,b)) && dirs.every(([x,z]) => !chest(q.offset(x,0,z)))
+      })) found.push({spot:coords(p),stand:coords(stand),facing})
+    }
   }
-  return null
+  const far = lot => here.distanceTo(new Vec3(...lot.stand))
+  return found.sort((a,b) => far(a)-far(b))
 }
 // Whether what he places while he looks this way will face `facing`.
 function fronts(bot, point, facing) {
@@ -225,4 +235,4 @@ async function reclaim(bot,plan,signal,matches) {
   if (!matches(bot,plan.after)) throw Error('pickup-unconfirmed')
 }
 
-module.exports = {stations,freeSpot,pairSpot,joins,place,reclaim,visible,site,aim}
+module.exports = {stations,freeSpot,lots,joins,place,reclaim,visible,site,aim}

@@ -33,6 +33,33 @@ def append(path, line):
         log.flush()
 
 
+FOLLOWED = {}  # What this process has made of its logs so far: how far it has read, the end of that, and the result.
+
+
+def follow(path, what, begin, add):
+    """Keep something up to date that is worked out from a log that only grows, without reading the log from the start each time.
+    `begin()` makes the empty result and `add(result, lines)` puts more lines into it. Whoever gets the result must not change it."""
+    at, tail, result = FOLLOWED.get((str(path), what)) or (0, b"", None)
+    with path.open("rb") as log:
+        log.seek(at-len(tail))
+        if result is None or log.read(len(tail)) != tail:
+            at, tail, result = 0, b"", begin()  # The first time, or it is another log now.
+            log.seek(0)
+
+        def lines():
+            nonlocal at, tail
+            for line in log:
+                if not line.endswith(b"\n"):
+                    return  # Somebody is still writing this one.
+                at, tail = at+len(line), line[-64:]
+                yield line.decode("utf-8", "replace")
+
+        FOLLOWED.pop((str(path), what), None)  # After an error it starts again.
+        add(result, lines())
+    FOLLOWED[str(path), what] = at, tail, result
+    return result
+
+
 @contextmanager
 def locked(path):
     """One agent at a time, for as long as it takes to read a shared file, change it and write it."""

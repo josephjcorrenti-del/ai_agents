@@ -69,6 +69,7 @@ function createBot(options) {
       const [name,age] = world.name(x,y,z).split(':'), kind = data.blocksByName[name] // An age may follow, as in wheat:7.
       block = Block.fromStateId(age ? kind.minStateId+Number(age) : name.endsWith('_leaves') ? kind.maxStateId : kind.defaultState,0)
       block.position = new Vec3(x,y,z)
+      if (name.endsWith('_wall_sign')) block.getSignText = () => [spec.signs?.[at]?.text ?? '','']
       cache.set(at,block)
     }
     return block
@@ -227,6 +228,14 @@ function createBot(options) {
       void bot.waitForTicks(2).then(() => put(block.position,was))
       return
     }
+    if (block.name === 'chest') {
+      // The other half stays as a single one. What was in the chest is gone.
+      const own = key(block.position.x,block.position.y,block.position.z), {facing} = block.getProperties()
+      const other = spec.halves?.[own] ?? Object.keys(spec.halves ?? {}).find(k => spec.halves[k] === own)
+      if (Object.keys(spec.containers[spec.halves?.[own] ?? own] ?? {}).length) throw Error('Simulated chest is not empty')
+      delete spec.containers[own]
+      if (other) { delete spec.halves[own]; delete spec.halves[other]; spec.containers[other] = {}; lay(new Vec3(...other.split(',').map(Number)),facing,'single') }
+    }
     put(block.position,'air'); loosen(block.position)
     for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       const beside = block.position.offset(dx,0,dz), stem = read(beside).name
@@ -274,7 +283,12 @@ function createBot(options) {
       // As from a real server, the head end arrives later than the foot.
       void bot.waitForTicks(3).then(() => put(at.offset(way[0],0,way[1]),item.name))
     }
-    if (item.name === 'chest') chest(block.position.plus(face))
+    if (item.name.endsWith('_sign')) {
+      if (!controls.sneak) throw Error('Simulated chest opens instead')
+      const at = block.position.plus(face)
+      ;(spec.signs ??= {})[key(at.x,at.y,at.z)] = {facing:face.z < 0 ? 'north' : face.z > 0 ? 'south' : face.x < 0 ? 'west' : 'east',text:''}
+      nail(spec.signs)
+    } else if (item.name === 'chest') chest(block.position.plus(face))
     else put(block.position.plus(face),planted[item.name] ? planted[item.name]+':0' : item.name)
     if (item.name === 'torch') hung.set(block.position.plus(face),block.position)
     if (item.name === 'chest') { const p = block.position.plus(face); (spec.containers ??= {})[key(p.x,p.y,p.z)] = {} }
@@ -320,9 +334,14 @@ function createBot(options) {
   // Containers keep their contents between connections. With `full` the first ones take nothing more.
   const packed = new Set(spec.full ? Object.keys(spec.containers ?? {}) : [])
   for (const at of Object.keys(spec.containers ?? {})) put(new Vec3(...at.split(',').map(Number)),spec.halves?.[at] ? 'chest:23' : Object.values(spec.halves ?? {}).includes(at) ? 'chest:21' : 'chest') // Double ones face east.
+  // The owner's signs: where, which way they face and what is on them.
+  const nail = signs => { for (const [at,{facing}] of Object.entries(signs)) put(new Vec3(...at.split(',').map(Number)),'oak_wall_sign:'+(['north','south','west','east'].indexOf(facing)*2+1)) }
+  nail(spec.signs ?? {})
+  bot.updateSign = (sign,text) => { spec.signs[key(sign.position.x,sign.position.y,sign.position.z)].text = text }
   bot.openContainer = async block => {
     const own = key(block.position.x,block.position.y,block.position.z), home = spec.halves?.[own] ?? own
     const stock = spec.containers[home]
+    if (spec.jam?.[home] && !--spec.jam[home]) throw Error('Simulated chest does not open') // Only that once.
     // Wear of the tools in here, as uses gone. The last ones in the chest are the worn ones.
     const worn = ((spec.worn ??= {})[home] ??= {})
     const used = (name,n) => { const known = worn[name] ?? []; return [...Array(Math.max(0,n-known.length)).fill(0),...known] }
@@ -554,6 +573,8 @@ function createBot(options) {
       waited = 0
       todo.shift()
       if (next.put) for (const [name,n] of Object.entries(next.put)) Object.values(spec.containers)[0][name] = (Object.values(spec.containers)[0][name] ?? 0)+n
+      // The owner takes something out of a chest.
+      for (const [at,items] of Object.entries(next.taken ?? {})) for (const [name,n] of Object.entries(items)) if (!(spec.containers[at][name] -= n)) delete spec.containers[at][name]
       // Into the deepest chest, which is the one in the mine.
       if (next.deep) {
         const at = Object.keys(spec.containers).sort((a,b) => a.split(',')[1]-b.split(',')[1])[0]
@@ -567,6 +588,7 @@ function createBot(options) {
         put(at(from),'air')
         put(at(to),'chest')
       }
+      if (next.signs) nail(spec.signs = {...spec.signs,...next.signs})
       if (next.to) body.position = new Vec3(...next.to)
       if (next.gone) bot.players[name].entity = null
       if (next.storm !== undefined) Object.assign(bot,{isRaining:next.storm,thunderState:next.storm ? 1 : 0})

@@ -213,6 +213,10 @@ def verify(request, events, knowledge=None):
         return type(result.get("cut")) is int and all(name in knowledge.mechanics["blocks"]["leaves"] for name in result.get("leaves", ()))
     if request["action"] == "look":
         return valid_contents(result.get("contents"))
+    if request["action"] == "post":
+        return result.get("posted", {}).get("kind") in ("item", "unsorted")
+    if request["action"] == "unplace":
+        return isinstance(result.get("removed"), list) and 0 < len(result["removed"]) <= 2 and all(len(p) == 3 and all(type(n) is int for n in p) for p in result["removed"])
     if request["action"] == "strike":
         struck = result.get("struck", {})
         return type(struck.get("hits")) is int and type(struck.get("killed")) is bool and isinstance(struck.get("drops"), list)
@@ -623,6 +627,8 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
     # A chest that took only a part of it was opened all the same.
     if (passed or action == "store") and valid_contents(last["result"].get("contents")):
         record["contents"] = last["result"]["contents"]
+    if passed and action == "unplace":
+        record["removed"] = last["result"]["removed"]
     if passed and last["result"].get("containers"):
         record["containers"] = last["result"]["containers"]
     if passed and (action == "survey" or (action == "confirm-harvest" and plan.get("ground"))):

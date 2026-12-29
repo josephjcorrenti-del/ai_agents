@@ -387,6 +387,50 @@
    "sort"
   ],
   [
+   "adam get mined items from the mineroom",
+   "haul"
+  ],
+  [
+   "Adam, bring home what we mined",
+   "haul"
+  ],
+  [
+   "Adam, please empty the mining room",
+   "haul"
+  ],
+  [
+   "Adam, pick up the empty chests",
+   "unplace"
+  ],
+  [
+   "adam sort cobblestone",
+   [
+    "sort",
+    "cobblestone",
+    1
+   ]
+  ],
+  [
+   "Adam, sort out the wheat seeds",
+   [
+    "sort",
+    "wheat_seeds",
+    1
+   ]
+  ],
+  [
+   "Adam, put the granite in one chest",
+   [
+    "sort",
+    "granite",
+    1
+   ]
+  ],
+  [
+   "Adam, sort all the chests",
+   "sort"
+  ],
+  [
    "Adam, tidy up",
    "tidy"
   ],

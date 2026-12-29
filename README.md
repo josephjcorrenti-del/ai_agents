@@ -57,7 +57,20 @@ is optional.
 - He also takes ore out of the floor and the steps, and puts cobblestone or other rubble in its place.
 - He digs across his tunnels first, four blocks apart, before he starts new ones or makes old ones longer. He hangs a torch where the light level is 1 or less.
 - By himself he makes a tool or weapon only when there is material for three. Otherwise he asks, and “Adam, make 1 iron pickaxe” is the answer.
-- “Sort the chests” gathers what fills 16 stacks or more, such as cobblestone, in double chests of its own. Hermione orders it by herself too.
+- “Sort the chests” brings what lies in the wrong chest where it belongs, and gathers what fills 16 stacks or more, such as cobblestone, in double chests of its own. Hermione orders it by herself too.
+  For a new one he uses an empty double chest without a sign, if there is one. “Sort cobblestone” does it for one thing, from one stack on.
+- Put a sign on a chest, on top of it or on the wall above it, to say what it is for. Nothing goes before a sign. One sign is enough for a double chest.
+  - `wheat seeds`, or any other item name: only that goes in. What else lies in it is moved out when the chests are sorted.
+  - `private`: nobody opens it, takes from it, adds to it or counts it.
+  - `seeds`, `logs`, `planks`, `wood`, `saplings`, `wool`, `stones`, `ores`, `ingots`, `iron`, `gold`, `copper`, `tools`, `weapons`, `armor`, `crops`, `plants`, `food`, `blocks` or `non blocks`: all of that kind.
+    Several may stand on one sign, such as `wheat and hay`. A thing goes to the chest that is kept for the fewest things: cobblestone to `cobblestone` before `blocks`. A sign that names it also goes before a chest they made for it themselves.
+  - `unsorted`: whatever has no chest of its own goes here first. When the chests are sorted, everything that has one by then is taken out again,
+    and what lies in chests without a sign moves in while there is room.
+  - A sign that says something else changes nothing. Hermione tells you once that she can't read it.
+- When all chests with the same sign are full, he puts up another one near them with that sign during the next sort. It takes a little wood for the sign.
+- He puts signs on the chests he keeps for one thing himself, so that you can see what they are for.
+- Empty chests without a sign are picked up and stored when the chests are sorted, or when you say “pick up the empty chests”. A new chest is left alone for 10 minutes, so that you can put up a sign. Chests in a pile stay.
+- Chests may stand on each other, up to five high from the ground. For higher ones he needs a floor or steps.
 - When he falls into a hole and finds no way on, he cuts steps out of it by day. From a tree he gets down by cutting the leaves under his feet.
 - He digs through sand and gravel in his way, and frees himself when some falls on him.
 - What you ask for goes before an old order that he took up again by himself. The old one follows later.
@@ -184,6 +197,7 @@ for Caesar and Hermione. One agent at a time works on one kind of crop.
 
 Two agents can work in the mine at the same time (`mine.crew`). They share its map, dig at different heights, and take turns in the
 mining room. By themselves they go for different ores. Eve goes mining when you tell her to.
+“Empty the mining room” sends either of them to bring home what was mined. Wood, some coal, torches and tools stay there.
 
 ### A language model that gives advice
 

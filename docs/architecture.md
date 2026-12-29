@@ -72,7 +72,7 @@ Under `~/.local/state/ai_agents`, for this user only and never in Git:
 | `talk.jsonl` | What was said to the agents and what they answered |
 | `atlas` | The map of each world, by chunk |
 | `mines` | What is known of the mine in each world. The map in `atlas` covers only the surface |
-| `sites.json` | Home, named places and laid-out fields, per world |
+| `sites.json` | Home, named places, laid-out fields, chests kept for one thing and the owner's signs at chests, per world |
 | `assignments`, `explorers`, `initiative` | Open orders, search progress and when each piece of own work rests |
 | `experience`, `recipes` | Lessons of each agent, and the recipes a server announced |
 

@@ -31,6 +31,7 @@
     "shelter",
     "home",
     "chests",
+    "signs",
     "loose",
     "initiative",
     "farm",
@@ -743,7 +744,10 @@
             "places",
             "nameless",
             "fell",
-            "mine_here"
+            "mine_here",
+            "sort_of",
+            "haul",
+            "unplace"
           ],
           "properties": {
             "come": {
@@ -1007,6 +1011,24 @@
                 "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
               }
             },
+            "haul": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "unplace": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
             "seeds": {
               "type": "array",
               "minItems": 1,
@@ -1132,6 +1154,15 @@
                 "type": "string",
                 "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
               }
+            },
+            "sort_of": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^([a-z0-9]+ )*\\{item\\}( [a-z0-9]+)*$"
+              }
             }
           }
         },
@@ -1233,6 +1264,8 @@
             "idea_sort",
             "allotted",
             "sorted",
+            "unmixed",
+            "riddle",
             "unsorted",
             "pressed",
             "unpressed",
@@ -1307,7 +1340,16 @@
             "room_made",
             "owned_there",
             "idea_explore",
-            "claimed"
+            "claimed",
+            "boxed",
+            "matched",
+            "unmatched",
+            "labelled",
+            "lifted",
+            "unlifted",
+            "hauled",
+            "unhauled",
+            "roomless"
           ],
           "properties": {
             "coming": {
@@ -1983,6 +2025,50 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "claimed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unmatched": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "matched": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "labelled": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "boxed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "lifted": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unlifted": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "hauled": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unhauled": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "roomless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "riddle": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unmixed": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
@@ -2695,7 +2781,9 @@
         "first",
         "aside",
         "apart",
-        "clear"
+        "clear",
+        "settled",
+        "reserve"
       ],
       "properties": {
         "press": {
@@ -2740,6 +2828,91 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 16
+        },
+        "settled": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1440
+        },
+        "reserve": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 27
+        }
+      }
+    },
+    "signs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "private",
+        "unsorted",
+        "ignore",
+        "links",
+        "names",
+        "groups"
+      ],
+      "properties": {
+        "private": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          },
+          "minItems": 1
+        },
+        "unsorted": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          },
+          "minItems": 1
+        },
+        "ignore": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "links": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "names": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z]+( [a-z]+)*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-z]+([ _][a-z]+)*$"
+          }
+        },
+        "groups": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z]+( [a-z]+)*$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "uniqueItems": true,
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^(#(block|food|thing)|[a-z*]+(_[a-z*]+)*)$"
+            }
+          }
         }
       }
     },

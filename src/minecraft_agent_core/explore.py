@@ -2,7 +2,7 @@
 
 from ai_agent_core.task_core import Task, TaskBlocked, TaskRun
 from .routes import route
-from .world_map import rebuild
+from .world_map import remembered
 from .supplies import supported_logs
 from .recall import visible_trunk
 
@@ -14,9 +14,7 @@ from ai_agent_core.state import folder as private
 
 def remembered_cells(config):
     # The player records the fresh scan before returning control to this task.
-    path = private() / "sessions.jsonl"
-    with path.open(encoding="utf-8") as log:
-        level, center, *_ = rebuild(log, config, "overworld")
+    level, center, *_ = remembered(private() / "sessions.jsonl", config, "overworld")
     from minecraft_knowledge.chunks import ChunkPolicy, active_cells
     return center, active_cells(level.terrain, (center[0], center[2]),
                                 ChunkPolicy(**config.get("chunk_memory", {})))
@@ -248,9 +246,7 @@ class SessionTerrain:
             return
         center = tuple(sample["center"])
         if self.level is None or self.center[1] != center[1]:
-            path = private() / "sessions.jsonl"
-            with path.open(encoding="utf-8") as log:
-                self.level, _, *_ = rebuild(log,self.config,"overworld")
+            self.level, _, *_ = remembered(private() / "sessions.jsonl", self.config, "overworld")
         else:
             stamp = datetime.now(timezone.utc).isoformat()
             self.level.merge(sample,stamp)

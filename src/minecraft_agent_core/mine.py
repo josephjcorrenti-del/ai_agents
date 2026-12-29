@@ -31,6 +31,7 @@ class Mining:
         self.done = set()               # Reasons for a visit that need no other one on this trip.
         self.dug = 0                    # Blocks of tunnel on this trip.
         self.before = None              # What he carried at the start.
+        self.haul = False               # Whether he only fetches what lies in the room.
         self.entry, self.finished, self.trouble = None, False, ""
 
 
@@ -461,6 +462,14 @@ def shortage(stock, rules, among=None):
 def plenty(name, stock, rules):
     """What part of the wanted amount there is. Below one we are low on it."""
     return (stock.get(name, 0) + (stock.get("charcoal", 0) if name == "coal" else 0))/rules["wants"][name]
+
+
+def harvested(held, shares, knowledge):
+    """What was mined and lies in the room, for somebody who comes to fetch it: all ore and ingots, coal above the share that stays, and
+    what is of no use there. Wood, torches, tools and furniture stay for the next trip."""
+    metal = {name for pair in smelted(knowledge).items() for name in pair}
+    found = {name: n for name, n in held.items() if n > 0 and name in metal and name not in shares}
+    return found | {name: held[name]-most for name, most in shares.items() if held.get(name, 0) > most} | treasures(held, knowledge)
 
 
 def treasures(held, knowledge):

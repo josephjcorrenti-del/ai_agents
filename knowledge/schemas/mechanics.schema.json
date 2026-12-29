@@ -24,7 +24,9 @@
     "leftovers",
     "trees",
     "packs",
-    "fuels"
+    "fuels",
+    "kinds",
+    "stacks"
   ],
   "properties": {
     "schema_version": {
@@ -652,6 +654,67 @@
       "additionalProperties": {
         "type": "number",
         "exclusiveMinimum": 0
+      }
+    },
+    "kinds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "block",
+        "food",
+        "thing"
+      ],
+      "properties": {
+        "block": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        },
+        "food": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        },
+        "thing": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        }
+      }
+    },
+    "stacks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "1",
+        "16"
+      ],
+      "properties": {
+        "1": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        },
+        "16": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        }
       }
     }
   },

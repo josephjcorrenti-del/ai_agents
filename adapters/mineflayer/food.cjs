@@ -3,6 +3,7 @@
 const {Vec3} = require('vec3')
 const {is, current} = require('./knowledge.cjs')
 const {aim} = require('./station.cjs')
+const {half,halves,posted,barred} = require('./signs.cjs')
 const reach = 16
 const most = 16 // Never take more than this at once.
 const load = 27*64 // The most one visit to a chest moves.
@@ -27,24 +28,26 @@ function containers(bot) {
 
 // Both halves of a double chest hold the same things.
 function contents(block, window) {
-  const {type,facing} = block.getProperties?.() ?? {}, p = block.position, items = {}
-  const round = ['north','east','south','west'], ways = [[0,-1],[1,0],[0,1],[-1,0]]
-  const [x,z] = type === 'left' ? ways[(round.indexOf(facing)+1)%4] : type === 'right' ? ways[(round.indexOf(facing)+3)%4] : [0,0]
+  const p = block.position, q = half(block), items = {}
   const held = window.containerItems?.() ?? []
   for (const {name,count} of held) items[name] = (items[name] ?? 0)+count
   // Tools and the like take a slot each, so only the window itself tells how many are free.
   const free = Number.isInteger(window.inventoryStart) ? {free:window.inventoryStart-held.length} : {}
-  return {blocks:[[p.x,p.y,p.z],...(x || z ? [[p.x+x,p.y,p.z+z]] : [])],items,...free}
+  return {blocks:[[p.x,p.y,p.z],...(q ? [[q.x,q.y,q.z]] : [])],items,...free}
 }
+
+// A solid block that fills its whole place keeps the chest below shut, also above the other half. Another chest, stairs or a slab does not.
+const lid = block => block?.transparent === false && (block.shapes ?? [[0,0,0,1,1,1]]).some(s => s.join() === '0,0,0,1,1,1')
 
 // Open a container in reach, use it, and always close it again.
 async function opened(bot, position, signal, use, left={}) {
   const pos = new Vec3(...position), block = bot.blockAt(pos,false)
   if (!is('container',block)) throw Error('chest-changed')
+  // Whatever the plan says, a chest the owner marked as private stays shut.
+  if (barred(bot,block)) throw Error('chest-private')
   // Looking and putting away need no free slot. With a full bag it is the only way to empty it.
   if (bot.currentWindow || bot.inventory.selectedItem || !bot.entity.onGround) throw Error('chest-blocked')
-  // A full block on top keeps a chest shut.
-  if (block.name === 'chest' && bot.blockAt(pos.offset(0,1,0),false)?.transparent === false) throw Error('chest-blocked')
+  if (block.name === 'chest' && [pos,half(block)].some(p => p && lid(bot.blockAt(p.offset(0,1,0),false)))) throw Error('chest-blocked')
   const point = aim(bot,pos)
   if (!point) throw Error('chest-blocked')
   await bot.lookAt(point,true)
@@ -143,11 +146,41 @@ async function withdraw(bot, {position,items,uses={}}, signal, report={}) {
         if (uses[name]) report.uses = {...report.uses,[name]:got}
         continue
       }
-      await window.withdraw(id,null,amount)
-      withdrawn[name] = amount
+      // No more than there is room for, with one place left free.
+      const fits = Math.min(amount,(bot.inventory.emptySlotCount()-1)*bot.registry.itemsByName[name].stackSize)
+      if (fits < 1) break
+      await window.withdraw(id,null,fits)
+      withdrawn[name] = fits
     }
   },report)
   return withdrawn
 }
 async function look(bot, {position}, signal, report) { await opened(bot,position,signal,async () => {},report) }
-module.exports = {containers, take, eat, store, withdraw, look}
+// Take away an empty chest, both halves of a double one. Never one with a sign, with anything in it or in a pile.
+// He looks into it himself right before. Returns which blocks are gone; what falls he picks up by walking there.
+async function unplace(bot, {position}, signal, report={}) {
+  const block = bot.blockAt(new Vec3(...position),false)
+  if (block?.name !== 'chest') throw Error('chest-changed')
+  const blocks = halves(block), beside = (p,y) => is('container',bot.blockAt(p.offset(0,y,0),false))
+  if (posted(bot,block).length || blocks.some(p => beside(p,1) || beside(p,-1)) || bot.inventory.emptySlotCount() < 2) throw Error('chest-blocked')
+  let bare = false
+  await opened(bot,position,signal,async window => { bare = !window.containerItems().length },report)
+  if (!bare) throw Error('chest-blocked')
+  const removed = []
+  for (const p of blocks) {
+    const point = aim(bot,p)
+    signal.throwIfAborted()
+    if (!point) break
+    await bot.lookAt(point,true)
+    await bot.dig(bot.blockAt(p,false),'ignore')
+    if (bot.blockAt(p,false)?.name === 'chest') break
+    removed.push([p.x,p.y,p.z])
+  }
+  if (!removed.length) throw Error('chest-blocked')
+  await bot.waitForTicks(16) // What falls can be picked up after half a second.
+  await bot._syncWindow(bot.inventory)
+  // A half that is left over is a chest of its own now, and nobody has looked into that.
+  delete report.contents
+  return removed
+}
+module.exports = {containers, take, eat, store, withdraw, look, unplace}

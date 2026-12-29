@@ -1,9 +1,11 @@
 """Rank verified cuts and possible sources separately. Memory never permits a dig."""
 import json
 from collections import Counter, defaultdict
+from copy import deepcopy
 from math import hypot
 
 from ai_agent_core.choice import Estimate
+from ai_agent_core.state import follow
 from ai_agent_core.task_core import TaskBlocked
 from .routes import LEVEL, route
 from minecraft_knowledge.vanilla import DEFAULT, knowledge_for
@@ -305,13 +307,15 @@ class WoodSearch:
 
 
 def history(config):
-    search = WoodSearch(knowledge_for(config))
     path = private() / "sessions.jsonl"
     if not path.exists():
-        return search
+        return WoodSearch(knowledge_for(config))
     scope = {k: config[k] for k in ("host","port","world","version","username")}
-    with path.open(encoding="utf-8") as stream:
-        for line in stream:
+
+    def add(search, lines):
+        for line in lines:
+            if '"resources"' not in line:
+                continue
             try:
                 row = json.loads(line)
                 if not row["passed"] or "resources" not in row:
@@ -327,6 +331,10 @@ def history(config):
                         search.trail = search.trail[-31:] + [point]
             except (TypeError, ValueError, KeyError, AttributeError, IndexError):
                 continue
+
+    known = follow(path, ("wood", *scope.values()), lambda: WoodSearch(knowledge_for(config)), add)
+    # A copy, because the search goes on with it. What it was told about the game stays the same.
+    search = deepcopy(known, {id(same): same for same in (known.knowledge, known.rules, known.land.rules, known.land.logs)})
     search.land.previous = None
     search.visited.clear()
     search.trees.clear()

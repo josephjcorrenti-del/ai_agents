@@ -17,8 +17,10 @@ class RequestTests(unittest.TestCase):
         policy = knowledge(agent="adam").policy
         rules, directions = policy["requests"], policy["council"]["explorers"]
         self.assertEqual(rules["name"], shared["name"])
+        known = knowledge()
+        things = [name for names in known.mechanics["kinds"].values() for name in names]
         for text, expected in shared["cases"]:
-            found = intent(text, rules, knowledge().recipes, knowledge().gather, directions, knowledge().mechanics["crops"])
+            found = intent(text, rules, known.recipes, known.gather, directions, known.mechanics["crops"], (), things)
             self.assertEqual(list(found) if isinstance(found, tuple) else found, expected, text)
 
     def test_one_line_may_hold_several_orders(self):

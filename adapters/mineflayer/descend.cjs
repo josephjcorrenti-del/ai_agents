@@ -2,7 +2,7 @@
 // Get down from a tree: walk over the crown to a good place, then cut the leaves under his feet and drop.
 const {Vec3} = require('vec3')
 const {classify} = require('./terrain.cjs')
-const {is} = require('./knowledge.cjs')
+const {is,current} = require('./knowledge.cjs')
 const {aim} = require('./station.cjs')
 const {wild} = require('./trim.cjs')
 const {leads,thin} = require('./swim.cjs')
@@ -14,6 +14,9 @@ const sides = [[1,0],[-1,0],[0,1],[0,-1]]
 const read = (bot,p) => bot.blockAt(p,false)
 const treed = (bot,p) => ['leaves','log'].some(group => is(group,read(bot,p.offset(0,-1,0)) ?? {}))
 const at = bot => (x,y,z) => bot.blockAt(new Vec3(x,y,z),false)
+// A ripe pumpkin or melon under his feet, with ground below it. Stems on farmland all around can hold him on top of it.
+const fruit = (bot,p) => Object.values(current().crops).some(rule => rule.stem && require('./crops.cjs').state(bot,rule,p) === 'ripe') &&
+  classify(read(bot,p.offset(0,-1,0)),'floor') === 'clear'
 const ground = (bot,p) => classify(read(bot,p.offset(0,-1,0)),'floor') === 'clear' && !treed(bot,p) && leads(at(bot),p.x,p.y,p.z) &&
   !sides.some(([x,z]) => [-1,0,1].some(h => is('hazard',read(bot,p.offset(x,h,z)))))
 
@@ -61,9 +64,10 @@ function plan(bot) {
   return best
 }
 
-// Returns how many blocks up he went, so less than 0. Null when he is not on a tree.
+// Returns how many blocks up he went, so less than 0. Null when he is neither on a tree nor on a fruit.
 async function descend(bot, signal) {
-  const way = plan(bot), before = bot.entity.position.y
+  const here = bot.entity.position.floored(), before = bot.entity.position.y
+  const way = fruit(bot,here.offset(0,-1,0)) ? {steps:[],cuts:[here.offset(0,-1,0)],end:here.offset(0,-1,0)} : plan(bot)
   if (way === null) return null
   if (!way) throw Error('no-way-down')
   const step = async (p, close) => {
@@ -89,7 +93,7 @@ async function descend(bot, signal) {
     if (way.cuts.length) await step(way.cuts[0].offset(0,1,0),.15)
     for (const [n,p] of way.cuts.entries()) {
       signal.throwIfAborted()
-      const point = wild(read(bot,p)) && aim(bot,p), floor = (way.cuts[n+1] ?? way.end.offset(0,-1,0)).y+1
+      const point = (wild(read(bot,p)) || fruit(bot,p)) && aim(bot,p), floor = (way.cuts[n+1] ?? way.end.offset(0,-1,0)).y+1
       if (!point) throw Error('no-sight')
       await bot.lookAt(point,true)
       await bot.dig(read(bot,p),'ignore')
@@ -101,4 +105,20 @@ async function descend(bot, signal) {
   } finally { bot.clearControlStates() }
   return bot.entity.position.y-before
 }
-module.exports = {descend, plan, shaft}
+
+// A pumpkin or melon may grow in the very place where he stands. Then no step works until he has picked it. Returns whether that was so.
+async function pick(bot, signal) {
+  const here = bot.entity.position.floored()
+  if (!fruit(bot,here)) return false
+  const point = aim(bot,here)
+  if (!point) throw Error('no-sight')
+  await bot.lookAt(point,true)
+  signal.throwIfAborted()
+  await bot.dig(read(bot,here),'ignore')
+  for (let tick=0;!bot.entity.onGround;tick++) {
+    if (tick > 40) throw Error('stalled')
+    await bot.waitForTicks(1)
+  }
+  return true
+}
+module.exports = {descend, pick, plan, shaft}

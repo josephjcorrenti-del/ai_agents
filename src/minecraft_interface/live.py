@@ -21,7 +21,7 @@ from minecraft_agent_core import advice
 from minecraft_agent_core.initiative import fed, ideas, surplus
 from minecraft_agent_core.initiative import pressing as pressing_job
 from minecraft_agent_core.bases import Home, allowance, family, owned, supplies
-from minecraft_agent_core.mine import ENOUGH, SEEN, Mine, Mining, charge, excess, fillers, lumps, plenty, shortage, smelted, treasures, worth
+from minecraft_agent_core.mine import ENOUGH, SEEN, Mine, Mining, charge, excess, fillers, lumps, plenty, shortage, smelted, harvested, treasures, worth
 from minecraft_knowledge.vanilla import knowledge_for
 from . import sites
 from minecraft_agent_core.inventory import totals
@@ -32,7 +32,7 @@ from ai_agent_core import inference_core, state
 from minecraft_knowledge.names import label as spoken
 
 
-JOBS = ("food", "come", "home", "settle", "stock", "chart", "sea", "farm", "tidy", "press", "sort", "mining", "seeds", "trees", "fell")
+JOBS = ("food", "come", "home", "settle", "stock", "chart", "sea", "farm", "tidy", "press", "sort", "mining", "haul", "unplace", "seeds", "trees", "fell")
 QUESTIONS = ("find", "recipe", "held", "mark", "unmark")  # Answered at once, also during an order.
 STRIDE = 17  # Places of a path the adapter walks in one go.
 WAIT = 2  # Seconds he waits before he looks again whether the mining room is free.
@@ -146,7 +146,18 @@ class LiveLink(ScoutLink):
             events = await self.exchange(dict(request, action="listen", plan=dict(seconds=0, typed=True)))
             if "failure" in events[-1]["result"]:
                 return events
-        events = await super().exchange(dict(request, speaker=self.speaker, wary=self.wary, farewell=self.farewell))
+        request, before = dict(request, speaker=self.speaker, wary=self.wary, farewell=self.farewell), self.process
+        try:
+            events = await super().exchange(request)
+            late = before is not None and events[-1]["result"].get("failure") == "planner-timeout"
+        except (ConnectionResetError, BrokenPipeError):
+            if before is None:
+                raise
+            await before.wait()
+            self.process, self.login, late = None, None, True
+        if late:
+            # We thought for too long and the adapter has signed out in the meantime. Nothing of this request was done, so he comes back for it.
+            return await self.exchange(request)
         self.threats = events[-1].get("threats") or []
         self.sealed, self.time = events[-1].get("sealed", False), events[-1].get("time", 0)
         self.storm = events[-1].get("storm", False)
@@ -204,7 +215,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     from minecraft_agent_core.wood_search import history as wood_history
     from . import player
     from minecraft_knowledge.resolver import resolve as resolve_knowledge
-    from .stations import known_containers, nearby_memory
+    from .stations import first_seen, known_containers, known_tables, nearby_memory
+    from minecraft_agent_core.world_map import remembered
 
     if not getattr(config, "trial", False) or not getattr(config, "commander", None):
         raise ValueError("No player is authorized to give this agent orders")
@@ -242,6 +254,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     landed = {}  # Animals that came down from a tree, where he last saw them.
     treed = set()  # Animals in trees he has mentioned.
     news = []  # Things learned that he has not told yet.
+    puzzling = set()  # The chests that have such a sign.
+    belong = {}  # The items that go with what is written on signs, by its words.
+    riddles = {}  # What is written at chests and means nothing to him, and whether he has said so.
     advisor, keeper = (resolve_knowledge(config["version"], world=config["world"], agent=knowledge.policy["council"][role])
                        for role in ("planner", "keeper"))
     taught = knowledge, advisor  # Shared knowledge, before anything the server adds.
@@ -347,7 +362,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             for name in team:
                 if told := remark(text, dict(requests, name=name), marks):
                     return [told]
-            found = [(intents(text, dict(requests, name=name), knowledge.recipes, knowledge.gather, guides, knowledge.mechanics["crops"], knowledge.mechanics["found"]), name)
+            things = [thing for names in knowledge.mechanics["kinds"].values() for thing in names]
+            found = [(intents(text, dict(requests, name=name), knowledge.recipes, knowledge.gather, guides, knowledge.mechanics["crops"], knowledge.mechanics["found"], things), name)
                      for name in team]
             best, name = next((f for f in found if f[0] and understood(f[0][0])), next((f for f in found if f[0]), ([], None)))
             if best and not understood(best[0]):
@@ -406,13 +422,13 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     pit = [None]  # Where he found no way out of a hole, or was in none.
 
     async def climb_out_of_pit():
-        """When no way leads on, he may be in a hole or on a tree. Then he cuts steps into its side, or the leaves under his feet.
+        """When no way leads on, he may be in a hole, on a tree or inside a pumpkin that grew there. Then he cuts steps into its side, the leaves under his feet, or the pumpkin.
         Return whether he got out."""
         spot = tuple(floor(n) for n in body["position"])
         if spot == pit[0] or underground() or disturbed():
             return False
         passed, events = await execute(None, "climb", None)
-        if passed and events[-1]["result"]["climbed"]:
+        if passed and (events[-1]["result"]["climbed"] or events[-1]["result"].get("freed")):
             return True
         pit[0] = spot
         return False
@@ -440,6 +456,16 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             for old in [i for i, a in animals.items() if i not in shown and gap(a["position"], here) <= 12]:
                 del animals[old]
             animals.update({i: a for i, a in shown.items() if i not in shunned})
+        if code == 0 and "labels" in result:
+            now = hermione.reread(sites.kept(config, "signs"), result["labels"], [floor(n) for n in events[1]["state"]["position"]])
+            if now != sites.kept(config, "signs"):
+                sites.keep(config, "signs", now)
+            for label in result["labels"]:
+                (puzzling.update if label["text"] and not label["kind"] else puzzling.difference_update)(tuple(p) for p in label["blocks"])
+                if label["text"] and not label["kind"]:
+                    riddles.setdefault(label["text"], False)
+        elif result.get("failure") == "chest-private":  # The sign is new to him.
+            sites.change(config, "signs", lambda now: [*now, dict(blocks=[list(plan["position"])], kind="private")])
         if code == 0 and action == "survey" and result.get("perched") and (spot := tuple(body["position"])) != perch[0]:
             # On top of a chest or a bed no walk can begin. He steps down first and then looks again.
             down, after = await execute(order, "alight", None)
@@ -622,6 +648,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         while news:
             what, values = news.pop(0)
             await say("learned_"+what, **values)
+        for text in [text for text, told in riddles.items() if not told]:
+            riddles[text] = True
+            await say("riddle", by=keeper, item=text[:40])
         return order, state, ending
 
     async def come():
@@ -688,7 +717,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         tried, reply = set(), "foodless"
         await execute(None, "survey", None)
         for _ in range(diet["chests"]):
-            chest = food.nearest(nearby_memory(config, known_containers), body["position"], diet["range"], tried)
+            chest = food.nearest(boxes(), body["position"], diet["range"], tried)
             if chest is None:
                 break
             tried.add(chest)
@@ -1144,13 +1173,13 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             return events[-1]["result"] if passed else None
 
         for at in mine.room.spots("chest"):
-            if not any(at in blocks for blocks, _ in mine.room.chests):
+            if job.haul or not any(at in blocks for blocks, _ in mine.room.chests):
                 await opened("look", at)
         for at in mine.room.spots("furnace"):
             stock = Counter(totals(body["inventory"])) + mine.held()
             if job.quota:
                 stock.pop(job.goal, None)  # What was ordered stays with him.
-            load = charge(stock, knowledge)
+            load = None if job.haul else charge(stock, knowledge)  # Ore he came to fetch goes home as it is.
             if load:
                 raw, n, fuel = load
                 have = totals(body["inventory"])
@@ -1207,7 +1236,15 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             home |= {n: min(held[n]-posts["stack"], posts["stack"]) for n in smelted(knowledge) if held[n] > posts["stack"]}
             home |= {n: held[n]-most for n, most in shares.items() if held[n] > most}
             home |= treasures(held, knowledge)
-            await fetch_below(home)
+            if job.haul:
+                # A chest gives a stack of each at a time. He goes on until nothing more comes, or his bag is full.
+                while home := harvested(mine.held(), shares, knowledge):
+                    before = mine.held()
+                    await fetch_below(home)
+                    if mine.held() == before or disturbed():
+                        break
+            else:
+                await fetch_below(home)
         mine.save()
 
     def crew():
@@ -1254,14 +1291,28 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             job.finished = True
             return await say("mineless", by=keeper)
         mine.begin(top, rules["tries"])
+        if job.haul and not mine.ready():
+            job.finished = True
+            return await say("roomless")
         try:
+            if job.haul and not job.fitted:
+                # For this he needs nothing but room in his bag.
+                job.goal, job.fitted = job.goal or next(iter(rules["wants"])), True
+                job.visit, job.why = "leaving", "I have what lay in the mining room"
+                site = sites.home(config)
+                if not underground() and site and gap(site["position"], body["position"]) > knowledge.policy["home"]["near"]:
+                    arrived, ending = await go_home()
+                    if not arrived:
+                        job.fitted = False
+                        return await stopped(ending) if ending else None
             if not job.fitted:
                 if underground():
                     job.goal = job.goal or shortage(totals(body["inventory"]), rules)
                 elif ending := await outfit(job):
                     return None if ending == "lost" else ending if ending in ("danger", "night", "come") else await stopped(ending)
                 job.fitted = True
-            claims.take("mine-goal-"+job.goal)  # Again, after an interruption. When somebody has it, he was sent for the same.
+            if not job.haul:
+                claims.take("mine-goal-"+job.goal)  # Again, after an interruption. When somebody has it, he was sent for the same.
             if job.before is None:
                 job.before = totals(body["inventory"])
             if job.phase == "down" and not underground() and not job.started:
@@ -1281,7 +1332,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 if ending := await climb_out():
                     return await stopped(ending)
                 job.phase = "home"
-                mine.trips += 1
+                mine.trips += not job.haul
         except Interrupted as stop:
             return await stopped(stop.following)
         except TaskBlocked as exc:
@@ -1293,8 +1344,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         job.finished = True
         found = {n: c-job.before.get(n, 0) for n, c in totals(body["inventory"]).items()
                  if c > job.before.get(n, 0) and n in knowledge.mechanics["gather"] | dict.fromkeys([*knowledge.mechanics["found"], *smelted(knowledge).values()]) and n not in knowledge.mechanics["blocks"]["rubble"]}
+        if job.haul:
+            found = dict(Counter(totals(body["inventory"]))-Counter(job.before))
         job.found = found
-        await (say("mined", items=listed(found)) if found else say("unmined"))
+        await (say("hauled", items=listed(found)) if found and job.haul else say("mined", items=listed(found)) if found else say("unhauled" if job.haul else "unmined"))
         site = sites.home(config)
 
         def held():
@@ -1741,28 +1794,40 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             landed.clear()
         raise TaskBlocked(f"I couldn't catch enough {label}")
 
+    async def go_to_chest(chest):
+        """Walk to a chest. One that stands on up to four others is still in reach from the ground beside them."""
+        x, y, z = chest
+        for lower in range(4):
+            arrived, ending = await go((x, y-lower, z))
+            if arrived or ending or y-lower <= floor(body["position"][1]):
+                break
+        return arrived, ending
+
     async def stow(home, held):
         """Put what `held` names into the chests at home, he being there. Return what ended it early."""
         tried, shut, added = set(), False, False
         while held():  # Ends because every chest is tried once and at most one is added.
             # What has a chest of its own goes there while that has room. Nothing else goes in.
-            chests, radius, own, packed = nearby_memory(config, known_containers), knowledge.policy["home"]["radius"], allotted(), hermione.full(stored())
-            chest = food.nearest([c for c in chests if own.get(c) in held()], body["position"], knowledge.policy["home"]["range"], tried | packed)
+            chests, radius, own, packed = boxes(), knowledge.policy["home"]["radius"], allotted(), hermione.full(stored())
+            # Signs that name it go first, then the keeper's plan, then signs for whole kinds, and the one for the fewest things among these.
+            fitting = [c for c in chests if own.get(c, set()) & held().keys() and c not in tried | packed]
+            least = min((hermione.rank(own[c]) for c in fitting), default=None)
+            chest = food.nearest([c for c in fitting if hermione.rank(own[c]) == least], body["position"], knowledge.policy["home"]["range"])
             item = own.get(chest)
-            # Then those with room. A full one may still take a little of what it holds already.
-            chests = [c for c in chests if c not in own]
-            chest = chest or food.nearest(chests, home, radius, tried | packed) or food.nearest(chests, home, radius, tried)
+            # Then the one for unsorted things, and then others with room. A full one may still take a little of what it holds already.
+            chests, loose = [c for c in chests if c not in own], signed("unsorted")
+            chest = chest or food.nearest([c for c in chests if c in loose], body["position"], knowledge.policy["home"]["range"], tried | packed) or food.nearest(chests, home, radius, tried | packed) or food.nearest(chests, home, radius, tried)
             if chest is None:
                 # All chests are full, or there is none.
                 if shut or added or not (added := await add_chest(home, held())):
                     break
                 continue
             tried.add(chest)
-            arrived, ending = await go(chest)
+            arrived, ending = await go_to_chest(chest)
             if ending:
                 return ending
             shut = shut or not arrived and not item
-            while arrived and (left := {name: n for name, n in held().items() if item in (None, name)}):
+            while arrived and (left := {name: n for name, n in held().items() if item is None or name in item}):
                 # One visit to the chest moves at most a stack.
                 passed, _ = await execute(None, "store", dict(position=list(chest), items=batches(left, 9*64)[0]))
                 if not passed or held().items() >= left.items():
@@ -1803,14 +1868,14 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
         def unread():
             own = allotted()
-            near = [c for c in nearby_memory(config, known_containers) if gap(c, home) <= rules["radius"] or c in own]
-            return [c for c in hermione.stale(near, nearby_memory(config, hermione.ledger) or {}, minutes) if c not in visited]
+            near = [c for c in boxes() if gap(c, home) <= rules["radius"] or c in own or c in signed("unsorted")]
+            return [c for c in hermione.stale(near, ledger(), minutes) if c not in visited]
 
         if goal and (ending := await return_materials(home, goal, quantity)):
             return ending
         visited, told = set(), False  # Each chest is opened once per check, whatever comes of it.
         # The first visit may be needed to notice a chest at all.
-        while (chests := unread()) or not told and not any(gap(c, home) <= rules["radius"] for c in nearby_memory(config, known_containers)):
+        while (chests := unread()) or not told and not any(gap(c, home) <= rules["radius"] for c in boxes()):
             if not told:
                 told = True
                 await say("counting", by=keeper)
@@ -1820,7 +1885,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 await execute(None, "survey", None)
                 continue
             chest = min(chests, key=lambda c: gap(c, body["position"]))
-            arrived, ending = await go(chest)
+            arrived, ending = await go_to_chest(chest)
             if ending:
                 return ending
             visited.add(chest)
@@ -1832,15 +1897,42 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 await execute(None, "survey", None)  # From here he may see some that he did not know.
         return None
 
+    def signed(*kinds):
+        """The chests with a sign of one of these kinds, by place. Private ones count anywhere, the others within reach of home."""
+        home = sites.home(config)
+        return {tuple(p): kept_for(sign.get("of", ())) for sign in sites.kept(config, "signs") if sign["kind"] in kinds for p in sign["blocks"]
+                if sign["kind"] == "private" or home and gap(p, home["position"]) <= knowledge.policy["home"]["range"]}
+
+    def kept_for(words, planned=False):
+        """The items that go into a chest kept for these, by a sign or as `planned` by the keeper."""
+        key = tuple(words), planned
+        if key not in belong:
+            groups = knowledge.policy["signs"]["groups"]
+            belong[key] = kept = hermione.Kept(hermione.members(key[0], groups, knowledge.mechanics))
+            kept.tier = 1 if planned else 2 if hermione.broad(key[0], groups) else 0
+        return belong[key]
+
     def allotted():
-        """The chests that are kept for one thing: its name by the place of the chest."""
-        return {tuple(entry["position"]): entry["item"] for entry in sites.kept(config, "stores")}
+        """The chests that are kept for something: the items that go in, by the place of the chest. What the owner wrote on a sign goes before his own plan."""
+        other = signed("private", "unsorted")
+        return {at: item for at, item in ({tuple(entry["position"]): kept_for([entry["item"]], True) for entry in sites.kept(config, "stores")} | signed("item")).items()
+                if at not in other}
+
+    def boxes():
+        """The chests we know and may open. One with a sign for us counts also where only the sign was noticed."""
+        private, ours = signed("private"), signed("item", "unsorted")
+        return [at for at in dict.fromkeys([*nearby_memory(config, known_containers), *ours]) if at not in private]
+
+    def ledger():
+        """What the chests held when last opened. Private ones are left out."""
+        private = signed("private")
+        return {blocks: entry for blocks, entry in (nearby_memory(config, hermione.ledger) or {}).items() if blocks.isdisjoint(private)}
 
     def stored():
         """Containers at home and what they held when last opened. Those kept for one thing count wherever they stand."""
         site = sites.home(config)
-        return hermione.near(nearby_memory(config, hermione.ledger) or {}, tuple(site["position"]),
-                             knowledge.policy["home"]["radius"], allotted()) if site else {}
+        return hermione.near(ledger(), tuple(site["position"]),
+                             knowledge.policy["home"]["radius"], {**allotted(), **signed("unsorted")}) if site else {}
 
     def at_hand():
         """What the chests at home hold. Blocks count as what he gets out of them."""
@@ -1849,7 +1941,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     def bases():
         """Home and the outposts. What is short is counted over all of them, what he can use at home is not."""
         site = sites.home(config)
-        return [*([Home(site["position"], hermione.loosened(nearby_memory(config, hermione.ledger) or {}, knowledge.mechanics["packs"]), knowledge.policy["home"]["radius"], allotted())] if site else []),
+        return [*([Home(site["position"], hermione.loosened(ledger(), knowledge.mechanics["packs"]), knowledge.policy["home"]["radius"], {**allotted(), **signed("unsorted")})] if site else []),
                 *([mine.room] if mine.room else [])]
 
     async def take_stock():
@@ -1865,43 +1957,50 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 items = listed(dict(held.most_common(6))) + (" and more" if len(held) > 6 else "")
                 await (say("owned_there", by=keeper, base=base.name, items=items) if base else say("owned", by=keeper, items=items))
 
-    async def withdraw(items, uses=None, strewn=False):
+    async def withdraw(items, uses=None, strewn=False, only=None):
         """Take items out of the chests at home, out of blocks when there are too few loose ones. Return what ended it early.
-        `uses` tells for how many blocks a tool is needed. With `strewn` the chests that are kept for one thing are left alone."""
+        `uses` tells for how many blocks a tool is needed. With `strewn` the chests that are kept for one thing are left alone.
+        With `only` he takes them out of that chest and no other."""
         loose, packs = hermione.stock(stored()), {} if strewn else knowledge.mechanics["packs"]
         opened = {name: min(ceil((n-loose.get(name, 0))/hermione.PACK), loose.get(packs[name], 0))
                   for name, n in items.items() if name in packs and n > loose.get(name, 0)}
         if opened := {name: n for name, n in opened.items() if n > 0}:
             blocks = {packs[name]: n for name, n in opened.items()}
-            if ending := await withdraw({name: n for name, n in items.items() if name not in opened or loose.get(name)} | blocks, uses):
+            # Of these only what lies there loose. To ask for more would open blocks for ever.
+            if ending := await withdraw({name: min(n, loose.get(name, 0)) if name in opened else n for name, n in items.items() if name not in opened or loose.get(name)} | blocks, uses):
                 return ending
             for name in opened:
                 if n := min(totals(body["inventory"]).get(packs[name], 0), blocks[packs[name]]):
                     await craft_many(packs[name], 1, name, hermione.PACK, n)
             return None
         left, uses = Counter(items), dict(uses or {})
-        own = allotted()
+        own, got = allotted(), {}
         # Out of the mixed chests first, which need the room most.
         for blocks, entry in sorted(stored().items(), key=lambda known: not known[0].isdisjoint(own)):
             if strewn and not blocks.isdisjoint(own):
                 break
+            if only and blocks != only:
+                continue
             wanted = {name: min(n, entry["items"].get(name, 0)) for name, n in left.items() if entry["items"].get(name) and uses.get(name, 1) > 0}
             if not (wanted := {name: n for name, n in wanted.items() if n}):
                 continue
             chest = min(blocks, key=lambda p: gap(p, body["position"]))
-            arrived, ending = await go(chest)
+            arrived, ending = await go_to_chest(chest)
             if ending:
                 return ending
             limits = {name: n for name, n in uses.items() if name in wanted}
             plan = dict(position=list(chest), items=wanted) | (dict(uses=limits) if limits else {})
             passed, events = await execute(None, "withdraw", plan) if arrived else (False, None)
-            if not passed and arrived and events[-1]["result"].get("failure") == "chest-changed":
-                continue  # Somebody took that chest away. The planner goes on with what is left.
+            if not passed and arrived and events[-1]["result"].get("failure") in ("chest-changed", "chest-private"):
+                continue  # Somebody took that chest away, or it is not for us any more. The planner goes on with what is left.
+            if not passed and strewn and got:
+                break  # Half stacks fill his bag sooner than counted. He puts away what he has and comes back.
             if not passed:
                 raise TaskBlocked("I can't get at the chest")
             for name, n in events[-1]["result"].get("uses", {}).items():
                 uses[name] -= n
-            if got := events[-1]["result"]["withdrawn"]:
+            if taken := events[-1]["result"]["withdrawn"]:
+                got = taken
                 await say("withdrew", items=listed(got))
                 left -= Counter(got)
 
@@ -1980,15 +2079,41 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             claims.free("chests")
         return None
 
-    def to_sort():
-        """What Hermione wants gathered in a chest of its own next, and how much of it lies elsewhere."""
-        return hermione.sort(stored(), allotted(), knowledge.policy["chests"])
+    def usable():
+        """The chests that are kept for something and that he can go to."""
+        stands = set(boxes())
+        return {at: kept for at, kept in allotted().items() if at in stands}
 
-    async def sort():
-        """Gather what we have a lot of in chests of its own. Return what ended it early."""
+    def crowded():
+        """The signs at home whose chests are all full."""
+        reach = {*signed("item"), *signed("unsorted")}
+        return hermione.crowded([sign for sign in sites.kept(config, "signs") if any(tuple(p) in reach for p in sign["blocks"])], stored())
+
+    def release():
+        """Give planned chests back that are not needed for their item any more."""
+        plans = {tuple(entry["position"]): entry["item"] for entry in sites.kept(config, "stores")}
+        if gone := hermione.spent(plans, stored(), usable(), signed("private", "unsorted", "item")):
+            sites.change(config, "stores", lambda now: [entry for entry in now if tuple(entry["position"]) not in gone])
+
+    def to_sort():
+        """What Hermione wants sorted next, and how much of it: what needs a chest of its own, or a stack and more of what lies in the wrong one."""
+        known, own = stored(), usable()
+        if load := hermione.sort(known, own, knowledge.policy["chests"]):
+            return load
+        astray = Counter(hermione.due(known, own))
+        for _, items in hermione.strays(known, own):
+            astray.update(items)
+        return astray.most_common(1)[0] if astray.total() >= 64 else None
+
+    async def sort(item=None):
+        """Bring what lies in the wrong chest where it belongs, and gather what we have a lot of in chests of its own.
+        With an `item` only that. Return what ended it early."""
         if sites.home(config) is None:
             return await say("homeless")
-        home, moved = tuple(sites.home(config)["position"]), Counter()
+        names = item and {name for one in knowledge.members(item) for name in kept_for([one])}
+        least = {"stray": float("inf"), "due": float("inf"), "loose": float("inf")}  # How much lay about before the last round. Without progress he leaves it.
+        raised = set()  # Signs he has tried to put up another chest for.
+        home, moved, cleared, boxed, lifted = tuple(sites.home(config)["position"]), Counter(), Counter(), Counter(), 0
         if not claims.take("chests"):
             return await say("claimed", item="chests")
         try:
@@ -1997,36 +2122,162 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 return await stopped(ending)
             if ending := await check_chests(knowledge.policy["initiative"]["check_minutes"], None):
                 return None if ending == "lost" else await stopped(ending)
+            await execute(None, "survey", None)  # The signs may be newer than the last look into the chests.
             for _ in range(knowledge.policy["chests"]["loads"]):
-                if spent >= knowledge.policy["expedition"]["actions"]*3//4 or not (load := to_sort()):
+                if spent >= knowledge.policy["expedition"]["actions"]*3//4:
                     break
-                (name, strewn), known = load, stored()
-                stands = nearby_memory(config, known_containers)
-                if not any(item == name and at in stands and at not in hermione.full(known) for at, item in allotted().items()):
-                    await allot(name, home)
-                before = totals(body["inventory"]).get(name, 0)
+                release()
+                known, own = stored(), usable()
+                wrong = hermione.strays(known, own, names)
+                if wrong and (n := sum(sum(items.values()) for _, items in wrong)) < least["stray"]:
+                    least["stray"] = n
+                    if ending := await clear_out(home, *wrong[0], cleared):
+                        return await stopped(ending)
+                    continue
+                load = hermione.due(known, own, names)
+                if load and sum(load.values()) < least["due"]:
+                    least["due"] = sum(load.values())
+                elif new := hermione.sort(known, own, knowledge.policy["chests"], names):
+                    await allot(new[0], home)
+                    load, least["due"] = dict([new]), float("inf")
+                elif more := next(((words, at) for words, at in ([] if names else crowded()) if words not in raised), None):
+                    # The owner's chest for this is full. Another one like it, and then he looks again what belongs there.
+                    raised.add(more[0])
+                    load = None
+                    if await add_like(*more, home):
+                        least = dict.fromkeys(least, float("inf"))
+                else:
+                    # At last, what has no place of its own goes from chests without a sign into the one for unsorted things.
+                    inbox = signed("unsorted")
+                    loose, free = ([], 0) if names else hermione.unboxed(known, own, inbox, puzzling)
+                    if not loose or (n := sum(sum(items.values()) for _, items in loose)) >= least["loose"]:
+                        break
+                    load, least["loose"] = None, n
+                    if ending := await clear_out(home, *loose[0], boxed, free):
+                        return await stopped(ending)
+                if not load:
+                    continue
+                before = Counter(totals(body["inventory"]))
                 # As much as fits into his bag.
-                n = min(strewn, max(0, body.get("room", 0)-2)*64)
-                if n < 1:
+                if not (load := hermione.cut(load, body.get("room", 0)-2, knowledge.mechanics)):
                     raise TaskBlocked("My bag is full")
 
                 def held_now():
-                    n = totals(body["inventory"]).get(name, 0)-before
-                    return {name: n} if n > 0 else {}
-                if ending := await withdraw({name: n}, strewn=True):
+                    return dict(Counter(totals(body["inventory"]))-before)
+                if ending := await withdraw(load, strewn=True):
                     return await stopped(ending)
-                if not (cargo := held_now().get(name, 0)):
+                if not (cargo := held_now()):
                     break
                 if ending := await stow(home, held_now):
                     return await stopped(ending)
-                moved[name] += cargo-held_now().get(name, 0)
-            await (say("sorted", items=listed(moved)) if +moved else say("unsorted", by=keeper))
+                # What only found room where it does not belong is not sorted.
+                moved += Counter(cargo)-Counter(held_now())-Counter(hermione.due(stored(), usable(), names))
+            if not names:
+                with contextlib.suppress(TaskBlocked):  # It can wait.
+                    await name_plans(home)
+                spare = [n for n in knowledge.mechanics["families"]["sign"] if totals(body["inventory"]).get(n)]
+                if spare and (ending := await stow(home, lambda: {n: c for n, c in totals(body["inventory"]).items() if n in spare})):
+                    return await stopped(ending)
+                lifted, ending = await pick_up(home)
+                if ending:
+                    return await stopped(ending)
+            for key, found in (("unmixed", cleared), ("boxed", boxed)):
+                if +found:
+                    await say(key, items=listed(dict(found.most_common(6))) + (" and more" if len(found) > 6 else ""))
+            if lifted:
+                await say("lifted", items=listed(dict(chest=lifted)))
+            if +moved or not (+cleared or +boxed or lifted):
+                await (say("sorted", items=listed(dict(moved.most_common(6))) + (" and more" if len(moved) > 6 else "")) if +moved else say("unsorted", by=keeper))
         except Interrupted as stop:
             return await stopped(stop.following)
         except TaskBlocked as exc:
             await say("stuck", why=str(exc))
         finally:
             claims.free("chests")
+        return None
+
+    async def unplace():
+        """Pick up the empty chests at home that nobody needs, when that is all he is asked for. Return what ended it early."""
+        if sites.home(config) is None:
+            return await say("homeless")
+        if not claims.take("chests"):
+            return await say("claimed", item="chests")
+        try:
+            arrived, ending = await go_home()
+            if not arrived:
+                return await stopped(ending)
+            if ending := await check_chests(knowledge.policy["initiative"]["check_minutes"], None):
+                return None if ending == "lost" else await stopped(ending)
+            await execute(None, "survey", None)
+            release()
+            lifted, ending = await pick_up(tuple(sites.home(config)["position"]))
+            if ending:
+                return await stopped(ending)
+            await (say("lifted", items=listed(dict(chest=lifted))) if lifted else say("unlifted", by=keeper))
+        except Interrupted as stop:
+            return await stopped(stop.following)
+        except TaskBlocked as exc:
+            await say("stuck", why=str(exc))
+        finally:
+            claims.free("chests")
+        return None
+
+    async def pick_up(home):
+        """Take away empty chests without a sign and store them, for when one is needed. Return how many and what ended it early."""
+        def carried():
+            return totals(body["inventory"]).get("chest", 0)
+
+        before, tried = carried(), set()
+        leave = {*signed("unsorted", "private"), *puzzling, *(mine.room.spots("chest") if mine.room else ())}
+        while body.get("room", 0) >= 3:
+            idle = [blocks for blocks in hermione.idle(stored(), allotted(), leave, nearby_memory(config, first_seen) or {}, knowledge.policy["chests"]["settled"], knowledge.policy["chests"]["reserve"])
+                    if blocks not in tried]
+            if not idle:
+                break
+            blocks = min(idle, key=lambda known: min(gap(at, body["position"]) for at in known))
+            tried.add(blocks)
+            chest = min(blocks, key=lambda at: gap(at, body["position"]))
+            arrived, ending = await go_to_chest(chest)
+            if ending:
+                return carried()-before, ending
+            if not arrived:
+                continue
+            had = carried()
+            passed, events = await execute(None, "unplace", dict(position=list(chest)))
+            if not passed:
+                if ending := disturbed():
+                    return carried()-before, ending
+                continue
+            removed = events[-1]["result"]["removed"]
+            for at in removed:
+                if carried() < had+len(removed):  # The rest fell where it stood.
+                    _, ending = await go(tuple(at), near=.6)
+                    if ending:
+                        return carried()-before, ending
+                    await execute(None, "survey", None)
+        lifted = carried()-before
+        if lifted > 0:
+            ending = await stow(home, lambda: {"chest": n} if (n := carried()-before) > 0 else {})
+            return lifted, ending
+        return 0, None
+
+    async def clear_out(home, blocks, items, cleared, slots=27):
+        """Take out of a chest what it is not kept for, as much as fits into his bag, and put it into the others. Return what ended it early."""
+        load, before = hermione.cut(items, min(27, slots, body.get("room", 0)-3), knowledge.mechanics), Counter(totals(body["inventory"]))
+
+        def held_now():
+            return dict(Counter(totals(body["inventory"]))-before)
+        if not load:
+            raise TaskBlocked("My bag is full")
+        if ending := await withdraw(load, only=blocks):
+            return ending
+        if not (cargo := held_now()):
+            raise TaskBlocked("I can't get at the chest")
+        if ending := await stow(home, held_now):
+            return ending
+        cleared.update(Counter(cargo)-Counter(held_now()))
+        if held_now():
+            raise TaskBlocked("The other chests are full")
         return None
 
     def origin(item, home):
@@ -2038,27 +2289,58 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         fields = atlas.find(grown, home, knowledge.policy["farm"]["range"]) if grown else []
         return min(fields, key=lambda at: gap(at, home), default=None)
 
-    async def allot(item, home):
-        """Make a double chest and put it up for one thing, near where that comes from. Raises when that fails."""
-        lack = 2-totals(body["inventory"]).get("chest", 0)
-        if lack > 0:
+    async def gather_for(item, quantity, home, carried):
+        """Fetch what it takes to make this out of the chests at home. What is not there any more he looks for in the others.
+        Return whether he has it all. He never goes out for it."""
+        for _ in range(4):
             table = {"crafting_table"} if any(gap(t["position"], home) <= knowledge.policy["home"]["radius"] for t in nearby_memory(config)) else set()
             try:
-                plan = decide("chest", 2, totals(body["inventory"]), at_hand(), {}, advisor, table)
-            except (KeyError, ValueError) as exc:
-                raise TaskBlocked("I can't make a chest") from exc
+                plan = decide(item, quantity, carried(), at_hand(), {}, advisor, table)
+            except (KeyError, ValueError):
+                return False
             if plan.missing or plan.gather or plan.hunt:
-                raise TaskBlocked("I have no wood for a chest")
-            if plan.withdraw and (ending := await withdraw(plan.withdraw)):
+                return False
+            if not plan.withdraw:
+                return True
+            if ending := await withdraw(plan.withdraw):
                 raise Interrupted(ending)
+        return False
+
+    async def allot(item, home):
+        """Put up a double chest for one thing, near where that comes from. Raises when that fails."""
+        def keep(at):
+            entry = dict(item=item, position=[int(n) for n in at], recorded=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            sites.change(config, "stores", lambda now: [*(e for e in now if e["position"] != entry["position"]), entry])
+
+        source, aside = origin(item, home), knowledge.policy["chests"]["aside"]
+        # As near to it as there is level ground, but off the way in. A field close to home needs no way there.
+        for at in await stand_up(home, [(source, n) for n in aside if source and gap(source, home) > n]):
+            keep(at)
+        await say("allotted", item=plural(item, 2).removeprefix("2 "))
+
+    async def stand_up(home, places):
+        """Find a double chest for a new use: an empty one without a sign, or else a new one near the first of these `places` that will do, or at home.
+        Return where its halves are. Raises when that fails."""
+        taken = {*allotted(), *signed("unsorted"), *puzzling}
+        empty = [blocks for blocks, entry in stored().items() if len(blocks) == 2 and not any(entry["items"].values()) and blocks.isdisjoint(taken)]
+        for blocks in sorted(empty, key=lambda known: min(gap(at, home) for at in known)):
+            chest = min(blocks, key=lambda at: gap(at, body["position"]))
+            arrived, ending = await go_to_chest(chest)
+            if ending:
+                raise Interrupted(ending)
+            # Somebody may have put something in since.
+            if arrived and (await execute(None, "look", dict(position=list(chest))))[0] and not any(stored().get(blocks, dict(items={"?": 1}))["items"].values()):
+                return list(blocks)
+        if totals(body["inventory"]).get("chest", 0) < 2:
+            if not await gather_for("chest", 2, home, lambda: totals(body["inventory"])):
+                raise TaskBlocked("I have no wood for a chest")
             _, ending = await go(home, near=1.5)
             if ending:
                 raise Interrupted(ending)
-            await part("chest", 2)
-        source, aside = origin(item, home), knowledge.policy["chests"]["aside"]
-        # As near to it as there is level ground, but off the way in. A field close to home needs no way there.
+            if totals(body["inventory"]).get("chest", 0) < 2:
+                await part("chest", 2)
         # Where only a single one fits, he looks on, and comes back to that when there is nothing better.
-        places = [*((source, n) for n in aside if source and gap(source, home) > n), (home, 1.5)]
+        places = [*places, (home, 1.5)]
         for (place, near), double in [*((at, True) for at in places), *((at, False) for at in reversed(places))]:
             arrived, ending = await go(tuple(place), near=near)
             if ending:
@@ -2071,39 +2353,102 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         else:
             raise TaskBlocked("No level place for a chest here")
 
-        def keep(at):
-            entry = dict(item=item, position=[int(n) for n in at], recorded=datetime.now(timezone.utc).isoformat(timespec="seconds"))
-            sites.change(config, "stores", lambda now: [*(e for e in now if e["position"] != entry["position"]), entry])
+        second = await put_beside(tuple(spot))
+        return [tuple(at) for at in (spot, second) if at]
 
-        keep(spot)
-        if second := await put_beside(tuple(spot)):
-            keep(second)
-        await say("allotted", item=plural(item, 2).removeprefix("2 "))
+    async def fetch_sign(home):
+        """See that he carries a sign, from what is at home. Return whether he does."""
+        kinds, held = knowledge.mechanics["families"]["sign"], totals(body["inventory"])
+        if any(held.get(name) for name in kinds):
+            return True
+        name = next((name for name in kinds if at_hand().get(name)), None) or next((name for name in kinds if makes(name, 1)), None)
+        if not name or not await gather_for(name, 1, home, lambda: totals(body["inventory"])):
+            return False
+        if not totals(body["inventory"]).get(name):
+            _, ending = await go(home, near=1.5)
+            if ending:
+                raise Interrupted(ending)
+            await part(name, 1)
+        return True
+
+    async def write_on(blocks, words):
+        """Hang a sign for these things on a chest. Return whether it hangs there."""
+        if not (text := hermione.lettering(words)):
+            return False
+        for chest in sorted(blocks, key=lambda at: gap(at, body["position"])):
+            arrived, ending = await go_to_chest(tuple(chest))
+            if ending:
+                raise Interrupted(ending)
+            if arrived and (await execute(None, "post", dict(position=list(chest), text=text)))[0]:
+                await execute(None, "survey", None)  # From now on the sign counts.
+                return True
+            if ending := disturbed():
+                raise Interrupted(ending)
+        return False
+
+    async def add_like(words, full, home):
+        """Put up another chest with the same sign as one that is full. Return whether it stands."""
+        item = "unsorted things" if words == ("unsorted",) else " and ".join(spoken(word) for word in words)
+        try:
+            if not hermione.lettering(words) or not await fetch_sign(home):
+                raise TaskBlocked("I have nothing to make a sign from")
+            if not await write_on(await stand_up(home, [(tuple(full[0]), 2)]), words):
+                raise TaskBlocked("I can't hang up the sign")
+        except TaskBlocked as exc:
+            await say("unmatched", item=item, why=str(exc))
+            return False
+        await say("matched", item=item)
+        return True
+
+    async def name_plans(home):
+        """Put signs on the chests we keep for one thing ourselves, so that the owner sees what they are for."""
+        known, labelled = stored(), signed("item", "unsorted", "private")
+        for blocks in [b for b in known if b.isdisjoint({*labelled, *puzzling})]:
+            item = next((entry["item"] for entry in sites.kept(config, "stores") if tuple(entry["position"]) in blocks), None)
+            if item and hermione.lettering([item]):
+                if not await fetch_sign(home):
+                    return
+                if await write_on(blocks, [item]):
+                    await say("labelled", item=spoken(item))
 
     async def put_down(item, alone=False, double=False):
         """Place a furnace or a chest where it leaves room to walk. A chest joins a single one, unless it is to stand `alone`.
         With `double` a second one must fit beside it. Those that stand alone keep off the way into the mine. Return where."""
         crowded, spot, front = set(), None, {}
+
+        def good(at, others):
+            return not (alone and (shaft() and gap(at, shaft()) < knowledge.policy["chests"]["clear"] or any(gap(at, c) <= knowledge.policy["chests"]["apart"] for c in others)))
         if item == "chest" and not alone and (spot := await put_beside()):
             return spot
         for _ in range(knowledge.policy["methods"]["find_site"]["budget"]+1):
-            passed, events = await execute(None, "survey", None)
+            passed, events = await execute(None, "survey", dict(lots=True) if double else None)
             if not passed:
                 break
             others, seen = nearby_memory(config, known_containers) if alone else (), events[-1]["result"]
-            pair = seen.get("pair") or {}
-            spot, front = (pair.get("spot"), dict(facing=pair.get("facing"))) if double else (seen.get("site"), {})
-            if spot and not (alone and shaft() and gap(spot, shaft()) < knowledge.policy["chests"]["clear"]) and not any(gap(spot, at) <= knowledge.policy["chests"]["apart"] for at in others):
-                break
-            spot, ground = None, events[-1]["result"]["survey"]
-            crowded.add(tuple(ground["center"]))
-            if not (path := station_site(ground, crowded)):
-                break
-            place = path[-1][0], ground["center"][1], path[-1][1]
-            _, ending = await go(place, near=.8)
+            ground = seen["survey"]
+            if double:
+                # He looks over all the ground around him and walks to the nearest place that will do.
+                fit = [lot for lot in seen.get("lots", ()) if tuple(lot["stand"]) not in crowded and good(lot["spot"], others)]
+                if lot := next((lot for lot in fit if lot["stand"] == ground["center"]), None):
+                    spot, front = lot["spot"], dict(facing=lot["facing"])
+                    break
+                crowded.add(tuple(ground["center"]))
+                if not (fit := [lot for lot in fit if tuple(lot["stand"]) not in crowded]):
+                    break
+                place = tuple(fit[0]["stand"])
+            else:
+                if (spot := seen.get("site")) and good(spot, others):
+                    break
+                spot = None
+                crowded.add(tuple(ground["center"]))
+                if not (path := station_site(ground, crowded)):
+                    break
+                place = path[-1][0], ground["center"][1], path[-1][1]
+            _, ending = await go(place, near=.4 if double else .8)
             if ending:
                 raise Interrupted(ending)
-            crowded.add(place)  # Whether or not there is room, he need not come here twice.
+            if not double or gap(place, [floor(n) for n in body["position"]]) > 0:
+                crowded.add(place)  # Whether or not there is room, he need not come here twice.
         if not spot:
             raise TaskBlocked(f"No level place for a {item} here")
         before = totals(body["inventory"])
@@ -2143,15 +2488,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     async def add_chest(home, cargo):
         """Make and place one more chest at home from what is there, without using up what he brings. Return whether it stands."""
-        carried = {n: c-cargo.get(n, 0) for n, c in totals(body["inventory"]).items() if c > cargo.get(n, 0)}
+        def carried():
+            return {n: c-cargo.get(n, 0) for n, c in totals(body["inventory"]).items() if c > cargo.get(n, 0)}
         try:
-            if not carried.get("chest"):
-                table = {"crafting_table"} if any(gap(t["position"], home) <= knowledge.policy["home"]["radius"] for t in nearby_memory(config)) else set()
-                plan = decide("chest", 1, carried, at_hand(), {}, advisor, table)
-                if plan.missing:
-                    return False
-                if plan.withdraw and (ending := await withdraw(plan.withdraw)):
-                    raise Interrupted(ending)
+            if not carried().get("chest") and not await gather_for("chest", 1, home, carried):
+                return False
             # The last chest may stand beside a field, which lies lower and gives no level place for anything.
             _, ending = await go(home, near=1.5)
             if ending:
@@ -3599,6 +3940,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 wanted.entry = assignments.open("mine", ore, 1)
             else:
                 wanted = "get", ore, requests["items"]["handful"]
+        if wanted == "haul":
+            wanted = Mining()
+            wanted.haul = True
         if wanted == "mining" and shaft():
             wanted = Mining()
             wanted.entry = assignments.open("mine", MINE, 1)
@@ -3625,7 +3969,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             wanted = Farming([crop] if crop else knowledge.mechanics["crops"], crop is None)
             wanted.new = new
             wanted.entry = assignments.open("farm", crop or "farm", 1)
-        if isinstance(wanted, tuple):
+        if isinstance(wanted, tuple) and wanted[0] != "sort":
             verb, item, quantity = wanted
             if verb == "make":
                 if item is None or quantity > knowledge.policy["objective_max"]:
@@ -3707,8 +4051,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 following = await farm(wanted)
             elif isinstance(wanted, Mining):
                 following = await go_mining(wanted)
+            elif isinstance(wanted, tuple) and wanted[0] == "sort":
+                following = await sort(wanted[1])
             else:
-                following = await dict(food=feed, come=come, home=return_home, settle=settle, stock=take_stock, tidy=tidy, press=press, sort=sort)[wanted]()
+                following = await dict(food=feed, come=come, home=return_home, settle=settle, stock=take_stock, tidy=tidy, press=press, sort=sort, unplace=unplace)[wanted]()
             if following == "come":
                 wanted, job = "come", None  # The order stays open and is handed out again later.
             elif following == "hint":
@@ -3728,6 +4074,12 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             await conclude(job, None)
 
     try:
+        # The first reading of the journal takes seconds. Later only what is new is read. Online he must not be silent for so long.
+        with contextlib.suppress(OSError, ValueError):
+            wood_history(config)
+            for read in (known_tables, known_containers, first_seen, hermione.ledger):
+                nearby_memory(config, read)
+            remembered(state.folder() / "sessions.jsonl", config, "overworld")
         if await player.execute(config, "inspect", "auto", cache, link=link):
             return 1
         print(f"{requests['name']} is online and listening to {config.commander}. "
