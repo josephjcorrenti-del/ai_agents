@@ -85,3 +85,34 @@ class PressTests(unittest.TestCase):
                                    contents=dict(blocks=[[0, 64, 0]], items=items, free=0)))
         known = ledger([row("look", True, dict(dirt=5), 0), row("store", False, dict(dirt=64), 1), row("withdraw", False, dict(dirt=1), 2)], config)
         self.assertEqual([(e["items"], e["free"]) for e in known.values()], [(dict(dirt=64), 0)])
+
+
+class SortTests(unittest.TestCase):
+    rules = dict(own=16, first=["cobblestone"])
+    a, b, c = frozenset({(0, 64, 0)}), frozenset({(4, 64, 0)}), frozenset({(8, 64, 0), (9, 64, 0)})
+
+    def known(self, **chests):
+        return {getattr(self, name): dict(items=items) for name, items in chests.items()}
+
+    def test_what_fills_enough_stacks_gets_a_chest_the_most_first(self):
+        from minecraft_agent_core.hermione import sort
+        known = self.known(a=dict(wheat_seeds=1000, dirt=700), b=dict(wheat_seeds=100, beetroot_seeds=1500))
+        self.assertEqual(sort(known, {}, self.rules), ("beetroot_seeds", 1500))
+        self.assertIsNone(sort(self.known(a=dict(dirt=15*64)), {}, self.rules))
+        self.assertEqual(sort(self.known(a=dict(dirt=15*64+1)), {}, self.rules), ("dirt", 961))
+        known = self.known(a=dict(wheat_seeds=3000, cobblestone=1100))
+        self.assertEqual(sort(known, {}, self.rules), ("cobblestone", 1100))
+
+    def test_what_has_a_chest_goes_before_and_only_what_lies_elsewhere_counts(self):
+        from minecraft_agent_core.hermione import sort
+        own = {(8, 64, 0): "dirt", (9, 64, 0): "dirt"}
+        known = self.known(a=dict(dirt=64, wheat_seeds=2000), c=dict(dirt=3000))
+        self.assertEqual(sort(known, own, self.rules), ("dirt", 64))
+        known = self.known(a=dict(dirt=63), c=dict(dirt=3000))
+        self.assertIsNone(sort(known, own, self.rules))
+
+    def test_a_chest_of_its_own_counts_as_home_wherever_it_stands(self):
+        from minecraft_agent_core.hermione import near
+        known = self.known(a=dict(dirt=1), c=dict(dirt=2))
+        self.assertEqual(set(near(known, (0, 64, 0), 3)), {self.a})
+        self.assertEqual(set(near(known, (0, 64, 0), 3, {(9, 64, 0): "dirt"})), {self.a, self.c})

@@ -723,6 +723,7 @@
             "ideas",
             "tidy",
             "press",
+            "sort",
             "farm",
             "field",
             "need",
@@ -926,6 +927,15 @@
               }
             },
             "press": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "sort": {
               "type": "array",
               "minItems": 1,
               "uniqueItems": true,
@@ -1220,6 +1230,10 @@
             "could",
             "idealess",
             "tidied",
+            "idea_sort",
+            "allotted",
+            "sorted",
+            "unsorted",
             "pressed",
             "unpressed",
             "farming",
@@ -1649,6 +1663,22 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "tidied": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "idea_sort": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "allotted": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "sorted": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unsorted": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
@@ -2474,6 +2504,7 @@
           "required": [
             "tidy",
             "press",
+            "sort",
             "farm",
             "tool",
             "stock",
@@ -2488,6 +2519,10 @@
               "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
             },
             "press": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
+            },
+            "sort": {
               "type": "string",
               "pattern": "^[a-z]+( [a-z]+)*( \\{item\\})?$"
             },
@@ -2549,6 +2584,7 @@
             "enum": [
               "tidy",
               "press",
+              "sort",
               "farm",
               "tool",
               "mine",
@@ -2621,6 +2657,7 @@
             "enum": [
               "tidy",
               "press",
+              "sort",
               "farm",
               "tool",
               "mine",
@@ -2653,7 +2690,12 @@
       "additionalProperties": false,
       "required": [
         "press",
-        "loads"
+        "loads",
+        "own",
+        "first",
+        "aside",
+        "apart",
+        "clear"
       ],
       "properties": {
         "press": {
@@ -2665,6 +2707,39 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 32
+        },
+        "own": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 1024
+        },
+        "aside": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 16
+          }
+        },
+        "first": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+(:[a-z0-9_]+)?$"
+          }
+        },
+        "apart": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "clear": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
         }
       }
     },
@@ -3482,6 +3557,7 @@
             "farm",
             "tidy",
             "press",
+            "sort",
             "make",
             "tool",
             "mine",
@@ -3502,6 +3578,10 @@
               "pattern": "^[A-Za-z][ -~]{0,99}$"
             },
             "press": {
+              "type": "string",
+              "pattern": "^[A-Za-z][ -~]{0,99}$"
+            },
+            "sort": {
               "type": "string",
               "pattern": "^[A-Za-z][ -~]{0,99}$"
             },

@@ -25,7 +25,8 @@ The order of work. Each line stands for open items further down. New wishes are 
 4. Walk on slabs and stairs.
 5. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
 6. Places: walk to a named place, and keep away from marked dangers.
-7. Settle in at home: the last open work under “Presence and home bases”.
+7. Bodies for the team: fairies, a house elf and people, on a modded copy of the world.
+8. Settle in at home: the last open work under “Presence and home bases”.
 
 ## Phase 0 execution order
 
@@ -251,12 +252,20 @@ Asked for by the owner on 2026-12-28, to be done right after mining. In this ord
 - [x] Seen live: Eve pressed 15 iron and 8 hay blocks (2026-12-28).
 - [x] Seen live: he pressed 66 blocks of all six kinds in two rounds, and none was refused for want of a table (2026-12-28).
 - [x] Notice what a chest took when it could not take all, and how many slots are free. Seven loads were counted only at the next look (live, 2026-12-28). Shown in unit tests.
-- [ ] Rule 2: what fills 16 stacks or more gets a chest of its own, such as cobblestone and wheat seeds. What grows is kept near its field, and gets a new chest there from two stacks on.
+- [x] Rule 2: what fills 16 stacks or more gets a chest of its own (decision 316). Hermione orders it, or the owner says “sort the chests”. Shown with the real chests on a copy of the real home (2026-12-28).
+- [x] Seen live: all 6080 cobblestone moved into two double chests of its own (2026-12-28).
+- [ ] Find room for the next chest. For the wheat seeds Adam gave up with "No level place for a chest here", twice (live, 2026-12-28).
+- [ ] Verify live: wheat seeds and beetroot seeds each get their chests, and new ones go there.
+- [ ] What grows gets a chest at its field from two stacks on, not only from 16.
+  - Agreed on 2026-12-28: first cobblestone (95 stacks) by the mine entrance at (-74, 62, -693), then wheat seeds (90) and beetroot seeds (24) at the edge of their fields, never on farmland or in a walkway. Double chests, with another beside one that is full.
+  - Hermione chooses the thing and the place. One agent at a time gathers it out of the mixed chests. Seeds left over are stored, not composted.
 - [ ] Rule 3: like things together, such as logs, planks and sticks.
 - [ ] Rule 4: one chest only for what is not sorted.
 - [ ] Hermione tells Adam or Eve to do all this, and says on request where things are. The rules are the owner's, from 2026-12-28. Nothing is thrown away.
 - [ ] Make the home base bigger. What counts as home went from 8 to 16 blocks round the home spot on 2026-12-28 (`home.radius`), which also holds for the furnace and the table. Still to do: more room to build in, and a place for each kind of thing.
 - [ ] Later: private chests. There are none now (2026-12-28). The owner names a chest, and nobody opens it, takes from it or counts it. Wanted by the owner on 2026-12-27, together with sorting.
+
+- [ ] Find out why Adam signed out by himself at 17:55:46 on 2026-12-28, on the way to the mine. Nothing was logged. From now on the reason is noted in `talk.jsonl`.
 
 ## Mining
 
@@ -339,6 +348,7 @@ Phase 2, a small room in the mine, so that he can stay down longer. Built on 202
 - [ ] Verify live: charcoal at home. In the mining room he made 16 from 16 logs and burned some of it (2026-12-26).
 
 - [x] Get out of a pit without help, by digging steps. Shown on a private vanilla server (2026-12-26).
+- [ ] Leave the hole he hid in by pillaring up instead of cutting stairs (owner, 2026-12-28). Digging down three blocks to hide is fine. On the way out he jumps and puts a block under his feet until he stands on top, so that the hole is filled and no stairs stay behind. He needs three blocks for that, and has them from digging in.
 - [ ] Find shelter in a storm when he cannot dig in. On the night of 2026-12-26 he stood outside near (−82, 63, −701) and tried again every minute, with phantoms after him.
 - [ ] Verify live: getting out of a pit.
 
@@ -350,12 +360,25 @@ Phase 2, a small room in the mine, so that he can stay down longer. Built on 202
 - [ ] Consider boats for longer voyages. Their movement is not simulated yet. The owner has made one (2026-12-26). Later work.
 - [ ] Better ways for long voyages, together with boats: plan the whole trip over the map first, by land and water, instead of leg by leg. Remember ways that worked and use them again. Later work.
 
+## Bodies for the team
+
+Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the dedicated chests, because the elf needs that sorting. In this order:
+
+- [ ] Set up a second server folder with Fabric for 1.21.1 and a copy of `experiment_003`, beside the vanilla one. Only one of the two runs at a time, for want of memory.
+- [ ] See Adam and Eve join it and work there as before, without changes on their side.
+- [ ] Decide how agents without a paid account sign in on that server. It must stay closed to everybody else.
+- [ ] Fairies for Magellan, Columbus, Cortes and Buzz, each in a colour of its own. They hover beside whoever they guide and show who speaks. They look like the fairies of Ocarina of Time, but we draw them ourselves.
+- [ ] A house elf for Hermione: a player body of about half the size with a skin of its own, who sorts the chests as an agent. Try first whether the adapter walks, reaches and opens chests rightly at that size.
+- [ ] Personality models for SJ, SP, NT, NF and the neutral control (057, 058). Nothing of them is built. They come before the bodies of the people.
+- [ ] People for the personality tests: one agent with a body and a skin for each of the five.
+- [ ] Measure how many agents the PC carries at once. One takes about 400 MB.
+- [ ] Decide with the owner when the real world moves over. What was built in the copy stays there.
+
 ## Mods and unknown recipes
 
 - [ ] Craft with things that give something back, such as cake with its empty buckets.
 - [ ] Smelt and smith by recipes only the server knows. They can only be looked up so far.
 - [ ] Join a server with mods that add items or blocks. It may refuse an ordinary client, and the adapter knows only the blocks and items of the game.
-- [ ] Choose a server mod for the explorers Magellan, Columbus, Cortés and Buzz Aldrin, on a separate modded test server (174). They take the same search assignments as Adam.
 - [ ] Learn what blocks drop, which tool they need and whether they hurt, from the server and its mods.
 
 ## Workstations and outposts
@@ -369,6 +392,9 @@ Phase 2, a small room in the mine, so that he can stay down longer. Built on 202
 - [x] Eve, a second agent with a body and an account of her own, who explores with her own explorers while Adam farms (decisions 297-301).
 - [x] Jump into water from any height and any surface, unless there is no way out down there (decision 302). Shown on the real tree Eve was stuck on, with a copy of the world (2026-12-27).
 - [ ] Verify live: Eve jumps from her tree and gets home.
+- [x] Get down from a tree on land: cut the leaves underfoot and drop (decision 312). Eve stood on an oak at (-101, 68, -661) until the owner removed the leaves below her (live, 2026-12-28). Shown from nine places on that tree, with a copy of the world.
+- [ ] Verify live: Adam or Eve gets down from a tree without help.
+- [ ] Keep out of vines on the way past a tree. Eve probably climbed one on to that oak when a walk stalled (2026-12-28).
 - [ ] Verify live: Adam and Eve at the same time. Nothing lost from the map, places or chests, no two at one height in the mine, and only one answer to an order.
 - [x] Find a spot for the table at home. Without room beside the chest he goes back to the home spot and tries once more. Shown in simulation (2026-12-28).
 - [ ] Verify live: the same at the chests in `experiment_003`.

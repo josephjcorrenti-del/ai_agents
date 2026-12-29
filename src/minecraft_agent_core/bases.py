@@ -36,8 +36,8 @@ class Base:
 
 class Home(Base):
     """Where he comes back to. Its chests are all those near it that anyone has opened."""
-    def __init__(self, position, ledger, radius):
-        super().__init__("home", chests=[(tuple(sorted(blocks)), entry["items"]) for blocks, entry in near(ledger, position, radius).items()])
+    def __init__(self, position, ledger, radius, also=()):
+        super().__init__("home", chests=[(tuple(sorted(blocks)), entry["items"]) for blocks, entry in near(ledger, position, radius, also).items()])
         self.position = tuple(position)
 
 

@@ -43,6 +43,9 @@ The adapter allows 300 actions after each message from the owner, and lets the p
 | Hermione | Keeps the records: chests, recipes and places (`hermione.py`, `cookbook.py`, `places.py`), and of the mine: ways, tunnels, ore left behind, dangers, and the room with what its chest holds (`mine.py`) | No |
 | Magellan, Columbus, Cortes, Buzz | Choose where to search and chart: north, east, south, west (`explorers.py`, `chart.py`). Each also announces the tunnels in its direction | No |
 
+Planned, not built: a house elf for Hermione, fairies for the explorers and people for the personality tests, on a modded copy of the world
+(decisions 313-315).
+
 The agents without a body run in Adam's session and speak through Adam. All of them use the same checks, limits and authorization.
 
 ## Python and Node

@@ -51,8 +51,9 @@ def stale(chests, known, minutes, now=None):
     return [c for c in chests if tuple(c) not in fresh]
 
 
-def near(known, place, radius):
-    return {blocks: entry for blocks, entry in known.items() if min(dist(p, place) for p in blocks) <= radius}
+def near(known, place, radius, also=()):
+    """The chests around a place, and those in `also` wherever they stand."""
+    return {blocks: entry for blocks, entry in known.items() if min(dist(p, place) for p in blocks) <= radius or not blocks.isdisjoint(also)}
 
 
 def full(known):
@@ -85,6 +86,19 @@ def press(held, packs, rules):
     stacks on. Less than that takes up one slot either way."""
     loads = [(held[name]//PACK, name) for name in packs if held.get(name, 0) >= 64*rules["press"]]
     return max(loads)[::-1] if loads else None
+
+
+def mixed(known, own):
+    """The chests that are not kept for one thing. `own` tells what each of the others is for, by its place."""
+    return {blocks: entry for blocks, entry in known.items() if blocks.isdisjoint(own)}
+
+
+def sort(known, own, rules):
+    """What to gather in a chest of its own next: (item, how many lie elsewhere), or None. It is what fills `rules["own"]` stacks,
+    the most of it first, or what `rules["first"]` names. What has a chest already goes before that, from one stack on."""
+    everywhere, strewn = Counter(stock(known)), Counter(stock(mixed(known, own)))
+    loads = [(name in own.values(), name in rules["first"], strewn[name], name) for name, n in everywhere.items() if strewn[name] >= 64 and (n > 64*(rules["own"]-1) or name in own.values())]
+    return max(loads)[:1:-1] if loads else None
 
 
 def stock(known):

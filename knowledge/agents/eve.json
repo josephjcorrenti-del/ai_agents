@@ -24,6 +24,7 @@
       "priority": [
         "tidy",
         "press",
+        "sort",
         "explore",
         "farm",
         "tool"

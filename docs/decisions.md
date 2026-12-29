@@ -347,6 +347,12 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 309 | Tunnels off the stairs may be 96 blocks long, and an ore is looked for up to 20 blocks from its height. Refines 265 and 305. |
 | 310 | What there is a lot of is pressed into blocks, by order of the keeper of records. Every count of what we have takes a block for the nine things in it. From one stack on all of it is pressed, as less than a stack takes up one slot either way. |
 | 311 | A farm round begins with the crop that has waited longest. A round that brought something in counts as done, also when it ran out of actions. |
+| 312 | Whoever finds no way on from a tree cuts the leaves underfoot and drops, by day. They first walk over the crown to a place where the fall does not hurt, if there is one. A fall is five blocks at most and leaves at least 10 health. Leaves placed by somebody and the trunk stay. Refines 302. |
+| 313 | Hermione gets a house elf, the explorers get fairies, and each personality under test gets a person. Elf and people are agents who act through a player's body, with the same limits as Adam. Fairies only show who speaks and where to go. Refines 170, 174 and 185. |
+| 314 | Mods that run on the server alone and add no blocks or items may be used before 019 is done. This is an exception to 006. Decision 129 stays: what runs on such a server is no vanilla experiment. |
+| 315 | Bodies are tried in a copy of the owner's world on a server of its own. The real world moves over only when the owner says so. |
+| 316 | What fills `chests.own` stacks (16) gets a double chest of its own, by order of the keeper of records. The chest is remembered for that one thing: it goes there first, and nothing else goes in. Such chests count as home wherever they stand. What is dug goes on the way to the mine, but `chests.clear` blocks off its entrance. What grows goes beside its field, or home when the field is close. |
+| 317 | A session notes in `talk.jsonl` why it ended. |
 
 ## Earlier IDs
 

@@ -138,3 +138,16 @@ test('a chest joins a single one from its front, whichever way that faces', () =
   assert.deepEqual(joins(world('north','left'),[[5,64,5]]),[]) // That one is double already.
   assert.deepEqual(joins(world('north','single',at => at.x === 4 || at.x === 6),[[5,64,5]]),[]) // No room beside it.
 })
+test('a spot for a double chest has room for both halves, and no other chest beside it', () => {
+  const {pairSpot} = require('./station.cjs'), Block = require('prismarine-block')('1.21.1'), {Vec3} = require('vec3'), data = require('minecraft-data')('1.21.1')
+  const world = (cell=() => null) => ({entities:{},entity:{position:new Vec3(.5,64,.5),onGround:true},blockAt:p => {
+    const q = p.floored(), b = Block.fromStateId(data.blocksByName[cell(q.x,q.y,q.z) ?? (q.y < 64 ? 'stone' : 'air')].defaultState,0)
+    b.position = q
+    return b
+  }})
+  const {spot,facing} = pairSpot(world())
+  assert.equal(Math.abs(spot[0])+Math.abs(spot[2]),1)
+  assert.deepEqual({north:[0,1],south:[0,-1],west:[1,0],east:[-1,0]}[facing],[spot[0],spot[2]]) // It faces him.
+  assert.equal(pairSpot(world((x,y,z) => y === 64 && (x !== 0 && z !== 0) ? 'stone' : null)),null) // Only one block wide.
+  assert.equal(pairSpot(world((x,y,z) => y === 64 && Math.abs(x)+Math.abs(z) === 2 ? 'chest' : null)),null)
+})

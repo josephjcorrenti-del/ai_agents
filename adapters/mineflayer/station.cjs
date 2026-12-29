@@ -69,6 +69,19 @@ function joins(bot, chests) {
       .filter(({spot,stand}) => read(bot,new Vec3(...spot).offset(0,1,0))?.name === 'air' && site(bot,new Vec3(...spot),false,new Vec3(...stand)))
   }).sort((a,b) => here.distanceTo(new Vec3(...a.stand))-here.distanceTo(new Vec3(...b.stand))).slice(0,8)
 }
+// A place beside him for a chest that a second one can join later, and which way it has to face for that.
+function pairSpot(bot) {
+  const here = bot.entity.position.floored(), chest = q => ['chest','trapped_chest'].includes(read(bot,q)?.name)
+  for (const [facing,[dx,dz]] of Object.entries(ways)) {
+    const p = here.offset(-dx,0,-dz) // It faces him.
+    if (!site(bot,p) || dirs.some(([x,z]) => chest(p.offset(x,0,z)))) continue
+    if ([[dz,dx],[-dz,-dx]].some(([a,b]) => {
+      const q = p.offset(a,0,b)
+      return read(bot,q.offset(0,1,0))?.name === 'air' && site(bot,q,false,here.offset(a,0,b)) && dirs.every(([x,z]) => !chest(q.offset(x,0,z)))
+    })) return {spot:coords(p),facing}
+  }
+  return null
+}
 // Whether what he places while he looks this way will face `facing`.
 function fronts(bot, point, facing) {
   const x = point.x-bot.entity.position.x, z = point.z-bot.entity.position.z, [dx,dz] = ways[facing]
@@ -212,4 +225,4 @@ async function reclaim(bot,plan,signal,matches) {
   if (!matches(bot,plan.after)) throw Error('pickup-unconfirmed')
 }
 
-module.exports = {stations,freeSpot,joins,place,reclaim,visible,site,aim}
+module.exports = {stations,freeSpot,pairSpot,joins,place,reclaim,visible,site,aim}

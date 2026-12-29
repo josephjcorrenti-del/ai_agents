@@ -332,4 +332,4 @@ async function cross(bot, {to}, signal) {
 function afloat(bot) {
   return !!bot.entity.isInWater || !bot.entity.onGround && [0,1,2].some(h => water(bot.blockAt(bot.entity.position.offset(0,-h,0).floored(),false)))
 }
-module.exports = {swim, cross, afloat, crossing, shore, ledge}
+module.exports = {swim, cross, afloat, crossing, shore, ledge, leads, thin}

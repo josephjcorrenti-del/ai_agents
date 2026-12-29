@@ -57,7 +57,8 @@ is optional.
 - He also takes ore out of the floor and the steps, and puts cobblestone or other rubble in its place.
 - He digs across his tunnels first, four blocks apart, before he starts new ones or makes old ones longer. He hangs a torch where the light level is 1 or less.
 - By himself he makes a tool or weapon only when there is material for three. Otherwise he asks, and “Adam, make 1 iron pickaxe” is the answer.
-- When he falls into a hole and finds no way on, he cuts steps out of it by day.
+- “Sort the chests” gathers what fills 16 stacks or more, such as cobblestone, in double chests of its own. Hermione orders it by herself too.
+- When he falls into a hole and finds no way on, he cuts steps out of it by day. From a tree he gets down by cutting the leaves under his feet.
 - He digs through sand and gravel in his way, and frees himself when some falls on him.
 - What you ask for goes before an old order that he took up again by himself. The old one follows later.
 - When something is not in sight he first visits places where he has seen it, then searches in triangles around home: 32 blocks out, 32 sideways,
