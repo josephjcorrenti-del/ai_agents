@@ -27,6 +27,19 @@ test('tells ripe, growing and bare places apart', () => {
   assert.deepEqual(fields(setup({...cane(0,1),...cane(2,3)})).fields,{sugar_cane:{ripe:[[2,65,1]],growing:[[0,64,1]]}})
   assert.deepEqual(fields(setup(plot(['wheat:7']),{},true)).fields,{})
 })
+test('sees what was trampled inside a field, not the ground around it or beside a stem', () => {
+  const field = change => { const all = {}
+    for (let x=0;x<5;x++) for (let z=1;z<6;z++) { all[`${x},63,${z}`] = 'farmland'; all[`${x},64,${z}`] = 'wheat:3' }
+    for (let x=-1;x<6;x++) all[`${x},63,0`] = 'grass_block'
+    return {...all,'2,63,3':'water','2,64,3':'air','4,63,2':'dirt','4,64,2':'air',...change} }
+  const seen = change => fields(setup(field(change))).trampled
+  assert.deepEqual(seen({}),[[4,64,2]])
+  assert.deepEqual(seen({'4,63,2':'dirt_path'}),[])
+  assert.deepEqual(seen({'4,64,2':'chest'}),[])
+  assert.deepEqual(seen({'2,63,3':'farmland'}),[]) // Dry, so it would only turn back.
+  assert.deepEqual(seen({'4,64,3':'pumpkin_stem:3'}),[])
+  assert.deepEqual(seen({'1,63,2':'dirt','1,63,4':'dirt','3,63,4':'dirt'}),[]) // Too little of it is left to know its shape.
+})
 test('cuts only what is ripe and plants again', async () => {
   const blocks = plot(['wheat:7','wheat:3',null]), bot = setup(blocks,{wheat_seeds:1})
   assert.deepEqual(await tend(bot,{crop:'wheat',targets:[[0,64,1],[1,64,1],[2,64,1]]},signal),{cut:1,planted:2,seeds:0})

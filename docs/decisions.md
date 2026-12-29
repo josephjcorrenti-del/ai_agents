@@ -370,6 +370,9 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 332 | When every chest with the same sign is full, the next sort puts up another double chest near it with the same sign, also for `unsorted`. Without wood for a sign or a level place he says so and goes on. |
 | 333 | `stone` on a sign means the group `stones`, because that is what people mean by it. |
 | 334 | Pumpkins and melons count as `plants`, by order of the owner (2026-12-29). Carved pumpkins and lanterns stay with the blocks. |
+| 335 | Dirt or grass inside the rectangle of a field is taken for trampled, when at least 85 % of the field is still farmland, water is near enough and one of its plants stands close by. It is hoed and planted with the next farm work. Ground within two blocks of a stem is left alone, because fruit needs it. |
+| 336 | Agents leave a hiding hole straight up, with a block under their feet at every jump, so that the hole is filled. Without enough blocks, or where it is not safe above, they cut steps as before. |
+| 337 | A sign is also understood when a word that is one in the game is split, as in `Beet root seeds` or `cobble stone`. |
 
 ## Earlier IDs
 

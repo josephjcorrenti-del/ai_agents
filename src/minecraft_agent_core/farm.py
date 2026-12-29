@@ -58,6 +58,10 @@ def claim(view, item, crops, plots=()):
     plants = [(tuple(p), name) for name, field in view["fields"].items() if crops[name].get("soil") == crops[item].get("soil")
               for p in field["ripe"]+field["growing"]]
 
+    def beside(place):
+        """The crop of the nearest plant, or None when there is none close by."""
+        return min(((dist(p, place), name) for p, name in plants), default=(NEIGHBOR+1, None))
+
     def ours(place):
         if plot := next((p for p in plots if within(place, p)), None):
             return plot["crop"] == item
@@ -65,7 +69,10 @@ def claim(view, item, crops, plots=()):
         return far > NEIGHBOR or owner == item
 
     bare = view.get("bare", {}).get(crops[item].get("soil"), [])
-    return dict(view["fields"].get(item, dict(ripe=[], growing=[])), bare=[p for p in bare if ours(p)])
+    found = dict(view["fields"].get(item, dict(ripe=[], growing=[])), bare=[p for p in bare if ours(p)])
+    # What was trampled in the field of this crop. Nobody else's ground is touched, nor any without a plant near it.
+    worn = [p for p in view.get("trampled", ()) if crops[item].get("soil") == "farmland" and ours(p) and beside(p)[0] <= NEIGHBOR and beside(p)[1] == item]
+    return found | (dict(trampled=worn) if worn else {})
 
 
 def near(field, home, reach):

@@ -185,7 +185,7 @@
     "unsorted": ["unsorted", "mixed", "misc", "anything", "everything"],
     "ignore": ["the", "a", "only", "chest", "chests", "for"],
     "links": ["and", "or"],
-    "names": {"non block": "non blocks", "nonblock": "non blocks", "nonblocks": "non blocks", "hay bale": "hay", "hay bales": "hay", "rocks": "stones", "stone": "stones", "armour": "armor", "foods": "food", "flowers": "plants", "lapis": "lapis_lazuli"},
+    "names": {"non block": "non blocks", "nonblock": "non blocks", "nonblocks": "non blocks", "hay bale": "hay", "hay bales": "hay", "rocks": "stones", "stone": "stones", "armour": "armor", "foods": "food", "flowers": "plants", "beet seeds": "beetroot_seeds", "beet seed": "beetroot_seeds", "lapis": "lapis_lazuli"},
     "groups": {
       "plants": ["*_sapling", "mangrove_propagule", "dandelion", "poppy", "blue_orchid", "allium", "azure_bluet", "*_tulip", "oxeye_daisy", "cornflower", "lily_of_the_valley",
         "wither_rose", "torchflower", "pitcher_plant", "spore_blossom", "sunflower", "lilac", "rose_bush", "peony", "pink_petals", "brown_mushroom", "red_mushroom", "*_fungus",
@@ -503,6 +503,7 @@
       "unmixed": "I moved {items} out of chests that are kept for something else.",
       "riddle": "I can't tell what this sign at a chest means: {item}.",
       "unsorted": "Nothing needs a chest of its own.",
+      "mended": "I hoed what was trampled in the {item} field: {n}.",
       "matched": "The chest for {item} was full, so I put up another with the same sign.",
       "unmatched": "The chest for {item} is full, but I couldn't put up another. {why}.",
       "labelled": "I put a sign on our chest for {item}.",

@@ -3468,6 +3468,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             field = await look()
         if field is None:
             return None if job.every else await say("fieldless", item=label)
+        if field.get("trampled"):
+            with contextlib.suppress(TaskBlocked):  # Without a hoe the rest of the work goes on.
+                if ending := await mend(field["trampled"], label):
+                    return ending
+            field = await look()
         for _ in range(rules["rounds"]):
             if field is None:
                 break
@@ -3671,6 +3676,44 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             await say("grown", n=len(job.growing))
         else:
             await say("crowded" if saplings() else "saplingless")
+        return None
+
+    async def take_hoe():
+        """See that he has a hoe: from the chest, or else he makes one. Return what ended it early."""
+        def carried():
+            return any(name.endswith("_hoe") for name in totals(body["inventory"]))
+
+        if not carried() and (known := next((n for n in at_hand() if n.endswith("_hoe")), None)) and (ending := await withdraw({known: 1})):
+            return ending
+        if not carried():
+            plan = decide(knowledge.policy["farm"]["hoe"], 1, totals(body["inventory"]), at_hand(), {}, advisor)
+            if plan.withdraw and (ending := await withdraw(plan.withdraw)):
+                return ending
+            await part(knowledge.policy["farm"]["hoe"], 1)
+        return None
+
+    async def mend(spots, label):
+        """Hoe what was trampled in a field. It is planted with the rest afterwards. Return what ended it early."""
+        todo, refused, done = [tuple(p) for p in spots], set(), 0
+        if ending := await take_hoe():
+            return ending
+        for _ in range(2*len(todo)):
+            if not (spot := stand(todo, atlas, body["position"], refused)):
+                break
+            place, targets = spot
+            arrived, ending = await go(place, near=.7)
+            if ending:
+                return ending
+            if not arrived:
+                refused.add(place)
+                continue
+            passed, events = await execute(None, "lay", dict(step="till", targets=[list(p) for p in targets]))
+            if not passed and (ending := disturbed()):
+                return ending
+            done += events[-1]["result"]["laid"] if passed else 0
+            todo = [p for p in todo if p not in targets]
+        if done:
+            await say("mended", item=label, n=done)
         return None
 
     async def lay_out(item, label, home, count, plot=None):

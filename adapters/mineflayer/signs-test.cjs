@@ -43,6 +43,11 @@ test('signs are read loosely, and private wins', () => {
     ['oak_log','torch','feather','sweet_berries','private','unsorted',null,null])
   assert.deepEqual(kinds({'2,64,0':chest(),'2,64,1':['oak_wall_sign',{facing:'south'},null]}),[null])
 })
+test('a word split in two is still the same thing', () => {
+  const read = text => meaning({registry},text).of ?? null
+  assert.deepEqual(['Beet root\nseeds','Beet seeds','Beet root','Cobble stone','Beet root and beet root seeds','Beet stuff'].map(read),
+    [['beetroot_seeds'],['beetroot_seeds'],['beetroot'],['cobblestone'],['beetroot','beetroot_seeds'],null])
+})
 test('a sign may name a group of things, or several', () => {
   const read = text => meaning({registry},text).of ?? null
   assert.deepEqual(['seeds','Wheat and hay','Wheat Hay','wheat seeds & beetroot seeds','LOGS','Oak planks, planks','Blocks only','non-blocks','Food','stone','iron','flint and steel','wheat and shinies','and'].map(read),

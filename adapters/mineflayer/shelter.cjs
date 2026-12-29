@@ -1,5 +1,6 @@
 'use strict'
 // Spend the night in a sealed hole three blocks deep, and cut steps back out of it.
+const {Vec3} = require('vec3')
 const {classify} = require('./terrain.cjs')
 const {is} = require('./knowledge.cjs')
 const {elevation} = require('./elevation.cjs')
@@ -94,13 +95,56 @@ async function burrow(bot, signal) {
   return depth
 }
 
-// The steps out of a hole: remove the roof, then climb one block per step in one direction.
-async function emerge(bot, signal) {
+// Blocks to stand on, earth before stone.
+const filler = bot => bot.inventory.items().filter(i => is('excavation_stable',i)).sort((a,b) => (b.name === 'dirt')-(a.name === 'dirt'))[0]
+
+// Go straight up: open the block above, jump and put one under his feet, until `outside`. The hole is filled that way.
+// Stops where it is not safe or he has no block left. Returns how far he came.
+async function pillar(bot, signal, outside, dry) {
   const start = bot.entity.position.floored()
+  const safe = q => dry(q) && !is('gravity',read(bot,q.offset(0,1,0))) && [...sides.map(([x,z]) => q.offset(x,0,z)),q.offset(0,1,0)].every(dry)
+  let far = 1
+  while (far <= highest && safe(start.offset(0,far+1,0)) && !outside(start.offset(0,far,0))) far++
+  // What he digs away above him he gets back, so that counts too.
+  let have = bot.inventory.items().filter(i => is('excavation_stable',i)).reduce((n,i) => n+i.count,0)
+  for (let n=1;n<=far;n++) have += !open(read(bot,start.offset(0,n+1,0)))
+  if (far > highest || !safe(start.offset(0,far+1,0)) || have < far) return 0
+  for (let n=0;n<far;n++) {
+    const p = start.offset(0,n,0), up = p.offset(0,2,0)
+    if (!safe(up)) return n
+    if (!open(read(bot,up))) {
+      await dig(bot,up,[.5,.4,.6].map(x => up.offset(x,.01,.5)),signal)
+      await bot.waitForTicks(12) // It falls on his head, and then it is his.
+    }
+    const block = filler(bot)
+    if (!block) return n
+    await bot.equip(block,'hand')
+    await bot.lookAt(p.offset(.5,0,.5),true)
+    for (let tries=0;tries<3 && !solid(bot,p);tries++) {
+      signal.throwIfAborted()
+      bot.setControlState('jump',true)
+      try {
+        for (let tick=0;tick<12 && bot.entity.position.y < p.y+1.05;tick++) await bot.waitForTicks(1)
+        bot.setControlState('jump',false)
+        if (bot.entity.position.y >= p.y+1.05) await bot.placeBlock(read(bot,p.offset(0,-1,0)),new Vec3(0,1,0))
+      } catch { /* The server took too long or refused. He lands and tries again. */ } finally { bot.setControlState('jump',false) }
+      for (let tick=0;tick<20 && !bot.entity.onGround;tick++) await bot.waitForTicks(1)
+    }
+    if (!solid(bot,p)) return n
+    await land(bot,p.y+1,signal)
+  }
+  return far
+}
+
+// The way out of a hole: straight up, or else by steps. For those he removes the roof, then climbs one block per step in one direction.
+async function emerge(bot, signal) {
+  const bottom = bot.entity.position.floored()
   // In the dug steps only the way back is open.
   const outside = p => sides.filter(([x,z]) => open(read(bot,p.offset(x,0,z))) && open(read(bot,p.offset(x,1,z)))).length >= 2
-  if (outside(start)) return 0
+  if (outside(bottom)) return 0
   const dry = p => open(read(bot,p)) || stable(bot,p)
+  const risen = await pillar(bot,signal,outside,dry), start = bottom.offset(0,risen,0)
+  if (outside(start)) return risen
   const cuts = (p,[x,z]) => [p.offset(0,2,0),p.offset(x,2,z),p.offset(x,1,z)]
   const safe = (p,way) => classify(read(bot,p.offset(way[0],0,way[1])),'floor') === 'clear' &&
     cuts(p,way).every(q => dry(q) && !is('gravity',read(bot,q.offset(0,1,0))) &&
@@ -132,6 +176,6 @@ async function emerge(bot, signal) {
     await elevation(bot,'up',name,signal,true)
   }
   if (!outside(bot.entity.position.floored())) throw Error('shelter-blocked')
-  return climbed
+  return risen+climbed
 }
 module.exports = {dig, sealed, spots, burrow, emerge, evening, storm}

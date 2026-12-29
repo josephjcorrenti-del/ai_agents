@@ -71,6 +71,7 @@ is optional.
 - He puts signs on the chests he keeps for one thing himself, so that you can see what they are for.
 - Empty chests without a sign are picked up and stored when the chests are sorted, or when you say “pick up the empty chests”. A new chest is left alone for 10 minutes, so that you can put up a sign. Chests in a pile stay.
 - Chests may stand on each other, up to five high from the ground. For higher ones he needs a floor or steps.
+- He leaves the hole he hid in straight up and fills it on the way.
 - When he falls into a hole and finds no way on, he cuts steps out of it by day. From a tree he gets down by cutting the leaves under his feet.
 - He digs through sand and gravel in his way, and frees himself when some falls on him.
 - What you ask for goes before an old order that he took up again by himself. The old one follows later.
@@ -93,7 +94,7 @@ is optional.
   back, then he is done.
 - “Adam, work on the farm” tends every field near home. “Adam, harvest the wheat” or “Adam, work on the sugar cane farm”
   tends one. He cuts what is ripe, plants again with seeds he finds or takes from the chest, and stores the harvest at home.
-  He knows wheat, beetroot, carrots, potatoes, sugar cane, pumpkins and melons. “Adam, expand the beet garden” makes a laid-out field bigger when there are seeds. Fruit is cut only from its own stem.
+  He knows wheat, beetroot, carrots, potatoes, sugar cane, pumpkins and melons. “Adam, expand the beet garden” makes a laid-out field bigger when there are seeds. What was trampled in a field is hoed and planted again. Fruit is cut only from its own stem.
 - “Adam, make bread” works for most things the game has a recipe for. He takes what is in the chests, harvests or gathers
   the rest where he can, and otherwise names what is missing. “Adam, cook the beef” uses the furnace.
 - “Adam, how do you make a piston?” is answered by Hermione, also for things Adam cannot make yet. Hermione keeps the recipes

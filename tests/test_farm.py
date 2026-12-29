@@ -1,7 +1,7 @@
 import unittest
 
 from minecraft_agent_core.atlas import Atlas
-from minecraft_agent_core.farm import batches, circuit, meadow, near, places, stand
+from minecraft_agent_core.farm import batches, circuit, claim, meadow, near, places, stand
 
 
 def field(kinds, heights=None):
@@ -16,6 +16,13 @@ class FarmTests(unittest.TestCase):
         self.assertEqual(places(rows, 0), [(1, 64, 1)])
         self.assertEqual(places(rows, 5), [(1, 64, 1), (2, 64, 1)])
         self.assertEqual(places(rows, 5, {(1, 64, 1)}), [(2, 64, 1)])
+
+    def test_trampled_ground_goes_to_the_crop_beside_it(self):
+        crops = {name: dict(soil="farmland") for name in ("wheat", "beetroot")}
+        view = dict(fields=dict(wheat=dict(ripe=[], growing=[[1, 64, 1]]), beetroot=dict(ripe=[[9, 64, 1]], growing=[])), trampled=[[2, 64, 1], [8, 64, 1], [40, 64, 1]])
+        self.assertEqual(claim(view, "wheat", crops)["trampled"], [[2, 64, 1]])
+        self.assertEqual(claim(view, "beetroot", crops)["trampled"], [[8, 64, 1]])
+        self.assertNotIn("trampled", claim(dict(view, trampled=[[40, 64, 1]]), "wheat", crops))
 
     def test_leaves_plants_far_from_home(self):
         self.assertEqual(near(dict(ripe=[[1, 64, 1], [90, 64, 1]]), (0, 64, 0), 64), dict(ripe=[[1, 64, 1]]))

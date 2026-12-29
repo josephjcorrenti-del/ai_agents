@@ -37,6 +37,9 @@ function named(bot, name) {
     if (own(signs.names,n)) return signs.names[n]
     if (own(signs.groups,n)) return n
     if (own(items,n.replaceAll(' ','_'))) return n.replaceAll(' ','_')
+    // People also split a word that is one in the game: beet root seeds, cobble stone.
+    const apart = Object.keys(items).find(name => name.replaceAll('_','') === n.replaceAll(' ',''))
+    if (apart) return apart
   }
   return own(requests.items.crops,name) ? requests.items.crops[name] : null
 }

@@ -2,6 +2,7 @@
 // See which plants of a farm are ripe, cut those and plant again. Which field to work on, and from where, is decided by the planner.
 const {Vec3} = require('vec3')
 const {is, current} = require('./knowledge.cjs')
+const {classify} = require('./terrain.cjs')
 const reach = 32 // How far a field is looked at.
 const arm = 4
 const eye = bot => bot.entity.position.offset(0,bot.entity.eyeHeight || 1.62,0)
@@ -48,6 +49,44 @@ function state(bot, rule, p) {
   return is('open',here) && !kept(bot,p) ? 'bare' : null
 }
 
+// Places in a field that were trampled: dirt or grass where the rest of the rectangle is still farmland, with water near enough.
+// Never close to a stem, because pumpkins and melons need such ground for their fruit.
+const whole = .85, least = 8 // So much of a field must still be there, and so many blocks of it.
+function trampled(bot) {
+  const here = bot.entity.position.floored(), read = (x,y,z) => bot.blockAt(new Vec3(x,y,z),false), soil = new Set(), found = []
+  for (let x=-reach;x<=reach;x++) for (let z=-reach;z<=reach;z++) for (let y=-7;y<=5;y++) {
+    const p = here.offset(x,y,z)
+    if (bot.blockAt(p,false)?.name === 'farmland') soil.add(p.toString())
+  }
+  const at = (x,y,z) => new Vec3(x,y,z).toString(), seen = new Set()
+  const fruit = [...stems(),'pumpkin','melon']
+  const near = (x,y,z,far,test) => { for (let i=-far;i<=far;i++) for (let k=-far;k<=far;k++) if (test(read(x+i,y,z+k)?.name)) return true; return false }
+  for (const first of soil) {
+    if (seen.has(first)) continue
+    const field = [first.slice(1,-1).split(',').map(Number)]
+    seen.add(first)
+    for (const [x,y,z] of field) for (const [dx,dz] of sides) {
+      const next = at(x+dx,y,z+dz)
+      if (soil.has(next) && !seen.has(next)) { seen.add(next); field.push([x+dx,y,z+dz]) }
+    }
+    const y = field[0][1], xs = field.map(p => p[0]), zs = field.map(p => p[2]), gaps = []
+    const [x0,x1,z0,z1] = [Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)]
+    let water = 0
+    for (let x=x0;x<=x1;x++) for (let z=z0;z<=z1;z++) {
+      const name = read(x,y,z)?.name
+      if (name === 'water') water++
+      else if (['dirt','grass_block'].includes(name)) gaps.push(new Vec3(x,y+1,z))
+    }
+    if (field.length < least || field.length < whole*((x1-x0+1)*(z1-z0+1)-water)) continue
+    for (const p of gaps) {
+      const plant = bot.blockAt(p,false)
+      if ((is('open',plant) || classify(plant,'feet') === 'trial' && !plant.name.endsWith('_sapling')) && visible(bot,p) &&
+        !near(p.x,p.y,p.z,2,n => fruit.includes(n)) && near(p.x,y,p.z,4,n => n === 'water')) found.push(array(p))
+    }
+  }
+  return found.slice(0,64)
+}
+
 // Every known crop in sight, with what lies on the ground from it.
 function fields(bot) {
   const here = bot.entity.position.floored(), all = Object.entries(current().crops), found = {}, bare = {}
@@ -66,7 +105,7 @@ function fields(bot) {
       if (what === 'bare') break
     }
   }
-  return {fields:found,bare,drops:fallen(bot,new Set(all.flatMap(([item,rule]) => [item,rule.seed])))}
+  return {fields:found,bare,trampled:trampled(bot),drops:fallen(bot,new Set(all.flatMap(([item,rule]) => [item,rule.seed])))}
 }
 
 // What lies on the ground nearby, of the wanted kinds.

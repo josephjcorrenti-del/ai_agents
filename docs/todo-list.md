@@ -220,7 +220,7 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Count a farm round that brought something in as done, also when he runs out of actions before the field is finished. On 2026-12-26 he said “No wheat so far” with 140 wheat in his bag, and the round counted as failed, so the next one waits six hours instead of coming at its usual time.
 - [x] Look after every field. Rounds always began with the beets and the wheat and ran out of actions, so sugar cane and pumpkins were left out from 2026-12-27 on. A round now begins with what has waited longest. Shown in simulation (2026-12-28).
 - [x] Seen live: Eve cut 38 sugar cane and 34 pumpkins before the beets (2026-12-28).
-- [ ] When a farm block has been trampled to dirt, hoe it again and plant it (owner, 2026-12-28). Two in the beet field are now: (-84, 64, -711) and (-84, 64, -713).
+- [x] When a farm block has been trampled to dirt, hoe it again and plant it (owner, 2026-12-28). Done 2026-12-29, not yet seen in the live world.
 - [x] Add a third chest when two double chests are full. He tries every chest once, a double one as one chest, and then makes another. Done live (2026-12-26, `experiment_003`).
 - [x] Open chests and put things away with a full bag, and empty it before a job. Shown in simulation (2026-12-26). After a creeper blew up a chest his bag was full, and he could open none.
 - [x] Forget a chest that is gone, with what was in it, and go on with the others. Shown in simulation (2026-12-26).
@@ -366,7 +366,7 @@ Phase 2, a small room in the mine, so that he can stay down longer. Built on 202
 - [ ] Verify live: charcoal at home. In the mining room he made 16 from 16 logs and burned some of it (2026-12-26).
 
 - [x] Get out of a pit without help, by digging steps. Shown on a private vanilla server (2026-12-26).
-- [ ] Leave the hole he hid in by pillaring up instead of cutting stairs (owner, 2026-12-28). Digging down three blocks to hide is fine. On the way out he jumps and puts a block under his feet until he stands on top, so that the hole is filled and no stairs stay behind. He needs three blocks for that, and has them from digging in.
+- [x] Leave the hole he hid in by pillaring up instead of cutting stairs (owner, 2026-12-28). Done 2026-12-29 and tried on a private vanilla server, not yet seen in the live world.
 - [ ] Find shelter in a storm when he cannot dig in. On the night of 2026-12-26 he stood outside near (−82, 63, −701) and tried again every minute, with phantoms after him.
 - [ ] Verify live: getting out of a pit.
 
@@ -465,7 +465,8 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
 - [ ] Come from further away. He refuses beyond 48 blocks or when the server does not show him the owner. Consider going to the last place he saw the owner.
 - [ ] Fetch food from a chest and heal during a long order, not only before it.
 - [x] Find or craft better food: hunt, bake bread and cook raw meat. Bread live, cooking shown in simulation (2026-12-26).
-- [ ] Refill the shelter hole and its steps in the morning.
+- [x] Refill the shelter hole in the morning. Comes with pillaring up; where he still has to cut steps they stay.
+- [ ] Look into why Adam found no room for a tree near home (10:24 on 2026-12-29).
 - [ ] Avoid a place where a creeper waits, instead of giving up after three attempts.
 - [ ] Rank competing needs by urgency. Assess health, hunger and environmental needs, rank urgency, generate corrective tasks and resume interrupted objectives.
 - [ ] Survive more encounters by day. In harsh random worlds with one or two mobs next to him he dies in about one of eleven (`scripts/check_live.py zzz --mobs 160 --seed 200`).
