@@ -2,6 +2,7 @@
 // What the owner's signs say about the chests. A sign on any side of a chest, on top of it or on the wall above it belongs to it.
 const {Vec3} = require('vec3')
 const {is,current} = require('./knowledge.cjs')
+const {settle} = require('./bag.cjs')
 const round = ['north','east','south','west'], ways = [[0,-1],[1,0],[0,1],[-1,0]]
 const read = (bot,p) => bot.blockAt(p,false)
 
@@ -80,6 +81,23 @@ function labels(bot, reach=16) {
   }
   return [...found.values()]
 }
+// The signs that stand by themselves, and how far he looked. The planner decides whether one names a place.
+function boards(bot, far=64, close=16) {
+  const here = bot.entity.position.floored(), found = [], columns = bot.world?.getColumns?.()
+  // Every loaded piece of the map lists its signs. To look at each block instead takes half a second.
+  if (columns) for (const {chunkX,chunkZ,column} of columns) {
+    if (Math.max(Math.abs(chunkX*16+8-here.x),Math.abs(chunkZ*16+8-here.z)) > far+8) continue
+    for (const at of Object.keys(column.blockEntities ?? {})) {
+      const [x,y,z] = at.split(',').map(Number), p = new Vec3(chunkX*16+(x & 15),y,chunkZ*16+(z & 15))
+      if (/_sign$/.test(read(bot,p)?.name) && p.distanceTo(here) <= far) found.push(p)
+    }
+  }
+  else for (let x=-close;x<=close;x++) for (let z=-close;z<=close;z++) for (let y=-4;y<=4;y++) if (/_sign$/.test(read(bot,here.offset(x,y,z))?.name)) found.push(here.offset(x,y,z))
+  // One at a chest is about the chest.
+  const atChest = p => [p.offset(0,-1,0),...ways.flatMap(([x,z]) => [p.offset(x,0,z),p.offset(x,-1,z)])].map(q => read(bot,q)).filter(b => is('container',b))
+    .some(b => posted(bot,b).some(s => s.position.equals(p)))
+  return {reach:columns ? far : close,signs:found.filter(p => !atChest(p)).map(p => ({position:[p.x,p.y,p.z],text:sides(read(bot,p)).map(clean).filter(Boolean)[0] ?? ''})).filter(s => s.text)}
+}
 // Hang a sign on a chest that has none, best on its front, and write on it. Only a text that says which items go in, or "unsorted".
 // Returns what the sign says then.
 async function post(bot, {position,text}, signal) {
@@ -116,9 +134,9 @@ async function post(bot, {position,text}, signal) {
     await bot.waitForTicks(1)
     signal.throwIfAborted()
   }
-  await bot._syncWindow(bot.inventory)
+  await settle(bot)
   const says = label(bot,read(bot,spot.p))
   if (!same(says,wanted)) throw Error('chest-blocked')
   return says
 }
-module.exports = {half,halves,posted,labels,barred,meaning,post}
+module.exports = {half,halves,posted,labels,boards,barred,meaning,post}

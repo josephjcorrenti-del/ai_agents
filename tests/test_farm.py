@@ -24,6 +24,14 @@ class FarmTests(unittest.TestCase):
         self.assertEqual(claim(view, "beetroot", crops)["trampled"], [[8, 64, 1]])
         self.assertNotIn("trampled", claim(dict(view, trampled=[[40, 64, 1]]), "wheat", crops))
 
+    def test_the_places_for_stems_are_for_nothing_else(self):
+        crops = {name: dict(soil="farmland") for name in ("wheat", "pumpkin")}
+        view = dict(fields=dict(wheat=dict(ripe=[], growing=[[1, 64, 1]]), pumpkin=dict(ripe=[], growing=[[9, 64, 1]])), bare=dict(farmland=[[2, 64, 2], [2, 64, 1]]),
+                    trampled=[[3, 64, 1]], patches=dict(pumpkin=[[2, 64, 2], [3, 64, 1], [9, 64, 1]]))
+        self.assertEqual(claim(view, "wheat", crops)["bare"], [[2, 64, 1]])
+        self.assertNotIn("trampled", claim(view, "wheat", crops))
+        self.assertEqual((claim(view, "pumpkin", crops)["bare"], claim(view, "pumpkin", crops)["trampled"]), ([[2, 64, 2]], [[3, 64, 1]]))
+
     def test_leaves_plants_far_from_home(self):
         self.assertEqual(near(dict(ripe=[[1, 64, 1], [90, 64, 1]]), (0, 64, 0), 64), dict(ripe=[[1, 64, 1]]))
 

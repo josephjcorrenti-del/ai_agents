@@ -4,6 +4,7 @@ const {Vec3} = require('vec3')
 const {is, current} = require('./knowledge.cjs')
 const {aim} = require('./station.cjs')
 const {half,halves,posted,barred} = require('./signs.cjs')
+const {settle} = require('./bag.cjs')
 const reach = 16
 const most = 16 // Never take more than this at once.
 const load = 27*64 // The most one visit to a chest moves.
@@ -58,7 +59,7 @@ async function opened(bot, position, signal, use, left={}) {
     await use(window)
     left.contents = contents(block,window)
   } finally { await bot.closeWindow(window) }
-  await bot._syncWindow(bot.inventory)
+  await settle(bot)
   signal.throwIfAborted()
 }
 
@@ -178,7 +179,7 @@ async function unplace(bot, {position}, signal, report={}) {
   }
   if (!removed.length) throw Error('chest-blocked')
   await bot.waitForTicks(16) // What falls can be picked up after half a second.
-  await bot._syncWindow(bot.inventory)
+  await settle(bot)
   // A half that is left over is a chest of its own now, and nobody has looked into that.
   delete report.contents
   return removed

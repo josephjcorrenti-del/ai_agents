@@ -23,9 +23,9 @@ class Farming:
 
 
 class Planting:
-    """An order to plant trees near home, or to cut the grown ones first. Keeps count across danger and nights."""
+    """An order to look after the tree farm: cut what is grown and plant. Or to cut only, for the wood. Keeps count across danger and nights."""
     def __init__(self, fell=False, most=None):
-        self.fell, self.felled = fell, 0
+        self.fell, self.felled = fell, 0  # Asked for the harvest, so he goes around all of it, home included.
         self.most = most  # So many trees are wanted for their wood, as a part of another order.
         self.full = False  # No more trees fit in.
         self.planted, self.growing = 0, set()
@@ -52,9 +52,11 @@ def square(plot):
     return sorted(spots, key=lambda p: (dist(p, (x, y, z)), p))
 
 
-def claim(view, item, crops, plots=()):
+def claim(view, item, crops, plots=(), farms=(), own=0):
     """The part of what is in sight that belongs to one crop. A bare place belongs to the plant next to it, else to anyone.
-    In a field that was laid out for one crop nothing else is planted."""
+    In a field that was laid out for one crop nothing else is planted, nor on open ground up to `own` blocks from a farm that is named for others:
+    `farms` holds where such farms are and their crops. The places for stems in a pumpkin patch are for nothing else."""
+    patches = {tuple(p): name for name, spots in view.get("patches", {}).items() for p in spots}
     plants = [(tuple(p), name) for name, field in view["fields"].items() if crops[name].get("soil") == crops[item].get("soil")
               for p in field["ripe"]+field["growing"]]
 
@@ -65,13 +67,18 @@ def claim(view, item, crops, plots=()):
     def ours(place):
         if plot := next((p for p in plots if within(place, p)), None):
             return plot["crop"] == item
+        if tuple(place) in patches:
+            return patches[tuple(place)] == item
         far, owner = min(((dist(p, place), name != item, name) for p, name in plants), default=(NEIGHBOR+1, False, item))[::2]
-        return far > NEIGHBOR or owner == item
+        if far <= NEIGHBOR:
+            return owner == item
+        named = min(((dist(at, place), grows) for at, grows in farms if grows and dist(at, place) <= own), default=None)
+        return named is None or item in named[1]
 
     bare = view.get("bare", {}).get(crops[item].get("soil"), [])
     found = dict(view["fields"].get(item, dict(ripe=[], growing=[])), bare=[p for p in bare if ours(p)])
     # What was trampled in the field of this crop. Nobody else's ground is touched, nor any without a plant near it.
-    worn = [p for p in view.get("trampled", ()) if crops[item].get("soil") == "farmland" and ours(p) and beside(p)[0] <= NEIGHBOR and beside(p)[1] == item]
+    worn = [p for p in view.get("trampled", ()) if crops[item].get("soil") == "farmland" and ours(p) and (tuple(p) in patches or beside(p)[0] <= NEIGHBOR and beside(p)[1] == item)]
     return found | (dict(trampled=worn) if worn else {})
 
 

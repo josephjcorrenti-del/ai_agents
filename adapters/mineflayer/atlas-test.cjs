@@ -144,6 +144,10 @@ test('farmland and paths are ground, but nothing drops onto farmland', () => {
   assert.equal(lane(world({'0,64,0':'stone','1,63,0':'farmland'}),way),1)
   assert.equal(lane(world({'0,64,0':'stone','1,63,0':'dirt_path'}),way),3)
 })
+test('nobody walks over the fruit in a field', () => {
+  const bot = world({'1,64,0':'pumpkin','2,64,0':'melon','3,64,0':'hay_block'})
+  assert.deepEqual([1,2,3].map(x => column(bot,x).slice(0,2)),[[65,'#'],[65,'#'],[65,'.']])
+})
 test('the small rise off farmland is refused under a low ceiling', () => {
   const field = {'0,63,0':'farmland','1,63,0':'spruce_log'}, way = [new Vec3(0,64,0),new Vec3(1,64,0)]
   assert.equal(lane(world(field),way),2)

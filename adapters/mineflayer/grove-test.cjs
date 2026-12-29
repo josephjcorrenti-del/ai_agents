@@ -12,9 +12,9 @@ const world = changed => ({blockAt:p => {
 test('a tree gets natural ground, free sky and distance from everything built or grown', () => {
   const at = new Vec3(0,64,0)
   assert.equal(room(world({}),at),true)
-  for (const [place,name] of [['0,63,0','farmland'],['3,63,2','farmland'],['0,70,0','oak_leaves'],['2,64,0','chest'],['-3,64,1','oak_log'],
-    ['3,64,3','oak_sapling'],['1,63,0','water'],['1,63,1','oak_planks']]) assert.equal(room(world({[place]:name}),at),false,name)
-  assert.equal(room(world({'4,64,0':'oak_sapling'}),at),true)
+  for (const [place,name] of [['0,63,0','farmland'],['2,63,2','farmland'],['0,70,0','oak_leaves'],['2,64,0','chest'],['-2,64,1','oak_log'],
+    ['2,64,2','oak_sapling'],['1,63,0','water'],['1,63,1','oak_planks']]) assert.equal(room(world({[place]:name}),at),false,name)
+  assert.equal(room(world({'4,64,0':'oak_sapling','3,64,3':'oak_log','3,66,0':'oak_leaves'}),at),true)
 })
 test('a thunderstorm counts as evening, rain alone does not', () => {
   const bot = {time:{timeOfDay:1000},isRaining:true,thunderState:0}

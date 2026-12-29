@@ -42,6 +42,11 @@ class InitiativeTests(unittest.TestCase):
         self.assertEqual(found(stored=dict(oak_log=16, charcoal=16)), [])
         self.assertEqual(found(stored=dict(oak_log=9, spruce_log=7)), ["stock coal"])
 
+    def test_the_tree_farm_has_its_turn_also_without_saplings(self):
+        kinds = lambda trees: [i.kind for i in ideas(EQUIPPED, FULL, False, DEFAULT, Diary(), lambda *_: False, trees=trees)]
+        self.assertIn("trees", kinds(True))
+        self.assertNotIn("trees", kinds(False))
+
     def test_the_lowest_stock_comes_first(self):
         self.assertEqual(found(stored=dict(oak_log=12, coal=1)), ["stock coal", "stock $log"])
 

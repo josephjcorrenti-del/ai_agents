@@ -6,6 +6,7 @@ const {is} = require('./knowledge.cjs')
 const {tools} = require('./mining.cjs')
 const {sealed} = require('./shelter.cjs')
 const {center} = require('./navigate.cjs')
+const {settle} = require('./bag.cjs')
 const sides = [[1,0],[-1,0],[0,1],[0,-1]]
 const read = (bot,p) => bot.blockAt(p,false)
 const solid = (bot,p) => read(bot,p)?.boundingBox === 'block'
@@ -65,10 +66,10 @@ async function shut(bot, signal, shell=[]) {
       const item = material(bot)[0], face = p.minus(against)
       if (!item) throw Error('shelter-blocked')
       if (is('undergrowth',read(bot,p))) { await bot.lookAt(p.offset(.5,.3,.5),true); try { await bot.dig(read(bot,p),true) } catch { /* Judged by the block below. */ } }
-      if (bot.heldItem?.slot !== item.slot) await bot.equip(item,'hand')
+      if (bot.heldItem?.slot !== item.slot) try { await bot.equip(item,'hand') } catch { throw Error('shelter-blocked') } // What stands already is taken back.
       await bot.lookAt(against.offset(.5,.5,.5).plus(face.scaled(.5)),true)
       try { await bot.placeBlock(read(bot,against),face) } catch { await bot.waitForTicks(5) }
-      await bot._syncWindow?.(bot.inventory)
+      await settle(bot)
       if (solid(bot,p)) shell.push([p.x,p.y,p.z])
     }
     if (!solid(bot,p)) throw Error('shelter-blocked')

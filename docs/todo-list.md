@@ -220,7 +220,9 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Count a farm round that brought something in as done, also when he runs out of actions before the field is finished. On 2026-12-26 he said “No wheat so far” with 140 wheat in his bag, and the round counted as failed, so the next one waits six hours instead of coming at its usual time.
 - [x] Look after every field. Rounds always began with the beets and the wheat and ran out of actions, so sugar cane and pumpkins were left out from 2026-12-27 on. A round now begins with what has waited longest. Shown in simulation (2026-12-28).
 - [x] Seen live: Eve cut 38 sugar cane and 34 pumpkins before the beets (2026-12-28).
-- [x] When a farm block has been trampled to dirt, hoe it again and plant it (owner, 2026-12-28). Done 2026-12-29, not yet seen in the live world.
+- [x] When a farm block has been trampled to dirt, hoe it again and plant it (owner, 2026-12-28). Seen live on 2026-12-29: Eve hoed four of five in the beet field and planted them.
+- [x] Look for trampled ground again from inside the field. Shown in simulation (2026-12-29). Verify live: (-84, 64, -709).
+- [x] Pick up all of the harvest (owner, 2026-12-29). Shown in simulation (2026-12-29). Verify live.
 - [x] Add a third chest when two double chests are full. He tries every chest once, a double one as one chest, and then makes another. Done live (2026-12-26, `experiment_003`).
 - [x] Open chests and put things away with a full bag, and empty it before a job. Shown in simulation (2026-12-26). After a creeper blew up a chest his bag was full, and he could open none.
 - [x] Forget a chest that is gone, with what was in it, and go on with the others. Shown in simulation (2026-12-26).
@@ -264,6 +266,16 @@ Asked for by the owner on 2026-12-28, to be done right after mining. In this ord
 - [x] Rule 4: one chest only for what is not sorted. The owner marks it with the sign `unsorted` (decision 318).
 - [ ] Hermione tells Adam or Eve to do all this, and says on request where things are. The rules are the owner's, from 2026-12-28. Nothing is thrown away.
 - [ ] Make the home base bigger. What counts as home went from 8 to 16 blocks round the home spot on 2026-12-28 (`home.radius`), which also holds for the furnace and the table. Still to do: more room to build in, and a place for each kind of thing.
+- [x] Give home satellites, first part (owner, 2026-12-29): tree farm and farms for one crop, several or all, named by a sign or by telling Hermione. Shown in simulation (2026-12-29). Verify live.
+- [x] Read the signs live: tree farm at (-57, 64, -723) and the beetroot seeds chest (2026-12-29).
+- [x] Go on when the server does not answer about the bag, instead of ending the session (Adam, storm of 2026-12-29). Verify live.
+- [x] Cut what is grown at the tree farm, wild trees as well, and plant again; Caesar has it in his rotation (owner, 2026-12-29). Seen live: Adam cut 12 and planted 10. 20 minutes later Caesar proposed it, and he cut 8 and planted 8.
+- [x] Take an axe to the trees (owner, 2026-12-29). Shown in simulation. Verify live.
+- [x] Walk to open ground when there is no place for a shelter (Eve in the pumpkin patch, 2026-12-29). Shown in simulation. Verify live.
+- [x] Harvest the whole pumpkin patch and mend what was trampled there (owner, 2026-12-29). Shown on a copy of the world: 18 of 18 cut, 13 planted. Seen live: Eve cut 57 and hoed 15 (2026-12-29).
+- [ ] Find out why Adam twice stood still for eight seconds after coming down a slope (`glide` stalled, 2026-12-29, 20:19 and 20:20 UTC). Not seen in simulation.
+- [ ] Cut the last log of trees taller than seven. One of them is left hanging now.
+- [ ] Satellites, second part: what the home entrance and the mine entrance are used for, and small chests at a satellite, which shortens the walks.
 - [x] Signs at chests (decisions 318, 319): an item name, `private` or `unsorted`. Asked for by the owner on 2026-12-28. Shown in simulation, and the reading of signs on a private vanilla server (2026-12-28).
 - [ ] Verify live: a private chest stays shut, a chest with an item name gets only that, and `unsorted` takes the rest.
 - [x] Put up signs at the chests they make themselves (decision 331). Shown in simulation, and the hanging of signs on a private vanilla server (2026-12-29).
@@ -466,7 +478,8 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
 - [ ] Fetch food from a chest and heal during a long order, not only before it.
 - [x] Find or craft better food: hunt, bake bread and cook raw meat. Bread live, cooking shown in simulation (2026-12-26).
 - [x] Refill the shelter hole in the morning. Comes with pillaring up; where he still has to cut steps they stay.
-- [ ] Look into why Adam found no room for a tree near home (10:24 on 2026-12-29).
+- [ ] Find room for trees: name a tree farm and see live that Adam plants there. The best open ground is around (-48, -688), about 40 blocks from home (2026-12-29).
+- [x] Caesar takes note of what the owner orders, and of what the other agent is doing or has just done (owner, 2026-12-29). Shown in simulation (2026-12-29). Verify live.
 - [ ] Avoid a place where a creeper waits, instead of giving up after three attempts.
 - [ ] Rank competing needs by urgency. Assess health, hunger and environmental needs, rank urgency, generate corrective tasks and resume interrupted objectives.
 - [ ] Survive more encounters by day. In harsh random worlds with one or two mobs next to him he dies in about one of eleven (`scripts/check_live.py zzz --mobs 160 --seed 200`).

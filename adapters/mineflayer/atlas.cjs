@@ -12,6 +12,8 @@ const wide = 48 // The same for the coarse view of distant chunks.
 const wet = b => b?.name === 'water' || b?.name === 'bubble_column' || String(b?.getProperties?.()?.waterlogged) === 'true' ||
   ['seagrass','tall_seagrass','kelp','kelp_plant'].includes(b?.name)
 
+const fruit = block => Object.values(current().crops).some(rule => rule.stem && rule.block === block.name)
+
 // Height, kind and surface block of one column, or null when it is not loaded.
 function ground(read, y, span=24) {
   if (!read(y)) return null // Not loaded.
@@ -28,6 +30,7 @@ function ground(read, y, span=24) {
       // One that lies in the ground or was cut down to the last block can be walked over.
       if (!is('open',read(h+1)) || base !== h && (block.getProperties?.()?.axis ?? 'y') === 'y') return [base,'#',block.name]
     }
+    if (fruit(block)) return [h+1,'#',block.name] // Whoever climbs over it comes down on the field and tramples it.
     const ice = icy(block)
     const low = sunken(block)
     if (!ice && !low && classify(block,'floor') !== 'clear') return [h+1,'#',block.name]
@@ -55,7 +58,7 @@ function chunk(bot, cx, cz, ring) {
     if (!found?.[2]) continue
     const seen = names.get(found[2])
     if (seen) seen.count++
-    else names.set(found[2],{count:1,at:[at.x,'.pLlcifd'.includes(found[1]) ? found[0]-1 : found[0],at.z]})
+    else names.set(found[2],{count:1,at:[at.x,'.pLlcifd'.includes(found[1]) || fruit({name:found[2]}) ? found[0]-1 : found[0],at.z]})
   }
   return {chunk:[cx,cz],ring,step,heights,kinds,blocks:Object.fromEntries(names)}
 }

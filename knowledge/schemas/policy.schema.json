@@ -43,6 +43,7 @@
     "travel",
     "chart",
     "grove",
+    "satellites",
     "marks",
     "mine",
     "outpost",
@@ -740,6 +741,7 @@
             "plot",
             "mark",
             "mark_at",
+            "mark_kind",
             "unmark",
             "places",
             "nameless",
@@ -1101,6 +1103,15 @@
                 "pattern": "^[a-z0-9]+( [a-z0-9]+)* \\{place\\}( [a-z0-9]+)*$"
               }
             },
+            "mark_kind": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)* \\{place\\}( [a-z0-9]+)*$"
+              }
+            },
             "mark_at": {
               "type": "array",
               "minItems": 1,
@@ -1253,6 +1264,7 @@
             "self_starting",
             "waiting",
             "idea_farm",
+            "idea_farm_on",
             "idea_tidy",
             "idea_press",
             "idea_tool",
@@ -1306,6 +1318,9 @@
             "crowded",
             "grown",
             "idea_trees",
+            "trees_left",
+            "idea_grove",
+            "riddle_place",
             "wakeful",
             "no_bed",
             "noted",
@@ -1673,6 +1688,10 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
+            "idea_farm_on": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
             "idea_farm": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
@@ -1882,6 +1901,18 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "grown": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "trees_left": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "idea_grove": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "riddle_place": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
@@ -2418,9 +2449,15 @@
         "attempts",
         "retry",
         "bed_seconds",
-        "blocks"
+        "blocks",
+        "seek"
       ],
       "properties": {
+        "seek": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 48
+        },
         "dusk": {
           "type": "integer",
           "minimum": 11500,
@@ -2502,7 +2539,9 @@
         "plot",
         "hoe",
         "grow",
-        "lost"
+        "lost",
+        "glean",
+        "spare"
       ],
       "properties": {
         "range": {
@@ -2554,6 +2593,16 @@
         "hoe": {
           "type": "string",
           "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
+        },
+        "glean": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "spare": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120
         },
         "grow": {
           "type": "integer",
@@ -3310,11 +3359,17 @@
       "required": [
         "near",
         "range",
+        "clear",
         "size",
         "search",
-        "homeward"
+        "homeward",
+        "axe"
       ],
       "properties": {
+        "axe": {
+          "type": "string",
+          "pattern": "^[a-z]+_axe$"
+        },
         "near": {
           "type": "integer",
           "minimum": 4,
@@ -3324,6 +3379,11 @@
           "type": "integer",
           "minimum": 8,
           "maximum": 64
+        },
+        "clear": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32
         },
         "size": {
           "type": "integer",
@@ -3339,6 +3399,61 @@
           "type": "integer",
           "minimum": 20,
           "maximum": 150
+        }
+      }
+    },
+    "satellites": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "radius",
+        "own",
+        "hints",
+        "trees",
+        "entrance",
+        "farm"
+      ],
+      "properties": {
+        "radius": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 64
+        },
+        "own": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 32
+        },
+        "hints": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "trees": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z ]+$"
+          }
+        },
+        "entrance": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z ]+$"
+          }
+        },
+        "farm": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z ]+$"
+          }
         }
       }
     },

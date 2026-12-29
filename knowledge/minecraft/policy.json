@@ -136,7 +136,7 @@
       "patience": 100
     }
   },
-  "shelter": {"dusk": 12000, "steps": 12, "attempts": 14, "retry": 60, "bed_seconds": 300, "blocks": 12},
+  "shelter": {"dusk": 12000, "steps": 12, "attempts": 14, "retry": 60, "bed_seconds": 300, "blocks": 12, "seek": 32},
   "council": {
     "files": "",
     "leads": true,
@@ -221,6 +221,14 @@
     "names": {"tidy": "put things away", "press": "press {item}", "sort": "sort {item}", "explore": "explore", "trees": "plant trees", "farm": "work on the farm", "make": "make {item}", "tool": "make {item}", "stock": "get more {item}", "mine": "mine for {item}"}
   },
   "marks": {"sight": 128, "same": 32},
+  "satellites": {
+    "radius": 32,
+    "own": 16,
+    "hints": ["farm", "farms", "field", "fields", "garden", "patch", "plot", "tree", "trees", "grove", "orchard", "entrance"],
+    "trees": ["tree farm", "tree farms", "trees farm", "wood farm", "sapling farm", "forest farm", "lumber farm", "tree lot", "wood lot", "woodlot", "tree nursery", "tree area", "grove", "orchard", "tree plantation"],
+    "entrance": ["mine entrance", "home entrance", "entrance", "entrance to the mine", "main entrance", "front door"],
+    "farm": ["farm", "farms", "field", "fields", "garden", "gardens", "patch", "patches", "plot", "plots"]
+  },
   "mine": {
     "trip": 48,
     "length": 96,
@@ -269,8 +277,8 @@
     }
   },
   "outpost": {"share": 4, "stack": 64, "nearby": 24, "errand": 20, "tries": 4},
-  "grove": {"near": 8, "range": 32, "size": 12, "search": 18, "homeward": 60},
-  "farm": {"range": 64, "rounds": 60, "search": 32, "seeds": 8, "hoe": "wooden_hoe", "grow": 4, "lost": 4, "plot": {"near": 6, "range": 40, "size": 24}},
+  "grove": {"near": 8, "range": 32, "clear": 16, "size": 12, "search": 18, "homeward": 60, "axe": "stone_axe"},
+  "farm": {"range": 64, "rounds": 60, "search": 32, "seeds": 8, "hoe": "wooden_hoe", "grow": 4, "lost": 4, "glean": 24, "spare": 40, "plot": {"near": 6, "range": 40, "size": 24}},
   "food": {
     "eat": ["cooked_porkchop", "cooked_beef", "cooked_mutton", "cooked_chicken", "cooked_salmon", "bread", "baked_potato", "cooked_cod", "cooked_rabbit", "apple", "carrot", "beef", "mutton"],
     "avoid": ["porkchop", "chicken", "rotten_flesh"],
@@ -321,6 +329,7 @@
       "dig_for": ["go {ore} mining", "{ore} mining", "go mining for {ore}", "go mine for {ore}", "go mine {ore}", "go mine some {ore}", "mine for {ore}", "do some {ore} mining", "go to the mine for {ore}", "go down the mine for {ore}"],
       "plot": ["make a {crop} plot", "make a {crop} farm", "make a {crop} field", "make a plot for {crop}", "make a field for {crop}", "make a plot of {crop}", "make a farm for {crop}", "make a new {crop} field", "make a new {crop} plot", "create a {crop} plot", "create a {crop} farm", "create a {crop} field", "create a plot for {crop}", "create a field for {crop}", "create a plot of {crop}", "create a farm for {crop}", "create a new {crop} field", "create a new {crop} plot", "start a {crop} plot", "start a {crop} farm", "start a {crop} field", "start a plot for {crop}", "start a field for {crop}", "start a plot of {crop}", "start a farm for {crop}", "start a new {crop} field", "start a new {crop} plot", "build a {crop} plot", "build a {crop} farm", "build a {crop} field", "build a plot for {crop}", "build a field for {crop}", "build a plot of {crop}", "build a farm for {crop}", "build a new {crop} field", "build a new {crop} plot", "lay out a {crop} plot", "lay out a {crop} farm", "lay out a {crop} field", "lay out a plot for {crop}", "lay out a field for {crop}", "lay out a plot of {crop}", "lay out a farm for {crop}", "lay out a new {crop} field", "lay out a new {crop} plot", "start planting {crop}", "start farming {crop}"],
       "mark": ["mark this location there is {place} here", "mark this place there is {place} here", "mark this spot there is {place} here", "mark this location as {place}", "mark this place as {place}", "mark this spot as {place}", "remember this location as {place}", "remember this place as {place}", "remember this spot as {place}", "note this location as {place}", "note this place as {place}", "note this spot as {place}", "save this location as {place}", "save this place as {place}", "save this spot as {place}", "mark this as {place}", "remember this as {place}", "mark {place} here", "note {place} here", "there is {place} here", "there are {place} here", "i found {place} here", "i found {place}", "we found {place}", "note that there is {place} here", "remember that there is {place} here", "remember there is {place} here", "note there is {place} here", "mark this {place}", "note location {place}", "mark location {place}", "note the location of {place}", "mark the location of {place}", "here is {place}", "mark my location as {place}", "mark my position as {place}", "mark this position as {place}", "mark my spot as {place}", "mark where i am as {place}", "remember my location as {place}", "remember my position as {place}", "remember this position as {place}", "remember my spot as {place}", "remember where i am as {place}", "note my location as {place}", "note my position as {place}", "note this position as {place}", "note my spot as {place}", "note where i am as {place}", "save my location as {place}", "save my position as {place}", "save this position as {place}", "save my spot as {place}", "save where i am as {place}", "mark my location there is {place} here", "mark my position there is {place} here", "mark this position there is {place} here"],
+      "mark_kind": ["this is {place}"],
       "mark_at": ["mark as {place}", "mark {place}", "there is {place}", "there are {place}", "note {place}", "remember {place}", "remember as {place}", "note as {place}", "make {place}", "make as {place}", "save {place}", "save as {place}"],
       "unmark": ["forget the {place}", "forget {place}", "unmark the {place}", "unmark {place}", "remove the {place}", "the {place} is gone"],
       "places": ["what places do you know", "what locations do you know", "list the places", "list the locations", "list places", "list locations", "list your places", "which places do you know", "which locations do you know", "what have we found", "what have i found", "what places have we marked", "what locations have we marked", "show me the places", "what did we mark"],
@@ -339,7 +348,7 @@
       "numbers": {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "couple": 2, "few": 3},
       "materials": {"wood": "$log", "log": "$log", "wood log": "$log", "wool": "$wool", "sheep": "$wool", "iron": "raw_iron", "iron ore": "raw_iron", "coal ore": "coal", "stone": "cobblestone", "cobble": "cobblestone", "tree": "$log", "firewood": "$log", "timber": "$log", "rock": "cobblestone", "iron rock": "raw_iron", "seeds": "wheat_seeds", "seed": "wheat_seeds", "wheat seed": "wheat_seeds"},
       "aliases": {"bed": "$bed", "workbench": "crafting_table", "crafting bench": "crafting_table", "table": "crafting_table", "oven": "furnace", "door": "$door", "fence": "$fence", "gate": "$fence_gate", "fence gate": "$fence_gate", "trapdoor": "$trapdoor", "boat": "$boat", "sign": "$sign", "slab": "$slab", "wooden slab": "$slab", "stairs": "$stairs", "button": "$button", "pressure plate": "$pressure_plate", "pickaxe": "stone_pickaxe", "pick": "stone_pickaxe", "axe": "stone_axe", "shovel": "stone_shovel", "hoe": "stone_hoe", "sword": "iron_sword", "loaf of bread": "bread", "loaf": "bread", "loaves": "bread", "loaves of bread": "bread", "pie": "pumpkin_pie", "steak": "cooked_beef", "iron": "iron_ingot", "iron bar": "iron_ingot", "gold": "gold_ingot", "gold bar": "gold_ingot", "copper": "copper_ingot", "window": "glass"},
-      "crops": {"beets": "beetroot", "beet": "beetroot", "beetroot": "beetroot", "beetroots": "beetroot", "beats": "beetroot", "beat": "beetroot", "beet roots": "beetroot", "wheat": "wheat", "carrots": "carrot", "carrot": "carrot", "potatoes": "potato", "potato": "potato", "sugar cane": "sugar_cane", "sugarcane": "sugar_cane", "cane": "sugar_cane", "pumpkins": "pumpkin", "pumpkin": "pumpkin", "melons": "melon_slice", "melon": "melon_slice", "melon slices": "melon_slice", "watermelon": "melon_slice", "watermelons": "melon_slice"}
+      "crops": {"beets": "beetroot", "beet": "beetroot", "beetroot": "beetroot", "beetroots": "beetroot", "beats": "beetroot", "beat": "beetroot", "beet roots": "beetroot", "beet root": "beetroot", "wheat": "wheat", "carrots": "carrot", "carrot": "carrot", "potatoes": "potato", "potato": "potato", "sugar cane": "sugar_cane", "sugarcane": "sugar_cane", "cane": "sugar_cane", "pumpkins": "pumpkin", "pumpkin": "pumpkin", "melons": "melon_slice", "melon": "melon_slice", "melon slices": "melon_slice", "watermelon": "melon_slice", "watermelons": "melon_slice"}
     },
     "replies": {
       "coming": "On my way.",
@@ -376,6 +385,9 @@
       "sealed": "I'm sealed in until the storm is over.",
       "planted": "I planted {n} saplings.",
       "planted_one": "I planted a sapling.",
+      "trees_left": "There is no room here for the other {n} saplings.",
+      "idea_grove": "Let's see what has grown at the tree farm. Cut it and plant again, {me}.",
+      "riddle_place": "I can't tell what this sign means: {item}.",
       "saplingless": "I have no saplings. They fall from the leaves when trees are cut.",
       "chested": "I put up another chest at home.",
       "felled": "I cut {n} trees and planted {m} again.",
@@ -478,6 +490,7 @@
       "self_starting": "All right, I'll find something useful to do.",
       "waiting": "All right, I'll wait for orders.",
       "idea_farm": "Nobody has looked at the farm for a while. See to it, {me}.",
+      "idea_farm_on": "The farm isn't finished yet. Go on with it, {me}.",
       "idea_press": "We have a lot of {item}. Press it into blocks, {me}.",
       "idea_tidy": "You carry more than you need. Put it in the chest, {me}.",
       "idea_make": "We have what it takes for some {item}. Make it, {me}.",

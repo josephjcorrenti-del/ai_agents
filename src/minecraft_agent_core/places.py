@@ -29,6 +29,48 @@ def bare(name, rules):
     return " ".join(rest)
 
 
+def purpose(name, rules, crops):
+    """What a satellite of home is for, by its name: ("trees", ()), ("entrance", ()), ("farm", its crops), where no crops means all of them.
+    None for any other place. `crops` are the names people use for them."""
+    said = bare(" ".join(words(name)), dict(ignore=["the", "a", "an"])).split()
+    for kind in ("trees", "entrance"):
+        if " ".join(said) in rules[kind]:
+            return kind, ()
+    if not said or said[-1] not in rules["farm"]:
+        return None
+    rest, found = [word for word in said if word not in (*rules["farm"], "and")], []
+    while rest:
+        # The longest name first: sugar cane, beet root.
+        n = next((n for n in range(len(rest), 0, -1) if " ".join(rest[:n]) in crops), 0)
+        if not n:
+            return None
+        found.append(crops[" ".join(rest[:n])])
+        rest = rest[n:]
+    return "farm", tuple(sorted(set(found)))
+
+
+def like_a_place(text, rules):
+    """Whether a sign speaks of a farm, trees or an entrance, so that it should mean something."""
+    return not set(rules["hints"]).isdisjoint(words(text))
+
+
+def nameplates(marks, boards, here, reach, same, means):
+    """The named places after a look at the signs that stand by themselves. Return them all, and the new ones.
+    A place named by a sign lasts as long as the sign does. `means` tells what a name is for."""
+    seen = {tuple(board["position"]): bare(" ".join(words(board["text"])), dict(ignore=["the", "a", "an"])) for board in boards}
+    kept = [m for m in marks if not m.get("sign") or seen.get(tuple(m["position"])) == m["name"] or tuple(m["position"]) not in seen and dist(m["position"], here) > reach]
+    new = []
+    for position, name in sorted(seen.items()):
+        if not means(name) or len(name) > LONG:
+            continue
+        close = [m for m in kept if m["name"] == name and dist(m["position"], position) <= same]
+        if any(m.get("sign") for m in close):
+            continue  # One sign is enough, and a second one at the same field changes nothing.
+        new.append(dict(name=name, position=list(position), sign=True))
+        kept = [m for m in kept if m not in close] + [new[-1]]
+    return kept, new
+
+
 def remark(text, requests, known=()):
     """Return ("mark", name, position or None), ("unmark", name), or None when the line is about something else."""
     numbers = NUMBERS.search(text)
@@ -44,6 +86,8 @@ def remark(text, requests, known=()):
             return "mark", name[:LONG], [int(n) for n in numbers.groups()] if numbers else None
         if " ".join(short) in phrases["mine_here"]:
             return "mark", MINE, [int(n) for n in numbers.groups()] if numbers else None
+        if "satellites" in requests and (name := fits(short, phrases["mark_kind"])) and purpose(name := bare(name, requests["items"]), requests["satellites"], requests["items"]["crops"]):
+            return "mark", name[:LONG], [int(n) for n in numbers.groups()] if numbers else None
         name = fits(short, phrases["unmark"])
         if name and recall(known, name, (0, 0, 0), requests["items"]):
             return "unmark", bare(name, requests["items"])

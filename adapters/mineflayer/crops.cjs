@@ -3,6 +3,7 @@
 const {Vec3} = require('vec3')
 const {is, current} = require('./knowledge.cjs')
 const {classify} = require('./terrain.cjs')
+const {settle} = require('./bag.cjs')
 const reach = 32 // How far a field is looked at.
 const arm = 4
 const eye = bot => bot.entity.position.offset(0,bot.entity.eyeHeight || 1.62,0)
@@ -28,6 +29,27 @@ const room = (bot, rule, p) => sides.some(([dx,dz]) => {
   return is('open',bot.blockAt(p.offset(dx,0,dz),false)) && (ground?.name === rule.soil || is('stump_soil',ground) && !is('gravity',ground))
 })
 
+// Fruit whose stem is gone, in a patch of its kind: on natural ground, and no more than a few steps over fruit like it from a stem.
+// Any other one was put there by somebody.
+const near = 3, hops = 3
+const natural = ['dirt','grass_block','farmland','coarse_dirt','podzol']
+function orphan(bot, rule, p) {
+  const name = q => bot.blockAt(q,false)?.name, lies = q => natural.includes(name(q.offset(0,-1,0)))
+  if (!lies(p)) return false
+  let edge = [p]
+  const seen = new Set([p.toString()])
+  for (let n=0;n<hops;n++) {
+    const next = []
+    for (const at of edge) for (let x=-near;x<=near;x++) for (let z=-near;z<=near;z++) {
+      const q = at.offset(x,0,z), found = name(q)
+      if (found === rule.stem || found === rule.attached) return true
+      if (found === rule.block && !seen.has(q.toString()) && lies(q)) { seen.add(q.toString()); next.push(q) }
+    }
+    edge = next
+  }
+  return false
+}
+
 // What can be done at one place: 'ripe' to be cut, 'bare' to be planted, 'growing' to be left alone, or null.
 function state(bot, rule, p) {
   const read = dy => bot.blockAt(p.offset(0,dy,0),false), here = read(0)
@@ -38,11 +60,11 @@ function state(bot, rule, p) {
     while (below <= rule.keep && read(-below-1)?.name === rule.block) below++
     return below === rule.keep ? 'ripe' : below === 0 && read(rule.keep)?.name !== rule.block ? 'growing' : null
   }
-  // Only fruit still on its stem. One that was put somewhere belongs to someone.
+  // Fruit on its stem, or left in the patch when its stem was trampled. One that was put somewhere belongs to someone.
   if (rule.stem && here?.name === rule.block) return sides.some(([dx,dz,facing]) => {
     const stem = bot.blockAt(p.offset(dx,0,dz),false)
     return stem?.name === rule.attached && stem.getProperties().facing === facing
-  }) ? 'ripe' : null
+  }) || orphan(bot,rule,p) ? 'ripe' : null
   if (read(-1)?.name !== rule.soil) return null
   if (rule.stem && here?.name === rule.stem) return 'growing'
   if (here?.name === rule.block) return Number(here.getProperties?.().age) >= rule.ripe ? 'ripe' : 'growing'
@@ -87,12 +109,52 @@ function trampled(bot) {
   return found.slice(0,64)
 }
 
+// The places for stems in a patch where they stand like the squares of one colour on a chessboard, with a free place for fruit between them.
+// `worn` are those that were trampled down to dirt or grass. Without such a pattern nobody can tell where a stem has been.
+const few = 6 // So many stems must be left to show it.
+function patches(bot, sprouts) {
+  const beds = {}, worn = []
+  for (const [item,rule] of Object.entries(current().crops)) {
+    if (!rule.stem) continue
+    const names = [rule.stem,rule.attached], stems = sprouts.filter(([,name]) => names.includes(name)).map(([p]) => p), seen = new Set()
+    for (const first of stems) {
+      if (seen.has(first)) continue
+      const patch = [first]
+      seen.add(first)
+      for (const p of patch) for (const q of stems) if (!seen.has(q) && q.y === p.y && Math.max(Math.abs(q.x-p.x),Math.abs(q.z-p.z)) <= near) { seen.add(q); patch.push(q) }
+      const colour = p => (p.x+p.z) & 1, own = colour(first)
+      if (patch.length < few || patch.some(p => colour(p) !== own)) continue
+      // As far as the fruit still lies, one block further for its stem.
+      const xs = patch.map(p => p.x), zs = patch.map(p => p.z), y = first.y
+      let box = [Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)]
+      const [x0,x1,z0,z1] = box
+      for (let x=x0-near*2;x<=x1+near*2;x++) for (let z=z0-near*2;z<=z1+near*2;z++) {
+        const p = new Vec3(x,y,z)
+        if (bot.blockAt(p,false)?.name === rule.block && state(bot,rule,p) === 'ripe') box = [Math.min(box[0],x),Math.max(box[1],x),Math.min(box[2],z),Math.max(box[3],z)]
+      }
+      for (let x=box[0];x<=box[1];x++) for (let z=box[2];z<=box[3];z++) {
+        const p = new Vec3(x,y,z), ground = bot.blockAt(p.offset(0,-1,0),false)?.name, plant = bot.blockAt(p,false)
+        if (colour(p) !== own || !['dirt','grass_block','farmland'].includes(ground)) continue
+        if (names.includes(plant?.name)) { (beds[item] ??= []).push(array(p)); continue }
+        if (!is('open',plant) && !(classify(plant,'feet') === 'trial' && !/_sapling$|stem$/.test(plant.name)) || !room(bot,rule,p)) continue
+        let wet = false
+        for (let i=-4;i<=4 && !wet;i++) for (let k=-4;k<=4 && !wet;k++) wet = [0,1].some(h => bot.blockAt(p.offset(i,h-1,k),false)?.name === 'water')
+        if (!wet) continue
+        ;(beds[item] ??= []).push(array(p))
+        if (ground !== 'farmland' && visible(bot,p)) worn.push(array(p))
+      }
+    }
+  }
+  return {beds,worn:worn.slice(0,64)}
+}
+
 // Every known crop in sight, with what lies on the ground from it.
 function fields(bot) {
-  const here = bot.entity.position.floored(), all = Object.entries(current().crops), found = {}, bare = {}
+  const here = bot.entity.position.floored(), all = Object.entries(current().crops), found = {}, bare = {}, sprouts = [], sprout = stems()
   for (let x=-reach;x<=reach;x++) for (let z=-reach;z<=reach;z++) for (let y=-6;y<=6;y++) {
     const p = here.offset(x,y,z), name = bot.blockAt(p,false)?.name
     if (!name) continue
+    if (sprout.includes(name)) sprouts.push([p,name])
     for (const [item,rule] of all) {
       // A bare place shows by its soil, one block further down.
       const at = name === rule.block || name === rule.stem ? p : name === rule.soil ? p.offset(0,1,0) : null
@@ -105,19 +167,21 @@ function fields(bot) {
       if (what === 'bare') break
     }
   }
-  return {fields:found,bare,trampled:trampled(bot),drops:fallen(bot,new Set(all.flatMap(([item,rule]) => [item,rule.seed])))}
+  const patch = patches(bot,sprouts)
+  return {fields:found,bare,patches:patch.beds,trampled:[...trampled(bot),...patch.worn],drops:fallen(bot,new Set(all.flatMap(([item,rule]) => [item,rule.seed])),reach)}
 }
 
 // What lies on the ground nearby, of the wanted kinds.
-function fallen(bot, wanted) {
+function fallen(bot, wanted, far=16) {
   const drops = []
   for (const entity of Object.values(bot.entities ?? {})) {
     let stack
     try { stack = entity.getDroppedItem?.() } catch { continue }
-    if (!stack || !wanted.has(stack.name) || entity.position.distanceTo(bot.entity.position) > 16) continue
+    if (!stack || !wanted.has(stack.name) || entity.position.distanceTo(bot.entity.position) > far) continue
     drops.push({name:stack.name,position:array(entity.position).map(n => Math.round(n*100)/100)})
   }
-  return drops.slice(0,64)
+  const away = d => bot.entity.position.distanceTo(new Vec3(...d.position))
+  return drops.sort((a,b) => away(a)-away(b)).slice(0,64)
 }
 
 // From where he stands, cut what is ripe and plant what is bare. Anything else among the targets is left alone.
@@ -151,7 +215,7 @@ async function tend(bot, {crop:item,targets}, signal, halted=() => false) {
     try { await bot.placeBlock(bot.blockAt(p.offset(0,-1,0),false),new Vec3(0,1,0)) } catch { continue } // Refused by the server. Counted below.
     if (bot.blockAt(p,false)?.name === (rule.stem ?? rule.block)) result.planted++
   }
-  await bot._syncWindow?.(bot.inventory)
+  await settle(bot)
   signal.throwIfAborted()
   return {...result,seeds:rule.seed ? held(bot,rule.seed) : 0}
 }

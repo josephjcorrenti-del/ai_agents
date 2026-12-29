@@ -4,17 +4,19 @@ const {Vec3} = require('vec3')
 const {is, current} = require('./knowledge.cjs')
 const {classify} = require('./terrain.cjs')
 const {visible, fallen, eye, arm} = require('./crops.cjs')
+const {settle} = require('./bag.cjs')
 const reach = 14
 const spacing = 4 // Trees stand in rows, which also leaves a way between them.
+const clear = 2 // Free blocks around a sapling. Leaves of other trees are no hindrance.
 const height = 9 // Free blocks above. Taller ones grow lower in less room.
 const read = (bot,p) => bot.blockAt(p,false)
 const trees = () => current().trees
 
-// Nothing but natural ground, air and small plants for three blocks around, and free sky above.
+// Nothing but natural ground, air and small plants close around, and free sky above.
 function room(bot, p) {
   if (!trees().soil.includes(read(bot,p.offset(0,-1,0))?.name) || !is('open',read(bot,p))) return false
   for (let y=1;y<height;y++) if (!is('open',read(bot,p.offset(0,y,0)))) return false
-  for (let x=-3;x<=3;x++) for (let z=-3;z<=3;z++) for (let y=-1;y<=1;y++) {
+  for (let x=-clear;x<=clear;x++) for (let z=-clear;z<=clear;z++) for (let y=-1;y<=1;y++) {
     const b = read(bot,p.offset(x,y,z))
     if (!b || !(is('open',b) || trees().soil.includes(b.name) || is('excavation_stable',b) || y >= 0 && classify(b,'feet') === 'trial' && !Object.hasOwn(trees().saplings,b.name))) return false
   }
@@ -63,19 +65,19 @@ async function fell(bot, {target,above=false}, signal, halted=() => false) {
     }
   }
   await bot.waitForTicks(12) // What falls can be picked up after half a second.
-  await bot._syncWindow?.(bot.inventory)
+  await settle(bot)
   return felled
 }
 
 function grove(bot) {
-  const here = bot.entity.position.floored(), plots = [], growing = [], ripe = []
+  const here = bot.entity.position.floored(), plots = [], growing = [], ripe = [], wild = []
   for (let x=-reach;x<=reach;x++) for (let z=-reach;z<=reach;z++) for (let y=-4;y<=4;y++) {
     const p = here.offset(x,y,z)
     if (Object.hasOwn(trees().saplings,read(bot,p)?.name ?? '')) growing.push([p.x,p.y,p.z])
-    else if (p.x%spacing === 0 && p.z%spacing === 0 && grown(bot,p)) ripe.push([p.x,p.y,p.z])
+    else if (grown(bot,p)) (p.x%spacing === 0 && p.z%spacing === 0 ? ripe : wild).push([p.x,p.y,p.z]) // Ours stand in rows.
     else if (p.x%spacing === 0 && p.z%spacing === 0 && room(bot,p) && visible(bot,p)) plots.push([p.x,p.y,p.z])
   }
-  return {plots,growing,grown:ripe,drops:fallen(bot,new Set(Object.keys(trees().saplings)))}
+  return {plots,growing,grown:ripe,wild,drops:fallen(bot,new Set(Object.entries(trees().saplings).flat()))}
 }
 
 // Where a tree was just cut its leaves are still there. They wither, and new trees grow through them.
@@ -89,7 +91,7 @@ async function plant(bot, {sapling,target,again=false}, signal) {
   await bot.equip(item,'hand')
   signal.throwIfAborted()
   try { await bot.placeBlock(read(bot,p.offset(0,-1,0)),new Vec3(0,1,0)) } catch { /* Judged by the block below. */ }
-  await bot._syncWindow?.(bot.inventory) // The server tells the new count later than the new block.
+  await settle(bot) // The server tells the new count later than the new block.
   return read(bot,p)?.name === sapling
 }
 module.exports = {grove, plant, room, grown, fell}

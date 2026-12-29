@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const {Vec3} = require('vec3')
 const registry = require('minecraft-data')('1.21.1')
-const {labels, barred, meaning, post} = require('./signs.cjs')
+const {labels, boards, barred, meaning, post} = require('./signs.cjs')
 const {look} = require('./food.cjs')
 
 // Chests and signs by place: [name, properties, text].
@@ -42,6 +42,11 @@ test('signs are read loosely, and private wins', () => {
   assert.deepEqual(['Oak Logs','TORCHES','only feathers','sweet berries',"Joe's private wheat",'Misc.','shinies','constructor'].map(read),
     ['oak_log','torch','feather','sweet_berries','private','unsorted',null,null])
   assert.deepEqual(kinds({'2,64,0':chest(),'2,64,1':['oak_wall_sign',{facing:'south'},null]}),[null])
+})
+test('signs that stand by themselves are told apart from those at a chest', () => {
+  const sign = text => ['oak_wall_sign',{facing:'south'},text]
+  const seen = boards(world({'2,64,0':chest(),'2,64,1':sign('Wheat'),'5,64,5':sign('Beet\nfarm'),'6,64,5':['oak_sign',{rotation:3},'Tree farm'],'8,64,5':sign('')}))
+  assert.deepEqual(seen.signs.map(s => [s.position.join(),s.text]).sort(),[['5,64,5','Beet farm'],['6,64,5','Tree farm']])
 })
 test('a word split in two is still the same thing', () => {
   const read = text => meaning({registry},text).of ?? null

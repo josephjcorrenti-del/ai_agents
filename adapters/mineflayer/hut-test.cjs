@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const {Vec3} = require('vec3')
 const {huts, shut, open, inside} = require('./hut.cjs')
 const {sealed} = require('./shelter.cjs')
+const {settle} = require('./bag.cjs')
 const Block = require('prismarine-block')('1.21.1')
 const data = require('minecraft-data')('1.21.1')
 const signal = new AbortController().signal
@@ -64,6 +65,19 @@ test('something else in the place of his block is not dug', async () => {
   bot.cells.set('1,64,0','chest')
   await open(bot,shell,signal)
   assert.equal(bot.cells.get('1,64,0'),'chest')
+})
+test('a server that does not say what is in his bag stops nothing', async () => {
+  assert.equal(await settle({}),false)
+  assert.equal(await settle({_syncWindow:async () => {}}),true)
+  assert.equal(await settle({_syncWindow:() => new Promise(() => {})},20),false)
+  assert.equal(await settle({_syncWindow:async () => { throw Error('Event setWindowItems:0 did not fire within timeout of 20000ms') }}),false)
+  const bot = setup()
+  bot._syncWindow = async () => { throw Error('no answer') }
+  assert.equal((await shut(bot,signal)).length,10)
+  const other = setup(), shell = [], equip = other.equip
+  other.equip = async (...a) => { if (shell.length === 2) throw Error('no answer'); await equip(...a); other.heldItem = {...other.heldItem,slot:-1,count:9} }
+  await assert.rejects(shut(other,signal,shell),/shelter-blocked/)
+  assert.equal(shell.length,2)
 })
 test('what he placed is known when he is cut short', async () => {
   const bot = setup(), stop = new AbortController(), shell = [], place = bot.placeBlock

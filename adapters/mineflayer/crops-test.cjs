@@ -61,10 +61,24 @@ test('does nothing out of reach, for an unknown crop or when called away', async
   await assert.rejects(tend(bot,{crop:'wheat',targets:[[0,64,1],[0,64,1]]},signal),/health-dropped/)
 })
 test('takes a pumpkin from its stem, not one that was put there', () => {
-  const patch = {'0,63,1':'farmland','0,64,1':'attached_pumpkin_stem:east','1,63,1':'dirt','1,64,1':'pumpkin','3,63,1':'farmland','3,64,1':'pumpkin_stem:3','6,63,1':'dirt','6,64,1':'pumpkin'}
+  const patch = {'0,63,1':'farmland','0,64,1':'attached_pumpkin_stem:east','1,63,1':'dirt','1,64,1':'pumpkin','3,63,1':'farmland','3,64,1':'pumpkin_stem:3','8,63,1':'dirt','8,64,1':'pumpkin','4,63,2':'stone','4,64,2':'pumpkin'}
   const seen = fields(setup({...patch,'4,63,1':'farmland'}))
   assert.deepEqual(seen.fields,{pumpkin:{ripe:[[1,64,1]],growing:[[3,64,1]]}})
   assert.deepEqual(seen.bare,{}) // The ground beside a stem is for its fruit.
+})
+test('a pumpkin patch keeps its pattern when half of it was trampled', () => {
+  const patch = {'3,63,4':'water'}
+  for (let x=0;x<7;x++) for (let z=1;z<8;z++) if (x+z !== 7 || x !== 3) {
+    const stem = (x+z)%2 === 0
+    patch[`${x},63,${z}`] = stem && x < 4 ? 'farmland' : 'grass_block'
+    if (stem && x < 4) patch[`${x},64,${z}`] = 'pumpkin_stem:7'
+  }
+  Object.assign(patch,{'5,64,4':'pumpkin','6,64,3':'pumpkin'})
+  const seen = fields(setup(patch)), at = p => p.join()
+  assert.deepEqual(seen.fields.pumpkin.ripe.map(at).sort(),['5,64,4','6,64,3'])
+  assert.deepEqual(seen.trampled.map(at).sort(),['4,64,2','4,64,4','4,64,6','5,64,1','5,64,3','5,64,5','5,64,7','6,64,2','6,64,4','6,64,6'].sort())
+  assert.ok(seen.patches.pumpkin.length > seen.trampled.length)
+  assert.deepEqual(fields(setup({...patch,'0,64,1':'pumpkin_stem:7'})).trampled,[]) // No pattern, so nobody knows.
 })
 test('plants a stem only where fruit has room', async () => {
   const bot = setup(plot([null,null,null]),{pumpkin_seeds:3})

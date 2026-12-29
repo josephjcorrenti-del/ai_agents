@@ -30,7 +30,7 @@ is optional.
   Ask “where is the spider spawner?” or “what places do you know?”, and say “forget the cave” when it is gone.
 - “Adam, go to sleep” works at night and in thunderstorms.
 - “Adam, harvest the tree farm” cuts the grown trees, plants new ones in their places and brings the wood home. “Adam, harvest a tree” cuts one.
-- “Adam, plant some trees” makes a tree farm near home from the saplings he has or finds in the chest.
+- “Adam, plant some trees” looks after the tree farm: he cuts what is grown, plants again and brings the wood home. With a sign “Tree farm” he does it there and also cuts wild trees close to it, otherwise near home.
 - In a thunderstorm he takes shelter, as at night. With a bed he tries to sleep first, which ends the storm when you sleep too.
 - “Adam, make a bed” works the same way. Caesar picks the colour, and Adam hunts sheep for the wool. He spares
   lambs and animals that are named or near a fence. He cuts the natural leaves under a sheep in a tree, and first
@@ -94,7 +94,9 @@ is optional.
   back, then he is done.
 - “Adam, work on the farm” tends every field near home. “Adam, harvest the wheat” or “Adam, work on the sugar cane farm”
   tends one. He cuts what is ripe, plants again with seeds he finds or takes from the chest, and stores the harvest at home.
-  He knows wheat, beetroot, carrots, potatoes, sugar cane, pumpkins and melons. “Adam, expand the beet garden” makes a laid-out field bigger when there are seeds. What was trampled in a field is hoed and planted again. Fruit is cut only from its own stem.
+  He knows wheat, beetroot, carrots, potatoes, sugar cane, pumpkins and melons. “Adam, expand the beet garden” makes a laid-out field bigger when there are seeds. What was trampled in a field is hoed and planted again. Fruit is cut from its stem, or in a patch of its kind when the stem was trampled.
+- Name places that belong to home: put up a sign that says `Tree farm`, `Beet farm`, `Wheat and beet farm` or `Farm`, or stand there and say
+  “Hermione, this is the beet farm”. From then on he plants trees and lays out fields there. “Hermione, forget the beet farm” takes a spoken name back.
 - “Adam, make bread” works for most things the game has a recipe for. He takes what is in the chests, harvests or gathers
   the rest where he can, and otherwise names what is missing. “Adam, cook the beef” uses the furnace.
 - “Adam, how do you make a piston?” is answered by Hermione, also for things Adam cannot make yet. Hermione keeps the recipes

@@ -38,12 +38,12 @@ def pressing(idea, fed, knowledge):
     return idea.kind in knowledge.policy["initiative"]["first"] or not fed and (idea.kind == "farm" or idea.goal in knowledge.policy["food"]["eat"])
 
 
-def ideas(carried, stored, farms, knowledge, diary, craft, ore=None, elsewhere=None, press=None, sort=None):
+def ideas(carried, stored, farms, knowledge, diary, craft, ore=None, elsewhere=None, press=None, sort=None, trees=False):
     """Everything worth doing now, best first. `stored` is what the chests at home hold, `farms` whether crops are known near home,
     `craft` tells whether so many of an item can be made from what there is, `ore` what to go mining for, if there is a mine he knows,
-    `elsewhere` what lies in the outposts. That need not be gathered again, but it is not at hand either."""
+    `trees` whether some stand at the tree farm, `elsewhere` what lies in the outposts. That need not be gathered again, but it is not at hand either."""
     rules, found = knowledge.policy["initiative"], []
-    if any(owned_sapling in knowledge.mechanics["trees"]["saplings"] for owned_sapling in (*carried, *stored)):
+    if trees or any(owned_sapling in knowledge.mechanics["trees"]["saplings"] for owned_sapling in (*carried, *stored)):
         found.append(Idea("trees"))
     if farms:
         found.append(Idea("farm"))
