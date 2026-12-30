@@ -662,6 +662,8 @@ SCENARIOS = {
         containers={"-3,64,-3": dict(cobblestone=90, torch=60, stone_pickaxe=5, bread=9, oak_log=80, coal=60, charcoal=12)},
         player=miner(dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"), dict(told=["Back from the mine", 2], wait=100, say="Agent, go spelunking"),
             dict(told=["There is a cave behind this. I'm breaking through,", 1], wait=60, lay={k: "torch" for k in ("20,51,28", "24,51,28", "22,51,25", "22,51,31")}))), None, None),
+    "signed out in the middle of a dig": (dict(MINER, orders=3, seconds=110, policy=SHORT, player=miner(), strayed=dict(at=[26.5, 44, -15.5], blocks={f"26,{y},{-z}": "air" for y in (44, 45) for z in range(1, 17)}),
+        says="I'm home", shuns=["over the water"], later=[dict(say="Agent, go home", wait=20)]), None, None),
     "breaks through to a cavern": (dict(MINER, orders=4, seconds=190, policy=dict(SHORT, mine=dict(trip=24)), treasure=dict(raw_iron=1), unhurt=True,
         containers={"-3,64,-3": dict(cobblestone=30, torch=40, stone_pickaxe=3, bread=9)},
         blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {f"{x},{y},{z}": "air" for x in range(20, 44) for y in range(44, 49) for z in range(-22, -9)}
@@ -1027,6 +1029,9 @@ def run(name):
             if later := spec.get("later"):  # Sign out, and go on in a new session with the same files.
                 left_off = json.loads((cache / "world.json").read_text())
                 left_off["player"]["script"] = later
+                if strayed := spec.get("strayed"):  # He was cut short while digging: he stands where his map does not reach.
+                    left_off["start"] = strayed["at"]
+                    left_off["blocks"] |= strayed["blocks"]
                 (cache / "world.json").write_text(json.dumps(left_off))
                 spec["orders"] = 1
                 code = (None if spec.get("cut") else code) or asyncio.run(limited())

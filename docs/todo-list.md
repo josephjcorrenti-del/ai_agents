@@ -373,6 +373,9 @@ The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 
 - [x] Keep a tunnel closed for the whole trip, take cobbled deepslate when cobblestone is short, and do not plan a way to ore over a hole in the floor. All three went wrong on that trip.
 - [ ] Verify live: a fight in a shallow cave, and closing the main stairs.
 - [ ] Three cave spiders waiting right behind a corner. In simulation he had to sign out, badly hurt, in 3 of 20 such trips.
+- [x] Verify live: he finds his way out after he was signed out in the middle of a dig (decision 367). Home from height -52 in 98 seconds (2026-12-30, `experiment_003`).
+- [ ] Understand "follow me" (the owner asked Adam on 2026-12-30).
+- [x] Verify live: the lower part of the big cave, from about (-49, 25, -676), with the limit of 40 blocks (decision 366). Two trips without a fight, 6 raw iron (2026-12-30, `experiment_003`).
 - [ ] Note cave openings on the surface while exploring, and begin with those.
 - [ ] Close small gaps in a tunnel floor, such as the one at (-94, 3, -631). About 20 tunnels lie beyond it.
 - [x] Say "I'm out" and not "I couldn't get out of the mine" when he did get out (2026-12-30).

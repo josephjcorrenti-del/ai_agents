@@ -263,7 +263,7 @@
     "precious": ["diamond", "redstone"],
     "stairs": 8,
     "glimpse": 6,
-    "caves": {"deepest": 32, "crowd": 2, "health": 18, "rest": 60, "steps": 5, "light": 7, "lit": 8, "driven": 2},
+    "caves": {"deepest": 40, "crowd": 2, "health": 18, "rest": 60, "steps": 5, "light": 7, "lit": 8, "driven": 2},
     "armor": ["iron_chestplate", "iron_leggings", "iron_helmet", "iron_boots"],
     "rubble": 256,
     "filler": 4,

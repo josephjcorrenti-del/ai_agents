@@ -39,6 +39,7 @@ WAIT = 2  # Seconds he waits before he looks again whether the mining room is fr
 DOOR = 6  # So far from the middle of the mining room he waits while somebody else is in it.
 SYNC = 10  # Seconds between two looks at what others have added to the map of the mine.
 SIGHT = 16  # So many steps away he sees ore himself. Hermione only names what lies further off.
+LOST = 24  # So far past the end of his map he may be when he was cut short while digging.
 EXPLORED = "I have seen all I can reach down here"
 CHARGE = 8  # From so close he runs up to an archer in a cave. From further away he gets out of its sight.
 BREACH = 4  # So far he digs on to break through to a cave.
@@ -4472,10 +4473,26 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if not assignments.failed(entry, job.trouble, rules["retry_seconds"], rules["tries"]):
                 await say("aside", by=planner, item=plural(entry["goal"].removeprefix("$"), entry["quantity"]), tries=entry["tries"])
 
+    async def rejoin():
+        """Signed out or stopped while digging, he stands past the end of what his map shows. One look joins it to the mine again."""
+        if not body.get("position"):
+            await execute(None, "survey", None)
+        if not body.get("position") or mine.entrance is None:
+            return
+        here = standing()
+        if here[1] > mine.entrance[1]-3 or underground() or link.threats or not any(gap(here, p) <= LOST for p in mine.places):
+            return
+        passed, events = await execute(None, "survey", dict(mine=True))
+        view = events[-1]["result"].get("mine") if passed else None
+        if view and mine.places & {tuple(p) for p in view["places"]}:
+            mine.take(view, standing())
+            mine.save()
+
     async def obey(wanted):
         """Carry out one order. When an action fails so badly that he has to sign in again, the new session may go on with it."""
         busy, link.working = link.working, True
         try:
+            await rejoin()
             return await carry_out(wanted)
         finally:
             link.working = busy
@@ -4677,6 +4694,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             remembered(state.folder() / "sessions.jsonl", config, "overworld")
         if await player.execute(config, "inspect", "auto", cache, link=link):
             return 1
+        await rejoin()
         print(f"{requests['name']} is online and listening to {config.commander}. "
               "Say it in the game chat, or type it here. "
               "Press Enter on an empty line to sign out.", flush=True)

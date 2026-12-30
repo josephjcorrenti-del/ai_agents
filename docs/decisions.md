@@ -401,6 +401,8 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 363 | He looks for ore just below the surface of a block and not 5 cm inside it. Right beside a wall he now sees ore up to 16 blocks along it, and no longer only 5. Hermione only names ore that is more than 16 steps away. |
 | 364 | A block that opens, such as a furnace or a chest, he only builds against while sneaking. A window that opened by mistake is closed before the next thing he does. With one open he can take nothing in hand, no block, no bed and no sword. |
 | 365 | When he is leaving the caverns because he has seen all, and learns on the way out that there is more, he turns back. That happens when a spawner has been lit since he last saw it. |
+| 366 | Caves may now be up to 40 blocks below the entrance of the mine, and no longer 32 (owner, 2026-12-30). The big cave near home was seen as far as he could reach, on three trips without harm. |
+| 367 | Whoever is cut short while digging stands past the end of his map. At the next start, and before every order, he looks around and joins that place to the mine again. On 2026-12-30 Adam was signed out in a tunnel at height -52 and then looked for a way over the water. |
 
 ## Earlier IDs
 
