@@ -11,7 +11,10 @@ const {glide} = require('./glide.cjs')
 const reach = 20 // How far he looks along open ways.
 const most = 600 // Places reported at once.
 const sight = 16
+// The middle of a block and of its sides. Just below the surface, so that he also sees ore in a wall he looks along.
+const faces = [[.5,.5,.5],[.5,.99,.5],[.5,.01,.5],[.01,.5,.5],[.99,.5,.5],[.5,.5,.01],[.5,.5,.99]]
 const glow = 14 // How far torches are noticed.
+const judge = 31 // So close he can tell whether a spawner is lit, or gone.
 const nest = 32 // How far spawners are noticed. One wakes when he is within 16 blocks, so he has to know before that.
 const ways = {west:[-1,0],east:[1,0],north:[0,-1],south:[0,1]}
 const axes = Object.values(ways)
@@ -104,6 +107,26 @@ function light(bot, here) {
   return best
 }
 
+// Whether every spot where this spawner can put a monster is well lit: four blocks to each side, one up and one down.
+// Nothing comes out of it then. Judged again after a while, because a torch can go.
+const judged = new WeakMap()
+function tame(bot, p) {
+  if (!judged.has(bot)) {
+    const memory = {tick:0,spots:new Map()}
+    judged.set(bot,memory)
+    bot.on?.('physicsTick',() => { memory.tick++ })
+  }
+  const known = judged.get(bot), key = p.toString(), last = known.spots.get(key)
+  if (last && known.tick-last.at < 400) return last.lit
+  let lit = true
+  for (let x=-4;lit && x<=4;x++) for (let y=-1;lit && y<=1;y++) for (let z=-4;lit && z<=4;z++) {
+    const q = p.offset(x,y,z), b = read(bot,q)
+    lit = !!b && (!free(b) && !/torch$|^cobweb$/.test(b.name) || light(bot,q) >= current().policy.mine.caves.lit)
+  }
+  known.spots.set(key,{at:known.tick,lit})
+  return lit
+}
+
 function prospect(bot) {
   const here = bot.entity.position.floored(), eye = bot.entity.position.offset(0,bot.entity.eyeHeight || 1.62,0)
   const ores = [], near = [], lights = [], picks = pickaxes(bot).filter(usable)
@@ -113,18 +136,19 @@ function prospect(bot) {
     const close = Math.max(Math.abs(x),Math.abs(y),Math.abs(z)) <= glow
     if (ore(b) && p.distanceTo(here) <= 3) near.push(at(p)) // Only to tell whether ore he remembers is still there.
     if (close && /torch$|lantern$|glowstone$/.test(b.name)) lights.push(at(p))
-    else if (ore(b) && [[.5,.5,.5],[.5,.95,.5],[.5,.05,.5],[.05,.5,.5],[.95,.5,.5],[.5,.5,.05],[.5,.5,.95]].some(d => {
+    else if (ore(b) && faces.some(d => {
       const way = p.offset(...d).minus(eye)
       return bot.world?.raycast(eye,way.normalize(),sight+4)?.position?.equals(p)
     })) ores.push({name:b.name,at:at(p),hard:!picks.some(i => b.canHarvest(i.type))})
   }
   const spawners = (bot.findBlocks?.({matching:b => /spawner$/.test(b.name),maxDistance:nest,count:16}) ?? []).map(at)
+  const lit = spawners.filter(p => new Vec3(...p).distanceTo(here) <= judge && tame(bot,new Vec3(...p)))
   const places = open(bot)
   // Places he could walk to, but does not see from here.
   const unseen = places.filter(p => { const way = p.offset(.5,1,.5).minus(eye), far = way.norm(); return far > 1.5 && (far > sight || bot.world?.raycast(eye,way.normalize(),far)) }).map(at)
   // What his pickaxes can break, also for ore that he remembers and does not see from here.
   const breaks = Object.values(bot.registry?.blocksByName ?? {}).filter(b => ore(b) && picks.some(i => !b.harvestTools || b.harvestTools[i.type])).map(b => b.name)
-  return {light:light(bot,here),places:places.map(at),barred:barriers(bot,places),whole:places.length < most,unseen,sky:places.filter(p => sky(bot,p)).map(at),ores:ores.slice(0,64),near,breaks,lights,spawners,room:bot.inventory.emptySlotCount(),
+  return {light:light(bot,here),places:places.map(at),barred:barriers(bot,places),whole:places.length < most,unseen,sky:places.filter(p => sky(bot,p)).map(at),ores:ores.slice(0,64),near,breaks,lights,spawners,lit,judge,room:bot.inventory.emptySlotCount(),
     tools:pickaxes(bot).flatMap(i => Array(i.count).fill({name:i.name,remaining:left(i),...(fine(i) ? {fine:true} : {})}))}
 }
 
@@ -445,6 +469,38 @@ async function mend(bot, hole, signal) {
   return false
 }
 
+// Whether somebody stands in this place. What lies about there does not count.
+const taken = (bot, hole) => Object.values(bot.entities).some(e => {
+  if (e === bot.entity || !e.position || ['object','orb','other','projectile'].includes(e.type)) return false
+  const {x,y,z} = e.position, reach = .5+(e.width ?? .6)/2
+  return Math.abs(x-hole.x-.5) < reach && Math.abs(z-hole.z-.5) < reach && y < hole.y+1 && y+(e.height ?? 1.8) > hole.y
+})
+// Close the way beside him with rubble, so that nothing comes after him, also on stairs. Return whether it is closed.
+async function plug(bot, {cell}, signal) {
+  if (!point(cell)) throw Error('invalid-command')
+  const here = bot.entity.position.floored(), gap = new Vec3(...cell)
+  if (!ready(bot) || gap.y !== here.y || Math.abs(gap.x-here.x)+Math.abs(gap.z-here.z) !== 1) throw Error('start-mismatch')
+  // Up to where he can jump. Where it is higher than that, the rest is out of reach for what walks.
+  for (let h=0;h<4;h++) {
+    const hole = gap.offset(0,h,0)
+    if (h > 1 && !free(read(bot,here.offset(0,h,0)))) break // Nothing gets to him over there.
+    for (let tries=0;tries<2 && free(read(bot,hole));tries++) {
+      signal.throwIfAborted()
+      const item = filler(bot)
+      // Nothing can be put where somebody stands, and every try costs time with something at his heels.
+      if (!item || taken(bot,hole)) return false
+      if (bot.heldItem?.slot !== item.slot) await bot.equip(item,'hand')
+      const d = [[0,-1,0],...six].map(n => new Vec3(...n)).find(n => solid(read(bot,hole.plus(n))) && !hole.plus(n).equals(here))
+      if (!d) return false
+      await bot.lookAt(hole.plus(d).offset(.5,.5,.5).minus(d.scaled(.5)),true)
+      try { await bot.placeBlock(read(bot,hole.plus(d)),d.scaled(-1)) } catch { /* Judged by the block below. */ }
+      await bot._syncWindow?.(bot.inventory)
+    }
+    if (free(read(bot,hole))) return false
+  }
+  return true
+}
+
 // A cell one block lower than where he stands is a step of stairs, three blocks high so that he can climb back.
 async function delve(bot, {cells=[],ores=[],breach=false}, signal, halted=() => false) {
   if (![cells,ores].every(l => Array.isArray(l) && l.every(point)) || cells.length > 8 || ores.length > 8 || !cells.length === !ores.length) throw Error('invalid-command')
@@ -556,4 +612,4 @@ async function shed(bot, {items}, signal) {
   }
   return gone
 }
-module.exports = {barriers, corner, buried, unbury, light, firm, niche, below, brackets, soft, spade, prospect, open, flight, objection, around, tread, delve, torch, shed}
+module.exports = {tame, barriers, plug, corner, buried, unbury, light, firm, niche, below, brackets, soft, spade, prospect, open, flight, objection, around, tread, delve, torch, shed}

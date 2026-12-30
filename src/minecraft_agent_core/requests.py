@@ -10,7 +10,7 @@ def words(text):
 
 
 VERBS = ("get", "make", "find", "need", "cook", "recipe", "held")
-TEMPLATES = ("mine_here", "stored", "toward", "field", "plot", "dig_for", "sort_of", "mark", "mark_at", "unmark")  # Openings, and phrases with a gap to fill.
+TEMPLATES = ("mine_here", "stored", "toward", "field", "plot", "dig_for", "suit", "sort_of", "mark", "mark_at", "unmark")  # Openings, and phrases with a gap to fill.
 CLOSE = .88  # How much alike two phrases must be to count as the same, and two names of things.
 NAME = .8  # How much alike a misspelled name must be, when a line begins with it.
 GUESS = .6  # How much alike a phrase must be to be offered as a guess.
@@ -117,6 +117,10 @@ def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), fou
             return "farm", crop, 1
         if crop in crops and phrase in [fill(text, crop=word) for text in requests["phrases"]["plot"]]:
             return "plot", crop, 1
+    # "Make armor" alone means the first kind.
+    for word, kind in {"": next(iter(rules["suits"].values())), **rules["suits"]}.items():
+        if kind+"_chestplate" in recipes and phrase in [" ".join(fill(text, suit=word).split()) for text in requests["phrases"]["suit"]]:
+            return "suit", kind, 1
     for name in (*materials, *found):
         plain_name = label(name.removeprefix("raw_"))
         if any(phrase == fill(text, ore=word) for text in requests["phrases"]["dig_for"] for word in (plain_name, plain_name+" ore", plain_name+"s")):

@@ -738,6 +738,7 @@
             "trees",
             "sleep",
             "dig_for",
+            "suit",
             "plot",
             "mark",
             "mark_at",
@@ -959,6 +960,15 @@
               "items": {
                 "type": "string",
                 "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "suit": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^([a-z0-9]+ )*\\{suit\\}( [a-z0-9]+)*$"
               }
             },
             "dig_for": {
@@ -1362,8 +1372,14 @@
             "stairs_end",
             "breach",
             "wearing",
+            "cave_full",
+            "cave_bad",
+            "plugged",
+            "healing",
             "spelunking",
             "spawner",
+            "spawner_lit",
+            "onward",
             "descending",
             "following",
             "leftover",
@@ -2026,11 +2042,35 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
+            "cave_full": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "cave_bad": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "plugged": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "healing": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
             "wearing": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "spelunking": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "onward": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "spawner_lit": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
@@ -2210,7 +2250,8 @@
             "courtesy",
             "links",
             "refusals",
-            "handful"
+            "handful",
+            "suits"
           ],
           "properties": {
             "ignore": {
@@ -2288,6 +2329,17 @@
               "items": {
                 "type": "string",
                 "pattern": "^[a-z0-9']+( [a-z0-9']+)*$"
+              }
+            },
+            "suits": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[a-z]+$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[a-z_]+$"
               }
             },
             "handful": {
@@ -3592,6 +3644,7 @@
         "precious",
         "stairs",
         "glimpse",
+        "caves",
         "armor"
       ],
       "properties": {
@@ -3606,6 +3659,21 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 32
+        },
+        "caves": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["deepest", "crowd", "health", "rest", "steps", "light", "lit", "driven"],
+          "properties": {
+            "deepest": {"type": "integer", "minimum": 8, "maximum": 128},
+            "crowd": {"type": "integer", "minimum": 1, "maximum": 8},
+            "health": {"type": "integer", "minimum": 1, "maximum": 20},
+            "rest": {"type": "integer", "minimum": 1, "maximum": 300},
+            "steps": {"type": "integer", "minimum": 2, "maximum": 17},
+            "light": {"type": "integer", "minimum": 0, "maximum": 14},
+            "lit": {"type": "integer", "minimum": 1, "maximum": 14},
+            "driven": {"type": "integer", "minimum": 1, "maximum": 9}
+          }
         },
         "glimpse": {
           "type": "integer",

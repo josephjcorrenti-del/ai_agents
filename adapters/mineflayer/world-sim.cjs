@@ -12,6 +12,7 @@ const WorldSync = require('prismarine-world/src/worldsync')
 const {current} = require('./knowledge.cjs')
 const {savedWorld} = require('./saved-world.cjs')
 const {scoutStream} = require('./bridge.cjs')
+const {tame} = require('./mine.cjs')
 
 const file = path.join(process.argv[2],'world.json')
 const spec = JSON.parse(fs.readFileSync(file))
@@ -122,7 +123,12 @@ function createBot(options) {
   })
   const armor = {head:5,torso:6,legs:7,feet:8}
   for (const [place,name] of Object.entries(spec.armor ?? {})) slots[armor[place]] = {name,count:1,slot:armor[place],type:data.itemsByName[name].id}
+  // Opened by mistake. While it stays open he can take nothing in hand.
+  let stray = null
+  const close = bot.closeWindow
+  bot.closeWindow = async window => { if (window !== stray) return close?.call(bot,window); stray = bot.currentWindow = null }
   bot.equip = async (item,place) => {
+    if (stray) throw Error('Simulated window is open')
     if (armor[place]) {
       slots[armor[place]] = {...item,count:1,slot:armor[place]}
       if (!--item.count) slots[item.slot] = null
@@ -282,6 +288,13 @@ function createBot(options) {
   }
   bot.placeBlock = async (block,face) => {
     const item = bot.heldItem
+    if (/^(furnace|crafting_table|chest)$/.test(block.name) && !controls.sneak && !item.name.endsWith('_sign')) {
+      stray = bot.currentWindow = {}
+      throw Error('Simulated block opens instead')
+    }
+    const spot = block.position.plus(face)
+    // As in the game, nothing solid goes where somebody stands.
+    if (!item.name.endsWith('torch') && Object.values(bot.entities).some(e => e !== bot.entity && e.speed && Math.abs(e.position.x-spot.x-.5) < .8 && Math.abs(e.position.z-spot.z-.5) < .8 && e.position.y < spot.y+1 && e.position.y+(e.height ?? 1.8) > spot.y)) throw Error('Simulated body in the way')
     if (planted[item.name] && (block.name !== 'farmland' || read(block.position.plus(face)).name !== 'air')) throw Error('Simulated planting refused')
     if (item.name.endsWith('_bed')) {
       // The other half goes the way he looks.
@@ -425,9 +438,9 @@ function createBot(options) {
   }
 
   // Mobs walk straight at the player on the surface and hit once a second when close.
-  for (const {name,at,health=20,hurts=3,speed=.115,steady=false,bow=false} of spec.mobs ?? []) {
+  for (const {name,at,health=20,hurts=3,speed=.115,steady=false,bow=false,sighted=false,strays=false} of spec.mobs ?? []) {
     const id = nextId++
-    bot.entities[id] = {id,name,health,hurts,speed,steady,bow,height:{spider:.9,cave_spider:.5}[name] ?? 1.8,position:new Vec3(...at),wait:0,safe:0}
+    bot.entities[id] = {id,name,health,hurts,speed,steady,bow,sighted,strays,height:{spider:.9,cave_spider:.5}[name] ?? 1.8,position:new Vec3(...at),wait:0,safe:0}
   }
   // Animals wander about, and run when hit.
   for (const {name='sheep',at,color=0} of spec.animals ?? []) {
@@ -476,24 +489,37 @@ function createBot(options) {
   const poison = data.effectsByName.Poison.id, lairs = Object.entries(spec.blocks ?? {}).filter(([,name]) => name === 'spawner').map(([at]) => new Vec3(...at.split(',').map(Number)))
   bot.findBlocks = ({matching,maxDistance}) => lairs.filter(p => p.distanceTo(bot.entity.position) <= maxDistance && matching(read(p)))
   let brood = 0
+  let calm = 0
   const haunt = () => {
+    // As in the game, with a full stomach. Only on request, so that other checks stay as hard as they were.
+    if (spec.heals && ++calm % 80 === 0 && bot.food >= 18 && bot.health > 0 && bot.health < 20) { bot.health = Math.min(20,bot.health+1); bot.emit('health') }
     const sick = bot.entity.effects[poison]
     if (sick) {
       if (sick.duration-- % 25 === 0 && bot.health > 1) { bot.health = Math.max(1,bot.health-1); bot.emit('health') }
       if (sick.duration <= 0) delete bot.entity.effects[poison]
     }
-    for (const p of lairs) if (p.distanceTo(bot.entity.position) <= 16 && brood++ % 200 === 0 && Object.values(bot.entities).filter(e => e.name === 'cave_spider').length < 4) {
+    for (const p of lairs) if (p.distanceTo(bot.entity.position) <= 16 && !tame(bot,p) && brood++ % 200 === 0 && Object.values(bot.entities).filter(e => e.name === 'cave_spider').length < 4) {
       const id = nextId++
       bot.entities[id] = {id,name:'cave_spider',health:12,hurts:2,speed:.14,height:.5,position:p.offset(1.5,0,.5),wait:0,safe:0}
       spec.woken = true
     }
   }
+  let clock = 0, bitten = -99, blow = 0
   const prowl = () => {
+    clock++
     const me = bot.entity.position
     for (const mob of Object.values(bot.entities)) {
       if (!mob.speed) continue
       const p = mob.position, way = me.minus(p), flat = Math.hypot(way.x,way.z)
       mob.safe--; mob.wait--
+      if (mob.strays && way.norm() < 4) mob.met = true
+      if (mob.met && way.norm() > 10) { delete bot.entities[mob.id]; continue } // It has lost him, and goes away.
+      if (mob.sighted) {
+        // As in the game, it comes only once it has seen him.
+        const from = p.offset(0,(mob.height ?? 1.8)*.85,0), line = me.offset(0,1.2,0).minus(from)
+        if (line.norm() > 16 || bot.world.raycast(from,line.clone().normalize(),line.norm())) continue
+        mob.sighted = false
+      }
       if (mob.name === 'phantom') {
         // Out of the sky, a bite, and up again. Too fast to run from.
         const up = mob.push-- > 0, goal = up ? me.offset(6,9,0) : me.offset(0,.6,0), to = goal.minus(p), far = to.norm() || 1
@@ -526,6 +552,9 @@ function createBot(options) {
       }
       if (!mob.bow && flat < 1.4 && Math.abs(way.y) < 1.5 && mob.wait <= 0) {
         mob.wait = 20
+        // As in the game, a blow within half a second after another one that was as hard does nothing.
+        if (clock-bitten < 10 && mob.hurts <= blow) continue
+        bitten = clock; blow = mob.hurts
         if (mob.name === 'cave_spider') bot.entity.effects[poison] = {id:poison,amplifier:0,duration:140}
         bot.health = Math.max(0,bot.health-mob.hurts)
         bot.emit('health')
@@ -620,6 +649,7 @@ function createBot(options) {
       if (next.signs) nail(spec.signs = {...spec.signs,...next.signs})
       if (next.to) body.position = new Vec3(...next.to)
       if (next.gone) bot.players[name].entity = null
+      for (const [spot,name] of Object.entries(next.lay ?? {})) put(new Vec3(...spot.split(',').map(Number)),name)
       if (next.storm !== undefined) Object.assign(bot,{isRaining:next.storm,thunderState:next.storm ? 1 : 0})
       if (next.storm === false) for (const e of Object.values(bot.entities)) if (e.name === 'phantom') delete bot.entities[e.id] // Daylight burns them.
       if (next.night) bot.time.isDay = false

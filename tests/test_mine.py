@@ -394,6 +394,77 @@ class MineTest(unittest.TestCase):
         self.assertEqual(recall([dict(name=MINE, position=[1, 2, 3])], "the mine", (0, 0, 0), requests["items"])["position"], [1, 2, 3])
 
 
+class SpawnerTest(unittest.TestCase):
+    def test_a_lit_spawner_is_safe_until_it_is_dark_and_a_broken_one_is_forgotten(self):
+        nest, here = (25, 39, 6), (25, 39, 0)
+        mine = known(spawners=[nest])
+        def look(spawners, lit, at=here):
+            mine.take(dict(view(spawners=spawners), lit=[list(p) for p in lit], judge=24), at)
+            return mine.quiet(here, RULES["keep_off"])
+        self.assertFalse(look([nest], []))
+        self.assertTrue(look([nest], [nest]))
+        self.assertTrue(look([], [], at=(0, 64, 0)))  # From far away he cannot tell. What he knew stays.
+        self.assertFalse(look([nest], []))
+        self.assertTrue(look([], []))
+        self.assertEqual((mine.spawners, mine.lit), (set(), set()))
+
+    def test_the_light_is_kept_and_shared(self):
+        with tempfile.TemporaryDirectory() as home:
+            first = Mine(Path(home)/"m.json")
+            first.begin((0, 64, 0))
+            first.take(dict(view(spawners=[(20, 44, 5)]), lit=[[20, 44, 5]], judge=24), (20, 44, 0))
+            first.save()
+            self.assertEqual(Mine(Path(home)/"m.json").lit, {(20, 44, 5)})
+
+    def test_goes_far_for_common_ore_only_beside_a_cave(self):
+        cave = [(x, 44, z) for x in range(20, 32) for z in range(1, 12)]
+        ores = [("iron_ore", (32, 45, 9), False)]
+        self.assertEqual(known(places=STAIRS+cave, ores=ores).ore(STAIRS[0], RULES, goal=CAVERNS)[0], (32, 45, 9))
+        self.assertIsNone(known(ores=[("iron_ore", (35, 30, 1), False)]).ore(STAIRS[0], RULES, goal=CAVERNS))
+
+
+class StopTest(unittest.TestCase):
+    def test_a_closed_tunnel_stays_closed_for_the_whole_trip(self):
+        mine = known()
+        mine.seal(STAIRS[18], "south")
+        self.assertIsNone(mine.breach(STAIRS[5], RULES))
+        mine.trips += 1
+        mine.begin((0, 64, 0))
+        tunnel, path = mine.breach(STAIRS[5], RULES)
+        self.assertEqual((tunnel["start"], tunnel["direction"], path[-1]), (STAIRS[18], "south", STAIRS[18]))
+        tunnel.update(length=3, why="opened")
+        mine.seal(STAIRS[18], "south")  # Closed once more, it is the same tunnel.
+        self.assertEqual((len(mine.tunnels), tunnel["length"], tunnel["why"]), (1, 0, "cave"))
+
+    def test_no_way_to_ore_over_a_hole(self):
+        ore, stand = [("iron_ore", (20, 46, 4), False)], (20, 44, 0)
+        self.assertEqual(known(ores=ore).ore(stand, RULES)[2], [(20, 44, 1), (20, 44, 2), (20, 44, 3)])
+        found = known(places=[*STAIRS, (20, 43, 2)], ores=ore).ore(stand, RULES)
+        self.assertNotIn((20, 44, 2), found[2] if found else [])
+
+    def test_the_main_way_down_is_opened_again_on_the_next_trip(self):
+        with tempfile.TemporaryDirectory() as home:
+            first, second = Mine(Path(home)/"m.json"), Mine(Path(home)/"m.json")
+            first.begin((0, 64, 0))
+            first.take(view(), (0, 64, 0))
+            first.save()
+            second.refresh()
+            first.stop(STAIRS[18], STAIRS[19])
+            first.save()
+            self.assertIsNone(first.reopen(STAIRS[5], RULES))  # Not while what chased him is still behind it.
+            self.assertEqual(first.spine()[-1], STAIRS[18])
+            second.trips += 1
+            second.save()  # The other agent learns of it.
+            place, path = second.reopen(STAIRS[5], RULES)
+            self.assertEqual((place, path[-1]), (STAIRS[19], STAIRS[18]))
+            second.places.add(place)
+            self.assertIsNone(second.reopen(STAIRS[5], RULES))
+            second.save()
+            again = Mine(Path(home)/"m.json")
+            again.begin((0, 64, 0))
+            self.assertEqual((again.stops, again.spine()), (set(), STAIRS))
+
+
 class RoomTest(unittest.TestCase):
     def furnished(self):
         mine = known()

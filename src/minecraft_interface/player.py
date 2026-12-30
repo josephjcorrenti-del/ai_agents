@@ -179,6 +179,8 @@ def verify(request, events, knowledge=None):
                 and (not stoked["loaded"] or count(events[1]["state"], plan["input"]) - count(result["state"], plan["input"]) == stoked["loaded"]))
     if request["action"] == "torch":
         return result.get("placed") is True
+    if request["action"] == "plug":
+        return type(result.get("plugged")) is bool
     if request["action"] == "wear":
         return isinstance(result.get("worn"), list)
     if request["action"] == "shed":

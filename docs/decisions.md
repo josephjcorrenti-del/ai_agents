@@ -393,6 +393,14 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 355 | In the mine he charges a lone skeleton when he wears at least three pieces of iron armour or better and has at least 16 health. He breaks off below 10. Creepers he still runs from. |
 | 356 | Ordinary mining trips stay out of natural caves, and leave the ore in them and the tunnels beyond them alone. Only a trip to the caverns goes in. His own stairs and tunnels do not count as caves. |
 | 357 | The mine map keeps the steps that cannot be climbed, for example under a low ceiling, and forgets places whose floor or room has gone. Both come from every look around and stay between trips. |
+| 358 | Caves are taken the owner's way. He looks from the mouth of the tunnel and stays out when there is a creeper or more than one other monster. One monster he fights, an archer only from close by. Then he backs into the narrow way, waits until he is well, and lights before he mines. Only caves down to 32 blocks below the entrance count (`mine.caves`), so the large one at (-140, 5, -640) is left alone. Driven out on two trips, he marks the cave as dangerous and says so. |
+| 359 | With too much behind him he closes the way with cobblestone and takes 16 along for that. A side tunnel stays closed for the rest of that trip and opens again on a later one to the caverns. The main way down he closes only when something is after him, also when he cannot see it from the stairs; the map remembers it, and the next trip, whoever goes, digs it open. |
+| 360 | After an emergency sign-out the session ends. It no longer signs in again at once with the monster still there. Spiders count as dangerous underground by day as well. |
+| 361 | "Make iron armor" makes each missing piece and puts it on. "Sort" sorts the chests and "farm wood" fells trees. |
+| 362 | A spawner is no danger once every spot where it can put a monster has light level 8 or more (`mine.caves.lit`). From 30 blocks he can tell. When it goes dark again he keeps away again, and one that is gone is forgotten. On a trip to the caverns ore beside a cave he may enter is worth any way. |
+| 363 | He looks for ore just below the surface of a block and not 5 cm inside it. Right beside a wall he now sees ore up to 16 blocks along it, and no longer only 5. Hermione only names ore that is more than 16 steps away. |
+| 364 | A block that opens, such as a furnace or a chest, he only builds against while sneaking. A window that opened by mistake is closed before the next thing he does. With one open he can take nothing in hand, no block, no bed and no sword. |
+| 365 | When he is leaving the caverns because he has seen all, and learns on the way out that there is more, he turns back. That happens when a spawner has been lit since he last saw it. |
 
 ## Earlier IDs
 

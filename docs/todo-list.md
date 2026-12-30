@@ -271,6 +271,7 @@ Asked for by the owner on 2026-12-28, to be done right after mining. In this ord
 - [x] Go on when the server does not answer about the bag, instead of ending the session (Adam, storm of 2026-12-29). Verify live.
 - [x] Cut what is grown at the tree farm, wild trees as well, and plant again; Caesar has it in his rotation (owner, 2026-12-29). Seen live: Adam cut 12 and planted 10. 20 minutes later Caesar proposed it, and he cut 8 and planted 8.
 - [x] Take an axe to the trees (owner, 2026-12-29). Shown in simulation. Verify live.
+- [x] Take shelter beside a furnace or a chest (decision 364). In the storm of 2026-12-30 Adam opened the furnace instead, could take nothing in hand any more, and his session ended. Shown in simulation. Verify live.
 - [x] Walk to open ground when there is no place for a shelter (Eve in the pumpkin patch, 2026-12-29). Shown in simulation. Verify live.
 - [x] Harvest the whole pumpkin patch and mend what was trampled there (owner, 2026-12-29). Shown on a copy of the world: 18 of 18 cut, 13 planted. Seen live: Eve cut 57 and hoed 15 (2026-12-29).
 - [ ] Find out why Adam twice stood still for eight seconds after coming down a slope (`glide` stalled, 2026-12-29, 20:19 and 20:20 UTC). Not seen in simulation.
@@ -351,6 +352,7 @@ The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 
 - [x] Dig the stairs deeper, for diamonds and redstone (decision 348). On a copy of the world he dug all 42 steps down to height -52 in one trip.
 - [x] Verify live: "dig the stairs deeper". Adam dug all 42 steps, down to height -52, in one trip (2026-12-29, `experiment_003`).
 - [ ] Verify live: a trip for diamonds from the new stairs.
+- [ ] Dig a second level near height -58. The one at -52 is used up where he has dug: two trips on 2026-12-30 brought 2 flint and nothing. A comparison with a copy of the world showed that he left no ore he could see. Most diamonds and redstone are between -55 and -63. Small pools of lava lie between -54 and -57.
 - [ ] A second mining room near the bottom, when the way up and down takes too long.
 - [x] Go spelunking, first part: explore, light, break through and take the ore (decisions 349 to 351). On a copy of the world he mapped 300 new places on one trip.
 - [x] Verify live: "go spelunking" opens caverns. Eve broke through to the abandoned mine from four tunnels at height 44 (2026-12-29, `experiment_003`).
@@ -360,19 +362,22 @@ The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 
 - [x] Do not end a trip to the caverns at the first creeper or skeleton (decisions 354 and 355). Eve did twice on 2026-12-29.
 - [ ] Verify live: charging a skeleton, and going on after a creeper.
 - [ ] Milk against poison, and cutting through cobwebs. So far webs are a wall to them.
-- [ ] Put the spider spawner at (-75, 36, -652) out of action. Until then the large cavern on the stairs stays unexplored.
+- [x] Put the spider spawner at (-75, 36, -652) out of action. The owner lit it on 2026-12-30; a lit spawner counts as safe now (decision 362).
+- [x] Verify live: exploring the large cave at (-61, 33, -670), past the lit spawner: 52 raw copper, 2 raw iron and about 270 new places in one trip, without a fight (2026-12-30, `experiment_003`). There is more to see there.
+- [x] Turn back on the way out when a spawner turns out to be lit (decision 365). On 2026-12-30 he went home without seeing the cave. Shown in simulation. Verify live.
 - [x] Keep ordinary mining out of natural caves (decision 356). Both went into the large cave at (-140, 5, -640) for ore on 2026-12-29 and 2026-12-30 and signed out badly hurt.
 - [x] Stop getting stuck on steps that cannot be climbed and floors that are gone (decision 357). It explains all 67 such stops of 2026-12-29 and 2026-12-30.
 - [ ] Verify live: a full mining trip without going into a cave or getting stuck.
-- [ ] Caves the owner's way. Until then nobody is sent spelunking:
-  - Look from the mouth of the tunnel. Stay out when there is a creeper or more than one monster.
-  - Fight from the narrow tunnel, step back when it goes badly, and close it with cobblestone.
-  - Light a few steps at a time, and mine only what is lit and quiet. Heal before going on.
-  - After being driven out twice, mark the cave as dangerous and say so. The large one at (-140, 5, -640) starts out marked.
-  - Begin with caves near the surface, and note cave openings while exploring.
+- [x] Caves the owner's way (decisions 358 to 360): look first, stay out of a crowd, fight from the tunnel, close it, heal, light, then mine. Shown in simulation.
+- [x] Verify live: "go spelunking" stays out of a cave with a creeper in it and closes the tunnel (2026-12-30, `experiment_003`).
+- [x] Keep a tunnel closed for the whole trip, take cobbled deepslate when cobblestone is short, and do not plan a way to ore over a hole in the floor. All three went wrong on that trip.
+- [ ] Verify live: a fight in a shallow cave, and closing the main stairs.
+- [ ] Three cave spiders waiting right behind a corner. In simulation he had to sign out, badly hurt, in 3 of 20 such trips.
+- [ ] Note cave openings on the surface while exploring, and begin with those.
 - [ ] Close small gaps in a tunnel floor, such as the one at (-94, 3, -631). About 20 tunnels lie beyond it.
-- [ ] Say "I'm out" and not "I couldn't get out of the mine" when he did get out (2026-12-30).
-- [ ] Understand "sort", "farm wood" and "make iron armor".
+- [x] Say "I'm out" and not "I couldn't get out of the mine" when he did get out (2026-12-30).
+- [x] Understand "sort", "farm wood" and "make iron armor" (decision 361).
+- [ ] Verify live: "make iron armor".
 - [ ] The report after a mining trip names wheat and seeds that did not come from the mine.
 - [ ] Go spelunking, what is left:
   - Remember drops, water and lava in each cavern, and which ways lead in and out.

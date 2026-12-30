@@ -777,6 +777,54 @@
   [
    "Adam, can you go down the mine please",
    "mining"
+  ],
+  [
+   "adam sort",
+   "sort"
+  ],
+  [
+   "Adam, sort it please",
+   "sort"
+  ],
+  [
+   "Adam farm wood",
+   "fell"
+  ],
+  [
+   "adam make iron armor",
+   [
+    "suit",
+    "iron",
+    1
+   ]
+  ],
+  [
+   "Adam, make some armor",
+   [
+    "suit",
+    "iron",
+    1
+   ]
+  ],
+  [
+   "Adam, put on your armor",
+   [
+    "suit",
+    "iron",
+    1
+   ]
+  ],
+  [
+   "adam make iron helmet",
+   [
+    "make",
+    "iron_helmet",
+    1
+   ]
+  ],
+  [
+   "adam farm",
+   "farm"
   ]
  ]
 }

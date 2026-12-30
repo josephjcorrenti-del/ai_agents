@@ -21,7 +21,7 @@ from minecraft_agent_core import advice
 from minecraft_agent_core.initiative import fed, ideas, surplus
 from minecraft_agent_core.initiative import pressing as pressing_job
 from minecraft_agent_core.bases import Home, allowance, family, owned, supplies
-from minecraft_agent_core.mine import CAVERNS, ENOUGH, SEEN, Mine, Mining, charge, excess, fillers, lumps, plenty, shortage, smelted, harvested, treasures, worth
+from minecraft_agent_core.mine import CAVERNS, ENOUGH, SEEN, WARY, WAYS, Mine, Mining, charge, excess, fillers, lumps, plenty, shortage, smelted, harvested, treasures, worth
 from minecraft_knowledge.vanilla import knowledge_for
 from . import sites
 from minecraft_agent_core.inventory import totals
@@ -38,8 +38,10 @@ STRIDE = 17  # Places of a path the adapter walks in one go.
 WAIT = 2  # Seconds he waits before he looks again whether the mining room is free.
 DOOR = 6  # So far from the middle of the mining room he waits while somebody else is in it.
 SYNC = 10  # Seconds between two looks at what others have added to the map of the mine.
+SIGHT = 16  # So many steps away he sees ore himself. Hermione only names what lies further off.
+EXPLORED = "I have seen all I can reach down here"
+CHARGE = 8  # From so close he runs up to an archer in a cave. From further away he gets out of its sight.
 BREACH = 4  # So far he digs on to break through to a cave.
-PEEK = 9  # Places he walks on in a cavern before he looks around and lights it.
 PACES = 5  # Steps he gets along with one action, looking around included.
 SEA = "swimming"  # How the order to swim out is remembered.
 
@@ -460,6 +462,13 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         spent += 1
         result = events[-1]["result"]
         body.update(result.get("state") or events[1].get("state") or {} if len(events) > 1 else {})
+        if result.get("failure") == "last-resort":
+            # The adapter has signed him out, nearly dead. Signing in again at once would be the end of him.
+            if mine.entrance and underground():
+                spot = standing()
+                mine.driven[spot] = max(mine.driven.get(spot, 0), knowledge.policy["mine"]["caves"]["driven"])
+                mine.save()
+            raise Leaving("Signed out to stay alive.")
         # Refused before it began, or cut short by a mob: neither says anything about the ground.
         if begun := len(events) > 1 and events[1].get("state"):
             if code == 0 or not disturbed():
@@ -859,15 +868,20 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     def standing():
         return tuple(floor(n) for n in body["position"])
 
+    around = []  # Everything hostile he saw when he last looked around in the mine, also far away.
+
     async def look_below():
         """Look around in the mine and add it to what is known of it."""
         passed, events = await execute(None, "survey", dict(mine=True))
         if not passed:
             raise TaskBlocked("I can't look around down here")
         view = events[-1]["result"]["mine"]
-        known = set(mine.spawners)
+        known, lit = set(mine.spawners), set(mine.lit)
         mine.take(view, standing())
-        for at in sorted(mine.spawners-known):
+        around[:] = view.get("foes", ())
+        for at in sorted(mine.lit-lit):
+            await say("spawner_lit", by=keeper, **dict(zip("xyz", at)))
+        for at in sorted((mine.spawners-known | lit & mine.spawners)-mine.lit):
             await say("spawner", by=keeper, far=knowledge.policy["mine"]["keep_off"], **dict(zip("xyz", at)))
         return view
 
@@ -950,7 +964,110 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     await say("underground")
                     return "night"
             await tread(way)
+        if standing() == mine.beside(mine.entrance, 6):
+            return None  # The last try did it.
         raise TaskBlocked("I couldn't get out of the mine")
+
+    def menaced():
+        """Whether what he sees is more than he should take on: a creeper, or several monsters."""
+        return any("explodes" in knowledge.mechanics["mobs"][m["name"]] for m in around) or len(around) >= knowledge.policy["mine"]["caves"]["crowd"]
+
+    def careful(path):
+        """How far he goes at once: to the mouth of a cave, and in it only a few steps before he looks and lights it."""
+        first = next((n for n, p in enumerate(path) if n and mine.wide(p)), None)
+        return path[:SEEN] if first is None else path[:first] if first > 1 else path[:knowledge.policy["mine"]["caves"]["steps"]]
+
+    async def fall_back():
+        """Out of the cave and a few steps into a narrow way, where only one monster at a time can get at him. Return whether he got there."""
+        nonlocal hurried
+        for _ in range(12):
+            top, here = mine.beside(mine.entrance, 6), standing()
+            if here not in mine.places:
+                x, y, z = body["position"]
+                here = mine.beside((x-.5, y, z-.5), .8) or here
+            way = mine.way(here, top) if top and here in mine.places else None
+            if not way:
+                return False
+            narrow = next((n for n in range(len(way)) if not any(mine.wide(p) for p in way[n:n+3])), None)
+            if narrow is None:
+                return False
+            if narrow == 0:
+                return True
+            hurried = monotonic()+knowledge.policy["mine"]["hurry_seconds"]
+            near = [t["position"] for t in link.threats]
+            if any(gap(p, t) < gap(here, t) - .5 for p in way[1:4] for t in near):
+                await escape()  # It stands in the way.
+            else:
+                await tread(way[:narrow+3][:STRIDE])
+            await execute(None, "survey", None)
+        return False
+
+    async def close_off(chased):
+        """Close the tunnel towards the cave. Another trip to the caverns can open it again. Return whether it is closed.
+        The main way down he closes only when he is `chased`, also when he cannot see it on the stairs. The next trip opens it."""
+        here, top = standing(), mine.beside(mine.entrance, 6)
+        if others_below() or here not in mine.places or not top:
+            return False  # Nobody is locked in.
+        out, spine = mine.way(here, top), mine.spine()
+        back = [p for p in mine.around(here) if not out or p not in out[:2]]
+        main = [p for p in back if p in spine]
+        if len(back) != 1 or main and (not chased or back[0][1] > here[1]):
+            return False
+        cell = back[0][0]+.5, here[1], back[0][2]+.5
+        if any(max(abs(t["position"][0]-cell[0]), abs(t["position"][2]-cell[2])) < .8 and here[1]-(.9 if t["name"].endswith("spider") else 1.8) < t["position"][1] < here[1]+2
+               for t in link.threats):
+            return False  # It stands where the stones would go. Trying only costs time. Further up the stairs there is room over its head.
+        passed, events = await execute(None, "plug", dict(cell=[back[0][0], here[1], back[0][2]]))
+        if not passed or not events[-1]["result"]["plugged"]:
+            return False
+        if main:
+            mine.stop(here, back[0])
+            mine.save()
+            await say("plugged")
+            return True
+        mine.places.discard(back[0])
+        side = next(name for name, (dx, dz) in WAYS.items() if (here[0]+dx, here[2]+dz) == (back[0][0], back[0][2]))
+        mine.seal(here, side)
+        mine.save()
+        await say("plugged")
+        return True
+
+    async def withdraw_from(spot, rules):
+        """Leave this cave alone: back into the tunnel, and close it when something comes after him."""
+        nonlocal hurried
+        again = any(gap(spot, p) <= WARY for p in mine.wary)
+        mine.wary.add(spot)
+        crowd, chased = menaced(), bool(link.threats)
+        if not again and mine.drive(spot, rules):
+            await say("cave_bad", **dict(zip("xyz", spot)))
+        mine.save()
+
+        async def barred():
+            """Close the way when there is more behind him than he should fight, before it comes after him."""
+            nonlocal chased
+            chased = chased or bool(link.threats)
+            alone = link.threats and winnable(link.threats, body["health"], totals(body["inventory"]), knowledge.policy["danger"],
+                                              knowledge.mechanics["weapons"], knowledge.mechanics["mobs"])
+            if not (crowd or link.threats and not alone) or not await close_off(chased):
+                return False
+            await look_below()
+            return True
+
+        # Where it is narrow he closes the way at once. Running with something at his heels only gets him bitten.
+        if not await barred():
+            await fall_back()
+            for steps in (4, 4, CHARGE, CHARGE):  # From three steps on he runs. On fewer every bite would stop him.
+                await look_below()
+                if await barred() or not link.threats and not crowd:
+                    break
+                # No good place to close, or no time for it. A few steps on there may be.
+                way = mine.way(standing(), mine.beside(mine.entrance, 6)) if standing() in mine.places else None
+                if not way or len(way) < 2:
+                    break
+                hurried = monotonic()+knowledge.policy["mine"]["hurry_seconds"]
+                await tread(way[:steps])
+        if link.threats:
+            await retreat()
 
     def daring():
         """Whether this is a lone archer he should charge."""
@@ -961,9 +1078,12 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         rules, held = knowledge.policy["danger"], weapon(totals(body["inventory"]), knowledge.mechanics["weapons"])
         await say("fighting", mob=spoken(link.threats[0]["name"]))
         for _ in range(rules["charge"]["rushes"]):
-            if len(link.threats) != 1 or link.threats[0]["name"] not in rules["charge"]["foes"] or body["health"] < rules["charge"]["stop"]:
+            if len(link.threats) != 1 or link.threats[0]["name"] not in rules["charge"]["foes"]:
                 return
             foe = link.threats[0]
+            # Beside it he goes on hitting. Turning his back would only bring more arrows.
+            if body["health"] <= (rules["charge"]["stop"] if foe["distance"] > 2.5 else rules["leave_below"]):
+                return
             if foe["distance"] > 2.5:
                 x, y, z = body["position"]
                 here = standing() if standing() in mine.places else mine.beside((x-.5, y, z-.5), .8)
@@ -974,7 +1094,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 if len(way) > 1:
                     await execute(None, "tread", dict(path=[list(p) for p in way[:6]], danger=True, charge=True))
                     continue
-            await execute(None, "fight", dict(danger=True, foes=[foe["name"]], weapon=held, retreat=rules["charge"]["stop"], patience=20))
+            await execute(None, "fight", dict(danger=True, foes=[foe["name"]], weapon=held, retreat=rules["leave_below"], patience=20))
 
     async def retreat():
         """Something hostile is near in the mine. Fight it when that goes well, otherwise get away up the stairs."""
@@ -1079,10 +1199,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 await say("pickless")
                 raise TaskBlocked("I have no pickaxe for the mine")
         # Something to close holes with, when there is ore in the floor.
-        holes = min(rules["holes"], sum(mine.floors(at) and at not in mine.refused for at in mine.ores))
-        if site and (stones := min(holes - sum(fillers(totals(body["inventory"]), knowledge).values()), at_hand().get("cobblestone", 0)//4)) > 0:
-            if ending := await withdraw({"cobblestone": stones}):
-                return ending
+        holes = rules["holes"] if job.goal == CAVERNS else min(rules["holes"], sum(mine.floors(at) and at not in mine.refused for at in mine.ores))
+        for rubble in ("cobblestone", "cobbled_deepslate") if site else ():
+            if (stones := min(holes - sum(fillers(totals(body["inventory"]), knowledge).values()), at_hand().get(rubble, 0)//4)) > 0:
+                if ending := await withdraw({rubble: stones}):
+                    return ending
         if totals(body["inventory"]).get("torch", 0) < rules["torches"]//4:
             with contextlib.suppress(KeyError, ValueError):
                 plan = decide("torch", 8, totals(body["inventory"]), at_hand(), {}, advisor)
@@ -1503,6 +1624,28 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 brave = winnable(link.threats, body["health"], totals(body["inventory"]), knowledge.policy["danger"],
                                  knowledge.mechanics["weapons"], knowledge.mechanics["mobs"]) or daring()
                 spot = tuple(floor(n) for n in link.threats[0]["position"]) if link.threats else None
+                if caving:
+                    await look_below()  # There may be more of them further off.
+                    if link.threats and not brave or menaced():
+                        await say("cave_full", mobs=listed(Counter(m["name"] for m in around or link.threats)))
+                        await withdraw_from(spot or standing(), rules)
+                        if link.threats:
+                            job.why = f"there's a {name.replace('_', ' ')}"
+                            return None
+                        continue
+                    if link.threats and (link.threats[0]["name"] in knowledge.policy["danger"]["charge"]["foes"]):
+                        if daring() and link.threats[0]["distance"] <= CHARGE:
+                            await rush()
+                            await look_below()
+                        if link.threats:
+                            await say("cave_full", mobs=listed(Counter(m["name"] for m in around or link.threats)))
+                            await withdraw_from(spot, rules)
+                        if link.threats:
+                            job.why = f"there's a {name.replace('_', ' ')}"
+                            return None
+                        continue
+                    if link.threats:
+                        await fall_back()
                 await retreat()
                 if (brave or caving) and not link.threats and job.fights < rules["fights"]:
                     job.fights += 1
@@ -1528,9 +1671,21 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 await asyncio.sleep(1)
                 await execute(None, "survey", None)
                 continue
-            if body["health"] < rules["health"]:
+            if caving and body["health"] < rules["caves"]["health"] and job.rested < rules["caves"]["rest"]:
+                # He goes on only when he is well again, and waits for that where it is narrow.
+                if not job.rested:
+                    await fall_back()
+                    await say("healing")
+                job.rested += 1
+                if body["hunger"] < 18:
+                    await eat()
+                await asyncio.sleep(1)
+                await execute(None, "survey", None)
+                continue
+            if body["health"] < (rules["caves"]["health"] if caving else rules["health"]):
                 job.why = "I'm hurt"
                 return None
+            job.rested = 0
             if monotonic()-synced >= SYNC:
                 mine.save()
                 synced = monotonic()
@@ -1547,6 +1702,18 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 view, here = await look_below(), standing()
             if here not in mine.places:
                 raise TaskBlocked("I don't know this part of the mine")
+            if caving and menaced():
+                # He looks before he goes in, and does not wait until they have seen him.
+                await say("cave_full", mobs=listed(Counter(m["name"] for m in around)))
+                await withdraw_from(tuple(floor(n) for n in around[0]["position"]), rules)
+                if link.threats:
+                    job.why = "there are monsters"
+                    return None
+                job.fights += 1
+                if job.fights >= rules["fights"]:
+                    job.why = "there are too many monsters"
+                    return None
+                continue
             stock = totals(body["inventory"])
             if job.quota and worth(stock, knowledge)[job.goal]-worth(job.before, knowledge)[job.goal] >= job.quota:
                 job.why = "I have what you asked for"
@@ -1559,6 +1726,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     continue
                 if not job.visit and not pop_in("full") and leave("my bag is full"):
                     return None
+            if job.visit == "leaving" and job.why == EXPLORED and (mine.frontier(here, rules) or mine.breach(here, rules)):
+                job.visit = None  # On the way out he learned that there is more, such as behind a spawner that is lit by now.
+                await say("onward")
             if job.visit:
                 post, reason = mine.room.lots()["post"], job.visit
                 path = mine.way(here, post) if job.walks < 20 else None
@@ -1603,7 +1773,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             begins = any(not t["why"] and not t["length"] and t["start"] == here for t in mine.tunnels)
             # The same goes for a room he is still digging.
             begins |= bool(job.build and mine.room and not mine.room.dug and here in (mine.room.start, *mine.room.lots()["dig"]))
-            if not begins and view["light"] <= rules["light"]:
+            if not begins and view["light"] <= (rules["caves"]["light"] if caving and mine.wide(here) else rules["light"]):
                 if stock.get("torch"):
                     passed, events = await execute(None, "torch", None)
                     if passed and events[-1]["result"]["placed"]:
@@ -1612,6 +1782,17 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     return None
                 else:
                     continue
+            if body["health"] >= rules["caves"]["health"] and not link.threats and not around and (found := mine.reopen(here, rules)):
+                place, path = found
+                if len(path) > 1:
+                    await tread(path[:SEEN])
+                    continue
+                passed, events = await execute(None, "delve", dict(cells=[list(place)], breach=True))
+                mine.fresh.add((here, place))  # One try on each trip.
+                if passed and events[-1]["result"]["delved"]["steps"]:
+                    mine.places.add(place)
+                    mine.reopen(here, rules)
+                continue
             filler = bool(fillers(stock, knowledge))
             if close := mine.beside_ores(here, filler):
                 low = [at for at in close if mine.floors(at)]
@@ -1635,11 +1816,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 found = None  # What is close by comes first.
             if found:
                 at, stand, cells, path = found
-                if len(path) > 6 and said != at:
+                if len(path) > SIGHT and said != at:
                     said = at
                     await say("leftover", by=keeper, item=spoken(mine.ores[at]), **dict(zip("xyz", at)))
                 if len(path) > 1:
-                    await tread(path[:SEEN])
+                    await tread(careful(path) if caving else path[:SEEN])
                     continue
                 passed, events = await execute(None, "delve", dict(cells=[list(c) for c in cells[:4]], breach=caving))
                 steps = events[-1]["result"]["delved"]["steps"] if passed else 0
@@ -1649,7 +1830,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 continue
             if caving:
                 if found := mine.frontier(here, rules):
-                    await tread(found[1][:PEEK])
+                    await tread(careful(found[1]))
                     continue
                 if found := mine.breach(here, rules):
                     tunnel, path = found
@@ -1665,7 +1846,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     if done.get("why") not in ("stopped", "worn"):
                         tunnel["why"] = done.get("why") or "opened"
                     continue
-                if leave("I have seen all I can reach down here"):
+                if leave(EXPLORED):
                     return None
                 continue
             if not mine.toured:
@@ -4299,12 +4480,31 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         finally:
             link.working = busy
 
+    async def suit_up(kind):
+        """Make the armour of this kind that he does not wear yet, one piece after the other, and put it on."""
+        async def wear():
+            passed, events = await execute(None, "wear", None)
+            return events[-1]["result"]["worn"] if passed else []
+
+        on = await wear()
+        for name in knowledge.policy["mine"]["armor"]:
+            part = name[name.index("_"):]
+            if any(piece.endswith(part) for piece in on):
+                continue
+            await carry_out(("make", kind+part, 1))
+            if not totals(body["inventory"]).get(kind+part):
+                return  # Called away, or something is missing. He has said so, and the order for this piece stays.
+        if on := await wear():
+            await say("wearing", items=listed(dict.fromkeys(on, 1)))
+
     async def carry_out(wanted):
         """Do what was asked, and take it up again after danger or the night."""
         nonlocal postponed
         hinted = wanted == "hint" or isinstance(wanted, tuple) and wanted[0] == "hint"
         if hinted:
             wanted = None
+        if isinstance(wanted, tuple) and wanted[0] == "suit":
+            return await suit_up(wanted[1])
         if wanted == "sea":
             wanted = Mapping(body["position"], sea=True)
             wanted.entry = assignments.open("chart", SEA, 1)

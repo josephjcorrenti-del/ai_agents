@@ -20,21 +20,31 @@ function sees(bot, entity) {
   return !bot.world?.raycast(from,way.normalize(),far)
 }
 
+// Under rock it is always dark, so what is calm by day is not calm there.
+function roofed(bot, p) {
+  for (let y=2;y<=24;y++) {
+    const b = bot.blockAt?.(p.offset(0,y,0),false)
+    if (b?.boundingBox === 'block' && !/_leaves$|_log$/.test(b.name)) return true
+  }
+  return false
+}
+
 function watch(bot, wary, alarm, dying) {
   const {mobs} = current()
   if (wary === null || typeof wary !== 'object' || !Object.entries(wary).every(([name,far]) =>
     own(mobs,name) && Number.isInteger(far) && far >= 1 && far <= 24)) throw Error('invalid-command')
   let health = bot.health, hurt = -Infinity, ticks = 0
   const injured = () => Date.now()-hurt < memory
-  function nearby(margin=0) {
+  // With `far`, everything hostile he sees up to there, and not only what is close enough to act on.
+  function nearby(margin=0, far=0) {
     if (sealed(bot)) return [] // Nothing outside matters behind solid walls.
     const here = bot.entity?.position, found = []
     if (!here) return found
     for (const e of Object.values(bot.entities ?? {})) {
       if (e === bot.entity || !e.position || !own(wary,e.name)) continue
       const distance = e.position.distanceTo(here), {calm} = mobs[e.name]
-      if (distance > wary[e.name]+margin) continue
-      if ((calm === 'always' || calm === 'day' && bot.time?.isDay === true && !storm(bot)) && !injured()) continue
+      if (distance > (far || wary[e.name]+margin)) continue
+      if ((calm === 'always' || calm === 'day' && bot.time?.isDay === true && !storm(bot) && !roofed(bot,e.position)) && !injured()) continue
       if (!sees(bot,e)) continue
       found.push({name:e.name,position:[e.position.x,e.position.y,e.position.z].map(n => Math.round(n*10)/10),
         distance:Math.round(distance*10)/10})
