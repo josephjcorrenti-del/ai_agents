@@ -119,7 +119,7 @@ def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), fou
             return "plot", crop, 1
     for name in (*materials, *found):
         plain_name = label(name.removeprefix("raw_"))
-        if any(phrase == fill(text, ore=word) for text in requests["phrases"]["dig_for"] for word in (plain_name, plain_name+" ore")):
+        if any(phrase == fill(text, ore=word) for text in requests["phrases"]["dig_for"] for word in (plain_name, plain_name+" ore", plain_name+"s")):
             return "mining", name, 1
     for lead in sorted((text.split("{item}")[0] for text in requests["phrases"]["sort_of"]), key=len, reverse=True):
         end = next(text.split("{item}")[1] for text in requests["phrases"]["sort_of"] if text.startswith(lead+"{item}"))
@@ -140,6 +140,8 @@ def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), fou
     if key is None:
         return "unknown"
     rest = rest[len(verb):]
+    if rest[:1] == ["and"]:
+        rest = rest[1:]  # "Make and iron sword" is a slip for "an".
 
     def look(names, aliases):
         return item(rest, rules, names, aliases, loose)

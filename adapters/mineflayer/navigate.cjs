@@ -175,4 +175,4 @@ async function center(bot, signal) {
   const {x,y,z} = bot.entity.position
   if (y === middle.y && Math.max(Math.abs(x-middle.x),Math.abs(z-middle.z)) > near && footing(bot,middle)) await settle(bot,middle,signal)
 }
-module.exports = {navigate, center}
+module.exports = {navigate, center, settle}

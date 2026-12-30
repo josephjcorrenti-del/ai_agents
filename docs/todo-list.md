@@ -295,7 +295,7 @@ Asked for by the owner on 2026-12-28, to be done right after mining. In this ord
 - [ ] A chest room: chests higher than five need a floor or steps to stand on.
 - [ ] Verify live: `seeds`, `wheat and hay and bread`, the unsorted chest is emptied, "sort cobblestone", and a trip to the mine with coal blocks in the chests.
 
-- [ ] Find out why Adam signed out by himself at 17:55:46 on 2026-12-28, on the way to the mine. Nothing was logged. From now on the reason is noted in `talk.jsonl`.
+- [x] Adam signed out by himself at 17:55:46 on 2026-12-28, on the way to the mine. A likely reason was found on 2026-12-29: when something blocked his way in the mine, writing the log failed and ended the session.
 
 ## Mining
 
@@ -346,18 +346,41 @@ The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 
 - [x] Make room for more tunnels. On 2026-12-28 every tunnel between y 8 and y 52 was finished or blocked, and trips came home with nothing. Tunnels off the stairs may now be 96 blocks long instead of 48, and ores are looked for up to 20 blocks from their height instead of 12 (decision 309).
 - [x] Verify live: trips bring ore again, from beyond the old ends at heights 16 and 52. Together 16 iron ingots and 8 coal by Adam, 2 iron ingots and 3 coal by Eve (2026-12-28, `experiment_003`).
 - [ ] Two in the mine should not go for the same ore. Both walked to the coal at (−17, 15, −654) and stood in the same place for a while (2026-12-28).
-- [ ] Find more places for coal. At its height only the east side at y 52 is left, about 620 blocks. Water stops the tunnels at 44 and 48. A second stairway, or coal in hillsides, may be better.
-- [ ] Dig the stairs deeper, for diamonds and redstone. They end at y −10. Lava is common near the bottom.
-- [ ] Go spelunking: explore the caverns and take the ore that lies open there. Asked for by the owner on 2026-12-28. The stairs lead through a large one (about 50 by 45 blocks, y 26 to 39, with a spawner at y 36), tunnels broke into 16 more places, and 18 ores beside caves were given up: 11 coal, 4 lapis lazuli, 2 iron, 1 copper. In this order:
-  - Keep a map of each cavern: what was seen, what is lit, ways in and out, drops, water and lava.
-  - Light it from the way in, a piece at a time, and never go further than he has light and a way back.
-  - Armour, a sword, food and full health before he goes in. Fight or get away as in the mine, and stay clear of the spawner.
-  - First take the ore that was given up beside caves, then what he sees from the lit part.
+- [x] Find more places for coal: height 52 and longer side tunnels (decision 347). There is almost no coal at the surface.
+- [ ] Verify live: a coal trip brings more than the 4 pieces of 2026-12-29.
+- [x] Dig the stairs deeper, for diamonds and redstone (decision 348). On a copy of the world he dug all 42 steps down to height -52 in one trip.
+- [x] Verify live: "dig the stairs deeper". Adam dug all 42 steps, down to height -52, in one trip (2026-12-29, `experiment_003`).
+- [ ] Verify live: a trip for diamonds from the new stairs.
+- [ ] A second mining room near the bottom, when the way up and down takes too long.
+- [x] Go spelunking, first part: explore, light, break through and take the ore (decisions 349 to 351). On a copy of the world he mapped 300 new places on one trip.
+- [x] Verify live: "go spelunking" opens caverns. Eve broke through to the abandoned mine from four tunnels at height 44 (2026-12-29, `experiment_003`).
+- [ ] Verify live: "go spelunking", with monsters about.
+- [x] Be ready for cave spiders in the abandoned mine (decisions 352 and 353). Two of their spawners are near: (-92, 45, -743) and (-133, 34, -712).
+- [ ] Verify live: a cave spider, and staying away from their spawners.
+- [x] Do not end a trip to the caverns at the first creeper or skeleton (decisions 354 and 355). Eve did twice on 2026-12-29.
+- [ ] Verify live: charging a skeleton, and going on after a creeper.
+- [ ] Milk against poison, and cutting through cobwebs. So far webs are a wall to them.
+- [ ] Put the spider spawner at (-75, 36, -652) out of action. Until then the large cavern on the stairs stays unexplored.
+- [x] Keep ordinary mining out of natural caves (decision 356). Both went into the large cave at (-140, 5, -640) for ore on 2026-12-29 and 2026-12-30 and signed out badly hurt.
+- [x] Stop getting stuck on steps that cannot be climbed and floors that are gone (decision 357). It explains all 67 such stops of 2026-12-29 and 2026-12-30.
+- [ ] Verify live: a full mining trip without going into a cave or getting stuck.
+- [ ] Caves the owner's way. Until then nobody is sent spelunking:
+  - Look from the mouth of the tunnel. Stay out when there is a creeper or more than one monster.
+  - Fight from the narrow tunnel, step back when it goes badly, and close it with cobblestone.
+  - Light a few steps at a time, and mine only what is lit and quiet. Heal before going on.
+  - After being driven out twice, mark the cave as dangerous and say so. The large one at (-140, 5, -640) starts out marked.
+  - Begin with caves near the surface, and note cave openings while exploring.
+- [ ] Close small gaps in a tunnel floor, such as the one at (-94, 3, -631). About 20 tunnels lie beyond it.
+- [ ] Say "I'm out" and not "I couldn't get out of the mine" when he did get out (2026-12-30).
+- [ ] Understand "sort", "farm wood" and "make iron armor".
+- [ ] The report after a mining trip names wheat and seeds that did not come from the mine.
+- [ ] Go spelunking, what is left:
+  - Remember drops, water and lava in each cavern, and which ways lead in and out.
   - Bridge or close small drops, and leave deep ones and lava alone.
   - Both together: one lights and digs while the other keeps watch.
 - [ ] Verify live: one waits while the other uses the mining room. Shown in simulation (2026-12-28).
 - [x] Find out whether height 44 is worth it for coal. It is not: mostly copper, and used up after four trips (2026-12-28).
-- [ ] Look for coal at another height, probably higher up. There are about 177 pieces, so this can wait.
+- [x] Look for coal at another height (decision 347).
 - [x] Go home before packing for the mine. Sent from about 290 blocks away, Eve gave up with “I can't get at the chest” (2026-12-28). Shown in simulation from about 40 blocks.
 - [x] Verify live: the same from far away. Eve walked home, packed and went down (2026-12-28, `experiment_003`).
 - [x] Only say “we're low on” something when it is. Caesar named whatever there is least of, also with about 150 coal in the chests (2026-12-28).

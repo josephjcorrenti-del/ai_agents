@@ -179,6 +179,8 @@ def verify(request, events, knowledge=None):
                 and (not stoked["loaded"] or count(events[1]["state"], plan["input"]) - count(result["state"], plan["input"]) == stoked["loaded"]))
     if request["action"] == "torch":
         return result.get("placed") is True
+    if request["action"] == "wear":
+        return isinstance(result.get("worn"), list)
     if request["action"] == "shed":
         return isinstance(result.get("shed"), dict)
     if request["action"] == "plant":
@@ -615,7 +617,7 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
         record["arrival"] = last["result"].get("state", {}).get("position")
     if plan is not None:
         record["plan"] = {k: v for k, v in plan.items() if k != "facilities"}
-        if record["failure"] == "terrain-obstruction":
+        if record["failure"] == "terrain-obstruction" and "completed" in last["result"]:  # Only a plain walk tells how far he got.
             record["completed"] = last["result"]["completed"]
             record["obstruction_survey"] = last["result"]["survey"]
     folder = private()

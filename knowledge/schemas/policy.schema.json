@@ -748,6 +748,8 @@
             "fell",
             "mine_here",
             "sort_of",
+            "spelunk",
+            "deepen",
             "haul",
             "unplace"
           ],
@@ -1005,6 +1007,24 @@
               }
             },
             "mining": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "spelunk": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "deepen": {
               "type": "array",
               "minItems": 1,
               "uniqueItems": true,
@@ -1338,6 +1358,12 @@
             "mineless",
             "idea_mine",
             "idea_mine_more",
+            "stairs",
+            "stairs_end",
+            "breach",
+            "wearing",
+            "spelunking",
+            "spawner",
             "descending",
             "following",
             "leftover",
@@ -1988,6 +2014,30 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
+            "stairs": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "stairs_end": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "breach": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "wearing": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "spelunking": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "spawner": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
             "descending": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
@@ -2329,6 +2379,7 @@
         "leave_range",
         "interruptions",
         "chase",
+        "charge",
         "engage"
       ],
       "properties": {
@@ -2397,12 +2448,26 @@
           "minimum": 0,
           "maximum": 60
         },
+        "charge": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["foes", "armor", "pieces", "health", "stop", "rushes"],
+          "properties": {
+            "foes": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"}},
+            "armor": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"}},
+            "pieces": {"type": "integer", "minimum": 1, "maximum": 4},
+            "health": {"type": "integer", "minimum": 12, "maximum": 20},
+            "stop": {"type": "integer", "minimum": 7, "maximum": 20},
+            "rushes": {"type": "integer", "minimum": 1, "maximum": 40}
+          }
+        },
         "engage": {
           "type": "object",
           "additionalProperties": false,
           "required": [
             "foes",
             "health",
+            "venom",
             "damage",
             "alone",
             "patience"
@@ -2414,6 +2479,18 @@
               "items": {
                 "type": "string",
                 "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
+              }
+            },
+            "venom": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 10,
+                "maximum": 20
               }
             },
             "health": {
@@ -3511,9 +3588,37 @@
         "hurry_seconds",
         "tries",
         "aside",
-        "farther"
+        "farther",
+        "precious",
+        "stairs",
+        "glimpse",
+        "armor"
       ],
       "properties": {
+        "precious": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
+          }
+        },
+        "stairs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32
+        },
+        "glimpse": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "armor": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
+          }
+        },
         "trip": {
           "type": "integer",
           "minimum": 4,

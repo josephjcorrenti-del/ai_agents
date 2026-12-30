@@ -42,9 +42,10 @@ is optional.
 - “Hermione, what do we have?” checks the chests at home and lists what is there and what Adam carries.
 - “Adam, this is the mine”, said while you stand at the top of its stairs, tells him where your mine is. “Adam, go mining” sends him on a trip, and “go coal mining” or “go mining for iron” says what for:
   he takes stone pickaxes, the most worn first and as many as the trip needs, torches and food from the chests, walks down, takes the ore in sight, then digs a straight tunnel to one side and brings
-  everything home. He looks for what the chests hold least of: iron, coal or copper. He leaves the stairs whole, stays 16 blocks away from a spawner, and turns
+  everything home. He looks for what the chests hold least of: iron, coal, copper, and with an iron pickaxe diamonds and redstone. He leaves the stairs whole, stays 16 blocks away from a spawner, and turns
   back for lava, water, open caves, creepers, hunger, low health, or when his pickaxes are nearly used up or the torches run out. Cobblestone is dropped only when the bag is
   full. The next trip goes on where the last one ended. When it is dark outside he waits in the mine. “Come here” also works down there.
+- “Adam, dig the stairs deeper” makes the stairs of your mine go further down, to the height of diamonds and redstone. “Go mine for diamonds” sends him to dig there. “Go spelunking” sends him to explore the caverns, with a sword and the armour there is in your chests.
 - After one safe trip he makes a little room in the mine: a double chest, a furnace and a crafting table, off the stairs near height 20. Caesar takes what it
   needs from the chests at home, and says what is missing. The room gets a quarter of our logs, coal and charcoal, a stack of each at most. With it he digs up to 128 blocks on a trip
   instead of 48. He makes torches and pickaxes there, leaves ore in the furnace while he digs, and brings the ingots home.

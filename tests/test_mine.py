@@ -6,7 +6,7 @@ from pathlib import Path
 from ai_agent_core.diary import Diary
 from minecraft_agent_core.initiative import ideas
 from minecraft_agent_core.bases import allowance, supplies
-from minecraft_agent_core.mine import Mine, charge, excess, fillers, lumps, plenty, shortage, treasures, worth
+from minecraft_agent_core.mine import CAVERNS, Mine, charge, excess, fillers, lumps, plenty, shortage, treasures, worth
 from minecraft_agent_core.production import production
 from minecraft_agent_core.places import MINE, recall, remark
 from minecraft_knowledge.vanilla import DEFAULT
@@ -249,6 +249,118 @@ class MineTest(unittest.TestCase):
         # Stairs that do not go down far enough are used as far as they go.
         self.assertTrue(known(places=STAIRS[:20]).openings(0, RULES, 4))
 
+    def test_the_stairs_go_on_down_from_their_end(self):
+        mine = known()
+        self.assertIsNone(mine.deepen(25, RULES))  # They are deep enough.
+        self.assertIsNotNone(mine.deepen(-20, RULES, begin=False))
+        self.assertEqual(mine.stairs, [])
+        stairs = mine.deepen(-20, RULES)
+        self.assertEqual((stairs["start"], stairs["direction"], stairs["limit"]), ((39, 25, 0), "east", 45))
+        self.assertEqual(mine.cells(stairs, stairs, 3, 1), [(40, 24, 0), (41, 23, 0), (42, 22, 0)])
+        mine.places |= set(mine.cells(stairs, stairs, 3, 1))
+        stairs["length"] = 3
+        self.assertIs(mine.deepen(-20, RULES), stairs)
+        stairs["why"] = "lava"
+        other = mine.deepen(-20, RULES)
+        self.assertEqual(other["start"], (42, 22, 0))
+        self.assertNotEqual(other["direction"], "west")
+        for s in mine.stairs:
+            s["why"] = "lava"
+        mine.stairs *= RULES["stairs"]
+        self.assertIsNone(mine.deepen(-20, RULES))  # Tried often enough.
+
+    def test_stairs_keep_away_from_open_places_below(self):
+        mine = known(places=STAIRS+[(x, 14, z) for x in range(45, 60) for z in range(-6, 7)])
+        self.assertLess(mine.deepen(-20, RULES)["limit"], 15)
+
+    def test_in_a_cavern_he_goes_to_what_he_has_not_seen(self):
+        cave = [(x, 44, z) for x in range(20, 32) for z in range(1, 30)]
+        mine, here = known(), (20, 44, 0)
+        mine.take(dict(view(places=STAIRS+cave), unseen=[list(p) for p in cave if p[2] > 15]), here)
+        place, path = mine.frontier(here, RULES)
+        self.assertEqual((place[2], path[0], path[-1]), (16, here, place))
+        mine.take(view(places=cave), place)
+        self.assertIsNone(mine.frontier(place, RULES))
+        mine.take(dict(view(places=cave), unseen=[list(p) for p in cave]), place)
+        self.assertIsNone(mine.frontier(place, RULES))  # What he has seen once stays seen.
+
+    def test_stays_out_of_the_part_near_a_spawner(self):
+        cave = [(x, 44, z) for x in range(20, 32) for z in range(1, 30)]
+        mine = known()
+        mine.take(dict(view(places=STAIRS+cave, spawners=[(25, 44, 25)]), unseen=[list(p) for p in cave if p[2] > 15]), (20, 44, 0))
+        self.assertIsNone(mine.frontier((20, 44, 0), RULES))
+
+    def test_opens_a_cave_a_tunnel_ended_at_only_once(self):
+        mine = known(places=STAIRS+[(20, 44, -n) for n in range(6)])
+        mine.tunnels = [dict(start=(20, 44, 0), direction="north", length=5, why="cave")]
+        tunnel, path = mine.breach((20, 44, 0), RULES)
+        self.assertEqual(path[-1], (20, 44, -5))
+        tunnel["why"] = "opened"
+        self.assertIsNone(mine.breach((20, 44, 0), RULES))
+
+    def test_ore_beside_a_cave_gets_one_more_chance_from_the_other_side(self):
+        at = (22, 45, 4)
+        mine = known(ores=[("diamond_ore", at, False)])
+        mine.refuse(at, "cave")
+        mine.take(view(places=[(22, 44, 5)], ores=[("diamond_ore", at, False)]), (22, 44, 5))
+        self.assertNotIn(at, mine.refused)
+        mine.refuse(at, "cave")
+        mine.take(view(places=[(22, 44, 6)], ores=[("diamond_ore", at, False)]), (22, 44, 5))
+        self.assertIn(at, mine.refused)
+        self.assertEqual(mine.spare(), {at})
+
+    def test_every_ore_near_him_counts_in_a_cavern(self):
+        cave = [(x, 44, z) for x in range(20, 32) for z in range(1, 14)]
+        mine = known(places=STAIRS+cave, ores=[("coal_ore", (25, 45, 14), False)])
+        self.assertEqual(mine.ore((20, 44, 0), RULES, goal=CAVERNS)[0], (25, 45, 14))
+
+    def test_steps_nobody_can_climb_are_no_way_and_are_remembered(self):
+        with tempfile.TemporaryDirectory() as folder:
+            mine = Mine(Path(folder)/"mine.json")
+            mine.begin((0, 64, 0))
+            low, high = (20, 44, 0), (19, 45, 0)
+            mine.take(dict(view(), barred=[[list(low), list(high)]], whole=True), (18, 46, 0))
+            self.assertIsNone(mine.way(high, low))
+            self.assertIsNone(mine.way(low, high))
+            mine.save()
+            mine = Mine(mine.path)
+            self.assertIsNone(mine.way(low, high))
+            mine.take(dict(view(), barred=[], whole=True), (18, 46, 0))  # Somebody made room above it.
+            self.assertTrue(mine.way(low, high))
+
+    def test_forgets_places_that_are_gone(self):
+        flat = [(x, 44, 1) for x in range(20, 60)]
+        mine, here = known(places=STAIRS+flat), (20, 44, 0)
+        seen = dict(view(places=STAIRS+[p for p in flat if p[0] < 25 or p[0] > 25 and p[0] < 30]), barred=[])
+        mine.take(dict(seen, whole=False), here)
+        self.assertIn((30, 44, 1), mine.places)  # Too far away to be sure in a crowd.
+        mine.take(dict(seen, whole=True), here)
+        self.assertNotIn((25, 44, 1), mine.places)
+        self.assertNotIn((30, 44, 1), mine.places)
+        self.assertIn((31, 44, 1), mine.places)  # Out of sight now, so it may still be there.
+
+    def test_ordinary_trips_stay_out_of_caves(self):
+        cave = [(x, 44, z) for x in range(20, 32) for z in range(1, 14)]
+        mine = known(places=STAIRS+cave, ores=[("iron_ore", (25, 45, 14), False), ("iron_ore", (30, 35, 0), False)])
+        here = (20, 44, 0)
+        self.assertEqual(mine.ore(here, RULES, goal="raw_iron")[0], (30, 35, 0))
+        del mine.ores[30, 35, 0]
+        self.assertIsNone(mine.ore(here, RULES, goal="raw_iron"))
+        self.assertEqual(mine.ore(here, RULES, goal=CAVERNS)[0], (25, 45, 14))
+        self.assertFalse(mine.caves() & set(STAIRS))
+        self.assertTrue(mine.way((25, 44, 10), here))  # Out of one he always finds his way.
+
+    def test_a_small_hole_he_dug_is_no_cave(self):
+        hole = [(x, 44, z) for x in range(20, 24) for z in range(1, 5)]
+        self.assertFalse(known(places=STAIRS+hole).caves())
+
+    def test_no_tunnel_beyond_a_cave(self):
+        cave = [(x, 44, z) for x in range(20, 32) for z in range(1, 14)]
+        beyond = [(25, 44, z) for z in range(14, 40)]
+        mine = known(places=STAIRS+cave+beyond)
+        mine.tunnels = [dict(start=(25, 44, 18), direction="south", length=10, why="")]
+        self.assertNotEqual((mine.tunnel(44, RULES) or {}).get("start"), (25, 44, 18))
+
     def test_goes_only_for_what_the_mine_still_offers(self):
         mine = known()
         self.assertTrue(mine.offers("coal", RULES, range(99)))  # He has not seen it all yet.
@@ -306,6 +418,13 @@ class RoomTest(unittest.TestCase):
         chests = [at for item, _, at in lots["put"] if item == "chest"]
         self.assertEqual(sum(abs(a-b) for a, b in zip(*chests)), 1)
         self.assertTrue({lots["post"], lots["torch"]} <= floor)
+
+    def test_stays_away_from_where_he_ran_from_a_monster(self):
+        mine = known()
+        self.assertTrue(mine.quiet((10, 54, 0), 16))
+        mine.wary.add((13, 54, 0))
+        self.assertFalse(mine.quiet((10, 54, 0), 16))
+        self.assertTrue(mine.quiet((3, 61, 0), 16))
 
     def test_a_bad_place_is_not_tried_twice_and_spawners_are_avoided(self):
         mine = known()

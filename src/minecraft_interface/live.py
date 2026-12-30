@@ -21,7 +21,7 @@ from minecraft_agent_core import advice
 from minecraft_agent_core.initiative import fed, ideas, surplus
 from minecraft_agent_core.initiative import pressing as pressing_job
 from minecraft_agent_core.bases import Home, allowance, family, owned, supplies
-from minecraft_agent_core.mine import ENOUGH, SEEN, Mine, Mining, charge, excess, fillers, lumps, plenty, shortage, smelted, harvested, treasures, worth
+from minecraft_agent_core.mine import CAVERNS, ENOUGH, SEEN, Mine, Mining, charge, excess, fillers, lumps, plenty, shortage, smelted, harvested, treasures, worth
 from minecraft_knowledge.vanilla import knowledge_for
 from . import sites
 from minecraft_agent_core.inventory import totals
@@ -32,12 +32,14 @@ from ai_agent_core import inference_core, state
 from minecraft_knowledge.names import label as spoken
 
 
-JOBS = ("food", "come", "home", "settle", "stock", "chart", "sea", "farm", "tidy", "press", "sort", "mining", "haul", "unplace", "seeds", "trees", "fell")
+JOBS = ("food", "come", "home", "settle", "stock", "chart", "sea", "farm", "tidy", "press", "sort", "mining", "spelunk", "deepen", "haul", "unplace", "seeds", "trees", "fell")
 QUESTIONS = ("find", "recipe", "held", "mark", "unmark")  # Answered at once, also during an order.
 STRIDE = 17  # Places of a path the adapter walks in one go.
 WAIT = 2  # Seconds he waits before he looks again whether the mining room is free.
 DOOR = 6  # So far from the middle of the mining room he waits while somebody else is in it.
 SYNC = 10  # Seconds between two looks at what others have added to the map of the mine.
+BREACH = 4  # So far he digs on to break through to a cave.
+PEEK = 9  # Places he walks on in a cavern before he looks around and lights it.
 PACES = 5  # Steps he gets along with one action, looking around included.
 SEA = "swimming"  # How the order to swim out is remembered.
 
@@ -196,7 +198,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     """Return after a disconnect, when `enter` is set, or after a number of finished orders."""
     from minecraft_agent_core.come import SOFT, ComeHere, Ground, leg
     from minecraft_agent_core.crafting import CraftOrder, station_site
-    from minecraft_agent_core.danger import Escape, weapon, winnable
+    from minecraft_agent_core.danger import bold, Escape, weapon, winnable
     from minecraft_agent_core.explore import SessionTerrain
     from minecraft_agent_core.gather import Gather
     from minecraft_agent_core import hermione
@@ -863,7 +865,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         if not passed:
             raise TaskBlocked("I can't look around down here")
         view = events[-1]["result"]["mine"]
+        known = set(mine.spawners)
         mine.take(view, standing())
+        for at in sorted(mine.spawners-known):
+            await say("spawner", by=keeper, far=knowledge.policy["mine"]["keep_off"], **dict(zip("xyz", at)))
         return view
 
     async def tread(path):
@@ -887,7 +892,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if passed and gap(top, body["position"]) < SEEN:
                 yard = Mine()
                 yard.begin(standing())
-                yard.places = {tuple(p) for p in events[-1]["result"]["mine"]["places"]}
+                yard.look(events[-1]["result"]["mine"])
                 way = (door := yard.beside(top, 1.8)) and standing() in yard.places and yard.way(standing(), door)
                 if way and (len(way) == 1 or await tread(way)):
                     return True, None
@@ -908,7 +913,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         view, site = await look_below(), sites.home(config)
         yard = Mine()
         yard.begin(standing())
-        yard.places = {tuple(p) for p in view["places"]}
+        yard.look(view)
         cost, _ = yard.costs(standing())
         outside = [p for p in map(tuple, view["sky"]) if p in cost]
         if standing() not in outside and outside:
@@ -947,14 +952,45 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             await tread(way)
         raise TaskBlocked("I couldn't get out of the mine")
 
+    def daring():
+        """Whether this is a lone archer he should charge."""
+        return bold(link.threats, body["health"], body.get("worn", ()), totals(body["inventory"]), knowledge.policy["danger"], knowledge.mechanics["weapons"])
+
+    async def rush():
+        """Run up to a lone archer and hit it. He gives up when he is hurt, when it cannot be reached or when it gets company."""
+        rules, held = knowledge.policy["danger"], weapon(totals(body["inventory"]), knowledge.mechanics["weapons"])
+        await say("fighting", mob=spoken(link.threats[0]["name"]))
+        for _ in range(rules["charge"]["rushes"]):
+            if len(link.threats) != 1 or link.threats[0]["name"] not in rules["charge"]["foes"] or body["health"] < rules["charge"]["stop"]:
+                return
+            foe = link.threats[0]
+            if foe["distance"] > 2.5:
+                x, y, z = body["position"]
+                here = standing() if standing() in mine.places else mine.beside((x-.5, y, z-.5), .8)
+                goal = mine.beside(tuple(floor(n) for n in foe["position"]), 2.5)
+                way = mine.way(here, goal) if here and goal else None
+                if way is None:
+                    return
+                if len(way) > 1:
+                    await execute(None, "tread", dict(path=[list(p) for p in way[:6]], danger=True, charge=True))
+                    continue
+            await execute(None, "fight", dict(danger=True, foes=[foe["name"]], weapon=held, retreat=rules["charge"]["stop"], patience=20))
+
     async def retreat():
         """Something hostile is near in the mine. Fight it when that goes well, otherwise get away up the stairs."""
         nonlocal hurried
+        if daring():
+            await rush()
+            await execute(None, "survey", None)
         for _ in range(8):
             if not link.threats:
                 return
             hurried = monotonic()+knowledge.policy["mine"]["hurry_seconds"]
             top, here = mine.beside(mine.entrance, 6), standing()
+            if here not in mine.places:
+                # A bite stopped him on the edge of a step. He belongs on the place right beside it.
+                x, y, z = body["position"]
+                here = mine.beside((x-.5, y, z-.5), .8) or here
             way = mine.way(here, top) if top and here in mine.places else None
             near = [t["position"] for t in link.threats]
             blocked = way is None or len(way) < 2 or any(gap(p, t) < gap(here, t) - .5 for p in way[1:4] for t in near)
@@ -1016,14 +1052,18 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         wanted = {}
         if (torches := min(rules["torches"]-carried.get("torch", 0), stock.get("torch", 0))) > 0:
             wanted["torch"] = torches
-        if mine.too_hard() and not carried.get(rules["better"]) and stock.get(rules["better"]):
-            wanted[rules["better"]] = 1  # For ore he had to leave behind.
+        if (mine.too_hard() or job.goal in (CAVERNS, *rules["precious"])) and not carried.get(rules["better"]) and stock.get(rules["better"]):
+            wanted[rules["better"]] = 1  # For ore he had to leave behind, or came for.
         for name in diet["eat"]:
             if meals < diet["carry"] and stock.get(name) and knowledge.mechanics["foods"].get(name):
                 wanted[name] = min(stock[name], diet["carry"]-meals)
                 meals += wanted[name]
         if weapon(carried, knowledge.mechanics["weapons"]) is None and (sword := weapon(stock, knowledge.mechanics["weapons"])):
             wanted[sword] = 1
+        if job.goal == CAVERNS and site:
+            if ending := await arm_up(wanted):
+                return ending
+            wanted = {}
         # The pickaxes we have go first, the most worn before the others. He makes one only when they do not last for a trip.
         lasting = {}
         if (lack := rules["wear"] - await uses()) > 0 and stock.get(rules["pickaxe"]):
@@ -1051,6 +1091,34 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     return ending
         return await furnish(job) if site else None
 
+    async def arm_up(wanted):
+        """Get ready for the caverns: a sword, and armour as far as there is some or enough iron for it. Return what ended it early."""
+        def worn():
+            return events[-1]["result"]["worn"] if passed else []
+
+        passed, events = await execute(None, "wear", None)
+        before = worn()
+        missing = [name for name in knowledge.policy["mine"]["armor"] if not any(on.endswith(name[name.index("_"):]) for on in before)]
+        stock = at_hand()
+        for name in missing:
+            if found := next((n for n in (name, *stock) if stock.get(n) and n.endswith(name[name.index("_"):])), None):
+                wanted[found] = 1
+        if wanted and (ending := await withdraw(wanted)):
+            return ending
+        made = [name for name in missing if not any(n.endswith(name[name.index("_"):]) for n in wanted)]
+        if weapon(totals(body["inventory"]), knowledge.mechanics["weapons"]) is None:
+            made.insert(0, "stone_sword")
+        for name in made:
+            # Iron is for other things as well, so he makes armour only when there is enough for three.
+            if makes(name, 1 if name == "stone_sword" else knowledge.policy["initiative"]["enough"]) and (ending := await campaign(Campaign(name, 1, body["position"]))):
+                return ending
+        if weapon(totals(body["inventory"]), knowledge.mechanics["weapons"]) is None:
+            raise TaskBlocked("I need a sword for the caverns")
+        passed, events = await execute(None, "wear", None)
+        if (now := worn()) and set(now) != set(before):
+            await say("wearing", items=listed(dict.fromkeys(now, 1)))
+        return None
+
     async def furnish(job):
         """Bring what the room in the mine needs, and a shovel, as far as the chests at home give it. Return what ended it early."""
         room = knowledge.policy["mine"]["room"]
@@ -1069,7 +1137,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         better = knowledge.policy["mine"]["better"]
         if mine.too_hard():
             await ask_first([better])
-        better = {better: 1} if mine.too_hard() and makes(better, knowledge.policy["initiative"]["enough"]) else {}
+        after = job.goal in knowledge.policy["mine"]["precious"]
+        better = {better: 1} if (mine.too_hard() or after) and makes(better, 1 if after and job.entry else knowledge.policy["initiative"]["enough"]) else {}
         for item, quantity in {knowledge.policy["mine"]["shovel"]: 1, **better, **wanted}.items():
             if carried(item) < quantity and makes(item, quantity) and (ending := await campaign(Campaign(item, quantity, body["position"]))):
                 return ending
@@ -1291,7 +1360,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         """What the mine still has to offer that nobody else is after."""
         busy = {int(y) for y in claims.others("mine-height-")}
         after, rules = claims.others("mine-goal-"), knowledge.policy["mine"]
-        return [goal for goal in rules["wants"] if goal not in after and mine.offers(goal, rules, busy)]
+        better, enough = rules["better"], knowledge.policy["initiative"]["enough"]
+        equipped = totals(body["inventory"]).get(better) or at_hand().get(better) or makes(better, enough)
+        return [goal for goal in rules["wants"] if goal not in after and (equipped or goal not in rules["precious"]) and mine.offers(goal, rules, busy)]
 
     def lead(goal, have):
         """How Caesar sends somebody to the mine. He only says that we are low on something when we are."""
@@ -1318,6 +1389,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             job.finished = True
             return await say("mineless", by=keeper)
         mine.begin(top, rules["tries"])
+        mine.wary.clear()
         if job.haul and not mine.ready():
             job.finished = True
             return await say("roomless")
@@ -1419,17 +1491,23 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             job.visit, job.walks = why, 0
             return True
 
-        depth = rules["depths"][job.goal]
+        depth, caving = rules["depths"].get(job.goal), job.goal == CAVERNS
+        if caving and job.spared is None:
+            job.spared = mine.spare()
+            await say("spelunking")
         while True:
             if ending := disturbed() or (typed or link.waiting) and await attend():
                 if ending != "danger":
                     return ending
                 name = link.threats[0]["name"] if link.threats else "monster"
                 brave = winnable(link.threats, body["health"], totals(body["inventory"]), knowledge.policy["danger"],
-                                 knowledge.mechanics["weapons"], knowledge.mechanics["mobs"])
+                                 knowledge.mechanics["weapons"], knowledge.mechanics["mobs"]) or daring()
+                spot = tuple(floor(n) for n in link.threats[0]["position"]) if link.threats else None
                 await retreat()
-                if brave and not link.threats and job.fights < rules["fights"]:
+                if (brave or caving) and not link.threats and job.fights < rules["fights"]:
                     job.fights += 1
+                    if not brave and spot:
+                        mine.wary.add(spot)  # It is still there. He looks around somewhere else.
                     continue  # He won, or it went away.
                 job.why = f"there's a {name.replace('_', ' ')}"
                 return None
@@ -1445,6 +1523,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if food.hungry(body, diet) and not await eat() and body["hunger"] <= 8:
                 job.why = "I'm hungry"
                 return None
+            if body.get("poisoned"):
+                # Every step stops when he gets hurt. It passes in a few seconds, and then he knows how badly it went.
+                await asyncio.sleep(1)
+                await execute(None, "survey", None)
+                continue
             if body["health"] < rules["health"]:
                 job.why = "I'm hurt"
                 return None
@@ -1452,6 +1535,16 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 mine.save()
                 synced = monotonic()
             view, here = await look_below(), standing()
+            if here not in mine.places:
+                # A blow may have caught him in the air or on the edge of a step. He lands, or gets back on it, and looks again.
+                x, y, z = body["position"]
+                edge = mine.beside((x-.5, y, z-.5), .8)
+                way = mine.way(edge, mine.beside(mine.entrance, 6)) if edge else None
+                if way and len(way) > 1:
+                    await execute(None, "tread", dict(path=[list(p) for p in way[:2]], danger=True))
+                else:
+                    await asyncio.sleep(.3)
+                view, here = await look_below(), standing()
             if here not in mine.places:
                 raise TaskBlocked("I don't know this part of the mine")
             stock = totals(body["inventory"])
@@ -1528,7 +1621,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     close = low[:1]
                     x, y, z = close[0]
                     mine.places.discard((x, y+1, z))
-                passed, events = await execute(None, "delve", dict(ores=[list(p) for p in close[:8]]))
+                passed, events = await execute(None, "delve", dict(ores=[list(p) for p in close[:8]], breach=caving))
                 taken = {tuple(p) for p in events[-1]["result"]["delved"]["taken"]} if passed else set()
                 why = events[-1]["result"]["delved"].get("why") if passed else "refused"
                 for at in close[:8]:
@@ -1537,7 +1630,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     elif why != "stopped":
                         mine.miss(at, here, why or "refused")
                 continue
-            if found := mine.ore(here, rules, filler, job.goal):
+            found = mine.ore(here, rules, filler, job.goal, job.spared or ())
+            if caving and found and len(found[3]) > rules["aside"] and (near := mine.frontier(here, rules) or mine.breach(here, rules)) and len(near[1]) < len(found[3]):
+                found = None  # What is close by comes first.
+            if found:
                 at, stand, cells, path = found
                 if len(path) > 6 and said != at:
                     said = at
@@ -1545,11 +1641,32 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 if len(path) > 1:
                     await tread(path[:SEEN])
                     continue
-                passed, events = await execute(None, "delve", dict(cells=[list(c) for c in cells[:4]]))
+                passed, events = await execute(None, "delve", dict(cells=[list(c) for c in cells[:4]], breach=caving))
                 steps = events[-1]["result"]["delved"]["steps"] if passed else 0
                 mine.places |= set(cells[:steps])
                 if steps < len(cells[:4]) and not (passed and events[-1]["result"]["delved"].get("why") == "stopped"):
                     mine.refuse(at, "no way there")
+                continue
+            if caving:
+                if found := mine.frontier(here, rules):
+                    await tread(found[1][:PEEK])
+                    continue
+                if found := mine.breach(here, rules):
+                    tunnel, path = found
+                    if len(path) > 1:
+                        await tread(path[:SEEN])
+                        continue
+                    await say("breach", direction=tunnel["direction"], y=tunnel["start"][1])
+                    cells = mine.cells(dict(tunnel, limit=tunnel["length"]+BREACH), rules, BREACH)
+                    passed, events = await execute(None, "delve", dict(cells=[list(c) for c in cells], breach=True))
+                    done = events[-1]["result"].get("delved") or dict(steps=0, why="refused") if passed else dict(steps=0, why="refused")
+                    tunnel["length"] += done["steps"]
+                    mine.places |= set(cells[:done["steps"]])
+                    if done.get("why") not in ("stopped", "worn"):
+                        tunnel["why"] = done.get("why") or "opened"
+                    continue
+                if leave("I have seen all I can reach down here"):
+                    return None
                 continue
             if not mine.toured:
                 # First he follows the way down to its end, and lights it.
@@ -1581,6 +1698,30 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 continue
             mine.save()
             synced = monotonic()
+            if job.goal in rules["precious"] and not claims.taken("mine-stairs") and (stairs := mine.deepen(depth, rules)) and claims.take("mine-stairs"):
+                head = mine.head(stairs, 1)
+                path = mine.way(here, head)
+                if path is None:
+                    stairs["why"] = "I can't get there"
+                    continue
+                if job.told != "stairs":
+                    job.told = "stairs"
+                    await say("stairs", y=head[1])
+                if here != head:
+                    await tread(path[:SEEN])
+                    continue
+                cells = mine.cells(stairs, stairs, 6, 1)
+                passed, events = await execute(None, "delve", dict(cells=[list(c) for c in cells]))
+                done = events[-1]["result"].get("delved") or dict(steps=0, why="refused") if passed else dict(steps=0, why="refused")
+                stairs["length"] += done["steps"]
+                job.dug += done["steps"]
+                mine.places |= set(cells[:done["steps"]])
+                if (why := done.get("why")) and why not in ("stopped", "worn"):
+                    stairs["why"] = why
+                    await say("stairs_end", direction=stairs["direction"], y=mine.head(stairs, 1)[1], why=WHY.get(why, why))
+                elif stairs["length"] >= stairs["limit"]:
+                    stairs["why"] = ENOUGH
+                continue
             tunnel = mine.tunnel(depth, rules, rules["reach"], {int(y) for y in claims.others("mine-height-")})
             if tunnel and (level := f"mine-height-{tunnel['start'][1]}") not in claims.held:
                 # One of them digs at a height, so that they do not meet in the rock.
@@ -1595,7 +1736,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     return None
                 continue
             head = mine.head(tunnel)
-            path = mine.way(here, head)
+            path = mine.way(here, head, mine.caves()) or mine.way(here, head)  # Out of a cave he takes any way.
             if path is None:
                 tunnel["why"] = "I can't get there"
                 continue
@@ -4120,7 +4261,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         kind, goal, quantity = entry["kind"], entry["goal"], entry["quantity"]
         try:
             job = (Campaign(goal, quantity, body["position"]) if kind == "make" else Mapping(body["position"], heading_of(goal), goal == SEA) if kind == "chart"
-                   else Mining(goal if goal in knowledge.policy["mine"]["depths"] else None) if kind == "mine"
+                   else Mining(goal if goal in (*knowledge.policy["mine"]["depths"], CAVERNS) else None) if kind == "mine"
                    else Farming([goal] if goal in knowledge.mechanics["crops"] else knowledge.mechanics["crops"], goal not in knowledge.mechanics["crops"]) if kind == "farm"
                    else Errand(goal, quantity, body, knowledge))
             if kind == "make":
@@ -4173,9 +4314,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             wanted.entry = assignments.open("chart", f"charting {side}" if side else "charting", 1)
         if isinstance(wanted, tuple) and wanted[0] == "mining":
             ore = wanted[1]
-            if ore not in knowledge.policy["mine"]["depths"]:
+            if ore in knowledge.gather and not knowledge.ore(ore):
+                wanted = "get", ore, 1  # "Mine cobblestone" needs no trip to the mine.
+            elif ore not in knowledge.policy["mine"]["depths"]:
                 return await say("ungettable", item=spoken(ore.removeprefix("raw_")))
-            if shaft():
+            elif shaft():
                 wanted = Mining(ore)
                 wanted.entry = assignments.open("mine", ore, 1)
             else:
@@ -4183,6 +4326,16 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         if wanted == "haul":
             wanted = Mining()
             wanted.haul = True
+        if wanted == "deepen":
+            if not shaft():
+                return await say("mineless", by=keeper)
+            wanted = Mining(knowledge.policy["mine"]["precious"][0])
+            wanted.entry = assignments.open("mine", wanted.goal, 1)
+        if wanted == "spelunk":
+            if not shaft():
+                return await say("mineless", by=keeper)
+            wanted = Mining(CAVERNS)
+            wanted.entry = assignments.open("mine", CAVERNS, 1)
         if wanted == "mining" and shaft():
             wanted = Mining()
             wanted.entry = assignments.open("mine", MINE, 1)

@@ -1,7 +1,7 @@
 import unittest
 
 from ai_agent_core.task_core import State
-from minecraft_agent_core.danger import Escape, winnable
+from minecraft_agent_core.danger import Escape, bold, winnable
 from minecraft_knowledge.vanilla import DEFAULT
 
 RULES, WEAPONS = DEFAULT.policy["danger"], DEFAULT.mechanics["weapons"]
@@ -20,6 +20,10 @@ class DangerTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(odds(mob("spider"), wooden_axe=1))
         self.assertTrue(odds(mob(), health=14))
         self.assertTrue(odds(mob(), mob("skeleton", 15)))
+        # Its poison goes on after the fight, so he begins it only when he is well.
+        self.assertTrue(odds(mob("cave_spider"), health=18))
+        self.assertFalse(odds(mob("cave_spider"), health=17))
+        self.assertFalse(odds(mob("cave_spider"), mob("cave_spider", 7)))
         self.assertFalse(odds())
         self.assertFalse(odds(mob(), health=13))
         self.assertFalse(odds(mob(), stone_pickaxe=1))
@@ -28,6 +32,21 @@ class DangerTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(odds(mob(), mob("creeper", 13)))
         for name in ("creeper", "skeleton", "witch", "enderman"):
             self.assertFalse(odds(mob(name)))
+
+    def test_a_lone_archer_is_charged_only_in_good_armour(self):
+        suit = ["iron_helmet", "iron_chestplate", "iron_leggings"]
+
+        def go(*threats, health=20, worn=suit, stock=None):
+            return bold(threats, health, worn, stock or dict(iron_sword=1), RULES, WEAPONS)
+
+        self.assertTrue(go(mob("skeleton")))
+        self.assertFalse(go(mob("skeleton"), mob("zombie", 12)))
+        self.assertFalse(go(mob("creeper")))
+        self.assertFalse(go(mob("skeleton"), health=15))
+        self.assertFalse(go(mob("skeleton"), worn=suit[:2]))
+        self.assertFalse(go(mob("skeleton"), worn=["leather_boots", "golden_helmet", *suit[:2]]))
+        self.assertFalse(go(mob("skeleton"), stock=dict(dirt=1)))
+        self.assertFalse(go())
 
     async def play(self, scenes, hits=4, rows=("."*11,)*11):
         """Run an escape on open ground. Every survey shows the next scene: threats and health."""

@@ -382,6 +382,17 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 344 | Every word on a sign that means something stands in `knowledge/minecraft/policy.json`: `signs` for chests, `satellites` for places. New words need no code. What Hermione cannot read at a chest, or on a sign that speaks of a farm, trees or an entrance, she says once, and it is kept in the talk log, so that the words can be added. |
 | 345 | Before he cuts trees he takes an axe from the chest, or makes a stone one when everything for it is there. He never cuts a tree to get the axe, and without one he cuts by hand as before. |
 | 346 | When there is no place for a shelter where he stands, such as in the middle of a field, he walks to the nearest level open ground on the map, up to 32 blocks away and three times at most, before he says that he found none. On 2026-12-29 Eve stood in the pumpkin patch through a storm and fought phantoms instead. |
+| 347 | For coal he digs at height 52, not 44, because there is most of it from 48 to 63 and water stops the tunnels at 44. Side tunnels may be 48 blocks long instead of 24, and finished ones grow. On 2026-12-29 no tunnel was left for coal on the real map. With this there are 35, up to 840 blocks. |
+| 348 | For diamonds and redstone he digs the stairs deeper, down to height -52, a step at a time from the end of the main way down. Every block is checked for water, lava and caves before it goes. Where that stops him he goes on from another step, eight times in all. He goes for them by himself only with an iron pickaxe, or enough iron for three. |
+| 349 | "Go spelunking" sends him to the caverns. He goes to the nearest part nobody has seen, lights it, and takes the ore in sight. When all is seen he breaks through where a tunnel had ended at a cave. He stays 16 blocks away from spawners. Until it has been seen live, Caesar does not propose it. |
+| 350 | For the caverns he needs a sword, and puts on the armour there is. He makes iron armour only when there is iron for three of a piece. |
+| 351 | What would fall into a cave when dug stays, until he can take it from the other side. For rare ore that holds for open space beside it as well. |
+| 352 | Spawners are noticed from 32 blocks, because they wake at 16. Hermione says where one is, and nobody goes within 16 blocks of it in the mine. |
+| 353 | A cave spider poisons, so he fights one only when it is alone and he has at least 18 health. In the mine he waits until the poison has passed before he goes on. |
+| 354 | Running from a monster does not end a trip to the caverns. Once it is quiet and he is well enough he goes on, up to three times, and on that trip stays 8 blocks away from where the monster was. |
+| 355 | In the mine he charges a lone skeleton when he wears at least three pieces of iron armour or better and has at least 16 health. He breaks off below 10. Creepers he still runs from. |
+| 356 | Ordinary mining trips stay out of natural caves, and leave the ore in them and the tunnels beyond them alone. Only a trip to the caverns goes in. His own stairs and tunnels do not count as caves. |
+| 357 | The mine map keeps the steps that cannot be climbed, for example under a low ceiling, and forgets places whose floor or room has gone. Both come from every look around and stay between trips. |
 
 ## Earlier IDs
 

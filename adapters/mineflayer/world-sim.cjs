@@ -120,7 +120,14 @@ function createBot(options) {
     if (max && item.maxDurability === undefined) Object.assign(item,{maxDurability:max,durabilityUsed:0,enchants:[]})
     return item
   })
-  bot.equip = async item => {
+  const armor = {head:5,torso:6,legs:7,feet:8}
+  for (const [place,name] of Object.entries(spec.armor ?? {})) slots[armor[place]] = {name,count:1,slot:armor[place],type:data.itemsByName[name].id}
+  bot.equip = async (item,place) => {
+    if (armor[place]) {
+      slots[armor[place]] = {...item,count:1,slot:armor[place]}
+      if (!--item.count) slots[item.slot] = null
+      return
+    }
     held = item.slot
     if (item.name !== spec.nosy) return
     // Animals come from all sides at the very moment he wants to place this, and go away again.
@@ -418,9 +425,9 @@ function createBot(options) {
   }
 
   // Mobs walk straight at the player on the surface and hit once a second when close.
-  for (const {name,at,health=20,hurts=3,speed=.115,steady=false} of spec.mobs ?? []) {
+  for (const {name,at,health=20,hurts=3,speed=.115,steady=false,bow=false} of spec.mobs ?? []) {
     const id = nextId++
-    bot.entities[id] = {id,name,health,hurts,speed,steady,height:name === 'spider' ? .9 : 1.8,position:new Vec3(...at),wait:0,safe:0}
+    bot.entities[id] = {id,name,health,hurts,speed,steady,bow,height:{spider:.9,cave_spider:.5}[name] ?? 1.8,position:new Vec3(...at),wait:0,safe:0}
   }
   // Animals wander about, and run when hit.
   for (const {name='sheep',at,color=0} of spec.animals ?? []) {
@@ -465,6 +472,22 @@ function createBot(options) {
     mob.health -= current().weapons[bot.heldItem?.name]?.damage ?? 1
     if (mob.health <= 0) delete bot.entities[mob.id]
   }
+  // As in the game: poison hurts every 25 ticks and never kills. A spawner wakes when he is within 16 blocks.
+  const poison = data.effectsByName.Poison.id, lairs = Object.entries(spec.blocks ?? {}).filter(([,name]) => name === 'spawner').map(([at]) => new Vec3(...at.split(',').map(Number)))
+  bot.findBlocks = ({matching,maxDistance}) => lairs.filter(p => p.distanceTo(bot.entity.position) <= maxDistance && matching(read(p)))
+  let brood = 0
+  const haunt = () => {
+    const sick = bot.entity.effects[poison]
+    if (sick) {
+      if (sick.duration-- % 25 === 0 && bot.health > 1) { bot.health = Math.max(1,bot.health-1); bot.emit('health') }
+      if (sick.duration <= 0) delete bot.entity.effects[poison]
+    }
+    for (const p of lairs) if (p.distanceTo(bot.entity.position) <= 16 && brood++ % 200 === 0 && Object.values(bot.entities).filter(e => e.name === 'cave_spider').length < 4) {
+      const id = nextId++
+      bot.entities[id] = {id,name:'cave_spider',health:12,hurts:2,speed:.14,height:.5,position:p.offset(1.5,0,.5),wait:0,safe:0}
+      spec.woken = true
+    }
+  }
   const prowl = () => {
     const me = bot.entity.position
     for (const mob of Object.values(bot.entities)) {
@@ -479,7 +502,10 @@ function createBot(options) {
         if (!up && flat < 1.2 && Math.abs(me.y-p.y) < 1.5 && mob.wait <= 0) { mob.wait = 20; mob.push = 40; bot.health = Math.max(0,bot.health-mob.hurts); bot.emit('health'); if (!bot.health) { spec.died = true; bot.emit('death') } }
         continue
       }
-      const pace = mob.push-- > 0 ? -.3 : mob.speed
+      // An archer stops ten blocks away and shoots every two seconds when it sees him. Iron armour takes about half.
+      const eyes = p.offset(0,1.5,0), aim = me.offset(0,1.2,0).minus(eyes), seen = mob.bow && aim.norm() < 15 && !bot.world.raycast(eyes,aim.clone().normalize(),aim.norm())
+      if (seen && mob.wait <= 0) { mob.wait = 40; bot.health = Math.max(0,bot.health-mob.hurts); bot.emit('health'); if (!bot.health) { spec.died = true; bot.emit('death') } }
+      const pace = mob.push-- > 0 ? -.3 : seen && flat < 10 ? 0 : mob.speed
       const swelling = mob.name === 'creeper' && mob.fuse > 0
       if ((flat > .9 || pace < 0) && flat < 24 && (!swelling || pace < 0)) for (const [x,z] of [[way.x/flat*pace,0],[0,way.z/flat*pace]]) {
         const next = [0,1,-1].find(dy => !solid(p.x+x,p.y+dy,p.z+z) && !solid(p.x+x,p.y+dy+1,p.z+z) && solid(p.x+x,p.y+dy-1,p.z+z))
@@ -498,8 +524,9 @@ function createBot(options) {
         if (!bot.health) { spec.died = true; bot.emit('death') }
         continue
       }
-      if (flat < 1.4 && Math.abs(way.y) < 1.5 && mob.wait <= 0) {
+      if (!mob.bow && flat < 1.4 && Math.abs(way.y) < 1.5 && mob.wait <= 0) {
         mob.wait = 20
+        if (mob.name === 'cave_spider') bot.entity.effects[poison] = {id:poison,amplifier:0,duration:140}
         bot.health = Math.max(0,bot.health-mob.hurts)
         bot.emit('health')
         if (!bot.health) { spec.died = true; bot.emit('death') }
@@ -534,6 +561,7 @@ function createBot(options) {
     fall()
     slump()
     prowl()
+    haunt()
     graze()
     bot.emit('physicsTick')
     for (const cell of hearths) cell.left()
@@ -547,6 +575,7 @@ function createBot(options) {
     open = false
     spec.start = bot.entity.position.toArray()
     spec.stock = Object.fromEntries(items().map(i => [i.name,i.count]))
+    spec.armor = Object.fromEntries(Object.entries(armor).filter(([,at]) => slots[at]).map(([place,at]) => [place,slots[at].name]))
     spec.blocks = Object.fromEntries(world.changed)
     Object.assign(spec,{seed,food:bot.food,health:bot.health})
     spec.animals = Object.values(bot.entities).filter(e => e.name === 'sheep').map(e => ({at:e.position.toArray(),color:e.color}))

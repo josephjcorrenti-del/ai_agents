@@ -144,6 +144,9 @@ def check_policy(value, mechanics):
     require(set(danger["keep"]) == set(mobs), "every known mob needs a distance to keep")
     require(all(name in mobs and "explodes" not in mobs[name] for name in danger["fight"]),
             "a mob to fight is unknown or explodes")
+    charge = danger["charge"]
+    require(set(charge["foes"]) <= set(danger["fight"]), "a mob to charge is not one to fight")
+    require(charge["health"] > charge["stop"] > danger["leave_below"], "a charge would go on too badly hurt")
     engage = danger["engage"]
     require(set(engage["foes"]) <= set(danger["fight"]), "a mob to take on is not one to fight")
     require(engage["health"] >= ENGAGE_HEALTH and engage["health"] > danger["leave_below"], "a fight would start too badly hurt")

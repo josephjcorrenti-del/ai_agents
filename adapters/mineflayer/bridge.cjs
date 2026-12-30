@@ -35,12 +35,14 @@ const {descend,pick} = require('./descend.cjs')
 const {grove,plant,fell} = require('./grove.cjs')
 const {beds,lay} = require('./plot.cjs')
 const {prospect,tread,delve,torch,shed,buried,unbury} = require('./mine.cjs')
+const {wear} = require('./wear.cjs')
 const {walk, routeReport} = require('./walk.cjs')
 
 function snapshot(bot) {
   const {x, y, z} = bot.entity.position
   if (![x, y, z, bot.health, bot.food].every(Number.isFinite)) throw Error('missing-state')
-  return {position: [x, y, z], health: bot.health, hunger: bot.food,
+  const poisoned = bot.entity.effects?.[bot.registry?.effectsByName?.Poison?.id] !== undefined
+  return {position: [x, y, z], health: bot.health, hunger: bot.food, poisoned, worn: (bot.inventory.slots ?? []).slice(5,9).filter(Boolean).map(i => i.name),
     room: bot.inventory.emptySlotCount?.(), inventory: bot.inventory.items().map(({name, count}) => ({name, count}))}
 }
 
@@ -286,7 +288,8 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
       } else if (action === 'tread' && live) {
         arm(60000,'action-timeout')
         result = {trod:await tread(bot,request.plan,controller.signal,() => request.plan?.danger !== true && ear.waiting(),
-          next => next && guard.nearby().some(m => m.distance <= 6 && Math.hypot(...m.position.map((v,k) => v-next[k]-(k === 1 ? 0 : .5))) < m.distance-.3)), state: snapshot(bot)}
+          // On a charge he walks up to the monster, until it is within reach.
+          next => next && guard.nearby().some(m => m.distance <= (request.plan?.charge === true ? 2.5 : 6) && Math.hypot(...m.position.map((v,k) => v-next[k]-(k === 1 ? 0 : .5))) < m.distance-.3)), state: snapshot(bot)}
       } else if (action === 'delve' && live) {
         arm(90000,'action-timeout')
         result = {delved:await delve(bot,request.plan,controller.signal,() => ear.waiting() || guard.nearby().length > 0), state: snapshot(bot)}
@@ -294,6 +297,8 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         result = {stoked:await stoke(bot,request.plan,controller.signal), state: snapshot(bot)}
       } else if (action === 'torch' && live) {
         result = {placed:await torch(bot,controller.signal), state: snapshot(bot)}
+      } else if (action === 'wear' && live) {
+        result = {worn:await wear(bot,controller.signal), state: snapshot(bot)}
       } else if (action === 'shed' && live) {
         result = {shed:await shed(bot,request.plan,controller.signal), state: snapshot(bot)}
       } else if (action === 'forage' && live) {
@@ -458,7 +463,7 @@ async function scoutStream(createBot,send,exit, mode=false) {
     if (live) {
       const identity = JSON.stringify([req.config,req.speaker,req.wary,req.farewell])
       if (req.v!==1 || (scope && scope!==identity) ||
-          ![...talk,'take','store','withdraw','look','unplace','post','strike','swim','cross','glide','trim','shake','tend','plant','fell','lay','tread','delve','torch','shed','stoke','forage','smelt','eat','fight','burrow','rest','emerge','alight','climb','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
+          ![...talk,'take','store','withdraw','look','unplace','post','strike','swim','cross','glide','trim','shake','tend','plant','fell','lay','tread','delve','torch','wear','shed','stoke','forage','smelt','eat','fight','burrow','rest','emerge','alight','climb','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
       scope = identity
     } else if (work) {
       const identity = JSON.stringify(req.config)

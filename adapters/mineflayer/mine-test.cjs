@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {Vec3} = require('vec3')
-const {buried,unbury,light,firm,niche,brackets,soft,spade,objection,around,open,tread,delve,shed} = require('./mine.cjs')
+const {barriers,buried,unbury,light,firm,niche,brackets,soft,spade,objection,around,open,tread,delve,shed} = require('./mine.cjs')
 const empty = n => ['air','water','lava','wall_torch'].includes(n)
 // A tunnel two blocks high from x 0 to 4 in solid stone.
 function world(changed={}) {
@@ -39,6 +39,12 @@ test('the way includes stairs that can be climbed back, but no holes and no wate
   assert(reached.includes('7,7,0') && reached.includes('0,10,0'))
   assert(!open(world({'5,10,0':'air','5,11,0':'air','5,9,0':'air','5,8,0':'air'})).some(p => p.x === 5))
   assert(!open(world({'5,10,0':'water','5,11,0':'air'})).some(p => p.x === 5))
+})
+test('a step under a low ceiling is no way up', () => {
+  // Both ends can be walked on, and a longer way with more room connects them. Only the step itself is too low.
+  const step = {'5,11,0':'air','5,12,0':'air'}, places = [new Vec3(4,10,0),new Vec3(5,11,0)]
+  assert.deepEqual(barriers(world(step),places),[[[4,10,0],[5,11,0]]])
+  assert.deepEqual(barriers(world({...step,'4,12,0':'air'}),places),[])
 })
 test('bad plans are refused before he moves', async () => {
   const bot = world(), signal = new AbortController().signal
@@ -175,4 +181,25 @@ test('after his pickaxe has broken he waits until he knows, and takes the next',
   names['2,12,0'] = names['3,12,0'] = 'coal_ore'
   await delve(bot,{ores:[[2,12,0],[3,12,0]]},new AbortController().signal)
   assert.deepEqual(used,[1,9])
+})
+
+test('with a breach he may open a cave, but not water or lava', () => {
+  const open = (changed,breach) => { const bot = world(changed); return objection(bot,new Vec3(5,10,0),around(bot),true,false,breach) }
+  assert.equal(open({'6,10,0':'air'},false),'cave')
+  assert.equal(open({'6,10,0':'air'},true),null)
+  assert.equal(open({'6,10,0':'air','5,10,1':'lava'},true),'lava')
+})
+test('ore whose drop would fall into a cave stays', async () => {
+  const taken = async changed => { const d = digger({'2,10,1':'air',...changed}); return delve(d.bot,{ores:[[3,11,1]],breach:true},new AbortController().signal) }
+  assert.deepEqual((await taken({'3,11,1':'coal_ore','3,10,1':'air','3,9,1':'air'})).why,undefined)
+  assert.equal((await taken({'3,11,1':'diamond_ore','3,11,2':'air'})).why,'cave')
+  assert.deepEqual((await taken({'3,11,1':'coal_ore','3,11,2':'air'})).taken,[[3,11,1]])
+})
+test('stairs go down one block at a step, and nothing further', async () => {
+  const d = digger({})
+  await assert.rejects(delve(d.bot,{cells:[[4,8,0]]},new AbortController().signal),/invalid-command/)
+  const lava = digger({'6,9,0':'lava'})
+  lava.bot.entity.position = new Vec3(4.5,10,.5)
+  const {steps,why} = await delve(lava.bot,{cells:[[5,9,0]]},new AbortController().signal)
+  assert.deepEqual([steps,why,lava.dug],[0,'lava',[]])
 })

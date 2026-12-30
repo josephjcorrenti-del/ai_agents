@@ -70,7 +70,17 @@ def winnable(threats, health, stock, rules, weapons, mobs):
     if any("explodes" in mobs[t["name"]] for t in threats):
         return False  # It would walk up while he stands and fights.
     held = weapon(stock, weapons)
-    return health >= engage["health"] and held is not None and weapons[held]["damage"] >= engage["damage"]
+    # The poison goes on hurting after the fight.
+    return health >= max(engage["health"], engage["venom"].get(threats[0]["name"], 0)) and held is not None and weapons[held]["damage"] >= engage["damage"]
+
+
+
+def bold(threats, health, worn, stock, rules, weapons):
+    """Whether to charge a lone archer. Standing still only gets him shot, and good armour takes most of an arrow."""
+    charge, held = rules["charge"], weapon(stock, weapons)
+    return (len(threats) == 1 and threats[0]["name"] in charge["foes"] and health >= charge["health"]
+            and sum(name.split("_")[0] in charge["armor"] for name in worn) >= charge["pieces"]
+            and held is not None and weapons[held]["damage"] >= rules["engage"]["damage"])
 
 
 class Escape:

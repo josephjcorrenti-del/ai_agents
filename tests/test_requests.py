@@ -41,7 +41,8 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(order("Adam, go copper mining"), ("mining", "raw_copper", 1))
         self.assertEqual(order("Adam, go iron mining"), ("mining", "raw_iron", 1))
         self.assertEqual(order("Adam, go mining"), "mining")
-        self.assertEqual(order("Adam, mine coal"), ("get", "coal", 1))
+        self.assertEqual(order("Adam mine coal"), ("mining", "coal", 1))
+        self.assertEqual(order("Adam, mine 10 coal"), ("get", "coal", 10))
 
     def test_a_long_message_becomes_several_lines(self):
         text = ("I put 39 andesite, 25 coal, 38 cobblestone, 32 copper ingot, 31 diorite, 66 granite, 3 iron ingot, "

@@ -75,6 +75,14 @@
    null
   ],
   [
+   "Adam, make and stone pickaxe",
+   [
+    "make",
+    "stone_pickaxe",
+    1
+   ]
+  ],
+  [
    "Adam, make a stone pickaxe",
    [
     "make",
@@ -485,6 +493,18 @@
   [
    "Adam, go mining",
    "mining"
+  ],
+  [
+   "Adam, go spelunking",
+   "spelunk"
+  ],
+  [
+   "Adam, please explore the caverns",
+   "spelunk"
+  ],
+  [
+   "Adam, dig the stairs deeper",
+   "deepen"
   ],
   [
    "Adam, cook the beef",
