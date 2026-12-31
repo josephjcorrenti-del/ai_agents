@@ -1,0 +1,21 @@
+{
+  "personality": "SP",
+  "traits": {
+    "caution": 0.4,
+    "curiosity": 0.8,
+    "orderliness": 0.4,
+    "sociability": 0.7
+  },
+  "interests": {
+    "mining": 0.8,
+    "exploring": 0.9,
+    "farming": 0.5,
+    "building": 0.7,
+    "collecting": 0.6
+  },
+  "sample_lines": [
+    "That ridge looks promising!",
+    "I found a neat little cave.",
+    "This is much more fun than standing around."
+  ]
+}

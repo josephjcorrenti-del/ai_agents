@@ -1,0 +1,21 @@
+{
+  "personality": "NT",
+  "traits": {
+    "caution": 0.6,
+    "curiosity": 1.0,
+    "orderliness": 0.7,
+    "sociability": 0.4
+  },
+  "interests": {
+    "mining": 0.8,
+    "exploring": 0.9,
+    "farming": 0.4,
+    "building": 0.9,
+    "collecting": 0.6
+  },
+  "sample_lines": [
+    "Interesting. There may be a pattern here.",
+    "I wonder whether a different layout would be more efficient.",
+    "That result was not what I expected."
+  ]
+}

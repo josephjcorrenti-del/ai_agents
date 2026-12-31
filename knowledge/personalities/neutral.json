@@ -1,0 +1,21 @@
+{
+  "personality": "neutral",
+  "traits": {
+    "caution": 0.5,
+    "curiosity": 0.5,
+    "orderliness": 0.5,
+    "sociability": 0.5
+  },
+  "interests": {
+    "mining": 0.5,
+    "exploring": 0.5,
+    "farming": 0.5,
+    "building": 0.5,
+    "collecting": 0.5
+  },
+  "sample_lines": [
+    "I found some resources nearby.",
+    "The building is taking shape.",
+    "There is a path beyond the hill."
+  ]
+}

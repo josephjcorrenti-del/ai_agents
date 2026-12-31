@@ -18,6 +18,7 @@ from minecraft_agent_core.production import production
 from minecraft_agent_core.farm import Farming, Planting, batches, circuit, claim, meadow, near, places, square, stand, standing as grows, strays, within
 from ai_agent_core.diary import Diary
 from ai_agent_core.goals import Goals
+from ai_agent_core.ranges import Ranges
 from minecraft_agent_core import advice
 from minecraft_agent_core.initiative import fed, ideas, surplus
 from minecraft_agent_core.initiative import pressing as pressing_job
@@ -290,7 +291,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     team = (requests["name"], *((planner, keeper) if knowledge.policy["council"]["leads"] else ()), *guides.values())
     explorers = Explorers(guides, knowledge.policy["expedition"],
                           folder / "explorers" / (own_key + ".json"))
-    chart = Chart(knowledge.policy["chart"], folder / "explorers" / (own_key + "-chart.json"))
+    ranges = Ranges(dict(explore=knowledge.policy["chart"]["reach"], tunnels=knowledge.policy["mine"]["length"], caves=knowledge.policy["mine"]["caves"]["deepest"]), knowledge.policy["ranges"]["steps"], knowledge.policy["tiers"], folder / "ranges" / (own_key + ".json"))
+    chart = Chart(dict(knowledge.policy["chart"], reach=ranges.far("explore")), folder / "explorers" / (own_key + "-chart.json"))
     mine = Mine(folder / "mines" / (world_key + ".json"))
     claims = state.Claims(folder / "claims" / world_key)
     hut = folder / "shelters" / (own_key + ".json")  # The blocks he put around himself, also for the next session.
@@ -355,6 +357,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     def beaten():
         """The adapter has signed him out, nearly dead. Signing in again at once would be the end of him."""
+        ranges.hold(knowledge.policy["ranges"]["hold_minutes"])
         if mine.entrance and body.get("position") and (underground() or gap(standing(), mine.entrance) <= 12):
             if underground():
                 spot = standing()
@@ -480,6 +483,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         pit[0] = spot
         return False
 
+    worn = []  # What he had on when he last looked.
     perch = [None]  # Where he stands on something and found no way down.
 
     def meant(name):
@@ -1568,10 +1572,39 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         for what in [what for what in claims.held if what.startswith("mine-")]:
             claims.free(what)
 
+    def mining_rules(tunnels=None, caves=None):
+        """The rules for the mine, with the limits Caesar has set for him."""
+        rules = knowledge.policy["mine"]
+        return dict(rules, length=tunnels or ranges.far("tunnels"), caves=dict(rules["caves"], deepest=caves or ranges.far("caves")))
+
+    def graded():
+        """What Hermione makes of his equipment. A pickaxe may lie in a chest at home."""
+        return hermione.tier([*worn, *body.get("worn", ()), *totals(body["inventory"]), *(name for name in at_hand() if name.endswith("_pickaxe"))], knowledge.policy["tiers"])
+
+    async def wider(kind):
+        """Ask Caesar to let him go further, when there is nothing left within his limits. Return whether he may."""
+        await dressed()
+        if (far := ranges.widen(kind, graded())) is None:
+            return False
+        await say("wider_"+kind, by=planner, far=far)
+        return True
+
+    async def roam_further(ground, origin, side, sea):
+        """Chart further away from home, if Caesar allows it and there is something to find. Return whether he does."""
+        await dressed()
+        now = chart.rules["reach"]
+        chart.rules["reach"] = ranges.next("explore", graded()) or now
+        if chart.rules["reach"] > now and (chart.soonest(ground, body["position"], origin) if sea else
+                                           chart.frontier(ground, origin, heading=side) or chart.across(ground, origin, side)) and await wider("explore"):
+            return True
+        chart.rules["reach"] = now
+        return False
+
     def sought():
         """What the mine still has to offer that nobody else is after."""
         busy = {int(y) for y in claims.others("mine-height-")}
-        after, rules = claims.others("mine-goal-"), knowledge.policy["mine"]
+        after = claims.others("mine-goal-")
+        rules = mining_rules(ranges.next("tunnels", graded()))  # Caesar lets him dig longer tunnels before a height is given up.
         better, enough = rules["better"], knowledge.policy["initiative"]["enough"]
         equipped = totals(body["inventory"]).get(better) or at_hand().get(better) or makes(better, enough)
         return [goal for goal in rules["wants"] if goal not in after and (equipped or goal not in rules["precious"]) and mine.offers(goal, rules, busy)]
@@ -1596,7 +1629,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     async def mining_trip(job):
         """One trip to the mine: down, take the ore in sight, dig a tunnel when there is none, and home. Return what ended it early."""
-        rules, top = knowledge.policy["mine"], shaft()
+        rules, top = mining_rules(), shaft()
         if top is None:
             job.finished = True
             return await say("mineless", by=keeper)
@@ -1937,6 +1970,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     if done.get("why") not in ("stopped", "worn"):
                         tunnel["why"] = done.get("why") or "opened"
                     continue
+                await dressed()
+                if (far := ranges.next("caves", graded())) and (mine.frontier(here, mining_rules(caves=far)) or mine.breach(here, mining_rules(caves=far))) and await wider("caves"):
+                    rules = mining_rules()
+                    continue
                 if leave(EXPLORED):
                     return None
                 continue
@@ -2004,6 +2041,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 mine.save()  # So that the others see at once where he digs.
                 continue
             if tunnel is None:
+                await dressed()
+                if (far := ranges.next("tunnels", graded())) and mine.openings(depth, mining_rules(tunnels=far), rules["reach"], {int(y) for y in claims.others("mine-height-")}) and await wider("tunnels"):
+                    rules = mining_rules()
+                    continue
                 if leave("there is nothing left to dig here"):
                     return None
                 continue
@@ -3508,6 +3549,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     if not ending:
                         chart.headings.add(heading)
                         chart.save()
+                elif await roam_further(ground, origin, side, job.sea):
+                    continue
                 else:
                     await (say("beyond", by=planner) if side is None else say("charted_side", by=guides[side], direction=side))
                     if side is None:
@@ -3947,7 +3990,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     async def dressed():
         """Put on what armour he carries. Return what he wears."""
         passed, events = await execute(None, "wear", None)
-        return events[-1]["result"]["worn"] if passed else []
+        worn[:] = events[-1]["result"]["worn"] if passed else []
+        return list(worn)
 
     async def lacks(kind):
         """What is left to do for a goal of this kind: a list, empty when there is nothing."""

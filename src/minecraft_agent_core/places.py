@@ -33,7 +33,7 @@ def purpose(name, rules, crops):
     """What a satellite of home is for, by its name: ("trees", ()), ("entrance", ()), ("farm", its crops), where no crops means all of them.
     None for any other place. `crops` are the names people use for them."""
     said = bare(" ".join(words(name)), dict(ignore=["the", "a", "an"])).split()
-    for kind in ("trees", "entrance"):
+    for kind in ("trees", "entrance", "closet"):
         if " ".join(said) in rules[kind]:
             return kind, ()
     if not said or said[-1] not in rules["farm"]:

@@ -181,6 +181,15 @@
     "interruptions": 8
   },
   "home": {"range": 128, "radius": 16, "legs": 90, "near": 32, "room": 4},
+  "tiers": {"wood": [], "stone": ["stone_pickaxe"], "iron": ["iron_pickaxe", "iron_sword", "iron_chestplate"], "diamond": ["diamond_pickaxe", "diamond_sword"]},
+  "ranges": {
+    "hold_minutes": 60,
+    "steps": {
+      "explore": [{"far": 600, "tier": "iron"}, {"far": 800, "tier": "iron"}, {"far": 1200, "tier": "diamond"}],
+      "tunnels": [{"far": 128, "tier": "iron"}, {"far": 160, "tier": "diamond"}],
+      "caves": [{"far": 95, "tier": "iron"}, {"far": 110, "tier": "diamond"}]
+    }
+  },
   "goals": {
     "order": ["armor", "diamond", "chests", "discover"], "chores": 2, "tries": 3, "wait_minutes": 20, "again_minutes": 240, "aside_minutes": 1440, "days": 2, "land": 12,
     "gear": ["diamond_pickaxe", "diamond_sword", "diamond_chestplate", "diamond_leggings", "diamond_helmet", "diamond_boots"], "plenty": 4,
@@ -234,6 +243,7 @@
     "own": 16,
     "hints": ["farm", "farms", "field", "fields", "garden", "patch", "plot", "tree", "trees", "grove", "orchard", "entrance"],
     "trees": ["tree farm", "tree farms", "trees farm", "wood farm", "sapling farm", "forest farm", "lumber farm", "tree lot", "wood lot", "woodlot", "tree nursery", "tree area", "grove", "orchard", "tree plantation"],
+    "closet": ["closet", "chest room", "storage room", "store room", "storeroom"],
     "entrance": ["mine entrance", "home entrance", "entrance", "entrance to the mine", "main entrance", "front door"],
     "farm": ["farm", "farms", "field", "fields", "garden", "gardens", "patch", "patches", "plot", "plots"]
   },
@@ -541,6 +551,9 @@
       "landfall": "Land! I'll look around here.",
       "turning": "No land out here. I'm swimming back.",
       "returning": "Swimming back towards home.",
+      "wider_explore": "You may go up to {far} blocks from home now, {me}.",
+      "wider_tunnels": "You may dig tunnels of {far} blocks now, {me}.",
+      "wider_caves": "You may go {far} blocks down into the caves now, {me}.",
       "beyond": "We have charted everything I can reach from here.",
       "charted_side": "The {direction} is charted as far as we can reach.",
       "swimming": "There's water between us. I'll swim over.",

@@ -1,0 +1,55 @@
+import unittest
+
+from minecraft_agent_core.closet import berths, plan
+from minecraft_agent_core.places import purpose
+from minecraft_knowledge.vanilla import DEFAULT
+
+ROOM = {(x, z) for x in range(-74, -63) for z in range(-750, -739)}
+DOOR = (-69, -739)
+
+
+class ClosetTests(unittest.TestCase):
+    def test_a_room_of_eleven_by_eleven(self):
+        found = berths(ROOM, DOOR)
+        blocks = [b for berth in found for b in berth["blocks"]]
+        self.assertEqual(len(found), 11)
+        self.assertEqual(len(blocks), len(set(blocks)))
+        self.assertTrue(set(blocks) <= ROOM)
+        self.assertFalse({(-74, -750), (-64, -750), (-74, -740), (-64, -740), (-69, -740)} & set(blocks))
+        for berth in found:  # One place stays free between any two.
+            others = {b for other in found if other is not berth for b in other["blocks"]}
+            self.assertFalse({(x+a, z+b) for x, z in berth["blocks"] for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))} & others)
+        # Nobody stands where another chest is.
+        self.assertFalse({s for berth in found for s in berth["stands"]} & set(blocks))
+
+    def test_the_first_is_beside_the_door_and_the_last_on_its_other_side(self):
+        first, last = berths(ROOM, DOOR)[0], berths(ROOM, DOOR)[-1]
+        self.assertEqual({z for b in (first, last) for _, z in b["blocks"]}, {-740})
+        self.assertNotEqual(first["blocks"][0][0] < -69, last["blocks"][0][0] < -69)
+
+    def test_all_that_lies_at_home_fits(self):
+        needs = [("tools", 8), ("ores", 5), ("stones", 188), ("wood", 10), ("crops", 84), ("seeds", 286), ("plants", 3), ("unsorted", 41)]
+        given, short = plan(needs, berths(ROOM, DOOR))
+        self.assertEqual(short, [])
+        self.assertEqual(len(given), 17)
+        self.assertEqual([level for _, _, level in given], sorted(level for _, _, level in given))
+        self.assertEqual(len({(berth["blocks"], level) for _, berth, level in given}), 17)
+        # Nothing hangs in the air, and no berth is shared.
+        for sign, berth, level in given:
+            self.assertTrue(level == 0 or (sign, berth, level-1) in given)
+        self.assertEqual(len({(sign, berth["blocks"]) for sign, berth, _ in given}), len({berth["blocks"] for _, berth, _ in given}))
+
+    def test_every_sign_gets_a_berth_before_any_gets_a_second(self):
+        given, short = plan([("stones", 188), ("seeds", 286), ("tools", 8)], berths(ROOM, DOOR)[:4])
+        self.assertEqual({sign: sum(s == sign for s, _, _ in given) for sign in ("stones", "seeds", "tools")}, dict(stones=4, seeds=3, tools=1))
+        self.assertEqual(short, ["seeds"])
+        self.assertEqual(plan([("stones", 1), ("seeds", 1)], berths(ROOM, DOOR)[:1])[1], ["seeds"])
+
+    def test_the_sign_names_the_room(self):
+        rules, crops = DEFAULT.policy["satellites"], DEFAULT.policy["requests"]["items"]["crops"]
+        self.assertEqual(purpose("closet", rules, crops), ("closet", ()))
+        self.assertEqual(purpose("The Closet", rules, crops), ("closet", ()))
+
+
+if __name__ == "__main__":
+    unittest.main()

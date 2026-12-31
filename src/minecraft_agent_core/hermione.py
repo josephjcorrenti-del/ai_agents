@@ -279,3 +279,21 @@ def reread(signs, labels, here, reach=12, rise=3):
 
 def stock(known):
     return dict(sum((Counter(entry["items"]) for entry in known.values()), Counter()))
+
+
+GRADES = ("wooden", "stone", "iron", "diamond", "netherite")
+
+
+def tier(held, levels):
+    """The level of somebody's equipment. `levels` maps each, the lowest first, to the pieces it takes. Each level takes those below, and better pieces count."""
+    grades = {}
+    for name in held:
+        grade, _, piece = name.partition("_")
+        if grade in GRADES:
+            grades[piece] = max(grades.get(piece, 0), GRADES.index(grade))
+    reached = next(iter(levels))
+    for level, pieces in levels.items():
+        if any(grades.get(piece, -1) < GRADES.index(grade) for grade, _, piece in (name.partition("_") for name in pieces)):
+            break
+        reached = level
+    return reached

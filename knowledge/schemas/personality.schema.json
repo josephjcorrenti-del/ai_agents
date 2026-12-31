@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Personality: what someone tends to like and how they come across. Never what they are allowed to do.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "personality",
+    "traits",
+    "interests",
+    "sample_lines"
+  ],
+  "properties": {
+    "personality": {
+      "enum": [
+        "SJ",
+        "SP",
+        "NT",
+        "NF",
+        "neutral"
+      ]
+    },
+    "traits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "caution",
+        "curiosity",
+        "orderliness",
+        "sociability"
+      ],
+      "properties": {
+        "caution": {
+          "$ref": "#/$defs/share"
+        },
+        "curiosity": {
+          "$ref": "#/$defs/share"
+        },
+        "orderliness": {
+          "$ref": "#/$defs/share"
+        },
+        "sociability": {
+          "$ref": "#/$defs/share"
+        }
+      }
+    },
+    "interests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mining",
+        "exploring",
+        "farming",
+        "building",
+        "collecting"
+      ],
+      "properties": {
+        "mining": {
+          "$ref": "#/$defs/share"
+        },
+        "exploring": {
+          "$ref": "#/$defs/share"
+        },
+        "farming": {
+          "$ref": "#/$defs/share"
+        },
+        "building": {
+          "$ref": "#/$defs/share"
+        },
+        "collecting": {
+          "$ref": "#/$defs/share"
+        }
+      }
+    },
+    "sample_lines": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^.{1,100}$"
+      }
+    }
+  },
+  "$defs": {
+    "share": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

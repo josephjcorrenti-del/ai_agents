@@ -1,0 +1,21 @@
+{
+  "personality": "SJ",
+  "traits": {
+    "caution": 0.8,
+    "curiosity": 0.5,
+    "orderliness": 0.9,
+    "sociability": 0.6
+  },
+  "interests": {
+    "mining": 0.6,
+    "exploring": 0.4,
+    "farming": 0.8,
+    "building": 0.8,
+    "collecting": 0.9
+  },
+  "sample_lines": [
+    "The supplies are accounted for.",
+    "The wheat is coming along nicely.",
+    "I like knowing where everything belongs."
+  ]
+}

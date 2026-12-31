@@ -1,0 +1,21 @@
+{
+  "personality": "NF",
+  "traits": {
+    "caution": 0.6,
+    "curiosity": 0.8,
+    "orderliness": 0.5,
+    "sociability": 0.9
+  },
+  "interests": {
+    "mining": 0.4,
+    "exploring": 0.8,
+    "farming": 0.8,
+    "building": 0.7,
+    "collecting": 0.6
+  },
+  "sample_lines": [
+    "This place is beginning to feel like home.",
+    "I wonder what everyone thinks of the new garden.",
+    "There is something wonderful about finding a new valley."
+  ]
+}

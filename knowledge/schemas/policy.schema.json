@@ -49,7 +49,9 @@
     "mine",
     "outpost",
     "advice",
-    "goals"
+    "goals",
+    "tiers",
+    "ranges"
   ],
   "properties": {
     "schema_version": {
@@ -1489,7 +1491,10 @@
             "aimed_land",
             "aimed_discover",
             "aim_aside",
-            "shaken"
+            "shaken",
+            "wider_explore",
+            "wider_tunnels",
+            "wider_caves"
           ],
           "properties": {
             "coming": {
@@ -2377,6 +2382,18 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "aim_diamond": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "wider_explore": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "wider_tunnels": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "wider_caves": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
@@ -3778,7 +3795,8 @@
         "hints",
         "trees",
         "entrance",
-        "farm"
+        "farm",
+        "closet"
       ],
       "properties": {
         "radius": {
@@ -3815,6 +3833,14 @@
           }
         },
         "farm": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z ]+$"
+          }
+        },
+        "closet": {
           "type": "array",
           "minItems": 1,
           "items": {
@@ -4504,6 +4530,159 @@
             "diamond": {
               "type": "string",
               "pattern": "^[a-z]+( [a-z]+)*$"
+            }
+          }
+        }
+      }
+    },
+    "tiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wood",
+        "stone",
+        "iron",
+        "diamond"
+      ],
+      "properties": {
+        "wood": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(wooden|stone|iron|diamond|netherite)_[a-z]+$"
+          }
+        },
+        "stone": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(wooden|stone|iron|diamond|netherite)_[a-z]+$"
+          }
+        },
+        "iron": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(wooden|stone|iron|diamond|netherite)_[a-z]+$"
+          }
+        },
+        "diamond": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(wooden|stone|iron|diamond|netherite)_[a-z]+$"
+          }
+        }
+      }
+    },
+    "ranges": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hold_minutes",
+        "steps"
+      ],
+      "properties": {
+        "hold_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "steps": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "explore",
+            "tunnels",
+            "caves"
+          ],
+          "properties": {
+            "explore": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "far",
+                  "tier"
+                ],
+                "properties": {
+                  "far": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2000
+                  },
+                  "tier": {
+                    "type": "string",
+                    "enum": [
+                      "wood",
+                      "stone",
+                      "iron",
+                      "diamond"
+                    ]
+                  }
+                }
+              }
+            },
+            "tunnels": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "far",
+                  "tier"
+                ],
+                "properties": {
+                  "far": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 256
+                  },
+                  "tier": {
+                    "type": "string",
+                    "enum": [
+                      "wood",
+                      "stone",
+                      "iron",
+                      "diamond"
+                    ]
+                  }
+                }
+              }
+            },
+            "caves": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "far",
+                  "tier"
+                ],
+                "properties": {
+                  "far": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 110
+                  },
+                  "tier": {
+                    "type": "string",
+                    "enum": [
+                      "wood",
+                      "stone",
+                      "iron",
+                      "diamond"
+                    ]
+                  }
+                }
+              }
             }
           }
         }
