@@ -670,7 +670,7 @@ SCENARIOS = {
         blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {f"{x},{y},{z}": "air" for x in range(20, 25) for y in range(51, 54) for z in range(1, 24)} | {"25,52,8": "iron_ore"},
         containers={"-3,64,-3": dict(cobblestone=30, torch=30, stone_pickaxe=2, iron_chestplate=1, iron_helmet=1, iron_leggings=1, bread=9)}, player=dict(FARMER, script=[*miner()["script"][:2], dict(replies=2, say="Agent, go spelunking")])), None, None),
     # A long, level cave, and a zombie at his heels that he cannot beat. Its bites may not stop him.
-    "runs on when he is bitten": (dict(MINER, orders=3, seconds=170, policy=SHORT, unsaid="signing out", mobs=[dict(name="zombie", at=[22.5, 51, 40.5], health=200, hurts=3, speed=.21)],
+    "runs on when he is bitten": (dict(MINER, orders=3, seconds=170, policy=SHORT, unsaid="signing out", mobs=[dict(name="zombie", at=[22.5, 51, 40.5], health=200, hurts=3, speed=.175)],
         blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {f"{x},{y},{z}": "air" for x in range(20, 25) for y in range(51, 54) for z in range(1, 44)},
         containers={"-3,64,-3": dict(cobblestone=30, torch=30, stone_pickaxe=2, iron_chestplate=1, iron_helmet=1, bread=9)}, player=dict(FARMER, script=[*miner()["script"][:2], dict(replies=2, say="Agent, go spelunking")])), None, None),
     "does not go back by himself after nearly dying": (dict(MINER, orders=3, seconds=60, cut=True, policy=SHORT, 
@@ -1103,7 +1103,17 @@ def run(name):
     known = DEFAULT.policy["requests"]["replies"]
     arrived = hypot(a-x, c-z) <= 2 and abs(b-y) <= 1.5
     left = "leaving" in (replies or ()) or name == "killed by surprise" or str(name).startswith(("mob ", "armed "))
-    said = end.get("said") or []
+    # Every line of a scout begins with a call. It is left out below, and a line without it is wrong.
+    calls = {n: resolve(DEFAULT.version, agent=n.lower()).policy["requests"]["hail"] for n in ("Magellan", "Columbus", "Cortes", "Buzz", "Bell", "Baret", "Coleman", "Ride")}
+    said, scout = [], None
+    for line in end.get("said") or []:
+        speaker, _, rest = line.partition(": ")
+        if speaker in calls and rest != "" and not rest.startswith(calls[speaker]) and speaker != scout:
+            line = f"{speaker} forgot to call: {rest}"
+        elif speaker in calls:
+            line = f"{speaker}: {rest.removeprefix(calls[speaker]+' ')}"
+        scout = speaker if speaker in calls else None  # A long message takes several lines, and only the first has the call.
+        said.append(line)
     # After every reply about trouble he must add where he is. That line is left out of the comparison.
     place = re.compile(r"I'm at -?\d+ -?\d+ -?\d+\.")
     troubles = [i for i, line in enumerate(said) if any(matches([line], [known[r]]) for r in DEFAULT.policy["requests"]["located"])]

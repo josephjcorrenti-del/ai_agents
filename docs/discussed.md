@@ -21,5 +21,5 @@ None of this is built yet. The proposed interpretation counts until the work sta
 
 ## Open question
 
-Does the settlement keep working while the owner is offline? Today it works only while a session is running, and after five pieces of work
-without a word from the owner the agent waits.
+Does the settlement keep working while the owner is offline? In part since 2026-12-31: agents go on with work of their own until told to stop
+(decision 389), but only while their session is running.

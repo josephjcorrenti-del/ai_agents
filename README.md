@@ -8,7 +8,7 @@ Run `bash scripts/setup.sh` from the checkout on Mint with Python 3.12 and venv 
 
 Repeat tests with `.venv/bin/python -m unittest discover -s tests -v`. Check a separate Java runtime with `JAVA_BIN=/path/to/java .venv/bin/python scripts/host_check.py`. A missing server runtime is advisory during development.
 
-Start with [TODOs](docs/todo-list.md). Follow [decisions](docs/decisions.md), consult [discussion](docs/discussed.md) for open questions and [architecture](docs/architecture.md) for how it fits together.
+Start with [TODOs](docs/todo-list.md). Follow [decisions](docs/decisions.md), consult [discussion](docs/discussed.md) for open questions [architecture](docs/architecture.md) for how it fits together and [hierarchy](docs/hierarchy.md) for who does what.
 
 ## Orders in game chat
 
@@ -109,7 +109,7 @@ is optional.
 - With a home and nothing to do for a minute, he finds work himself: planting saplings, putting away what he does not need, the farm, bread
   when there is wheat, cooking raw meat, a missing tool, a trip to the mine, or wood and coal when the chests run low. What he did longest ago comes first, but tidying up, a missing tool and food do not wait. He goes to the mine by himself only after one safe trip you sent him on. After a trip that found nothing he waits longer each time. “Adam, any ideas?” lists what he would do, “Adam, make yourself useful”
   starts at once, and “Adam, take a break” or “stop” makes him wait. Any order of yours ends work he chose himself.
-  After five pieces of such work he waits until you say something. The rules are under `initiative` in `policy.json`.
+  He goes on with such work until you say “stop”, also while you are away. The rules are under `initiative` in `policy.json`.
 - “Caesar, there is raw iron in the chest” sends him to look in the chests at home at once. An open order that can
   now be finished goes first.
 - He may use a furnace that holds nothing but fuel. He smelts with his own planks and puts that fuel back.
@@ -121,8 +121,8 @@ is optional.
   actions while working. He finishes and climbs out of a staircase first. “Come here” interrupts work.
 - Caesar remembers an order until it is done, also after a restart. When Adam has been idle for 45 seconds he
   gets it back. After a failure Caesar waits longer each time, and after five attempts he sets it aside.
-  “Stop” pauses it, “continue” resumes it and “forget it” drops it. Without a word from you he resumes at
-  most five times.
+  “Stop” pauses it, “continue” resumes it and “forget it” drops it. Without a word from you he resumes orders at
+  most five times. After that he goes on with work of his own.
 
 He ignores everyone else. The server's sender ID decides, not the displayed name.
 Phrases, replies, range and budget are in `requests` in `knowledge/minecraft/policy.json`.
@@ -199,8 +199,10 @@ Restart all of them after an update, because they share files. Eve explores by h
 Coleman in the south and Ride in the west. She also tidies up, helps on the farm and makes tools she lacks. Adam does the rest and answers
 for Caesar and Hermione. One agent at a time works on one kind of crop.
 
-Between these jobs each works on a goal of their own: iron armor and a sword, chests in place of lost ones, or land nobody has seen yet.
-Eve likes new land best, Adam armor. Ask “Adam, what is your goal?”, or say “Adam, set yourself a goal” or “Adam, forget your goal”.
+Between these jobs each works on a goal of their own: iron armor and a sword, diamond gear, chests in place of lost ones, or land nobody has seen yet.
+Eve likes new land best, Adam armor. Of diamond gear Adam wants a pickaxe, a sword and full armor, Eve only a sword. Tools go before armor,
+and a piece may cost at most a quarter of our diamonds. What you order has no such limit. Diamond armor takes the place of iron, unless that is enchanted.
+A goal that nothing more can be done about is put aside for a day. Ask “Adam, what is your goal?”, or say “Adam, set yourself a goal” or “Adam, forget your goal”.
 “Adam, what are you doing?” also tells what he chose himself.
 
 Two agents can work in the mine at the same time (`mine.crew`). They share its map, dig at different heights, and take turns in the

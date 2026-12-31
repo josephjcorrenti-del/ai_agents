@@ -8,7 +8,8 @@
   },
   "policy": {
     "requests": {
-      "name": "Ride"
+      "name": "Ride",
+      "hail": "Liftoff! Listen!"
     }
   }
 }

@@ -690,6 +690,7 @@
       "additionalProperties": false,
       "required": [
         "name",
+        "hail",
         "phrases",
         "replies",
         "come",
@@ -700,6 +701,10 @@
         "name": {
           "type": "string",
           "pattern": "^[A-Za-z0-9]{1,16}$"
+        },
+        "hail": {
+          "type": "string",
+          "pattern": "^([A-Za-z][A-Za-z !,]{0,30})?$"
         },
         "phrases": {
           "type": "object",

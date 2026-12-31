@@ -2,5 +2,5 @@
   "schema_version": 1,
   "kind": "override",
   "scope": {"domain": "minecraft", "layer": "agent", "id": "buzz"},
-  "policy": {"requests": {"name": "Buzz"}}
+  "policy": {"requests": {"name": "Buzz", "hail": "Houston! Listen!"}}
 }

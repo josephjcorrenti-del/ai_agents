@@ -303,6 +303,7 @@
   },
   "requests": {
     "name": "Agent",
+    "hail": "",
     "phrases": {
       "come": ["come here", "come to me", "come over here", "over here"],
       "food": ["eat", "eat something", "get food", "get some food", "get something to eat"],

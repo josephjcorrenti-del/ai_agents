@@ -424,6 +424,13 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 386 | Diamond and netherite armor takes the place of lesser armor an agent wears. Otherwise he keeps what he has on, and enchanted armor always stays on. |
 | 387 | For himself an agent makes a piece of diamond gear only when it costs at most a quarter of our diamonds, as with what we share (277). The owner asked for this on 2026-12-31. For iron it stays enough for three. |
 | 388 | Tools go before armor. An agent saves diamonds for the first tool that is missing, and makes nothing else of them for himself until he has it (owner, 2026-12-31). |
+| 389 | Work an agent chose himself goes on until he is told to stop (owner, 2026-12-31). Danger, night, hunger and the 300 actions for each piece of work limit it as before. Orders he takes up again by himself stay limited to five for each heard message. When those are used up, his own work goes on. Refines 179. |
+| 390 | In a mine the way out is on the map of the mine. When a monster is knocked back and the way up is free, he stops fighting and runs, unless he is sure to win. A blow while he lines up on a step does not stop him. |
+| 391 | A lost chest counts as replaced when another one is put up. One that was moved within an hour is not a new one, and empty ones that were tidied away are not missed. |
+| 392 | A goal that nothing more can be done about is put aside at once, not after three tries. |
+| 393 | Chests get a room of their own, the closet (owner, 2026-12-31). The owner builds it. Adam and Eve put up the chests there and hang signs on them, named after what lies in the chests outside, in a fixed order, and move the things in. Hermione keeps the plan. |
+| 394 | Hermione stands above Adam and Eve, and each of them leads in fields of their own. The explorers belong to Adam or Eve, the house elves to Hermione. `docs/hierarchy.md` shows it (owner, 2026-12-31). |
+| 395 | What an explorer says in the chat begins with a call in honor of “Hey! Listen!”, one for each (owner, 2026-12-31). It stands in the file of the explorer as `requests.hail`. |
 
 ## Earlier IDs
 

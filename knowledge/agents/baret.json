@@ -8,7 +8,8 @@
   },
   "policy": {
     "requests": {
-      "name": "Baret"
+      "name": "Baret",
+      "hail": "Bonjour! Listen!"
     }
   }
 }

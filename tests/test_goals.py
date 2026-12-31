@@ -77,9 +77,26 @@ class LostChestTests(unittest.TestCase):
         self.assertEqual(self.missing(seen, away), 0)
         self.assertEqual(self.missing(seen, gone, away, row(-10, containers=[[4, 64, 0]])), 1)
 
+    def test_empty_chests_that_were_tidied_away_are_not_missed(self):
+        seen = row(-900, containers=[[x, 64, 0] for x in range(1, 6)])
+        gone, away = row(-800, "look", failure="chest-changed", plan=dict(position=[1, 64, 0])), row(-700, "unplace", removed=[[2, 64, 0], [3, 64, 0], [4, 64, 0]])
+        self.assertEqual(self.missing(seen, gone, away), 1)
+        self.assertEqual(self.missing(seen, gone, away, row(-10, containers=[[9, 64, 0]])), 0)
+
     def test_an_old_loss_is_let_go(self):
         seen, gone = row(-60, containers=[[1, 64, 0]]), row(-30, "look", failure="chest-changed", plan=dict(position=[1, 64, 0]))
         self.assertEqual(self.missing(seen, gone, now=60*24*8), 0)
+
+
+class GearTests(unittest.TestCase):
+    def test_every_weapon_he_wants_is_one_he_keeps_and_fights_with(self):
+        from minecraft_agent_core.danger import weapon
+        from minecraft_agent_core.initiative import surplus
+        for agent in (None, "eve"):
+            knowledge = resolve("1.21.1", agent=agent) if agent else resolve("1.21.1")
+            for name in (n for n in knowledge.policy["goals"]["gear"] if n.endswith("_sword")):
+                self.assertNotIn(name, surplus({name: 1, "iron_sword": 1}, knowledge))
+                self.assertEqual(weapon({name: 1, "iron_sword": 1, "iron_axe": 1}, knowledge.mechanics["weapons"]), name)
 
 
 if __name__ == "__main__":

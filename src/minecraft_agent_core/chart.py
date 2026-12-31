@@ -76,10 +76,11 @@ class Chart:
                     self.cells[cx*4+i, cz*4+j] = "land" if kind in ".pLlcfd#" else "ice" if kind == "i" else "water" if kind == "~" else "other"
 
     def land(self, position, reach=3):
-        """The land cell he stands on or next to."""
+        """The land cell he stands on or next to. One at his own height goes first: beside a gully the nearest may be at the bottom of it."""
         x, z = cell_of(position)
         near = [(x+i, z+j) for i in range(-reach, reach+1) for j in range(-reach, reach+1) if self.cells.get((x+i, z+j)) in ("land", "ice")]
-        return min(near, key=lambda c: (hypot(c[0]-x, c[1]-z), c), default=None)
+        level = [c for c in near if len(position) == 3 and position[1] is not None and abs(self.heights[c]-position[1]) <= STEEP//2]
+        return min(level or near, key=lambda c: (hypot(c[0]-x, c[1]-z), c), default=None)
 
     def spread(self, starts, kind):
         """Every cell of a kind connected to the starts, nearest first, each with the one before it. Ice counts as land."""

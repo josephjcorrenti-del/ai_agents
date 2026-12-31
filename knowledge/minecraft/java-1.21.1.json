@@ -94,6 +94,8 @@
     "wooden_sword": {"damage": 4, "cooldown": 13},
     "stone_sword": {"damage": 5, "cooldown": 13},
     "iron_sword": {"damage": 6, "cooldown": 13},
+    "diamond_sword": {"damage": 7, "cooldown": 13},
+    "netherite_sword": {"damage": 8, "cooldown": 13},
     "wooden_axe": {"damage": 7, "cooldown": 25},
     "stone_axe": {"damage": 9, "cooldown": 25},
     "iron_axe": {"damage": 9, "cooldown": 23},

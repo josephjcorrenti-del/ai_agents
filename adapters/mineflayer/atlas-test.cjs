@@ -200,6 +200,10 @@ test('the planner may go on five times before the owner has to speak again', asy
     }
     assert.equal(ear.renew(),false)
     assert.throws(() => ear.spend(),/invalid-command/)
+    for (let i=0;i<9;i++) assert.equal(ear.renew(true),true)
+    for (let n=0;n<300;n++) ear.spend()
+    assert.throws(() => ear.spend(),/invalid-command/)
+    assert.equal(ear.renew(),false)
     bot._client.emit('playerChat',{sender:'id',plainMessage:'Adam, continue'})
     await ear.listen(0,signal)
   }

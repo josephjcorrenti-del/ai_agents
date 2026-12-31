@@ -20,7 +20,7 @@ Original IDs trace the work to the review. They do not set execution order.
 The order of work. Each line stands for open items further down. New wishes are added to the list first and then get their place here.
 
 1. Let them do things on their own accord: goals of their own, characters, learning from results, then a model that chooses between goals.
-2. Chests: find, place, count and sort them all, make double ones, and make the home base bigger.
+2. The closet: a room for all chests, with signs and a fixed order. Then the rest about chests: count them all, and make double ones.
 3. See the open mining items of 2026-12-28 live, beside the other work.
 4. Go spelunking: explore the caverns and take the ore there.
 5. Walk on slabs and stairs.
@@ -125,7 +125,7 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Connect Adam and the owner to the same unmodified test world.
 - [x] Build “Adam, come here” and “Adam, stop” with phrases and replies in JSON. Hills, ponds, dead ends, strangers, cancellation and 60 random worlds pass in simulation (`scripts/check_live.py`).
 - [x] Walk to the owner and stop on request, live on orders typed in the terminal (2026-12-24, `experiment_003`). His chat replies were accepted by the server.
-- [ ] Accept “Adam, come here” and “Adam, stop” from the owner in the game chat. Test a blocked route live. No teleporting or operator privileges.
+- [x] Accept “Adam, come here” and “Adam, stop” from the owner in the game chat. Test a blocked route live. No teleporting or operator privileges.
 - [x] Walk smoothly across open, level ground. Settle at each block near drops, fluids and height changes. Shown with simulated physics.
 - [x] Verify the faster walking live. Straight stretches went from 1.2 to 2.5 blocks a second (2026-12-25).
 - [x] Take “make” orders in chat and keep listening while working. Stop, come and small talk at 30 different moments pass in simulation.
@@ -200,10 +200,24 @@ Asked for by the owner on 2026-12-31: that they do things on their own and not o
 
 - [x] Goals of their own: iron armor and a sword, chests in place of those lost, land not seen yet (decisions 377 and 378). Shown in simulation (2026-12-31).
 - [x] Diamond gear to suit what each of them does (decisions 385 and 386). Shown in simulation.
-- [ ] Verify live: Adam makes a diamond pickaxe and Eve a diamond sword.
+- [x] Verify live: Eve makes a diamond sword. She chose it by herself, took 2 of 35 diamonds and had it 16 seconds later (2026-12-31, `experiment_003`).
+- [ ] Verify live: Adam makes a diamond pickaxe and then the rest. He chose it and had everything for it, but was across the water. With 33 diamonds at home the quarter allows all but the chestplate.
+- [x] Keep a diamond sword and fight with it. It was missing among the known weapons, so Eve put hers in the chest after a trip to the mine (2026-12-31, `experiment_003`).
+- [ ] Verify live: Eve takes her diamond sword out again and fights with it.
+- [ ] Verify live: diamond armor takes the place of iron.
+- [x] Keep working on their own until told to stop (decision 389), count replaced chests rightly (391), drop a goal without prospects at once (392). Shown in simulation (2026-12-31).
+- [ ] Verify live: the four fixes of 2026-12-31 (decisions 389 to 392). On the version before them Adam went idle after 6 minutes, and Eve put up two more chests that were not counted.
+- [x] Know the land he stands on beside a gully. On 2026-12-31 Adam stood on a slope at (-121, 103, -1039) and took the nearest point of the map, at the bottom of a gully, for his place. So he believed he was on an island of 4 by 4 blocks and could not come home. Now a point at his own height goes first. On a copy of his map he is joined with home again.
+- [ ] Verify live: Adam walks home from there.
+- [ ] The closet (owner, 2026-12-31, decision 393). The room stands on the water north of home, 11 by 11 inside (x -74 to -64, z -750 to -740) and 4 high, floor at 62. The door is in the south wall at (-69, 63, -739), the sign `closet` above it at (-69, 65, -738). It lies about 39 blocks from the home spot, beyond the 16 blocks that count as home, so it has to be a second place for chests. In steps:
+  - [ ] Know the room: a sign `Closet`, or "this is the closet".
+  - [ ] Hermione measures the walls and plans which chest goes where, from what lies in the chests outside, and tells the owner before anything is moved.
+  - [ ] Put up the chests with their signs, group by group. Settle the order with the owner. Proposed from the door: tools and weapons, ores and ingots, stones, wood, food and crops, seeds and plants, everything else.
+  - [ ] Move the things in, one group at a time, and pick up the empty chests outside. Private chests stay as they are.
+  - [ ] Later chests go beside their own group in the closet, not anywhere at home.
 - [x] Name the work they chose themselves when asked what they are doing (decision 380). Adam said there was nothing left to do while he was at the tree farm (2026-12-31, `experiment_003`). Shown in simulation.
 - [x] Say where they are when they sign out badly hurt (decision 381). Shown in simulation (2026-12-31).
-- [ ] Verify live: each chooses a goal, works on it between other jobs, and says when it is reached.
+- [x] Verify live: each chooses a goal, works on it between other jobs, and says when it is reached. Eve reached the first one (2026-12-31, `experiment_003`).
 - [ ] Characters, so that they choose differently in the same situation. So far only the order of their goals differs.
 - [ ] Learn from results: more of what pays off, less of what fails or hurts.
 - [ ] Compare the other models on this machine with the rules. The best one may choose between goals if it does better.
@@ -456,6 +470,9 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
 - [ ] Set up a second server folder with Fabric for 1.21.1 and a copy of `experiment_003`, beside the vanilla one. Only one of the two runs at a time, for want of memory.
 - [ ] See Adam and Eve join it and work there as before, without changes on their side.
 - [ ] Decide how agents without a paid account sign in on that server. It must stay closed to everybody else.
+- [x] A call before everything an explorer says, in honor of “Hey! Listen!” (decision 395). Shown in simulation (2026-12-31).
+- [ ] Skins for the explorers and the house elves. The owner is drafting them with ChatGPT (2026-12-31).
+- [ ] Personality files. The owner is drafting them with ChatGPT (2026-12-31). They must not override authorization or safety rules.
 - [ ] Fairies for Magellan, Columbus, Cortes and Buzz, each in a colour of its own. They hover beside whoever they guide and show who speaks. They look like the fairies of Ocarina of Time, but we draw them ourselves.
 - [ ] A house elf for Hermione: a player body of about half the size with a skin of its own, who sorts the chests as an agent. Try first whether the adapter walks, reaches and opens chests rightly at that size.
 - [ ] Personality models for SJ, SP, NT, NF and the neutral control (057, 058). Nothing of them is built. They come before the bodies of the people.

@@ -85,17 +85,19 @@ def bold(threats, health, worn, stock, rules, weapons):
 
 class Escape:
     """Survey, fight or run, repeat until nothing hostile is near. `leave` is set when signing out is the only way."""
-    def __init__(self, command, knowledge, moves=0):
+    def __init__(self, command, knowledge, moves=0, way_out=None):
         self.command, self.rules, self.weapons = command, knowledge.policy["danger"], knowledge.mechanics["weapons"]
         self.mobs = knowledge.mechanics["mobs"]
         self.ground = Ground()
         self.leave = self.safe = False
+        self.way_out = way_out  # Tells whether there is a way to run that this map does not show, as in a mine.
+        self.handed = False  # Stopped here so that he can take it.
         self.missed = False  # Stood ready for a mob that never came within reach.
         self.moves = moves  # Includes earlier escapes from what may be the same mob.
         self.run = TaskRun(Task("Get away from danger", ACTIONS, self.rules["legs"]+2))
 
     async def execute(self):
-        return await self.run.execute(self.step, lambda: self.safe or self.leave, capabilities=ACTIONS)
+        return await self.run.execute(self.step, lambda: self.safe or self.leave or self.handed, capabilities=ACTIONS)
 
     async def step(self):
         passed, events = await self.command("survey", dict(danger=True))
@@ -119,6 +121,9 @@ class Escape:
             hits = await self.fight(state, patience=self.rules["engage"]["patience"], alone=True)
             self.missed = not hits
             return f"Took on a {near['name']}. Landed {hits} hits"
+        if self.way_out and self.way_out(threats):
+            self.handed = True
+            return f"There is a way out from a {near['name']}"
         # Running does not help against something that keeps up. One at a time, it can be fought.
         chased = (self.moves >= self.rules["chase"] and near["name"] in self.rules["fight"]
                   and near["distance"] <= 5 and sum(t["distance"] <= 8 for t in threats) == 1)

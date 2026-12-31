@@ -85,6 +85,10 @@ class Campaign:
         self.entry, self.finished, self.trouble = None, False, ""
 
 
+class Hopeless(TaskBlocked):
+    """Trying again would not help."""
+
+
 class Mapping:
     """Charting the land and what lies beyond the water. The chart itself is kept on disk."""
     def __init__(self, start, heading=None, sea=False):
@@ -94,6 +98,7 @@ class Mapping:
         self.told = None  # The explorer's last announcement.
         self.charted = None  # Size of the land already reported.
         self.entry, self.finished, self.trouble = None, False, ""
+        self.nowhere = False  # Nothing is left that he can reach.
 
 
 def listed(items):
@@ -253,7 +258,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     experience = Experience(folder / "experience" / (requests["name"].lower() + ".json"))
     assignments = Assignments(folder / "assignments" / (own_key + ".json"))
     owner_at = None  # Where the owner stood when he last listened.
-    granted, resting, idle_since = False, False, monotonic()
+    granted, resting, shelved, idle_since = False, False, False, monotonic()
     diary = Diary(folder / "initiative" / (own_key + ".json"))
     goals = Goals(folder / "goals" / (own_key + ".json"))
     doing, striving = None, False  # What he has chosen to do, in words, and whether that is for his goal.
@@ -278,8 +283,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     taught = knowledge, advisor  # Shared knowledge, before anything the server adds.
     cookbook = Cookbook(folder / "recipes" / (world_key + ".json"))
     planner, keeper = advisor.policy["requests"]["name"], keeper.policy["requests"]["name"]
-    guides = {direction: resolve_knowledge(config["version"], world=config["world"], agent=agent).policy["requests"]["name"]
+    scouts = {direction: resolve_knowledge(config["version"], world=config["world"], agent=agent).policy["requests"]
               for direction, agent in knowledge.policy["council"]["explorers"].items()}
+    guides, hails = {direction: known["name"] for direction, known in scouts.items()}, {known["name"]: known["hail"] for known in scouts.values()}
     # Whoever does not lead leaves orders to the planner and the keeper to the one who does. Otherwise two would answer.
     team = (requests["name"], *((planner, keeper) if knowledge.policy["council"]["leads"] else ()), *guides.values())
     explorers = Explorers(guides, knowledge.policy["expedition"],
@@ -374,6 +380,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     async def say(reply, by=None, **values):
         """Agents without a body speak through this one."""
         text = fill(requests["replies"][reply], **{"me": requests["name"], **values})
+        if hail := hails.get(by):
+            text = f"{hail} {text}"  # So that one hears at once that a scout is speaking.
         print(f"{by or requests['name']}: {text}", flush=True)
         note("said", by=by or requests["name"], text=text)
         for line in chat_lines(text, by or ""):
@@ -1158,7 +1166,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         if daring():
             await rush()
             await execute(None, "survey", None)
-        for _ in range(8):
+        for _ in range(16):
             if not link.threats:
                 return
             hurried = monotonic()+knowledge.policy["mine"]["hurry_seconds"]
@@ -1168,11 +1176,16 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 x, y, z = body["position"]
                 here = mine.beside((x-.5, y, z-.5), .8) or here
             way = mine.way(here, top) if top and here in mine.places else None
-            near = [t["position"] for t in link.threats]
-            blocked = way is None or len(way) < 2 or any(gap(p, t) < gap(here, t) - .5 for p in way[1:4] for t in near)
+
+            def barred(threats):
+                """Whether the way up leads nowhere, or towards one of them."""
+                return way is None or len(way) < 2 or any(gap(p, t["position"]) < gap(here, t["position"]) - .5 for p in way[1:4] for t in threats)
+
+            blocked = barred(link.threats)
             if blocked or winnable(link.threats, body["health"], totals(body["inventory"]), knowledge.policy["danger"],
                                    knowledge.mechanics["weapons"], knowledge.mechanics["mobs"]):
-                await escape()
+                # With what follows him knocked back he runs on, also when he is too badly hurt to go on fighting.
+                await escape(lambda threats: threats[0]["distance"] > 2 and standing() == here and not barred(threats))
             else:
                 await tread(way[:STRIDE])
             await execute(None, "survey", None)
@@ -3499,7 +3512,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     await (say("beyond", by=planner) if side is None else say("charted_side", by=guides[side], direction=side))
                     if side is None:
                         diary.missed("explore", knowledge.policy["initiative"]["full_minutes"])  # Caesar need not send him again soon.
-                    job.finished = True
+                    job.finished = job.nowhere = True
                     return None
                 job.swum = job.sea and outcome is not None
                 if outcome and outcome[0] == "landed":
@@ -3997,7 +4010,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
         if kind == "discover":
             # What can be reached on foot comes first. When all of that is charted, he looks beyond the water.
-            return await through(Mapping(body["position"], sea=bool(diary.misses.get("explore"))))
+            job = Mapping(body["position"], sea=bool(diary.misses.get("explore")))
+            trouble = await through(job)
+            if job.nowhere and job.sea:
+                raise Hopeless("there is no land left that I can reach")
+            return trouble
         if kind == "chests":
             if not makes("chest", 1):
                 if not trunks():
@@ -4022,7 +4039,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     async def strive():
         """Work on the goal for a while. Return whether he did anything."""
         nonlocal doing, striving
-        rules, trouble, progress = knowledge.policy["goals"], "", False
+        rules, trouble, progress, hopeless = knowledge.policy["goals"], "", False, False
         if fresh := goals.now is None:
             if not await aspire():
                 return False
@@ -4041,7 +4058,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 try:
                     trouble = await step(kind, left) or ""
                 except TaskBlocked as exc:
-                    trouble = str(exc)
+                    trouble, hopeless = str(exc), isinstance(exc, Hopeless)
                 except Interrupted as exc:
                     if await stopped(exc.following) == "come":
                         pressing.append("come")
@@ -4065,7 +4082,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 goals.chores = 0
                 goals.save()
                 claims.free("goal-"+kind)
-            elif goals.worked(progress) >= rules["tries"]:
+            elif goals.worked(progress) >= rules["tries"] or hopeless:
                 await say("aim_aside", item=doing, why=trouble or "it isn't getting anywhere")
                 goals.drop(rules["aside_minutes"])
                 claims.free("goal-"+kind)
@@ -4680,7 +4697,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if move and (await execute(None, move[0], dict(move[1], daylightOnly=False, danger=bool(link.threats))))[0]:
                 return
 
-    async def escape():
+    async def escape(way_out=None):
         nonlocal chased
         chased = chased if time.monotonic() - chased[1] < 60 else (0, 0)
         if not link.threats:
@@ -4693,7 +4710,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         async def command(action, plan):
             return await execute(order, action, plan)
 
-        order = Escape(command, knowledge, chased[0])
+        order = Escape(command, knowledge, chased[0], way_out)
         await perform(order, "escape")
         chased = order.moves, time.monotonic()
         if order.leave:
@@ -5145,7 +5162,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     continue
                 wishes = [queue.popleft()]
             for wanted in wishes:
-                resting = False
+                resting = shelved = False
                 if is_job(wanted) and not (isinstance(wanted, tuple) and wanted[0] in QUESTIONS):
                     await obey(wanted)
                     finished += 0 if postponed else 1
@@ -5173,7 +5190,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     await (say("idle") if wanted == "stop" else puzzled())
             if wishes:
                 idle_since = monotonic()
-            elif (not (link.sealed or dug_in or postponed or resting) and not disturbed()
+            elif (not (link.sealed or dug_in or postponed or resting or shelved) and not disturbed()
                   and monotonic()-idle_since >= knowledge.policy["campaign"]["idle_seconds"] and (entry := assignments.next())):
                 # Nobody needs him, so the planner gives him his order back. The adapter limits how often.
                 link_wishes = await hear(0, resume=True)
@@ -5188,6 +5205,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     typed_back.extend(pressing)
                     pressing.clear()
                     finished += 1
+                elif free:
+                    shelved = True  # The order waits for the owner. His own work goes on.
                 else:
                     resting = True
                     await say("resting")
@@ -5195,7 +5214,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             elif (kiln is not None and not (link.sealed or dug_in or postponed or resting) and not disturbed() and not food.hungry(body, diet)
                   and monotonic()-idle_since >= knowledge.policy["initiative"]["idle_seconds"] and to_smelt(kiln or None)):
                 # He was told to smelt all there is, so he sees to the furnaces until that is done, also when he is to wait for orders otherwise.
-                if link_wishes := await hear(0, resume=True):
+                if link_wishes := await hear(0, resume="own"):
                     typed_back.extend(link_wishes)
                 elif granted:
                     await obey(("smelt", kiln or None, 1))
@@ -5211,7 +5230,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 eager = False
                 if consider() or aspires():
                     # Nobody needs him, so he makes himself useful. The adapter limits how often.
-                    if link_wishes := await hear(0, resume=True):
+                    if link_wishes := await hear(0, resume="own"):
                         typed_back.extend(link_wishes)
                     elif granted:
                         finished += await pursue()

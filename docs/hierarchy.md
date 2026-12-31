@@ -1,28 +1,24 @@
+# AI agents · Who does what
 
-# AI Agents — Organizational Structure
+Updated on 2026-12-31 from the owner's draft. What is not built yet is marked *planned*.
 
-## Command Hierarchy
+## Chain of command
 
 ```mermaid
 flowchart TD
-    OWNER["Joe — World Owner"]
-    CAESAR["Caesar — General and Strategic Commander"]
-    HERMIONE["Hermione — Settlement Administration"]
+    OWNER["Joe · owner"]
+    CAESAR["Caesar · general, plans the work"]
+    HERMIONE["Hermione · runs the settlement and its stores"]
 
     OWNER --> CAESAR
     CAESAR --> HERMIONE
 
-    HERMIONE --> ADAM["Adam — Building and Mining"]
-    HERMIONE --> EVE["Eve — Exploration and Farming"]
-    HERMIONE --> ELVES["House Elves — Logistics and Maintenance"]
+    HERMIONE --> ADAM["Adam · mining, trees, making things"]
+    HERMIONE --> EVE["Eve · exploring, farming"]
+    HERMIONE -.-> ELVES["House elves · sorting and storing (planned)"]
 
-    ADAM --> AB["Building"]
-    ADAM --> AM["Mining"]
-    ADAM --> AF["Fairy Satellites — Resource Reconnaissance"]
-
-    EVE --> EE["Exploration"]
-    EVE --> EF["Farming"]
-    EVE --> EVF["Fairy Satellites — Terrain Reconnaissance"]
+    ADAM --> AF["His explorers: Magellan, Columbus, Cortes, Buzz"]
+    EVE --> EVF["Her explorers: Bell, Baret, Coleman, Ride"]
 
     classDef owner fill:#475569,color:#fff
     classDef command fill:#991b1b,color:#fff
@@ -34,32 +30,44 @@ flowchart TD
     class OWNER owner
     class CAESAR command
     class HERMIONE administration
-    class ADAM,AB,AM adam
-    class EVE,EE,EF eve
+    class ADAM adam
+    class EVE eve
     class AF,EVF,ELVES assistant
 ```
 
-## Responsibilities
+The chain says who outranks whom. In the code an order from the owner reaches Adam or Eve directly, and each session asks Caesar for its own
+work. That Hermione tells Adam or Eve what to do is built only for the chests and furnaces.
 
-| Agent | Role | Responsibilities |
-|---|---|---|
-| Joe | World Owner | Ultimate authority, governance and experiment objectives |
-| Caesar | General | Strategy, command, prioritization and resource allocation |
-| Hermione | Administrator | Settlement operations, logistics, inventory and coordination |
-| Adam | Operational Leader | Building, mining and infrastructure |
-| Eve | Operational Leader | Exploration, farming and agricultural development |
-| Fairies | Satellite Agents | Reconnaissance, discovery and reporting |
-| House Elves | Assistant Agents | Storage, sorting, distribution and settlement maintenance |
+## The team
 
-## Design Principles
+| Agent | Role | Does now | Planned | Body |
+|---|---|---|---|---|
+| Joe | Owner | Has the last word. Any order goes before work the agents chose | | His own player |
+| Caesar | General | Plans what an order needs, keeps open orders, proposes useful work | A character: an able general with a tyrannical streak | None |
+| Hermione | Administrator | Counts and sorts the chests, reads the signs, keeps recipes, places and the map of the mine | The closet, orders to Adam and Eve, elves | None. House elf planned |
+| Adam | Leads mining | Mines, explores caves, smelts, grows trees, farms, makes tools. Wants full diamond gear | Building | Player |
+| Eve | Leads exploring and farming | Explores by land and sea, farms, tidies up. Mines when told. Wants a diamond sword and keeps her iron armor | Characters and interests of her own | Player with a skin of her own |
+| Explorers | Scouts | Say where to search, chart, swim and dig | Fairies that hover beside whoever they guide | None. They speak through Adam or Eve |
+| House elves | Helpers | | Sort, store and hand out under Hermione | Half-size player body planned |
 
-- Caesar replaces the traditional Project Manager role.
-- Caesar's personality reflects both his abilities as a general and his potentially tyrannical tendencies.
-- Hermione occupies a higher organizational position than Adam and Eve.
-- Adam and Eve command their own operational domains.
-- Explorers are satellite agents attached to Adam or Eve.
-- Fairy explorers are visually inspired by Navi from The Legend of Zelda: Ocarina of Time.
-- House elves assist Hermione with settlement administration.
-- Personality, authority, role and physical capabilities remain separate concerns.
-- Personality does not override authorization.
-- Specialist assistants may be implemented as modded entities rather than authenticated Minecraft players.
+## The explorers
+
+Each one watches a direction. What they say in the chat begins with a call in honor of “Hey! Listen!”.
+
+| Direction | For Adam | Call | For Eve | Call |
+|---|---|---|---|---|
+| North | Magellan | Ahoy! Listen! | Bell | Hark! Listen! |
+| East | Columbus | Hear ye! Listen! | Baret | Bonjour! Listen! |
+| South | Cortes | Hola! Listen! | Coleman | Up here! Listen! |
+| West | Buzz | Houston! Listen! | Ride | Liftoff! Listen! |
+
+The calls stand in `knowledge/agents/<name>.json` under `requests.hail`.
+
+## Principles
+
+- Caesar takes the place of a project manager.
+- Hermione stands above Adam and Eve. Each of them leads in fields of their own.
+- Role, authority, personality and body are separate. Personality never overrides authorization, nor a safety rule.
+- Fairies look like those of Ocarina of Time, and we draw them ourselves.
+- Helpers may be entities of a mod instead of signed-in players. Fairies only show who speaks. An elf acts, so it has the same limits as Adam.
+- An agent works on its own until it is told to stop. An order comes first.

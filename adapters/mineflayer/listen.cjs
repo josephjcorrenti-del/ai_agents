@@ -45,9 +45,10 @@ function ears(bot, speaker) {
       if (messages.length || typed) { moves = allowance; left = renewals }
       return messages
     },
-    renew() {
-      if (left <= 0) return false
-      left--
+    // Work he chose himself may go on until he is told to stop. Each piece of it has the usual limit.
+    renew(own=false) {
+      if (!own && left <= 0) return false
+      if (!own) left--
       moves = allowance
       return true
     },

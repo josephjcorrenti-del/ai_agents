@@ -32,7 +32,8 @@ rules in code and data in JSON. Packages are added only when a task needs them.
    and refuses what is unsafe. Python then checks the result again (`verify` in `player.py`).
 5. Danger, dusk, a storm or a new order interrupts. The order is kept and taken up again.
 
-The adapter allows 300 actions after each message from the owner, and lets the planner go on by itself five times.
+The adapter allows 300 actions after each message from the owner, and lets the planner take up old orders by itself five times.
+Work an agent chose itself may go on until it is told to stop, with 300 actions for each piece of it.
 
 ## The team
 

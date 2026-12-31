@@ -199,5 +199,22 @@ class VoyageTests(unittest.TestCase):
         self.assertEqual((outcome, said), ("back", ["ashore"]))
 
 
+
+class Gully:
+    """A slope at height 100 with one spot in a gully, twelve blocks lower, right beside where he stands."""
+    def every(self):
+        for cx in range(-3, 3):
+            for cz in range(-3, 3):
+                yield dict(chunk=[cx, cz], step=4, kinds="."*16, heights=[88 if (cx, cz, n) == (0, 0, 5) else 100 for n in range(16)])
+
+
+class GullyTests(unittest.TestCase):
+    def test_he_is_on_the_slope_and_not_at_the_bottom_of_the_gully(self):
+        chart = Chart(RULES)
+        chart.read(Gully())
+        self.assertEqual(len(chart.ground((6, 88, 6))), 1)
+        self.assertGreater(len(chart.ground((6, 100, 6))), 500)
+
+
 if __name__ == "__main__":
     unittest.main()

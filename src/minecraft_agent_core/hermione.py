@@ -76,15 +76,23 @@ def losses(lines, config, known=None):
     return known
 
 
-def to_replace(known, home, radius, days, now=None):
-    """How many of the chests lost at home lately nobody has put up again. The halves of a double chest count one each."""
-    now = now or datetime.now(timezone.utc)
-    here = {key: [at for p, at in known.get(key, {}).items() if dist(p, home) <= radius] for key in ("gone", "made", "moved")}
-    lost = [at for at in here["gone"] if (now-at).total_seconds() < 86400*days]
-    if not lost:
-        return 0
-    since = [sum(at > min(lost) for at in here[key]) for key in ("made", "moved")]
-    return max(0, len(lost) - max(0, since[0]-since[1]))
+def to_replace(known, home, radius, days, now=None, settle=60):
+    """How many of the chests lost at home lately nobody has put up again. The halves of a double chest count one each.
+    A chest that was picked up and stands elsewhere within `settle` minutes was only moved. Empty ones that were tidied away are not missed."""
+    now, missing, picked = now or datetime.now(timezone.utc), 0, []
+    events = sorted((at, key) for key in ("gone", "made", "moved") for p, at in known.get(key, {}).items() if dist(p, home) <= radius)
+    for at, key in events:
+        if key == "gone":
+            missing += (now-at).total_seconds() < 86400*days
+        elif key == "moved":
+            picked.append(at)
+        else:
+            picked = [then for then in picked if (at-then).total_seconds() < 60*settle]
+            if picked:
+                picked.pop(0)
+            else:
+                missing = max(0, missing-1)
+    return missing
 
 
 def stale(chests, known, minutes, now=None):

@@ -235,7 +235,9 @@ async function tread(bot, {path,danger=false}, signal, halted=() => false, ahead
     const [x,y,z] = path[i], next = path[i+1], change = next[1]-y
     const up = danger === true ? flight(bot,path.slice(i)) : 0
     if (up > 2 && path.slice(i,i+up+1).some(p => p[1] !== y)) { // Up the stairs. On level ground he glides.
-      await center(bot,signal)
+      // A blow while he lines up does not stop him either.
+      try { await center(bot,signal) } catch (error) { if (signal.aborted || error.message !== 'health-dropped') throw error }
+      if (!bot.entity.position.floored().equals(new Vec3(x,y,z))) throw Error('start-mismatch')
       i += await flee(bot,path.slice(i,i+up+1),signal,ahead)
       if (bot.entity.position.floored().equals(new Vec3(x,y,z))) throw Error('stalled')
       continue

@@ -346,7 +346,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         const seconds = request.plan?.seconds
         arm(45000,'planner-timeout')
         const heard = await ear.listen(seconds,controller.signal,request.plan.typed===true)
-        const granted = request.plan.resume === true ? ear.renew() : undefined
+        const granted = [true,'own'].includes(request.plan.resume) ? ear.renew(request.plan.resume === 'own') : undefined
         if (closing) return
         result = {heard, granted, speaker: ear.locate(request.plan.sight), state: snapshot(bot)}
       } else if (action === 'say' && live) {
