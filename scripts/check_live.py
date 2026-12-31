@@ -373,6 +373,10 @@ SCENARIOS = {
         policy=dict(expedition=dict(NEARBY["expedition"], step=60)), player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, this is home"),
         dict(say="Agent, get wool", replies=1), dict(put=dict(iron_ingot=3), replies=3, wait=80), dict(say="Magellan, there are iron ingots in the chest"),
         dict(say="Agent, stop", replies=6)])), ["settled", "getting", "searching*", "checking", "Hermione counting", "searching*", "stopped"], None),
+    "Caesar lets him go further with iron": (dict(sea=[[-150, 150, -90, 90]], policy=dict(chart=dict(view=3, reach=24), ranges=dict(steps=dict(explore=[dict(far=96, tier="iron")]))), seconds=100,
+        stock=dict(iron_pickaxe=1, iron_sword=1, iron_chestplate=1), player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, explore")])), "wider", None),
+    "Caesar keeps him close without iron": (dict(sea=[[-150, 150, -90, 90]], policy=dict(chart=dict(view=3, reach=24), ranges=dict(steps=dict(explore=[dict(far=96, tier="iron")]))), seconds=100,
+        stock=dict(stone_pickaxe=1), player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, explore")])), "close", None),
     "a lone island": (dict(sea=[[-26, 30, -22, 18]], policy=ISLAND, seconds=100, player=dict(at=[2.5, 64, .5],
         script=[dict(say="Magellan, chart the island")])), ["Caesar charted", "sailing*", "Caesar beyond"], None),
     "is not sent out again when all is charted": (dict(sea=[[-26, 30, -22, 18]], orders=3, seconds=100, containers={"-3,64,-3": dict(stone_pickaxe=1, bread=5)}, stock=dict(stone_pickaxe=1, iron_sword=1, bread=4),
@@ -1125,6 +1129,8 @@ def run(name):
         talk, replies = y == 72, None
     elif replies == "eve":
         talk, replies = any(matches([line], [known["idea_explore"]]) for line in (l.removeprefix("Caesar: ") for l in told)) and "Hermione: "+known["counting"] in told, None
+    elif replies in ("wider", "close"):
+        talk, replies = placed and any("You may go up to 96 blocks from home now" in line for line in told) == (replies == "wider"), None
     elif replies == "charting_on":  # Twice, and with every direction left to one of the explorers.
         talk, replies = placed and told.count(known["charting_on"]) == 2 and any(" I'm charting the " in line for line in told), None
     elif replies == "landfall":  # Over the water, a look around, and home again.

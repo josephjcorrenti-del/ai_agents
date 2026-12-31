@@ -472,7 +472,11 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
 - [ ] Decide how agents without a paid account sign in on that server. It must stay closed to everybody else.
 - [x] A call before everything an explorer says, in honor of “Hey! Listen!” (decision 395). Shown in simulation (2026-12-31).
 - [ ] Skins for the explorers and the house elves. The owner is drafting them with ChatGPT (2026-12-31).
-- [ ] Personality files. The owner is drafting them with ChatGPT (2026-12-31). They must not override authorization or safety rules.
+- [x] Personality files for SJ, SP, NT, NF and neutral, in `knowledge/personalities` (owner with ChatGPT, 2026-12-31). Nothing reads them yet. They must not override authorization or safety rules.
+- [x] Caesar widens how far agents explore, tunnel and go into caves, step by step (decision 396). Exploring is shown in simulation, tunnels and caves are not yet.
+- [ ] Simulate a wider step for tunnels and for caves, and see all three live.
+- [ ] Hermione decides when the team moves from wood to stone, iron and diamond, and Caesar plans the work for it (decision 397).
+- [ ] More variety for the house elves: hair, hats, larger ears. Colors for all eight explorers.
 - [ ] Fairies for Magellan, Columbus, Cortes and Buzz, each in a colour of its own. They hover beside whoever they guide and show who speaks. They look like the fairies of Ocarina of Time, but we draw them ourselves.
 - [ ] A house elf for Hermione: a player body of about half the size with a skin of its own, who sorts the chests as an agent. Try first whether the adapter walks, reaches and opens chests rightly at that size.
 - [ ] Personality models for SJ, SP, NT, NF and the neutral control (057, 058). Nothing of them is built. They come before the bodies of the people.

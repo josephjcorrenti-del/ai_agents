@@ -431,6 +431,9 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 393 | Chests get a room of their own, the closet (owner, 2026-12-31). The owner builds it. Adam and Eve put up the chests there and hang signs on them, named after what lies in the chests outside, in a fixed order, and move the things in. Hermione keeps the plan. |
 | 394 | Hermione stands above Adam and Eve, and each of them leads in fields of their own. The explorers belong to Adam or Eve, the house elves to Hermione. `docs/hierarchy.md` shows it (owner, 2026-12-31). |
 | 395 | What an explorer says in the chat begins with a call in honor of “Hey! Listen!”, one for each (owner, 2026-12-31). It stands in the file of the explorer as `requests.hail`. |
+| 396 | Caesar decides how far an agent goes, in steps, for exploring, for tunnels and for caves (owner, 2026-12-31). A wider step opens only when the last one has nothing left to offer, the next one has something, and the equipment is good enough. For an hour after nearly dying nothing gets wider. The first step is the limit for everybody as before. `ranges` in the policy holds the others, and every agent has steps of its own. |
+| 397 | Hermione judges the equipment: wood, stone, iron, diamond (owner, 2026-12-31). Each level takes all pieces of the lower ones, and better pieces count. `tiers` in the policy says which. Caesar goes by it. That she also decides when the team moves up to the next material is planned. |
+| 398 | Agents may take down signs outside and pick up the chests there once their things are in the closet, also signs the owner put up (owner, 2026-12-31). Private chests stay as they are. In the closet chests stand with a free place between them, up to three high. |
 
 ## Earlier IDs
 
