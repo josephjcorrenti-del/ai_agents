@@ -199,6 +199,10 @@ Restart all of them after an update, because they share files. Eve explores by h
 Coleman in the south and Ride in the west. She also tidies up, helps on the farm and makes tools she lacks. Adam does the rest and answers
 for Caesar and Hermione. One agent at a time works on one kind of crop.
 
+Between these jobs each works on a goal of their own: iron armor and a sword, chests in place of lost ones, or land nobody has seen yet.
+Eve likes new land best, Adam armor. Ask “Adam, what is your goal?”, or say “Adam, set yourself a goal” or “Adam, forget your goal”.
+“Adam, what are you doing?” also tells what he chose himself.
+
 Two agents can work in the mine at the same time (`mine.crew`). They share its map, dig at different heights, and take turns in the
 mining room. By themselves they go for different ores. Eve goes mining when you tell her to.
 “Empty the mining room” sends either of them to bring home what was mined. Wood, some coal, torches and tools stay there.

@@ -877,6 +877,26 @@
   [
    "adam farm",
    "farm"
+  ],
+  [
+   "Adam, what is your goal?",
+   "goal"
+  ],
+  [
+   "adam what do you want",
+   "goal"
+  ],
+  [
+   "Adam, set yourself a goal",
+   "aspire"
+  ],
+  [
+   "Adam, forget your goal",
+   "unaspire"
+  ],
+  [
+   "Adam, forget it",
+   "forget"
   ]
  ]
 }

@@ -17,6 +17,7 @@ from ai_agent_core.task_core import State, TaskBlocked
 from minecraft_agent_core.production import production
 from minecraft_agent_core.farm import Farming, Planting, batches, circuit, claim, meadow, near, places, square, stand, within
 from ai_agent_core.diary import Diary
+from ai_agent_core.goals import Goals
 from minecraft_agent_core import advice
 from minecraft_agent_core.initiative import fed, ideas, surplus
 from minecraft_agent_core.initiative import pressing as pressing_job
@@ -253,6 +254,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     owner_at = None  # Where the owner stood when he last listened.
     granted, resting, idle_since = False, False, monotonic()
     diary = Diary(folder / "initiative" / (own_key + ".json"))
+    goals = Goals(folder / "goals" / (own_key + ".json"))
+    doing, striving = None, False  # What he has chosen to do, in words, and whether that is for his goal.
     resumed = False  # Is at work on an old order that he took up again by himself.
     free, own, eager = True, False, False  # May find work for himself, is doing such work, and need not wait to begin.
     besieged = False  # A creeper stands outside his shelter, and he waits until it is gone.
@@ -479,7 +482,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 spot = standing()
                 mine.driven[spot] = max(mine.driven.get(spot, 0), knowledge.policy["mine"]["caves"]["driven"])
                 mine.save()
-            raise Leaving("Signed out to stay alive.")
+            raise Leaving("Signed out to stay alive at {} {} {}.".format(*standing()))
         # Refused before it began, or cut short by a mob: neither says anything about the ground.
         if begun := len(events) > 1 and events[1].get("state"):
             if code == 0 or not disturbed():
@@ -556,7 +559,30 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             await say("whereabouts", **dict(zip("xyz", (floor(n) for n in body["position"]))))
         elif wanted == "tasks":
             left = [plural(i["goal"].removeprefix("$"), i["quantity"]) for i in assignments.items]
-            await (say("pending", by=planner, items=", ".join(left)) if left else say("nothing", by=planner))
+            if own and doing:
+                await say("chosen", item=doing)
+            if left:
+                await say("pending", by=planner, items=", ".join(left))
+            elif not (own and doing):
+                await say("nothing", by=planner)
+            if goals.now:
+                await say("aim", item=knowledge.policy["goals"]["names"][goals.now["kind"]])
+        elif wanted == "goal":
+            await (say("aim", item=knowledge.policy["goals"]["names"][goals.now["kind"]]) if goals.now else say("aimless"))
+        elif wanted == "aspire":
+            if goals.now:
+                goals.chores = None
+                await say("aim", item=knowledge.policy["goals"]["names"][goals.now["kind"]])
+            else:
+                goals.wake()
+                await say("aspiring")
+            free = eager = True
+        elif wanted == "unaspire":
+            if goals.now:
+                goals.drop(knowledge.policy["goals"]["aside_minutes"])
+                await say("aim_dropped")
+            else:
+                await say("aimless")
         elif wanted == "busy":
             free = eager = True
             await say("self_starting")
@@ -624,6 +650,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if own and wanted in ("stop", "rest"):
                 free, ending = False, "stop"
                 pressing.clear()
+            elif striving and wanted == "unaspire":
+                await answer(wanted)
+                ending = "stop"
             elif (own or resumed) and wanted != "come" and is_job(wanted) and not (isinstance(wanted, tuple) and wanted[0] in ("hint", *QUESTIONS)):
                 pressing.append(wanted)  # An order goes before what he chose himself, also before an old one.
                 ending = "stop"
@@ -3884,9 +3913,141 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     return await withdraw({name: lack})
         return None
 
+    def aspires():
+        """Whether there is a goal of his own to work on or to choose."""
+        rules = knowledge.policy["goals"]
+        return sites.home(config) is not None and bool(goals.now or goals.open(rules["order"]))
+
+    async def dressed():
+        """Put on what armour he carries. Return what he wears."""
+        passed, events = await execute(None, "wear", None)
+        return events[-1]["result"]["worn"] if passed else []
+
+    async def lacks(kind):
+        """What is left to do for a goal of this kind: a list, empty when there is nothing."""
+        if kind == "armor":
+            on = await dressed()
+            missing = [name for name in knowledge.policy["mine"]["armor"] if not any(piece.endswith(name[name.index("_"):]) for piece in on)]
+            return missing + ([] if armed(totals(body["inventory"])) else ["iron_sword"])
+        if kind == "chests":
+            site = sites.home(config)
+            return ["chest"]*hermione.to_replace(nearby_memory(config, hermione.losses), tuple(site["position"]), knowledge.policy["home"]["radius"], knowledge.policy["goals"]["days"])
+        start = goals.now["start"] if goals.now and goals.now["kind"] == kind else None
+        return ["land"] if start is None or atlas.extent()[0]-start.get("land", 0) < knowledge.policy["goals"]["land"] else []
+
+    def feasible(kind, left):
+        """Whether he can do something about it now."""
+        if kind == "armor":
+            return any(at_hand().get(name) or makes(name, 1) for name in left) or can_dig()
+        return kind != "chests" or makes("chest", 1) or bool(trunks())
+
+    def can_dig():
+        """Whether he may go to the mine for iron by himself."""
+        return bool("mine" in knowledge.policy["initiative"]["priority"] and shaft() and mine.trips and not all(claims.taken(place) for place in crew()))
+
+    async def aspire():
+        """Choose a goal, the one dearest to him first, and tell why. Return whether there is one."""
+        rules = knowledge.policy["goals"]
+        for kind in goals.open(rules["order"]):
+            # Two of them do not build the same chests.
+            if kind == "chests" and not claims.take("goal-chests"):
+                continue
+            if (left := await lacks(kind)) and feasible(kind, left):
+                land, kinds = atlas.extent() if kind == "discover" else (0, ())
+                goals.take(kind, dict(land=land, kinds=sorted(kinds)) if kind == "discover" else {})
+                await say("aim_"+kind, n=len(left))
+                return True
+            claims.free("goal-"+kind)
+            goals.rest(kind, rules["wait_minutes"])
+        return False
+
+    async def step(kind, left):
+        """One go at the goal. Return what went wrong, if anything. Raises when it cannot be done."""
+        async def through(job):
+            await obey(job)
+            return job.trouble
+
+        if kind == "discover":
+            # What can be reached on foot comes first. When all of that is charted, he looks beyond the water.
+            return await through(Mapping(body["position"], sea=bool(diary.misses.get("explore"))))
+        if kind == "chests":
+            if not makes("chest", 1):
+                if not trunks():
+                    raise TaskBlocked("we are short of wood")
+                return await through(Errand("$log", 4, body, knowledge))
+            if not await add_chest(tuple(sites.home(config)["position"]), totals(body["inventory"])):
+                raise TaskBlocked("I found no place for a chest")
+            await execute(None, "survey", None)
+            return None
+        ready = next((name for name in left if at_hand().get(name)), None)
+        if ready:
+            if ending := await withdraw({ready: 1}):
+                raise Interrupted(ending)
+        elif name := next((name for name in left if makes(name, 1)), None):
+            return await through(Campaign(name, 1, body["position"]))
+        elif can_dig():
+            return await through(Mining("raw_iron"))
+        else:
+            raise TaskBlocked("we are short of iron")
+        return None
+
+    async def strive():
+        """Work on the goal for a while. Return whether he did anything."""
+        nonlocal doing, striving
+        rules, trouble, progress = knowledge.policy["goals"], "", False
+        if fresh := goals.now is None:
+            if not await aspire():
+                return False
+        kind = goals.now["kind"]
+        if kind == "chests" and not claims.take("goal-chests"):
+            return False
+        striving = True
+        doing = rules["names"][kind]
+        try:
+            left = await lacks(kind)
+            if left and not fresh:
+                await say("aim_on", item=doing)
+            land = atlas.extent()[0] if kind == "discover" else 0
+            while left:
+                before = len(left)
+                try:
+                    trouble = await step(kind, left) or ""
+                except TaskBlocked as exc:
+                    trouble = str(exc)
+                except Interrupted as exc:
+                    if await stopped(exc.following) == "come":
+                        pressing.append("come")
+                    return True
+                if goals.now is None or postponed or pressing or not free or link.threats or disturbed():
+                    return True  # Cut short, which says nothing about the goal.
+                left = await lacks(kind)
+                better = atlas.extent()[0] > land if kind == "discover" else len(left) < before
+                progress = progress or better
+                if trouble or not better or kind == "discover":
+                    break
+            if not left:
+                start = goals.now["start"]
+                if kind == "discover":
+                    now, kinds = atlas.extent()
+                    new = sorted(spoken(k) for k in kinds - set(start.get("kinds", ())))
+                    await say("aimed_discover" if new else "aimed_land", n=now-start.get("land", 0), items=", ".join(new[:5]))
+                else:
+                    await say("aimed", item=doing)
+                goals.done(rules["again_minutes"])
+                goals.chores = 0
+                goals.save()
+                claims.free("goal-"+kind)
+            elif goals.worked(progress) >= rules["tries"]:
+                await say("aim_aside", item=doing, why=trouble or "it isn't getting anywhere")
+                goals.drop(rules["aside_minutes"])
+                claims.free("goal-"+kind)
+            return True
+        finally:
+            striving, doing = False, None
+
     async def pursue():
         """Look at what there is, choose something useful and do it. Return whether he did anything."""
-        nonlocal own
+        nonlocal own, doing
         rules, own = knowledge.policy["initiative"], True
         try:
             if ending := await check_chests(rules["check_minutes"], None):
@@ -3899,9 +4060,16 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 return False
             await ask_first([*rules["tools"], *([knowledge.policy["mine"]["better"]] if shaft() and mine.too_hard() else [])])
             options = consider()
+            everything = owned(bases(), totals(body["inventory"]))
+            urgent = options and pressing_job(options[0], fed(everything, knowledge), knowledge)
+            # His own goal takes turns with the daily work.
+            if not urgent and aspires() and (not options or goals.turn(knowledge.policy["goals"]["chores"])) and await strive():
+                return True
             if not options:
                 return False
+            goals.chore()
             idea, carried = options[0], totals(body["inventory"])
+            doing = rules["names"][idea.kind].replace("{item}", idea_label(idea))
             before = wealth()
             await say(lead(idea.goal, before) if idea.kind == "mine" else "idea_farm_on" if idea.kind == "farm" and half_done("farm") else "idea_grove" if idea.kind == "trees" and satellites("trees") and trunks() else "idea_"+idea.kind, by=keeper if idea.kind in ("smelt", "press", "sort") else planner, item=idea_label(idea).removeprefix("raw ") if idea.kind == "mine" else idea_label(idea),
                       items="1 "+plural(idea.goal.removeprefix("$"), 1) if idea.have == 1 else plural(idea.goal.removeprefix("$"), idea.have))
@@ -3932,7 +4100,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 diary.misses.pop(idea.key, None)
             return True
         finally:
-            own = False
+            own, doing = False, None
 
     def grounds(item, home, reach):
         """Where to work on this crop, and how far around: at its own farms, else at those for every crop, else near home.
@@ -4498,8 +4666,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         await perform(order, "escape")
         chased = order.moves, time.monotonic()
         if order.leave:
-            await say("leaving")
-            raise Leaving("Signed out to stay alive.")
+            await say("leaving", **dict(zip("xyz", standing())))
+            raise Leaving("Signed out to stay alive at {} {} {}.".format(*standing()))
         if order.safe:
             await say("safe")
 
@@ -5004,7 +5172,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             elif (free and not (link.sealed or dug_in or postponed or resting) and not disturbed() and not food.hungry(body, diet)
                   and (eager or monotonic()-idle_since >= knowledge.policy["initiative"]["idle_seconds"])):
                 eager = False
-                if consider():
+                if consider() or aspires():
                     # Nobody needs him, so he makes himself useful. The adapter limits how often.
                     if link_wishes := await hear(0, resume=True):
                         typed_back.extend(link_wishes)

@@ -108,7 +108,7 @@ function createBot(options) {
   // The crafting fixture produces one result, so reset it for every new grid.
   const sync = bot._syncWindow
   bot._syncWindow = async window => {
-    if (bot.inventory.slots.slice(1,10).some(Boolean)) bot.crafts = 0
+    if (bot.inventory.slots.slice(1,bot.currentWindow ? 10 : 5).some(Boolean)) bot.crafts = 0
     await sync(window)
   }
   let held = 36
@@ -125,6 +125,19 @@ function createBot(options) {
   for (const [place,name] of Object.entries(spec.armor ?? {})) slots[armor[place]] = {name,count:1,slot:armor[place],type:data.itemsByName[name].id}
   // Opened by mistake. While it stays open he can take nothing in hand.
   let stray = null
+  // At a table the big grid takes the places where the bag has his armour, which is kept aside meanwhile.
+  let kept = null
+  const table = bot.openBlock, shut = bot.closeWindow
+  bot.openBlock = async (...args) => {
+    const window = await table(...args)
+    if (window === bot.inventory) { kept = slots.slice(5,9); slots.fill(null,5,9) }
+    return window
+  }
+  bot.closeWindow = (...args) => {
+    const result = shut?.(...args)
+    if (kept) { slots.splice(5,4,...kept); kept = null }
+    return result
+  }
   const close = bot.closeWindow
   bot.closeWindow = async window => { if (window !== stray) return close?.call(bot,window); stray = bot.currentWindow = null }
   bot.equip = async (item,place) => {
@@ -647,6 +660,8 @@ function createBot(options) {
         put(at(from),'air')
         put(at(to),'chest')
       }
+      // Chests are blown up, with what was in them.
+      for (const at of next.blown ?? []) { delete spec.containers[at]; put(new Vec3(...at.split(',').map(Number)),'air') }
       if (next.signs) nail(spec.signs = {...spec.signs,...next.signs})
       if (next.to) body.position = new Vec3(...next.to)
       if (next.gone) bot.players[name].entity = null

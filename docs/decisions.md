@@ -412,6 +412,11 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 374 | An agent who died in an earlier session gets up again when he is started anew, and has lost what he carried. A death still ends the session it happens in. |
 | 375 | An agent does not open his shelter while a creeper stands right outside. He says so once and waits until it is gone. |
 | 376 | A pickaxe does not count as a weapon when an agent gets ready for the mine or the caves. He takes or makes a sword, and the stones to close holes with are packed last. |
+| 377 | Agents set goals of their own beside the daily work, one at a time, kept between sessions. First three: iron armor and a sword, chests in place of those lost, and land not seen yet. The goal takes turns with the work Caesar proposes (`goals.chores`). An order, food, tidying up and a missing tool go first. |
+| 378 | Which goal is dearest differs by agent (`goals.order`): Adam's is armor, Eve's is new land. A goal is only chosen when something can be done about it. After three goes in a row without progress it is put aside for a day, with the reason. The owner can ask for it, have one chosen, or have it dropped. |
+| 379 | Rules choose the goals for now. The model agreed with the rules in 21 of 113 choices of work, less than by chance (about 34), and often gave wrong reasons. It decides nothing until a model does better in a comparison (291). |
+| 380 | Asked what they are doing, agents also name work they chose themselves, not only orders. |
+| 381 | An agent who signs out to stay alive says where, so that the owner can go there or knows what waits. |
 
 ## Earlier IDs
 

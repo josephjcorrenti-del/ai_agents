@@ -422,7 +422,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
     bot.on('blockUpdate',(_,now) => { if (!closing && verified && settled && now?.position && buried(bot)) freed() })
     guard = watch(bot,request.wary,ear.nudge,() => {
       if (closing) return
-      try { say(bot,request.farewell) } catch { /* Leaving matters more than saying so. */ }
+      try { const at = bot.entity.position.floored(); say(bot,request.farewell.replace(/\{([xyz])\}/g,(_,axis) => at[axis])) } catch { /* Leaving matters more than saying so. */ }
       fail('last-resort')
     })
   }

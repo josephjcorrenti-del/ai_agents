@@ -6,7 +6,7 @@ What the code does today. What is planned is in [todo-list.md](todo-list.md), an
 
 | Package | Responsibility |
 |---|---|
-| `src/ai_agent_core` | Knows no game. `task_core` runs bounded tasks, `methods` chooses a method for a situation, `choice` ranks candidates, `assignments` keeps open orders, `diary` paces own work, `inference_core` asks a model to choose from a list, `state` lets several agents share files, `experience` remembers what worked, `records` and `schema` read and check JSON, `state` says where private files live. |
+| `src/ai_agent_core` | Knows no game. `task_core` runs bounded tasks, `methods` chooses a method for a situation, `choice` ranks candidates, `assignments` keeps open orders, `diary` paces own work, `goals` keeps what an agent wants for itself, `inference_core` asks a model to choose from a list, `state` lets several agents share files, `experience` remembers what worked, `records` and `schema` read and check JSON, `state` says where private files live. |
 | `src/minecraft_knowledge` | Loads, checks and merges `knowledge/`, expands recipes, and knows how items are named, also those of a mod. |
 | `src/minecraft_agent_core` | What agents decide: planning, routes and maps, searching, farming, danger, shelter, bases and outposts, understanding orders, own work, and what a model is told. |
 | `src/minecraft_interface` | Configuration, the player session, private state, and the live session that connects orders, plans and the adapter. |
@@ -73,6 +73,7 @@ Under `~/.local/state/ai_agents`, for this user only and never in Git:
 | `atlas` | The map of each world, by chunk |
 | `mines` | What is known of the mine in each world. The map in `atlas` covers only the surface |
 | `sites.json` | Home, named places, laid-out fields, chests kept for one thing and the owner's signs at chests, per world |
+| `goals` | What each agent has set itself, and which goals it leaves alone for now |
 | `assignments`, `explorers`, `initiative` | Open orders, search progress and when each piece of own work rests |
 | `experience`, `recipes` | Lessons of each agent, and the recipes a server announced |
 

@@ -30,6 +30,13 @@
         "farm",
         "tool"
       ]
+    },
+    "goals": {
+      "order": [
+        "discover",
+        "armor",
+        "chests"
+      ]
     }
   }
 }

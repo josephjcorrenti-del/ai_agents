@@ -163,6 +163,12 @@ class Atlas:
             places += [animal["at"] for animal in record["animals"] if animal["item"] in names]
         return sorted({tuple(int(n // 1) for n in p) for p in places if dist(p, here) <= reach}, key=lambda p: (dist(p, here), p))
 
+    def extent(self):
+        """How many pieces of land are known, and the kinds of things and animals seen on them."""
+        records = self.every()
+        kinds = {name for r in records for name, places in r["sights"].items() if places} | {name for r in records for name in r["blocks"]} | {a["item"] for r in records for a in r["animals"]}
+        return len(records), kinds
+
     def forget(self, at, names):
         """Something remembered is not there any more."""
         if record := self.load(self.key(at)):

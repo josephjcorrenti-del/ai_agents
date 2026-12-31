@@ -50,6 +50,43 @@ def ledger(lines, config, known=None):
     return known
 
 
+def losses(lines, config, known=None):
+    """Chests that were gone when someone came to open them, those that were put up and those that were taken away, each with the time.
+    With `known` it goes on from there."""
+    known = {} if known is None else known
+    gone, made, moved = (known.setdefault(key, {}) for key in ("gone", "made", "moved"))
+    for line in lines:
+        if '"containers"' not in line and '"chest-changed"' not in line and '"unplace"' not in line:
+            continue
+        try:
+            row = json.loads(line)
+            at = datetime.fromisoformat(row["timestamp"])
+            if away := vanished(row, config):
+                for p in away:
+                    if made.pop(p, None):
+                        (moved if row["action"] == "unplace" and row.get("passed") else gone)[p] = at
+                continue
+            scope = row["observation"]["scope"]
+            if scope["dimension"] == "overworld" and all(scope[k] == config[k] for k in ("host", "port", "version", "world")):
+                for p in row["containers"]:
+                    if len(p) == 3 and all(type(n) is int for n in p) and tuple(p) not in made:
+                        made[tuple(p)] = at
+        except (ValueError, TypeError, KeyError, AttributeError):
+            continue
+    return known
+
+
+def to_replace(known, home, radius, days, now=None):
+    """How many of the chests lost at home lately nobody has put up again. The halves of a double chest count one each."""
+    now = now or datetime.now(timezone.utc)
+    here = {key: [at for p, at in known.get(key, {}).items() if dist(p, home) <= radius] for key in ("gone", "made", "moved")}
+    lost = [at for at in here["gone"] if (now-at).total_seconds() < 86400*days]
+    if not lost:
+        return 0
+    since = [sum(at > min(lost) for at in here[key]) for key in ("made", "moved")]
+    return max(0, len(lost) - max(0, since[0]-since[1]))
+
+
 def stale(chests, known, minutes, now=None):
     """Seen containers whose contents nobody has checked lately."""
     now = now or datetime.now(timezone.utc)

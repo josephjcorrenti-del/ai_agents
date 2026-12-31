@@ -19,14 +19,15 @@ Original IDs trace the work to the review. They do not set execution order.
 
 The order of work. Each line stands for open items further down. New wishes are added to the list first and then get their place here.
 
-1. Chests: find, place, count and sort them all, make double ones, and make the home base bigger.
-2. See the open mining items of 2026-12-28 live, beside the other work.
-3. Go spelunking: explore the caverns and take the ore there.
-4. Walk on slabs and stairs.
-5. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
-6. Places: walk to a named place, and keep away from marked dangers.
-7. Bodies for the team: fairies, a house elf and people, on a modded copy of the world.
-8. Settle in at home: the last open work under “Presence and home bases”.
+1. Let them do things on their own accord: goals of their own, characters, learning from results, then a model that chooses between goals.
+2. Chests: find, place, count and sort them all, make double ones, and make the home base bigger.
+3. See the open mining items of 2026-12-28 live, beside the other work.
+4. Go spelunking: explore the caverns and take the ore there.
+5. Walk on slabs and stairs.
+6. Watch the owner and learn, first step: note what the owner plants, breaks and builds, and tell on request.
+7. Places: walk to a named place, and keep away from marked dangers.
+8. Bodies for the team: fairies, a house elf and people, on a modded copy of the world.
+9. Settle in at home: the last open work under “Presence and home bases”.
 
 ## Phase 0 execution order
 
@@ -194,6 +195,17 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [ ] Settle in at home: a fixed place for the bed, a permanent table and furnace, shelter there when it is close, light around it, and no dropped items lying about.
 
 ## Asked for by the owner
+
+Asked for by the owner on 2026-12-31: that they do things on their own and not only what they are told.
+
+- [x] Goals of their own: iron armor and a sword, chests in place of those lost, land not seen yet (decisions 377 and 378). Shown in simulation (2026-12-31).
+- [x] Name the work they chose themselves when asked what they are doing (decision 380). Adam said there was nothing left to do while he was at the tree farm (2026-12-31, `experiment_003`). Shown in simulation.
+- [x] Say where they are when they sign out badly hurt (decision 381). Shown in simulation (2026-12-31).
+- [ ] Verify live: each chooses a goal, works on it between other jobs, and says when it is reached.
+- [ ] Characters, so that they choose differently in the same situation. So far only the order of their goals differs.
+- [ ] Learn from results: more of what pays off, less of what fails or hurts.
+- [ ] Compare the other models on this machine with the rules. The best one may choose between goals if it does better.
+- [ ] More goals, such as a lit home, a bigger chest room, or finishing a cave.
 
 - [ ] Watch the owner when there is nothing to do, and learn. First step: note what the owner plants, breaks and builds, and where, and tell on request. Second: look after what was planted. Third: offer to repeat it.
 - [ ] Say whether something can be tamed, and answer other general questions about the game.

@@ -48,7 +48,8 @@
     "marks",
     "mine",
     "outpost",
-    "advice"
+    "advice",
+    "goals"
   ],
   "properties": {
     "schema_version": {
@@ -755,7 +756,10 @@
             "spelunk",
             "deepen",
             "haul",
-            "unplace"
+            "unplace",
+            "goal",
+            "aspire",
+            "unaspire"
           ],
           "properties": {
             "come": {
@@ -1225,6 +1229,33 @@
                 "type": "string",
                 "pattern": "^([a-z0-9]+ )*\\{item\\}( [a-z0-9]+)*$"
               }
+            },
+            "goal": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "aspire": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
+            },
+            "unaspire": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
             }
           }
         },
@@ -1438,7 +1469,20 @@
             "fuelless",
             "occupied",
             "ovenless",
-            "mined_below"
+            "mined_below",
+            "chosen",
+            "aim",
+            "aimless",
+            "aspiring",
+            "aim_dropped",
+            "aim_armor",
+            "aim_chests",
+            "aim_discover",
+            "aim_on",
+            "aimed",
+            "aimed_land",
+            "aimed_discover",
+            "aim_aside"
           ],
           "properties": {
             "coming": {
@@ -2266,6 +2310,58 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "besieged": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "chosen": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aim": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aimless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aspiring": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aim_dropped": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aim_armor": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aim_chests": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aim_discover": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aim_on": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aimed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aimed_land": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aimed_discover": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aim_aside": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
@@ -4287,6 +4383,93 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 60
+        }
+      }
+    },
+    "goals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order",
+        "chores",
+        "tries",
+        "wait_minutes",
+        "again_minutes",
+        "aside_minutes",
+        "days",
+        "land",
+        "names"
+      ],
+      "properties": {
+        "order": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "armor",
+              "chests",
+              "discover"
+            ]
+          }
+        },
+        "chores": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "tries": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "wait_minutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1440
+        },
+        "again_minutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10080
+        },
+        "aside_minutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10080
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "land": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "names": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "armor",
+            "chests",
+            "discover"
+          ],
+          "properties": {
+            "armor": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*$"
+            },
+            "chests": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*$"
+            },
+            "discover": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*$"
+            }
+          }
         }
       }
     }

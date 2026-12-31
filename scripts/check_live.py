@@ -239,6 +239,24 @@ SCENARIOS = {
         dict(replies=3, wait=100, time=1000)])), ["coming", "dusk", "hidden", "morning", "coming", "arrived"], True),
     "a zombie outside his shelter": (dict(time=12500, stock=dict(dirt=16), untouched="blocks", mobs=[dict(name="zombie", at=[20.5, 64, .5], speed=.1, hurts=3)], player=dict(at=[9.5, 64, .5],
         script=[dict(COME, replies=2), dict(replies=3, wait=400, gone=True), dict(replies=3, wait=100, time=1000)])), None, None),
+    # Goals of his own. In all other scenarios he has none.
+    "his own goal: iron armor": (dict(orders=2, seconds=120, aims=["armor"], policy=dict(ALERT, initiative=dict(idle_seconds=2, priority=["tidy"])), blocks={"3,64,3": "crafting_table"}, stock=dict(iron_sword=1),
+        containers={"-3,64,-3": dict(iron_ingot=24, iron_boots=1, oak_log=4, bread=5)}, player=farmhand(), says="I reached my goal: get iron armor and a sword"), None, None),
+    "his own goal waits when there is no iron": (dict(orders=2, seconds=40, aims=["armor"], policy=dict(ALERT, initiative=dict(idle_seconds=2, priority=["tidy"])), unsaid="goal", cut=True,
+        containers={"-3,64,-3": dict(oak_log=4, bread=5)}, stock=dict(iron_sword=1), player=farmhand(), later=[dict(COME)]), None, None),
+    "his own goal: chests in place of those lost": (dict(orders=4, seconds=150, aims=["chests"], policy=dict(ALERT, initiative=dict(idle_seconds=2, priority=["tidy"]), goals=dict(chores=0)), stock=dict(iron_sword=1, crafting_table=1),
+        containers={"-3,64,-3": dict(oak_log=24, bread=5), "3,64,-3": dict(dirt=9)}, says="I reached my goal: replace the chests we lost",
+        player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(say="Agent, take stock", replies=1), dict(replies=3, wait=20, blown=["3,64,-3"], say="Agent, take stock")])), None, None),
+    "his own goal: new land": (dict(orders=2, seconds=170, aims=["discover"], policy=dict(ALERT, initiative=dict(idle_seconds=2, priority=["tidy"]), goals=dict(chores=0, land=4)), stock=dict(iron_sword=1, bread=9),
+        containers={"-3,64,-3": dict(bread=5)}, player=farmhand(), says="I reached my goal: I saw"), None, None),
+    "tells what he has chosen to do": (dict(orders=2, seconds=120, aims=["armor"], policy=dict(ALERT, initiative=dict(idle_seconds=2, priority=["tidy"])), blocks={"3,64,3": "crafting_table"}, stock=dict(iron_sword=1),
+        containers={"-3,64,-3": dict(iron_ingot=24, oak_log=4, bread=5)}, player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(told=["set myself a goal", 1], say="Agent, what are you doing?")]),
+        says="Nobody gave me an order, so I chose to get iron armor and a sword."), None, None),
+    "lets his goal go when told": (dict(orders=2, seconds=60, aims=["armor"], policy=dict(ALERT, initiative=dict(idle_seconds=2, priority=["tidy"])), blocks={"3,64,3": "crafting_table"}, stock=dict(iron_sword=1), unsaid="I reached my goal",
+        containers={"-3,64,-3": dict(iron_ingot=24, oak_log=4, bread=5)}, player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(told=["set myself a goal", 1], say="Agent, forget your goal")]),
+        says="I'll let that goal go"), None, None),
+    "an order goes before his goal": (dict(orders=3, seconds=120, aims=["armor"], policy=dict(ALERT, initiative=dict(idle_seconds=2, priority=["tidy"])), blocks={"3,64,3": "crafting_table"}, stock=dict(iron_sword=1),
+        containers={"-3,64,-3": dict(iron_ingot=24, oak_log=4, bread=5)}, player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(told=["set myself a goal", 1], say="Agent, make 4 torches"), ]), says="torch"), None, None),
     # Eve chooses to look around, with explorers and files of her own.
     "Eve explores by herself": (dict(orders=2, seconds=60, policy=merge(resolve(DEFAULT.version, agent="eve").policy, dict(ALERT, requests=dict(name="Agent"))),
         containers={"-3,64,-3": dict(stone_pickaxe=1, bread=5)}, stock=dict(stone_pickaxe=1, iron_sword=1, bread=4), player=farmhand(("stop", 6))), "eve", None),
@@ -1003,7 +1021,7 @@ def run(name):
         (cache / "world.json").write_text(json.dumps(spec))
         config = Configuration(host="127.0.0.1", port=25565, version=DEFAULT.version, world="simulation",
                                username="fixture", auth_ui="terminal")
-        config.knowledge = replace(DEFAULT, policy=merge(DEFAULT.policy, spec.get("policy", {})))
+        config.knowledge = replace(DEFAULT, policy=merge(merge(DEFAULT.policy, spec.get("policy", {})), dict(goals=dict(order=spec.get("aims", [])))))
         config._binding, config._trial, config._commander = dict(config), True, "owner"
 
         async def ready(*_):

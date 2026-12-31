@@ -20,7 +20,7 @@ function installGrid(bot,stock,save = () => {}) {
   bot.closeWindow = () => { bot.currentWindow = null }
   bot.crafts = 0
   bot._syncWindow = async () => {
-    const grid = inv.slots.slice(1,10).filter(Boolean)
+    const grid = inv.slots.slice(1,bot.currentWindow ? 10 : 5).filter(Boolean) // Armour lies behind the small grid.
     if (bot.crafts) {
       if (bot.rejectResult) inv.slots[10] = null
       const saved = {}
@@ -62,7 +62,7 @@ function installGrid(bot,stock,save = () => {}) {
       if (mode !== 1 || inv.selectedItem || !inv.slots[0]) throw Error('invalid transfer')
       const dest = inv.slots.findIndex((s,i) => i >= 10 && !s)
       inv.slots[dest] = {...inv.slots[0],slot:dest}
-      inv.slots.fill(null,0,10)
+      inv.slots.fill(null,0,bot.currentWindow ? 10 : 5)
       bot.crafts++
     } else if (button === 1) {
       inv.slots[slot] = stack(inv.selectedItem.name,1,slot)
