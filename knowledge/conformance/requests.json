@@ -379,6 +379,58 @@
    "ideas"
   ],
   [
+   "Adam, smelt",
+   "smelt"
+  ],
+  [
+   "Adam, smelt everything",
+   "smelt"
+  ],
+  [
+   "Adam, empty the furnaces",
+   "smelt"
+  ],
+  [
+   "Adam, smelt iron",
+   [
+    "smelt",
+    "raw_iron",
+    1
+   ]
+  ],
+  [
+   "Adam, smelt all the copper",
+   [
+    "smelt",
+    "raw_copper",
+    1
+   ]
+  ],
+  [
+   "Adam, smelt the raw gold please",
+   [
+    "smelt",
+    "raw_gold",
+    1
+   ]
+  ],
+  [
+   "Adam, smelt 16 iron",
+   [
+    "cook",
+    "iron_ingot",
+    16
+   ]
+  ],
+  [
+   "Adam, make 16 iron ingots",
+   [
+    "make",
+    "iron_ingot",
+    16
+   ]
+  ],
+  [
    "adam compress all",
    "press"
   ],

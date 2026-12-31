@@ -23,6 +23,7 @@
     "initiative": {
       "priority": [
         "tidy",
+        "smelt",
         "press",
         "sort",
         "explore",

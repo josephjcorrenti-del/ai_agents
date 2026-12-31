@@ -65,8 +65,9 @@ async function smelt(bot, {position,product,input,fuel,quantity}, signal, halted
 // How many things one piece of this fuel smelts. Unknown for what is no fuel.
 const burns = fuel => Object.hasOwn(current().fuels,fuel) ? current().fuels[fuel] : Object.values(current().wood).some(w => w.product === fuel) ? current().fuels.$planks : undefined
 
-// Take out of his own furnace what is done, fill it up, and leave it burning. Used in the mine, where he has other work meanwhile.
-async function stoke(bot, {position,input,fuel,quantity}, signal) {
+// Take out of his own furnace what is done, fill it up, and leave it burning while he has other work.
+// At home others use the furnaces too. There `ours` tells what he expects to find in it, or null when he left nothing there. Anything else stays where it is.
+async function stoke(bot, {position,input,fuel,quantity,ours}, signal) {
   const rule = Object.values(current().recipes).find(r => r.smelt && takes(r,input)), each = burns(fuel)
   if (quantity && (!rule || !each) || !Number.isInteger(quantity) || quantity < 0 || quantity > 64) throw Error('invalid-command')
   const pos = new Vec3(...position), block = bot.blockAt(pos,false), coal = quantity ? Math.ceil(quantity/each) : 0
@@ -79,12 +80,15 @@ async function stoke(bot, {position,input,fuel,quantity}, signal) {
   let furnace
   try { furnace = await bot.openFurnace(block) } catch { throw Error('chest-blocked') }
   const got = {}, id = name => bot.registry.itemsByName[name].id
-  let loaded = 0
+  const becomes = item => Object.entries(current().recipes).find(([,r]) => r.smelt && takes(r,item.name))?.[0]
+  let loaded = 0, left = 0, taken = false
   try {
-    const done = furnace.outputItem()
-    if (done) { await furnace.takeOutput(); got[done.name] = done.count }
+    const done = furnace.outputItem(), rest = furnace.inputItem(), other = furnace.fuelItem() && quantity && furnace.fuelItem().type !== id(fuel)
+    if (ours !== undefined) taken = Boolean(done && done.name !== ours || rest && becomes(rest) !== ours || other && !ours)
+    left = rest?.count ?? 0
+    if (done && !taken) { await furnace.takeOutput(); got[done.name] = done.count }
     // What is still in there is smelted first.
-    if (quantity && !furnace.inputItem() && (!furnace.fuelItem() || furnace.fuelItem().type === id(fuel))) {
+    if (quantity && !taken && !furnace.inputItem() && (!furnace.fuelItem() || furnace.fuelItem().type === id(fuel))) {
       await furnace.putFuel(id(fuel),null,coal)
       await furnace.putInput(id(input),null,quantity)
       loaded = quantity
@@ -92,6 +96,6 @@ async function stoke(bot, {position,input,fuel,quantity}, signal) {
   } finally { await bot.closeWindow(furnace) }
   await bot._syncWindow(bot.inventory)
   signal.throwIfAborted()
-  return {got,loaded}
+  return {got,loaded,left,taken}
 }
 module.exports = {smelt, stoke}

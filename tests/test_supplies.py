@@ -70,7 +70,9 @@ class PressTests(unittest.TestCase):
         from minecraft_agent_core.hermione import press
         self.assertIsNone(press(dict(coal=63, coal_block=5, cobblestone=5000), self.PACKS, self.RULES))
         self.assertEqual(press(dict(coal=64), self.PACKS, self.RULES), ("coal", 7))
-        self.assertEqual(press(dict(coal=192, copper_ingot=700), self.PACKS, self.RULES), ("copper_ingot", 77))
+        self.assertEqual(press(dict(coal=192, copper_ingot=700), self.PACKS, self.RULES), ("copper_ingot", 70))
+        self.assertIsNone(press(dict(iron_ingot=127), self.PACKS, self.RULES))  # A stack stays loose for tools and armour.
+        self.assertEqual(press(dict(raw_iron=127), self.PACKS, self.RULES), ("raw_iron", 14))
 
     def test_a_full_chest_is_known_as_such(self):
         from minecraft_agent_core.hermione import full

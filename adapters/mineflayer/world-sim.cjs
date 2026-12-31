@@ -406,7 +406,7 @@ function createBot(options) {
   const ovens = new Map(), burns = Object.fromEntries(Object.entries(current().fuels).map(([k,n]) => [k,n*200])) // What is left in a furnace keeps burning.
   bot.openFurnace = async block => {
     const at = key(block.position.x,block.position.y,block.position.z)
-    if (!ovens.has(at)) ovens.set(at,{input:null,fuel:spec.furnace?.fuel ?? null,output:null,cooked:0,heat:0})
+    if (!ovens.has(at)) ovens.set(at,{input:spec.furnace?.input ?? null,fuel:spec.furnace?.fuel ?? null,output:null,cooked:0,heat:0})
     const cell = ovens.get(at)
     const typed = item => item && {...item,type:data.itemsByName[item.name].id}
     const burn = () => {
@@ -438,10 +438,11 @@ function createBot(options) {
   }
 
   // Mobs walk straight at the player on the surface and hit once a second when close.
-  for (const {name,at,health=20,hurts=3,speed=.115,steady=false,bow=false,sighted=false,strays=false} of spec.mobs ?? []) {
+  const conjure = ({name,at,health=20,hurts=3,speed=.115,steady=false,bow=false,sighted=false,strays=false}) => {
     const id = nextId++
     bot.entities[id] = {id,name,health,hurts,speed,steady,bow,sighted,strays,height:{spider:.9,cave_spider:.5}[name] ?? 1.8,position:new Vec3(...at),wait:0,safe:0}
   }
+  for (const mob of spec.mobs ?? []) conjure(mob)
   // Animals wander about, and run when hit.
   for (const {name='sheep',at,color=0} of spec.animals ?? []) {
     const id = nextId++
@@ -652,6 +653,8 @@ function createBot(options) {
       for (const [spot,name] of Object.entries(next.lay ?? {})) put(new Vec3(...spot.split(',').map(Number)),name)
       if (next.storm !== undefined) Object.assign(bot,{isRaining:next.storm,thunderState:next.storm ? 1 : 0})
       if (next.storm === false) for (const e of Object.values(bot.entities)) if (e.name === 'phantom') delete bot.entities[e.id] // Daylight burns them.
+      if (next.mob) conjure(next.mob)
+      if (next.vanish) for (const e of Object.values(bot.entities)) if (e.name === next.vanish) delete bot.entities[e.id]
       if (next.night) bot.time.isDay = false
       if (next.time !== undefined) Object.assign(bot.time,{timeOfDay:next.time,isDay:next.time < 13000})
       if (next.say) bot._client.emit('playerChat',{sender:next.from ?? uuid,plainMessage:next.say})
@@ -661,7 +664,10 @@ function createBot(options) {
   const slot = name => ({itemCount:1,itemId:data.itemsByName[name]?.id ?? 99999,addedComponentCount:0})
   const announced = (spec.recipes ?? []).map(({name='pack:own',width,cells,makes,made=1}) => ({name,type:'minecraft:crafting_'+(width ? 'shaped' : 'shapeless'),
     data:{gridWidth:width,ingredients:width ? [cells.map(c => c.map(slot))] : cells.map(c => c.map(slot)),result:{...slot(makes),itemCount:made}}}))
-  setImmediate(() => { if (spec.recipes) bot._client.emit('declare_recipes',{recipes:announced}); bot.emit('login'); bot.emit('spawn'); tick() })
+  spec.logins = (spec.logins ?? 0)+1
+  setImmediate(() => { if (spec.recipes) bot._client.emit('declare_recipes',{recipes:announced}); bot.emit('login'); if (!spec.dead) bot.emit('spawn'); else { bot.health = 0; bot.emit('death') }; tick() })
+  // As in the game, whoever signs in dead has to get up first, and has nothing left.
+  bot.respawn = () => { spec.dead = false; bot.health = 20; setImmediate(() => bot.emit('spawn')) }
   return bot
 }
 

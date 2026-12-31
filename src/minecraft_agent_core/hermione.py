@@ -91,8 +91,9 @@ def loosened(known, packs):
 
 def press(held, packs, rules):
     """What to press into blocks next: (item, how many blocks), or None. All that makes whole blocks, from `rules["press"]`
-    stacks on. Less than that takes up one slot either way."""
-    loads = [(held[name]//PACK, name) for name in packs if held.get(name, 0) >= 64*rules["press"]]
+    stacks on. Less than that takes up one slot either way. Of what is in `rules["loose"]` so many stay as they are, for tools and armour."""
+    spare = {name: held.get(name, 0)-rules["loose"].get(name, 0) for name in packs}
+    loads = [(n//PACK, name) for name, n in spare.items() if n >= 64*rules["press"]]
     return max(loads)[::-1] if loads else None
 
 

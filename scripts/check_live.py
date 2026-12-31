@@ -220,6 +220,10 @@ SCENARIOS = {
         | {f"{x},64,{z}": "pumpkin_stem:3" for x in range(-8, 9) for z in range(-8, 9) if (x+z) % 2 and (x, z) != (0, 0)},
         player=dict(at=[14.5, 64, .5], script=[dict(replies=2, wait=150, storm=False), dict(COME, replies=3)])), ["storm", "sealed", "cleared", "coming", "arrived"], None),
     # Against a furnace he would open it instead of placing the block, and then he can take nothing in hand any more.
+    "signs in dead after an earlier session": (dict(dead=True, player=dict(at=[8.5, 64, .5], script=[COME])), ["coming", "arrived"], True),
+    # It would blow up as soon as he opens the shelter.
+    "a creeper outside when the storm is over": (dict(most_logins=1, storm=True, seconds=90, stock=dict(dirt=16), holds="dirt", start=[.5, 64, .5], player=dict(at=[14.5, 64, .5], script=[dict(replies=2, wait=100, storm=False, mob=dict(name="creeper", at=[3.5, 64, .5], speed=0)),
+        dict(told=["There's a creeper right outside", 1], wait=200, vanish="creeper"), dict(COME, replies=3)])), ["storm", "sealed", "cleared", "besieged", "tomorrow", "coming", "arrived"], True),
     "a storm beside the furnace": (dict(storm=True, stock=dict(dirt=16), holds="dirt", start=[.5, 64, .5], blocks={"0,64,-1": "furnace"},
         player=dict(at=[14.5, 64, .5], script=[dict(replies=2, wait=150, storm=False), dict(COME, replies=3)])), ["storm", "sealed", "cleared", "coming", "arrived"], True),
     "phantoms in a storm": (dict(storm=True, mobs=[dict(name="phantom", at=[4.5, 74, .5], speed=.3, hurts=2)], player=dict(at=[8.5, 64, .5],
@@ -615,6 +619,12 @@ SCENARIOS = {
         | {f"{x},{y},{z}": "air" for x in range(25, 44) for y in range(51, 54) for z in range(18, 24)}
         | {"25,52,8": "iron_ore", "44,52,20": "iron_ore", "40,52,24": "gold_ore"},
         player=dict(FARMER, script=[*miner()["script"][:2], dict(replies=2, say="Agent, go spelunking")])), None, None),
+    "takes no pickaxe for a sword": (dict(MINER, stock=dict(stone_pickaxe=1), says="stone sword", orders=3, seconds=150, policy=dict(SHORT, mine=dict(trip=8)), treasure=dict(raw_iron=2, raw_gold=1), unhurt=True,
+        containers={"-3,64,-3": dict(cobblestone=200, stick=4, torch=30, stone_pickaxe=2, iron_pickaxe=1, iron_helmet=1, iron_ingot=24, crafting_table=1, bread=5)},
+        blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {f"{x},{y},{z}": "air" for x in range(20, 25) for y in range(51, 54) for z in range(1, 24)}
+        | {f"{x},{y},{z}": "air" for x in range(25, 44) for y in range(51, 54) for z in range(18, 24)}
+        | {"25,52,8": "iron_ore", "44,52,20": "iron_ore", "40,52,24": "gold_ore"},
+        player=dict(FARMER, script=[*miner()["script"][:2], dict(replies=2, say="Agent, go spelunking")])), None, None),
     "ordinary mining stays out of the cavern": (dict(MINER, orders=3, seconds=150, policy=dict(SHORT, mine=dict(trip=8)), unsaid="There's iron ore",
         blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {f"{x},{y},{z}": "air" for x in range(18, 25) for y in range(51, 55) for z in range(1, 7)} | {f"{x},52,7": "iron_ore" for x in range(20, 25)}, player=miner()), None, None),
     "stays out of a cavern full of monsters": (dict(MINER, orders=3, seconds=150, policy=SHORT, unhurt=True, says="in that cave", mobs=[dict(name="creeper", at=[n+.5, 51, 15.5], speed=.1, sighted=True) for n in (21, 22, 23)] + [dict(name="spider", at=[22.5, 51, 14.5], sighted=True)],
@@ -721,6 +731,16 @@ SCENARIOS = {
     "finds the farm by himself": (dict(orders=3, seconds=110, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=8)}, stock=dict(stone_pickaxe=1, iron_sword=1),
         blocks=plot(lambda x, z: "wheat:7" if x == 4 else "wheat:3"), player=farmhand(("where are you", 1))),
         ["settled", "whereabouts", "Hermione counting", "Caesar idea_farm", "farming", "farmed", "returned"], None),
+    # He fills the furnace, does something else, and comes back for the ingots. The second furnace he makes stays free for cooking.
+    "smelts copper when he is told to": (dict(orders=3, seconds=100, policy=dict(ALERT, smelting=dict(seconds=2), initiative=dict(idle_seconds=3, priority=["tidy"])), blocks={"3,64,-3": "furnace"},
+        containers={"-3,64,-3": dict(raw_copper=5, raw_iron=5, coal=70)}, chest={"-3,64,-3": dict(copper_ingot=5, raw_iron=5, coal=69)}, stock=dict(stone_pickaxe=1), player=farmhand(("smelt the copper", 1))),
+        ["settled", "Hermione counting", "withdrew", "stoked", "smelted"], None),
+    "smelts by himself, out of blocks": (dict(orders=4, seconds=150, policy=dict(ALERT, smelting=dict(seconds=2, least=6), initiative=dict(idle_seconds=3, every_minutes=0, priority=["smelt"])), blocks={"3,64,-3": "furnace"},
+        containers={"-3,64,-3": dict(raw_iron_block=1, coal_block=8, cobblestone=40, oak_log=4)}, stock=dict(stone_pickaxe=1), player=farmhand(("take stock", 1))), None, None),
+    "puts his diamonds away before he goes mining": (dict(MINER, orders=3, stock=dict(iron_sword=1, diamond=3), treasure=dict(diamond=3), policy=SHORT, player=miner()), None, None),
+    "leaves alone what others smelt": (dict(orders=2, seconds=80, blocks={"-3,64,3": "crafting_table", "3,64,-3": "furnace"}, furnace=dict(input=dict(name="beef", count=3)),
+        containers={"-3,64,-3": dict(raw_iron=9, coal=70)}, stock=dict(stone_pickaxe=1), player=farmhand(("smelt iron", 1))), None, None),
+    "nothing to smelt": (dict(orders=2, blocks={"3,64,-3": "furnace"}, containers={"-3,64,-3": {}}, player=farmhand(("smelt", 1))), None, None),
     "presses what there is a lot of": (dict(orders=2, seconds=80, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=250)}, chest={"-3,64,-3": dict(oak_log=15, coal=7, coal_block=27)},
         stock=dict(stone_pickaxe=1, iron_sword=1), player=farmhand()), None, None),
     "presses at the table he has, far from the chest": (dict(orders=3, seconds=80, blocks={"-3,64,3": "crafting_table"}, containers={"9,64,-3": dict(coal=250)}, chest={"9,64,-3": dict(coal=7, coal_block=27)},
@@ -1097,6 +1117,7 @@ def run(name):
     talk = talk and spec.get("regrown") in (None, sum(block == "wheat:0" for block in end["blocks"].values()))
     talk = talk and spec.get("wheat") in (None, sum(block == "wheat:0" for block in end["blocks"].values()))
     talk = talk and not (spec.get("clean") and end.get("items"))
+    talk = talk and end.get("logins", 1) <= spec.get("most_logins", 99)  # He may not sign out and in again over this.
     talk = talk and not any(spec["unsaid"] in line for line in end.get("said") or ()) if "unsaid" in spec else talk
     talk = talk and any(spec["says"] in line for line in end.get("said") or ()) if "says" in spec else talk
     if "there" in spec:

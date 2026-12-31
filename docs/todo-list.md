@@ -247,7 +247,18 @@ Asked for by the owner on 2026-12-28, to be done right after mining. In this ord
 - [ ] Verify live: the next chest they add at home joins a single one.
 - [ ] Join the single ones that stand there already. They have to be emptied, taken up and placed again. They put single ones beside each other: four stand in a row from (−83, 64, −703) to (−83, 64, −706). They face the wrong way, so they do not join (confirmed by the owner). Emptying and taking up chests that hold things needs care, so ask the owner first.
 - [x] Rule 1: press into blocks all there is a stack or more of. Nothing is kept loose (owner, 2026-12-28). Blocks count as what is in them, and he opens them when loose ones run out. Hermione gives the order. Shown in simulation (2026-12-28).
-- [ ] Hermione has raw food cooked and ore smelted when there is no other use for it, such as 500 raw copper. Decide what counts as another use, and how much fuel it may cost.
+- [x] Smelt raw metal at home in up to four furnaces while he does other work, with a stack of ingots kept loose (decisions 369 to 372). Shown in simulation (2026-12-30).
+- [x] Get up again after dying in an earlier session, and stay in the shelter while a creeper is outside (decisions 374 and 375). Adam opened his shelter beside a creeper and died, and could not sign in again (2026-12-30, `experiment_003`). Shown in simulation.
+- [x] Take a sword along, not only a pickaxe (decision 376). Adam went into the caves without one (2026-12-30, `experiment_003`). Shown in simulation.
+- [ ] Run on when hit from behind. Leaving a cave on 2026-12-31 Eve stopped at every arrow, came 7 blocks far in about 12 seconds and signed out nearly dead (`experiment_003`).
+- [ ] Find out why he left the lapis at (-55, 20, -637), which he stood next to (2026-12-30, `experiment_003`).
+- [ ] A long walk home and getting ready use up the actions of a cave trip, so that hardly any are left for the cave itself.
+- [ ] Do not lead a creeper past the chests. On 2026-12-30 it chased Eve through them, and the iron and copper chest and four others blew up.
+- [ ] Tell the owner when a chest at home is gone, and what was in it.
+- [x] Verify live: smelting at home. Eve filled a furnace with 23 raw copper by herself and came back for the ingots 25 minutes later (2026-12-30, `experiment_003`).
+- [ ] Verify live: they make more furnaces near the chests, and one stays free for cooking.
+- [x] Put ore, ingots and diamonds away before a trip to the mine (decision 373), say what he left smelting below, and say "I don't know this part of the mine" when he is lost down there. The first shown in simulation (2026-12-30).
+- [ ] Have raw food cooked the same way, without waiting beside the furnace.
 - [x] Put things into chests with room first. They tried the nearest ones first, though these were full, and came last to the almost empty one at (-85, 64, -712). Shown in simulation (2026-12-28).
 - [x] Seen live: 102 hay, 70 copper, 57 raw copper and 21 lapis blocks in one round (2026-12-28).
 - [x] Go back to the table when the last chest is out of its reach. He wanted a new table beside the stairs and gave up on the iron. Shown in simulation (2026-12-28).

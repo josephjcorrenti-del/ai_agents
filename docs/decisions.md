@@ -403,6 +403,15 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 365 | When he is leaving the caverns because he has seen all, and learns on the way out that there is more, he turns back. That happens when a spawner has been lit since he last saw it. |
 | 366 | Caves may now be up to 40 blocks below the entrance of the mine, and no longer 32 (owner, 2026-12-30). The big cave near home was seen as far as he could reach, on three trips without harm. |
 | 367 | Whoever is cut short while digging stands past the end of his map. At the next start, and before every order, he looks around and joins that place to the mine again. On 2026-12-30 Adam was signed out in a tunnel at height -52 and then looked for a way over the water. |
+| 368 | Refine 366. Caves may be up to 80 blocks below the entrance of the mine (owner, 2026-12-30). That includes the large cave at (-140, 5, -640), where both signed out badly hurt before there were rules for caves. |
+| 369 | Raw metal is smelted at home, up to a stack in each furnace, while the agent does other work (owner, 2026-12-30). Iron comes first, then gold, then copper. Blocks of raw metal and coal are opened for it, and 64 coal always stay for torches. Hermione keeps count, Caesar hands it out like other work, and what is in the furnaces is written down for all agents. "Smelt copper" means all of it, "smelt 16 copper" only those. |
+| 370 | There are up to four furnaces at home. The agent makes the missing ones out of cobblestone when there is metal for them. Where there are several, one always stays free for cooking. |
+| 371 | Refine 182 and 192. In a furnace at home the agent takes out only what he expects to find there by his own notes. When anything else is in it, he leaves it alone. |
+| 372 | Refine the first chest rule (2026-12-28). A stack of iron, gold and copper ingots each stays loose for tools and armour, and only what is above that is pressed into blocks. |
+| 373 | Before a trip to the mine the agent puts ore, ingots, diamonds and the like into the chests at home. |
+| 374 | An agent who died in an earlier session gets up again when he is started anew, and has lost what he carried. A death still ends the session it happens in. |
+| 375 | An agent does not open his shelter while a creeper stands right outside. He says so once and waits until it is gone. |
+| 376 | A pickaxe does not count as a weapon when an agent gets ready for the mine or the caves. He takes or makes a sword, and the stones to close holes with are packed last. |
 
 ## Earlier IDs
 

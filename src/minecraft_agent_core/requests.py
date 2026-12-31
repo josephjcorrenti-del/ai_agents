@@ -10,7 +10,7 @@ def words(text):
 
 
 VERBS = ("get", "make", "find", "need", "cook", "recipe", "held")
-TEMPLATES = ("mine_here", "stored", "toward", "field", "plot", "dig_for", "suit", "sort_of", "mark", "mark_at", "unmark")  # Openings, and phrases with a gap to fill.
+TEMPLATES = ("mine_here", "stored", "toward", "field", "plot", "dig_for", "smelt_all", "suit", "sort_of", "mark", "mark_at", "unmark")  # Openings, and phrases with a gap to fill.
 CLOSE = .88  # How much alike two phrases must be to count as the same, and two names of things.
 NAME = .8  # How much alike a misspelled name must be, when a line begins with it.
 GUESS = .6  # How much alike a phrase must be to be offered as a guess.
@@ -125,6 +125,11 @@ def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), fou
         plain_name = label(name.removeprefix("raw_"))
         if any(phrase == fill(text, ore=word) for text in requests["phrases"]["dig_for"] for word in (plain_name, plain_name+" ore", plain_name+"s")):
             return "mining", name, 1
+    # Without a number it is all we have of that metal.
+    for name in {i["item"] for rule in recipes.values() if rule.get("smelt") for i in rule["inputs"][:1] if i["item"].startswith("raw_")} if isinstance(recipes, dict) else ():
+        plain_name = label(name.removeprefix("raw_"))
+        if any(phrase == fill(text, ore=word) for text in requests["phrases"]["smelt_all"] for word in (plain_name, plain_name+" ore", "raw "+plain_name)):
+            return "smelt", name, 1
     for lead in sorted((text.split("{item}")[0] for text in requests["phrases"]["sort_of"]), key=len, reverse=True):
         end = next(text.split("{item}")[1] for text in requests["phrases"]["sort_of"] if text.startswith(lead+"{item}"))
         if phrase.startswith(lead) and phrase.endswith(end):
@@ -162,6 +167,8 @@ def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), fou
         made = look([*recipes, *materials], rules["aliases"])[0]
         return key, made if made and (made.startswith("$") or made in recipes or made in materials) else None, 1
     if key == "cook":
+        if verb == ["smelt"] and not rest:
+            return "smelt"
         # Named by what goes in or by what comes out.
         raw = {rule["inputs"][0]["item"]: name for name, rule in recipes.items() if rule.get("smelt")} if isinstance(recipes, dict) else {}
         out = look(raw.values(), rules["aliases"])[0]

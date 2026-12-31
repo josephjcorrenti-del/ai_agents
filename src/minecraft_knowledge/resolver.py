@@ -131,6 +131,9 @@ def check_policy(value, mechanics):
     require(digging["care"]["spare_above"] < digging["care"]["mend_above"] > digging["care"]["mend_at"], "tools would be put aside too early")
     require(digging["better"] in mechanics["recipes"] and digging["better"].endswith("_pickaxe"), "the better pickaxe for the mine has no recipe")
     require(digging["actions"] <= MINE_ACTIONS and digging["health"] > value["danger"]["leave_below"], "a trip to the mine would go too far")
+    raws = {i["item"] for rule in mechanics["recipes"].values() if rule.get("smelt") for i in rule["inputs"]}
+    require(set(value["smelting"]["metals"]) <= raws, "a metal to smelt has no recipe")
+    require(set(value["chests"]["loose"]) <= set(mechanics["packs"]), "something to keep loose is never pressed")
     chart = value["chart"]
     for key, ceiling in CHART_CEILINGS.items():
         require(chart[key] <= ceiling, f"chart {key} exceeds supported capability")

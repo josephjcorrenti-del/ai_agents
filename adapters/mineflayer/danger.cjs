@@ -60,7 +60,10 @@ function watch(bot, wary, alarm, dying) {
     if (health > 0 && health <= critical) dying()
   })
   bot.on('physicsTick',() => { if (++ticks%5 === 0 && nearby().length) alarm() })
-  return {nearby, threatened: () => injured() || nearby(8).length > 0}
+  // Whether something that explodes stands right outside, also behind the walls of his shelter.
+  const lurking = () => Object.values(bot.entities ?? {}).some(e => e !== bot.entity && e.position && own(mobs,e.name) && mobs[e.name].explodes &&
+    Math.hypot(e.position.x-bot.entity.position.x,e.position.z-bot.entity.position.z) < 7 && Math.abs(e.position.y-bot.entity.position.y) < 4)
+  return {nearby, lurking, threatened: () => injured() || nearby(8).length > 0}
 }
 
 // Stand and hit the nearest listed mob until none has been in reach for `patience` ticks. Never chases.

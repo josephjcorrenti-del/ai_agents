@@ -62,7 +62,7 @@ const soft = ['terrain-obstruction','daylight-required','unsafe-ledge','unstable
   'health-dropped','server-correction','walk-timeout',
   'placement-blocked-preconditions','placement-blocked-inventory','placement-blocked-aim', // Before anything was placed.
   'shelter-blocked','chest-changed','chest-private','chest-blocked','furnace-busy','target-lost','swim-failed','no-water-route','eat-blocked',
-  'pickup-unconfirmed','harvest-precondition','no-sight','unsafe-target','unsafe-neighbor']
+  'pickup-unconfirmed','harvest-precondition','no-sight','unsafe-target','unsafe-neighbor','creeper-outside']
 const talk = ['listen','say','survey','inspect','resources','recipes'] // These change nothing in the world.
 const light = ['listen','say','recipes','survey','alight','navigate','glide','tread','up','down'] // No inventory change to wait for.
 
@@ -243,6 +243,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
       } else if (action === 'emerge' && live) {
         arm(60000,'action-timeout')
         await center(bot,controller.signal)
+        if (guard.lurking()) return await refuse('creeper-outside') // It would blow up as soon as it sees him.
         const shell = request.plan?.shell ? await hut.open(bot,request.plan.shell,controller.signal,() => guard.threatened()) : []
         const climbed = request.plan?.shell && !hut.inside(bot) ? 0 : await emerge(bot,controller.signal)
         result = {climbed, shell, sealed:sealed(bot), state:snapshot(bot)}
@@ -434,7 +435,12 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
     send({event: 'login'})
   })
   bot.once('spawn', spawned)
-  bot.once('death', () => fail('death'))
+  // Whoever died in an earlier session is still dead when he signs in again. Then he gets up first. A death in this session ends it.
+  let revived = false
+  bot.on('death', () => {
+    if (live && request.revive === true && !revived && stage === 'login') { revived = true; return bot.respawn() }
+    fail('death')
+  })
   bot.once('kicked', () => fail('kicked'))
   bot.on('error', error => {
     if (closing) return

@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 @dataclass(frozen=True)
 class Idea:
-    kind: str           # trees, farm, tidy, press, sort, make, tool, mine or stock
+    kind: str           # trees, farm, tidy, smelt, press, sort, make, tool, mine or stock
     goal: str = ""      # The item it is about.
     quantity: int = 1
     have: int = 0       # What there is of it now.
@@ -38,10 +38,10 @@ def pressing(idea, fed, knowledge):
     return idea.kind in knowledge.policy["initiative"]["first"] or not fed and (idea.kind == "farm" or idea.goal in knowledge.policy["food"]["eat"])
 
 
-def ideas(carried, stored, farms, knowledge, diary, craft, ore=None, elsewhere=None, press=None, sort=None, trees=False):
+def ideas(carried, stored, farms, knowledge, diary, craft, ore=None, elsewhere=None, press=None, sort=None, trees=False, smelt=None):
     """Everything worth doing now, best first. `stored` is what the chests at home hold, `farms` whether crops are known near home,
     `craft` tells whether so many of an item can be made from what there is, `ore` what to go mining for, if there is a mine he knows,
-    `trees` whether some stand at the tree farm, `elsewhere` what lies in the outposts. That need not be gathered again, but it is not at hand either."""
+    `trees` whether some stand at the tree farm, `smelt` which metal the furnaces wait for, `elsewhere` what lies in the outposts. That need not be gathered again, but it is not at hand either."""
     rules, found = knowledge.policy["initiative"], []
     if trees or any(owned_sapling in knowledge.mechanics["trees"]["saplings"] for owned_sapling in (*carried, *stored)):
         found.append(Idea("trees"))
@@ -49,6 +49,8 @@ def ideas(carried, stored, farms, knowledge, diary, craft, ore=None, elsewhere=N
         found.append(Idea("farm"))
     if sum(surplus(carried, knowledge).values()) >= rules["clutter"]:
         found.append(Idea("tidy"))
+    if smelt:
+        found.append(Idea("smelt", smelt))
     if press:
         found.append(Idea("press", press))
     if sort:

@@ -46,6 +46,7 @@ class Mining:
         self.haul = False               # Whether he only fetches what lies in the room.
         self.entry, self.finished, self.trouble = None, False, ""
         self.spared = None              # On a trip to the caverns: ore beside caves that he may take now.
+        self.smelting = {}              # Ore of this trip that is still in the furnace down there.
         self.aim = None                 # The part of a cavern he is on his way to.
 
 
