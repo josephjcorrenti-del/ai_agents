@@ -1476,6 +1476,7 @@
             "aspiring",
             "aim_dropped",
             "aim_armor",
+            "aim_diamond",
             "aim_chests",
             "aim_discover",
             "aim_on",
@@ -2367,6 +2368,10 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "shaken": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aim_diamond": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
@@ -4403,6 +4408,8 @@
         "aside_minutes",
         "days",
         "land",
+        "gear",
+        "plenty",
         "names"
       ],
       "properties": {
@@ -4413,6 +4420,7 @@
             "type": "string",
             "enum": [
               "armor",
+              "diamond",
               "chests",
               "discover"
             ]
@@ -4453,11 +4461,25 @@
           "minimum": 1,
           "maximum": 1000
         },
+        "gear": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^diamond_(pickaxe|sword|helmet|chestplate|leggings|boots)$"
+          }
+        },
+        "plenty": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
         "names": {
           "type": "object",
           "additionalProperties": false,
           "required": [
             "armor",
+            "diamond",
             "chests",
             "discover"
           ],
@@ -4471,6 +4493,10 @@
               "pattern": "^[a-z]+( [a-z]+)*$"
             },
             "discover": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*$"
+            },
+            "diamond": {
               "type": "string",
               "pattern": "^[a-z]+( [a-z]+)*$"
             }

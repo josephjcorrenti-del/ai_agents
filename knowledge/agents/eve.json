@@ -35,7 +35,11 @@
       "order": [
         "discover",
         "armor",
+        "diamond",
         "chests"
+      ],
+      "gear": [
+        "diamond_sword"
       ]
     }
   }

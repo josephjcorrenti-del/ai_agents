@@ -15,7 +15,7 @@ from math import ceil, dist as gap, floor, hypot
 
 from ai_agent_core.task_core import State, TaskBlocked
 from minecraft_agent_core.production import production
-from minecraft_agent_core.farm import Farming, Planting, batches, circuit, claim, meadow, near, places, square, stand, within
+from minecraft_agent_core.farm import Farming, Planting, batches, circuit, claim, meadow, near, places, square, stand, standing as grows, strays, within
 from ai_agent_core.diary import Diary
 from ai_agent_core.goals import Goals
 from minecraft_agent_core import advice
@@ -3942,16 +3942,31 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             on = await dressed()
             missing = [name for name in knowledge.policy["mine"]["armor"] if not any(piece.endswith(name[name.index("_"):]) for piece in on)]
             return missing + ([] if armed(totals(body["inventory"])) else ["iron_sword"])
+        if kind == "diamond":
+            on, carried = await dressed(), totals(body["inventory"])
+            # A pickaxe may wait in a chest for the next trip. The rest he has on him.
+            return [name for name in knowledge.policy["goals"]["gear"] if name not in on and not carried.get(name) and not (name.endswith("_pickaxe") and at_hand().get(name))]
         if kind == "chests":
             site = sites.home(config)
             return ["chest"]*hermione.to_replace(nearby_memory(config, hermione.losses), tuple(site["position"]), knowledge.policy["home"]["radius"], knowledge.policy["goals"]["days"])
         start = goals.now["start"] if goals.now and goals.now["kind"] == kind else None
         return ["land"] if start is None or atlas.extent()[0]-start.get("land", 0) < knowledge.policy["goals"]["land"] else []
 
+    def affords(kind, name):
+        """Whether he may make this for himself. Diamonds are rare, so he leaves most of them for others."""
+        return makes(name, knowledge.policy["goals"]["plenty"] if kind == "diamond" else 1)
+
+    def turn(left):
+        """What he may make next. Tools go before armor, one after the other, so he saves for the first one that is missing."""
+        tools = [name for name in left if name.endswith(("_pickaxe", "_sword"))]
+        return tools[:1] or left
+
     def feasible(kind, left):
         """Whether he can do something about it now."""
         if kind == "armor":
             return any(at_hand().get(name) or makes(name, 1) for name in left) or can_dig()
+        if kind == "diamond":
+            return any(at_hand().get(name) for name in left) or any(affords(kind, name) for name in turn(left)) or can_dig() and "diamond" in sought()
         return kind != "chests" or makes("chest", 1) or bool(trunks())
 
     def can_dig():
@@ -3968,7 +3983,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if (left := await lacks(kind)) and feasible(kind, left):
                 land, kinds = atlas.extent() if kind == "discover" else (0, ())
                 goals.take(kind, dict(land=land, kinds=sorted(kinds)) if kind == "discover" else {})
-                await say("aim_"+kind, n=len(left))
+                await say("aim_"+kind, n=len(left), items=", ".join(spoken(name) for name in left))
                 return True
             claims.free("goal-"+kind)
             goals.rest(kind, rules["wait_minutes"])
@@ -3996,12 +4011,12 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         if ready:
             if ending := await withdraw({ready: 1}):
                 raise Interrupted(ending)
-        elif name := next((name for name in left if makes(name, 1)), None):
+        elif name := next((name for name in (turn(left) if kind == "diamond" else left) if affords(kind, name)), None):
             return await through(Campaign(name, 1, body["position"]))
-        elif can_dig():
-            return await through(Mining("raw_iron"))
+        elif can_dig() and (kind == "armor" or "diamond" in sought()):
+            return await through(Mining("diamond" if kind == "diamond" else "raw_iron"))
         else:
-            raise TaskBlocked("we are short of iron")
+            raise TaskBlocked("we are short of diamonds" if kind == "diamond" else "we are short of iron")
         return None
 
     async def strive():
@@ -4299,7 +4314,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                         raise TaskBlocked(f"I can't get to the {label}")
                     continue
                 lost = 0
-                passed, events = await execute(None, "tend", dict(crop=item, targets=[list(p) for p in targets]))
+                # What grows in the field of another crop is cut, but not planted again.
+                alien = strays(targets, item, plots, grows(view, item, knowledge.mechanics["crops"]))
+                targets = alien or targets
+                passed, events = await execute(None, "tend", dict(crop=item, targets=[list(p) for p in targets], **(dict(clear=True) if alien else {})))
                 if passed:
                     job.cut += events[-1]["result"]["tended"]["cut"]
                     job.planted += events[-1]["result"]["tended"]["planted"]

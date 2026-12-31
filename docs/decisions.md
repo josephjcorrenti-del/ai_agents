@@ -419,6 +419,11 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 381 | An agent who signs out to stay alive says where, so that the owner can go there or knows what waits. |
 | 382 | In the mine, someone on the run does not stop when hit. They run on level ground, around corners and down steps, and need not line up at the end of a stretch. Only a monster ahead or a way that is not safe stops them. |
 | 383 | After signing out nearly dead in the mine, an agent does not go back there by themselves. The order waits until the owner says “continue”, and they say so when they are back. |
+| 384 | A field laid out for one crop may grow as far as its water reaches, four blocks from the middle. While most of what grows there is that crop, all of it belongs to it. Another crop there is cut when ripe, and not planted again. |
+| 385 | Diamond gear is a goal of its own after iron armor, and what belongs to it follows from what the agent does. Adam, who mines, wants a pickaxe, a sword and full armor, in that order (29 diamonds). Eve, who explores, wants a sword (2). They use what is in the chests first, and only one who may mine by himself goes for more. |
+| 386 | Diamond and netherite armor takes the place of lesser armor an agent wears. Otherwise he keeps what he has on, and enchanted armor always stays on. |
+| 387 | For himself an agent makes a piece of diamond gear only when it costs at most a quarter of our diamonds, as with what we share (277). The owner asked for this on 2026-12-31. For iron it stays enough for three. |
+| 388 | Tools go before armor. An agent saves diamonds for the first tool that is missing, and makes nothing else of them for himself until he has it (owner, 2026-12-31). |
 
 ## Earlier IDs
 

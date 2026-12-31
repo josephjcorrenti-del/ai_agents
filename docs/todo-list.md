@@ -199,6 +199,8 @@ The order of work. Each line stands for open items further down. New wishes are 
 Asked for by the owner on 2026-12-31: that they do things on their own and not only what they are told.
 
 - [x] Goals of their own: iron armor and a sword, chests in place of those lost, land not seen yet (decisions 377 and 378). Shown in simulation (2026-12-31).
+- [x] Diamond gear to suit what each of them does (decisions 385 and 386). Shown in simulation.
+- [ ] Verify live: Adam makes a diamond pickaxe and Eve a diamond sword.
 - [x] Name the work they chose themselves when asked what they are doing (decision 380). Adam said there was nothing left to do while he was at the tree farm (2026-12-31, `experiment_003`). Shown in simulation.
 - [x] Say where they are when they sign out badly hurt (decision 381). Shown in simulation (2026-12-31).
 - [ ] Verify live: each chooses a goal, works on it between other jobs, and says when it is reached.
@@ -264,6 +266,8 @@ Asked for by the owner on 2026-12-28, to be done right after mining. In this ord
 - [x] Take a sword along, not only a pickaxe (decision 376). Adam went into the caves without one (2026-12-30, `experiment_003`). Shown in simulation.
 - [x] Run on when hit from behind (decision 382), and do not go back by themselves after nearly dying (decision 383). Leaving a cave on 2026-12-31 Eve stopped at every blow, came 7 blocks far in about 12 seconds, signed out nearly dead and later went straight back (`experiment_003`). Shown in simulation (2026-12-31).
 - [ ] Verify live: running from a monster in a cave.
+- [x] Clear wheat out of the beet field (owner, 2026-12-31). About 14 wheat stood along the south edge of the beets, and Eve cut and planted it again each round (decision 384). Shown in simulation.
+- [ ] Verify live: beets stand there after the wheat is ripe and cut once more.
 - [ ] Find out why he left the lapis at (-55, 20, -637), which he stood next to (2026-12-30, `experiment_003`).
 - [ ] A long walk home and getting ready use up the actions of a cave trip, so that hardly any are left for the cave itself.
 - [ ] Do not lead a creeper past the chests. On 2026-12-30 it chased Eve through them, and the iron and copper chest and four others blew up.

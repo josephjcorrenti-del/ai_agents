@@ -6,6 +6,7 @@ from .atlas import WALKABLE
 BESIDE = 1  # What falls this many blocks around him is picked up without another step.
 NEIGHBOR = 3  # A plant this close decides what is planted beside it.
 PLOT = 2  # Blocks from the middle of a field he laid out to its edge.
+WATERED = 4  # So far one block of water keeps farmland wet.
 STOP = 4  # What one stop costs him, in blocks of walking.
 BATCH = 32  # Places the adapter takes in one go.
 
@@ -39,10 +40,10 @@ def places(field, seeds, tried=()):
     return [p for p in todo if p not in tried]
 
 
-def within(place, plot):
+def within(place, plot, reach=PLOT):
     """Whether a place belongs to a field he laid out."""
     x, y, z = plot["center"]
-    return max(abs(place[0]-x), abs(place[2]-z)) <= PLOT and abs(place[1]-y) <= 1
+    return max(abs(place[0]-x), abs(place[2]-z)) <= reach and abs(place[1]-y) <= 1
 
 
 def square(plot):
@@ -57,16 +58,15 @@ def claim(view, item, crops, plots=(), farms=(), own=0):
     In a field that was laid out for one crop nothing else is planted, nor on open ground up to `own` blocks from a farm that is named for others:
     `farms` holds where such farms are and their crops. The places for stems in a pumpkin patch are for nothing else."""
     patches = {tuple(p): name for name, spots in view.get("patches", {}).items() for p in spots}
-    plants = [(tuple(p), name) for name, field in view["fields"].items() if crops[name].get("soil") == crops[item].get("soil")
-              for p in field["ripe"]+field["growing"]]
+    plants = standing(view, item, crops)
 
     def beside(place):
         """The crop of the nearest plant, or None when there is none close by."""
         return min(((dist(p, place), name) for p, name in plants), default=(NEIGHBOR+1, None))
 
     def ours(place):
-        if plot := next((p for p in plots if within(place, p)), None):
-            return plot["crop"] == item
+        if crop := keeper(place, plots, plants):
+            return crop == item
         if tuple(place) in patches:
             return patches[tuple(place)] == item
         far, owner = min(((dist(p, place), name != item, name) for p, name in plants), default=(NEIGHBOR+1, False, item))[::2]
@@ -80,6 +80,31 @@ def claim(view, item, crops, plots=(), farms=(), own=0):
     # What was trampled in the field of this crop. Nobody else's ground is touched, nor any without a plant near it.
     worn = [p for p in view.get("trampled", ()) if crops[item].get("soil") == "farmland" and ours(p) and (tuple(p) in patches or beside(p)[0] <= NEIGHBOR and beside(p)[1] == item)]
     return found | (dict(trampled=worn) if worn else {})
+
+
+def keeper(place, plots, plants):
+    """The crop a place belongs to because of a field laid out for it, or None. Such a field may have grown as far as its water reaches.
+    There a place counts as part of it while most of what grows around is that crop. `plants` are places and their crops."""
+    for plot in plots:
+        if within(place, plot):
+            return plot["crop"]
+    for plot in plots:
+        if within(place, plot, WATERED):
+            grown = [name for p, name in plants if within(p, plot, WATERED)]
+            if grown.count(plot["crop"]) > len(grown)/2:
+                return plot["crop"]
+    return None
+
+
+def standing(view, item, crops):
+    """What grows on the same kind of ground as this crop, as places and crops."""
+    return [(tuple(p), name) for name, field in view["fields"].items() if crops[name].get("soil") == crops[item].get("soil")
+            for p in field["ripe"]+field["growing"]]
+
+
+def strays(targets, item, plots, plants):
+    """Those of these places that belong to a field laid out for another crop."""
+    return [p for p in targets if keeper(p, plots, plants) not in (None, item)]
 
 
 def near(field, home, reach):

@@ -185,7 +185,8 @@ function fallen(bot, wanted, far=16) {
 }
 
 // From where he stands, cut what is ripe and plant what is bare. Anything else among the targets is left alone.
-async function tend(bot, {crop:item,targets}, signal, halted=() => false) {
+// With `clear` nothing is planted again: it grew where another crop belongs.
+async function tend(bot, {crop:item,targets,clear=false}, signal, halted=() => false) {
   const rule = crop(item), health = bot.health
   if (!Array.isArray(targets) || !targets.length || targets.length > 32 ||
       !targets.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isSafeInteger))) throw Error('invalid-command')
@@ -206,7 +207,7 @@ async function tend(bot, {crop:item,targets}, signal, halted=() => false) {
   }
   // What falls can be picked up after half a second. It may hold the seed for the next plant.
   if (result.cut) await bot.waitForTicks(16)
-  for (const p of rule.seed ? places : []) {
+  for (const p of rule.seed && clear !== true ? places : []) {
     if (!go()) break
     if (state(bot,rule,p) !== 'bare' || !near(p) || rule.stem && !room(bot,rule,p)) continue
     const seed = bot.inventory.items().find(i => i.name === rule.seed)

@@ -1,7 +1,8 @@
 import unittest
 
 from minecraft_agent_core.atlas import Atlas
-from minecraft_agent_core.farm import batches, circuit, claim, meadow, near, places, stand
+from minecraft_agent_core.farm import batches, circuit, claim, meadow, near, places, stand, standing, strays
+from minecraft_knowledge.vanilla import DEFAULT
 
 
 def field(kinds, heights=None):
@@ -66,6 +67,31 @@ class FarmTests(unittest.TestCase):
     def test_a_load_is_split_into_stacks(self):
         self.assertEqual(batches(dict(wheat=70, wheat_seeds=5)), [dict(wheat=64), dict(wheat=6, wheat_seeds=5)])
         self.assertEqual(batches({}), [])
+
+
+class StrayTests(unittest.TestCase):
+    """A field for beets that has grown to nine by nine, with wheat along one side."""
+    PLOTS = [dict(crop="beetroot", center=[-80, 64, -712])]
+    WHEAT = [[x, 64, -708] for x in range(-82, -75)]
+    BEETS = [[x, 64, z] for x in range(-84, -75) for z in range(-716, -709)]
+    OUTSIDE = [[-87, 64, z] for z in range(-716, -700)]
+
+    def view(self, beets, bare=()):
+        return dict(fields=dict(wheat=dict(ripe=self.WHEAT+self.OUTSIDE, growing=[]), beetroot=dict(ripe=[], growing=beets)), bare=dict(farmland=[list(p) for p in bare]))
+
+    def test_wheat_in_the_grown_field_is_a_stray(self):
+        plants = standing(self.view(self.BEETS), "wheat", DEFAULT.mechanics["crops"])
+        self.assertEqual(strays([(-76, 64, -708), (-87, 64, -710)], "wheat", self.PLOTS, plants), [(-76, 64, -708)])
+        self.assertEqual(strays([(-84, 64, -716)], "beetroot", self.PLOTS, plants), [])
+
+    def test_a_field_that_is_mostly_wheat_stays_wheat(self):
+        plants = standing(self.view(self.BEETS[:3]), "wheat", DEFAULT.mechanics["crops"])
+        self.assertEqual(strays([(-76, 64, -708)], "wheat", self.PLOTS, plants), [])
+
+    def test_what_was_cleared_is_for_beets_also_beside_wheat(self):
+        view = self.view(self.BEETS, [(-83, 64, -708)])
+        crops = DEFAULT.mechanics["crops"]
+        self.assertEqual([len(claim(view, item, crops, self.PLOTS)["bare"]) for item in ("beetroot", "wheat")], [1, 0])
 
 
 if __name__ == "__main__":
