@@ -21,6 +21,7 @@ GROVE_RANGE = 64
 FARM_CEILINGS = {"seeds": 16, "range": 96, "rounds": 100, "search": 100}
 TRAVEL_CEILINGS = {"first_swim": 16, "swim": 16, "drop": 2}
 CHART_CEILINGS = {"reach": 600, "view": 6, "hop": 48, "out": 160, "leg": 28}
+RANGE_CEILINGS = {"explore": 1200, "tunnels": 160, "caves": 110}
 CHART_HEALTH, CHART_HUNGER = 12, 10  # Nobody swims out in worse shape than this.
 DANGER_CEILINGS = {"steps": 10, "legs": 60, "interruptions": 10}
 METHOD_CEILINGS = {"budget": 10, "legs": 12, "excavation_legs": 12, "minimum_legs": 12}
@@ -137,6 +138,8 @@ def check_policy(value, mechanics):
     chart = value["chart"]
     for key, ceiling in CHART_CEILINGS.items():
         require(chart[key] <= ceiling, f"chart {key} exceeds supported capability")
+    for kind, ceiling in RANGE_CEILINGS.items():
+        require(all(step["far"] <= ceiling for step in value["ranges"]["steps"][kind]), f"range {kind} exceeds supported capability")
     require(chart["health"] >= CHART_HEALTH and chart["hunger"] >= CHART_HUNGER, "a voyage would start too weak")
     # He swims about two blocks a second, there and back.
     require(chart["daylight"] >= 25*chart["out"], "a voyage would not be over by nightfall")

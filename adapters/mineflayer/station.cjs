@@ -122,6 +122,9 @@ function stations(bot, hints=[]) {
 async function place(bot,plan,signal,matches) {
   const pos = new Vec3(...plan.position), name = plan.item ?? 'crafting_table'
   if (!['crafting_table','furnace','chest'].includes(name)) throw Error('invalid-command')
+  // In the closet chests stand with their backs to the wall, also on top of each other.
+  const wall = plan.wall === true
+  if (wall && !plan.facing) throw Error('invalid-command')
   if (plan.facing !== undefined && (name !== 'chest' || !Object.hasOwn(ways,plan.facing))) throw Error('invalid-command')
   // In a room of the mine it is the same by day and by night, and he decides himself where he keeps walking.
   const room = plan.below === true && require('./mine.cjs').below(bot)
@@ -130,7 +133,7 @@ async function place(bot,plan,signal,matches) {
     if (!room && bot.time?.isDay !== true) throw Error('daylight-required')
     if (bot.game.dimension !== 'overworld' || bot.game.gameMode !== 'survival' ||
         !bot.entity.onGround || bot.health < plan.minimumHealth || !matches(bot,plan.before) ||
-        bot.currentWindow || bot.inventory.selectedItem || !(room ? require('./mine.cjs').niche(bot,pos) : site(bot,pos)) || name === 'crafting_table' && stations(bot).table) {
+        bot.currentWindow || bot.inventory.selectedItem || !(wall ? require('./closet.cjs').berth(bot,pos,ways[plan.facing]) : room ? require('./mine.cjs').niche(bot,pos) : site(bot,pos)) || name === 'crafting_table' && stations(bot).table) {
       throw Error('placement-blocked-preconditions')
     }
   }
@@ -138,7 +141,7 @@ async function place(bot,plan,signal,matches) {
   const item = bot.inventory.items().find(i=>i.name===name)
   if (!item) throw Error('placement-blocked-inventory')
   await bot.equip(item,'hand')
-  const faces = [
+  const faces = wall ? [[ways[plan.facing][0],0,ways[plan.facing][1]]] : [
     [0,1,0], [0,-1,0],
     [1,0,0], [-1,0,0],
     [0,0,1], [0,0,-1]
@@ -153,7 +156,7 @@ async function place(bot,plan,signal,matches) {
     const block = read(bot,reference)
 
     if (!block || block.boundingBox !== 'block' ||
-        !block.shapes?.some(shape =>
+        !wall && !block.shapes?.some(shape =>
           shape.join(',') === '0,0,0,1,1,1')) continue
 
     for (const a of [.5,.1,.9]) {

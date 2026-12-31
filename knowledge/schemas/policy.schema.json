@@ -51,7 +51,8 @@
     "advice",
     "goals",
     "tiers",
-    "ranges"
+    "ranges",
+    "closet"
   ],
   "properties": {
     "schema_version": {
@@ -766,7 +767,8 @@
             "unplace",
             "goal",
             "aspire",
-            "unaspire"
+            "unaspire",
+            "closet"
           ],
           "properties": {
             "come": {
@@ -1263,6 +1265,15 @@
                 "type": "string",
                 "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
               }
+            },
+            "closet": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
             }
           }
         },
@@ -1494,7 +1505,14 @@
             "shaken",
             "wider_explore",
             "wider_tunnels",
-            "wider_caves"
+            "wider_caves",
+            "settings",
+            "settings_bad",
+            "closetless",
+            "closet_open",
+            "closet_plan",
+            "closet_short",
+            "closet_done"
           ],
           "properties": {
             "coming": {
@@ -2394,6 +2412,34 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "wider_caves": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "settings": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "settings_bad": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "closetless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "closet_open": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "closet_plan": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "closet_short": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "closet_done": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
@@ -4614,7 +4660,7 @@
                   "far": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 2000
+                    "maximum": 1200
                   },
                   "tier": {
                     "type": "string",
@@ -4642,7 +4688,7 @@
                   "far": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 256
+                    "maximum": 160
                   },
                   "tier": {
                     "type": "string",
@@ -4683,6 +4729,41 @@
                   }
                 }
               }
+            }
+          }
+        }
+      }
+    },
+    "closet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "high",
+        "batch",
+        "order"
+      ],
+      "properties": {
+        "high": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "batch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "order": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*$"
             }
           }
         }

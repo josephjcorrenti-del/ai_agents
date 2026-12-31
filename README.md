@@ -395,6 +395,32 @@ an explicit bound grant, matching properties, an existing unlocked world and
 an available port. The 120-second readiness limit and protocol check remain.
 Do not run two services for the same server directory.
 
+### Agents that stay in the world
+
+Agents can run as user services next to the server, without a terminal. Leave the terminal session first, for only one of the two can use an account.
+
+```bash
+python scripts/install_agent_service.py --experiment "$EXPERIMENT" --player adam
+systemctl --user start "ai-agents-$EXPERIMENT-adam-agent.service"
+journalctl --user -u "ai-agents-$EXPERIMENT-adam-agent.service" -f
+```
+
+The installer does not start or enable it, and the service never starts the Minecraft server. It waits while the server is down and signs in again when it is back.
+It stays out after an agent left to stay alive, when somebody else signs in with the account, and after five failed sign-ins in a row. `stop` signs the agent out.
+A new Microsoft sign-in takes a terminal session.
+
+### The closet
+
+Build a room with walls all around, a wooden door and at least three blocks of height, and put a sign that says `closet` beside the door, within `home.range` of home.
+“Set up the closet” makes Hermione measure it, tell her plan and have the chests put up with their signs, in the order of `closet.order` in the policy.
+Each group gets places of its own, up to three high, with a free place between them. The things are not moved in yet.
+
+### Change settings while they play
+
+An agent looks for changes in `knowledge/` every five seconds while it has nothing to do, and takes them over between two pieces of work. It says so in the chat.
+Files with a mistake are refused, and the agent keeps the old settings and tells why. Limits in the code hold whatever the files say.
+A new name, another council, the distance at which it leaves for a monster, the words it leaves with and all program code still take a restart.
+
 ### Check crafting table supplies
 
 In a player session run `check crafting_table`. One fresh resource scan supplies

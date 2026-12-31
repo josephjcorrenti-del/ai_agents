@@ -96,7 +96,7 @@ Runtime experiment and player IDs resolve private JSON records through
 launcher directories; experiments own world and tuning; players own identity
 and UI; authorization binds grants to the resolved endpoint, version, world
 and identity. The adapter receives only the existing resolved gameplay payload.
-Server management owns service installation, preflight and graceful shutdown.
+Server management owns service installation, preflight and graceful shutdown. `minecraft_interface/host.py` keeps an agent in the world as a service. `minecraft_knowledge/watch.py` notices changed knowledge files for sessions that are running.
 A player record may name an `agent`, which selects its policy override.
 
 ## Shared knowledge

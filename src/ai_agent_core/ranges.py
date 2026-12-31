@@ -10,8 +10,8 @@ class Ranges:
     """`first` tells how far each kind of trip goes for everybody. `steps` maps each kind to the wider ones, the narrowest first: dicts with `far`
     and the `tier` they take. `tiers` are the levels, the lowest first."""
     def __init__(self, first, steps, tiers, path=None):
-        self.tiers, self.path, self.at, self.until = list(tiers), path and Path(path), {}, None
-        self.steps = {kind: [dict(far=far, tier=self.tiers[0]), *(s for s in steps[kind] if s["far"] > far)] for kind, far in first.items()}
+        self.path, self.at, self.until = path and Path(path), {}, None
+        self.set(first, steps, tiers)
         if self.path:
             try:
                 value = json.loads(self.path.read_text(encoding="utf-8"))
@@ -20,6 +20,11 @@ class Ranges:
                 self.at, self.until = at, until
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 pass
+
+    def set(self, first, steps, tiers):
+        """Go by these steps from now on. How many somebody has taken stays."""
+        self.tiers = list(tiers)
+        self.steps = {kind: [dict(far=far, tier=self.tiers[0]), *(s for s in steps[kind] if s["far"] > far)] for kind, far in first.items()}
 
     def save(self):
         if self.path:

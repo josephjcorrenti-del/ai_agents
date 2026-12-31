@@ -434,6 +434,10 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 396 | Caesar decides how far an agent goes, in steps, for exploring, for tunnels and for caves (owner, 2026-12-31). A wider step opens only when the last one has nothing left to offer, the next one has something, and the equipment is good enough. For an hour after nearly dying nothing gets wider. The first step is the limit for everybody as before. `ranges` in the policy holds the others, and every agent has steps of its own. |
 | 397 | Hermione judges the equipment: wood, stone, iron, diamond (owner, 2026-12-31). Each level takes all pieces of the lower ones, and better pieces count. `tiers` in the policy says which. Caesar goes by it. That she also decides when the team moves up to the next material is planned. |
 | 398 | Agents may take down signs outside and pick up the chests there once their things are in the closet, also signs the owner put up (owner, 2026-12-31). Private chests stay as they are. In the closet chests stand with a free place between them, up to three high. |
+| 399 | Adam and Eve run on the server side, as services next to the Minecraft server (owner, 2026-12-31). They act through player accounts as before, with the same limits. A service never starts the server, does not come back by itself after an agent left to stay alive, and gives way when somebody else signs in with the account. |
+| 400 | Changes go into JSON where possible, so that nobody has to restart the agents (owner, 2026-12-31). A running agent takes over changed files between two pieces of work and says so. Files that do not pass the checks are refused as a whole. |
+| 401 | The steps for exploring, tunnels and caves have limits in the code too: 1200, 160 and 110 blocks. JSON cannot raise them. Refines 154 and 396. |
+| 402 | Agents go through a door only at the closet. They close it behind them, and do not stay inside when their work there is done. Everywhere else a door counts as a wall. |
 
 ## Earlier IDs
 

@@ -219,6 +219,9 @@ def verify(request, events, knowledge=None):
         return valid_contents(result.get("contents"))
     if request["action"] == "post":
         return result.get("posted", {}).get("kind") in ("item", "unsorted")
+    if request["action"] == "pass":
+        there, door = result.get("passed", {}).get("side"), request["plan"]["door"]
+        return isinstance(there, list) and len(there) == 3 and abs(there[0]-door[0])+abs(there[2]-door[2]) == 1
     if request["action"] == "unplace":
         return isinstance(result.get("removed"), list) and 0 < len(result["removed"]) <= 2 and all(len(p) == 3 and all(type(n) is int for n in p) for p in result["removed"])
     if request["action"] == "strike":
@@ -312,6 +315,11 @@ def run(args):
         config["auth_ui"] = args.ui
     validate(config)
     with profile_cache(config) as cache:
+        if args.action == "serve":
+            if not getattr(config, "trial", False) or not getattr(config, "commander", None):
+                raise ValueError("No player is authorized to give this agent orders")
+            from .host import run as stay
+            return stay(config, cache)
         if args.action != "session":
             return asyncio.run(execute(config, args.action, args.direction, cache))
         if not sys.stdin.isatty():
@@ -674,7 +682,7 @@ async def execute(config, action, direction, cache, plan=None, captured=None, *,
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["ready", "inspect", "survey", "resources", "walk", "session"])
+    parser.add_argument("action", choices=["ready", "inspect", "survey", "resources", "walk", "session", "serve"])
     arguments(parser)
     parser.add_argument("--direction", choices=["auto", *DIRECTIONS], default="auto")
     parser.add_argument("--ui", choices=["auto", "gui", "terminal"])

@@ -62,6 +62,13 @@ class Goals:
         self.due[kind] = datetime.now(timezone.utc)+timedelta(minutes=minutes)
         self.save()
 
+    def forget(self, key):
+        """Things have changed, so it may be tried again at once. Return whether it was resting."""
+        rested = self.rests(key)
+        self.due.pop(key, None)
+        self.save()
+        return rested
+
     def wake(self):
         """Choose anew at once."""
         self.due, self.chores = {}, None

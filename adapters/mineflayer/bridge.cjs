@@ -10,6 +10,8 @@ const {ears,say} = require('./listen.cjs')
 const {safeGround} = require('./ground.cjs')
 const {survey} = require('./survey.cjs')
 const knowledge = require('./knowledge.cjs')
+const {measure} = require('./closet.cjs')
+const {pass} = require('./door.cjs')
 const fs = require('node:fs')
 const {Vec3} = require('vec3')
 const {prompt} = require('./prompt.cjs')
@@ -61,10 +63,10 @@ function clientFault(error,stage) {
 const soft = ['terrain-obstruction','daylight-required','unsafe-ledge','unstable-start','start-mismatch','route-changed','stalled','outside-tolerance','interrupted','survival-stop',
   'health-dropped','server-correction','walk-timeout',
   'placement-blocked-preconditions','placement-blocked-inventory','placement-blocked-aim', // Before anything was placed.
-  'shelter-blocked','chest-changed','chest-private','chest-blocked','furnace-busy','target-lost','swim-failed','no-water-route','eat-blocked',
+  'shelter-blocked','chest-changed','chest-private','chest-blocked','door-blocked','door-changed','furnace-busy','target-lost','swim-failed','no-water-route','eat-blocked',
   'pickup-unconfirmed','harvest-precondition','no-sight','unsafe-target','unsafe-neighbor','creeper-outside']
-const talk = ['listen','say','survey','inspect','resources','recipes'] // These change nothing in the world.
-const light = ['listen','say','recipes','survey','alight','navigate','glide','tread','up','down'] // No inventory change to wait for.
+const talk = ['listen','say','survey','inspect','resources','recipes','settings'] // These change nothing in the world.
+const light = ['listen','say','recipes','settings','survey','alight','navigate','glide','tread','up','down'] // No inventory change to wait for.
 
 function session(request, createBot, send, exit, nextScout, mode=false) {
   const live = mode === 'live', work = mode === true || live
@@ -213,7 +215,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         if (live && request.plan?.seek !== undefined) result.seen = seek(bot,request.plan.seek)
       } else if (action === 'survey') {
         result = {survey: survey(bot), chunkSurvey: require('./survey.cjs').chunkSurvey(bot)}
-        if (live) Object.assign(result,{speaker:ear.locate(), containers:containers(bot), labels:labels(bot), boards:boards(bot), joins:joins(bot,containers(bot)), animals:herd(bot), site:freeSpot(bot), afloat:afloat(bot), perched:perched(bot), atlas:chart(Math.min(6,Math.max(2,Math.floor(request.plan?.view) || 2))), threats:guard.nearby(4), spots:evening(bot) ? spots(bot) : [], huts:evening(bot) ? hut.huts(bot) : [], ...(request.plan?.fields === true ? fields(bot) : {}), ...(request.plan?.beds === true ? {beds:beds(bot)} : {}), ...(request.plan?.lots === true ? {lots:lots(bot)} : {}), ...(request.plan?.trees === true ? {grove:grove(bot)} : {}), ...(request.plan?.mine === true ? {mine:{...prospect(bot),foes:guard.nearby(0,24)}} : {}), ...(request.plan?.forage ? wild(bot,request.plan.forage) : {})})
+        if (live) Object.assign(result,{speaker:ear.locate(), containers:containers(bot), labels:labels(bot), boards:boards(bot), joins:joins(bot,containers(bot)), animals:herd(bot), site:freeSpot(bot), afloat:afloat(bot), perched:perched(bot), atlas:chart(Math.min(6,Math.max(2,Math.floor(request.plan?.view) || 2))), threats:guard.nearby(4), spots:evening(bot) ? spots(bot) : [], huts:evening(bot) ? hut.huts(bot) : [], ...(request.plan?.fields === true ? fields(bot) : {}), ...(request.plan?.beds === true ? {beds:beds(bot)} : {}), ...(request.plan?.lots === true ? {lots:lots(bot)} : {}), ...(request.plan?.closet ? {closet:measure(bot,request.plan.closet)} : {}), ...(request.plan?.trees === true ? {grove:grove(bot)} : {}), ...(request.plan?.mine === true ? {mine:{...prospect(bot),foes:guard.nearby(0,24)}} : {}), ...(request.plan?.forage ? wild(bot,request.plan.forage) : {})})
       } else if (action === 'take' && live) {
         const report = {}, taken = await take(bot,request.plan,controller.signal,report)
         result = {taken, ...report, state: snapshot(bot)}
@@ -314,6 +316,13 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
         result = {foraged, state: snapshot(bot)}
       } else if (action === 'recipes' && live) {
         result = {...bot.cookbook.report(request.plan?.start), state: snapshot(bot)}
+      } else if (action === 'pass' && live) {
+        result = {passed:await pass(bot,request.plan,controller.signal), state: snapshot(bot)}
+      } else if (action === 'settings' && live) {
+        // The knowledge files have changed. What does not hold up is refused, and the old settings stay.
+        let reloaded = true
+        try { knowledge.use(request.config.version === undefined ? {} : {version: request.config.version}) } catch { reloaded = false }
+        result = {reloaded, state: snapshot(bot)}
       } else if (action === 'trim' && live) {
         const trimmed = await trim(bot,request.plan,controller.signal)
         result = {...trimmed, state: snapshot(bot)}
@@ -474,7 +483,7 @@ async function scoutStream(createBot,send,exit, mode=false) {
     if (live) {
       const identity = JSON.stringify([req.config,req.speaker,req.wary,req.farewell])
       if (req.v!==1 || (scope && scope!==identity) ||
-          ![...talk,'take','store','withdraw','look','unplace','post','strike','swim','cross','glide','trim','shake','tend','plant','fell','lay','tread','delve','plug','torch','wear','shed','stoke','forage','smelt','eat','fight','burrow','rest','emerge','alight','climb','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
+          ![...talk,'take','store','withdraw','look','unplace','post','pass','strike','swim','cross','glide','trim','shake','tend','plant','fell','lay','tread','delve','plug','torch','wear','shed','stoke','forage','smelt','eat','fight','burrow','rest','emerge','alight','climb','navigate','up','down','craft','place','reclaim','harvest','confirm-harvest','excavate'].includes(req.action)) throw Error('invalid-command')
       scope = identity
     } else if (work) {
       const identity = JSON.stringify(req.config)

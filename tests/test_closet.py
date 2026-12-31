@@ -1,6 +1,6 @@
 import unittest
 
-from minecraft_agent_core.closet import berths, plan
+from minecraft_agent_core.closet import berths, needs, plan
 from minecraft_agent_core.places import purpose
 from minecraft_knowledge.vanilla import DEFAULT
 
@@ -44,6 +44,10 @@ class ClosetTests(unittest.TestCase):
         self.assertEqual({sign: sum(s == sign for s, _, _ in given) for sign in ("stones", "seeds", "tools")}, dict(stones=4, seeds=3, tools=1))
         self.assertEqual(short, ["seeds"])
         self.assertEqual(plan([("stones", 1), ("seeds", 1)], berths(ROOM, DOOR)[:1])[1], ["seeds"])
+
+    def test_each_thing_counts_for_one_sign(self):
+        found = needs(dict(stone=65, wheat=64, dirt=1, egg=0), [("a", {"stone", "wheat"}), ("b", {"wheat"}), ("c", None)], lambda name, n: -(-n//64))
+        self.assertEqual(found, [("a", 3), ("b", 0), ("c", 1)])
 
     def test_the_sign_names_the_room(self):
         rules, crops = DEFAULT.policy["satellites"], DEFAULT.policy["requests"]["items"]["crops"]

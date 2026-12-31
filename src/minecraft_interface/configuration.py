@@ -73,8 +73,10 @@ def resolve(directory, experiment, player):
     identifier(config["world"])
     agent = identity.get("agent")
     from minecraft_knowledge.resolver import resolve as resolve_knowledge
+    from minecraft_knowledge.watch import Watch
     config.knowledge = resolve_knowledge(config["version"], world=config["world"],
                                          agent=None if agent is None else identifier(agent))
+    config.watch = Watch(lambda: resolve_knowledge(config["version"], world=config["world"], agent=agent))
     config.experiment = experiment
     config.player = player
     config.directory = directory.resolve()

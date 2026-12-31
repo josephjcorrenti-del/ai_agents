@@ -75,6 +75,14 @@ def farmhand(*orders):
 
 CANE = pool(range(4, 9), range(8, 12)) | {f"{x},{64+n},7": "sugar_cane" for x, height in ((4, 1), (5, 3), (7, 2)) for n in range(height)}
 
+# A house of 7 by 7 inside with a door in the south, too far from home to be seen from there, and a table outside.
+CLOSET = {f"{x},{y},{z}": "oak_planks" for x in range(42, 51) for z in range(-12, -3) for y in range(64, 69) if y == 68 or x in (42, 50) or z in (-12, -4)} | {
+    "46,64,-4": "oak_door:11", "46,65,-4": "oak_door:3", "3,64,3": "crafting_table"}
+
+# The same with 11 by 11 inside: from the door he cannot see into the far corners.
+LARGE = {f"{x},{y},{z}": "oak_planks" for x in range(40, 53) for z in range(-16, -3) for y in range(64, 69) if y == 68 or x in (40, 52) or z in (-16, -4)} | {
+    "46,64,-4": "oak_door:11", "46,65,-4": "oak_door:3", "3,64,3": "crafting_table"}
+
 # Stems in a row, each with its fruit on the grass to the east.
 POND = pool(range(-16, -11), range(8, 13))
 PATCH = {f"7,63,{z}": "farmland" for z in range(-2, 3)} | {f"7,64,{z}": "attached_pumpkin_stem:3" for z in range(-2, 3)} | {f"8,64,{z}": "pumpkin" for z in range(-2, 3)}
@@ -377,6 +385,12 @@ SCENARIOS = {
         stock=dict(iron_pickaxe=1, iron_sword=1, iron_chestplate=1), player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, explore")])), "wider", None),
     "Caesar keeps him close without iron": (dict(sea=[[-150, 150, -90, 90]], policy=dict(chart=dict(view=3, reach=24), ranges=dict(steps=dict(explore=[dict(far=96, tier="iron")]))), seconds=100,
         stock=dict(stone_pickaxe=1), player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, explore")])), "close", None),
+    "new settings without a restart": (dict(settings=dict(requests=dict(replies=dict(arrived="Present."))), orders=2, seconds=60,
+        player=dict(at=[8.5, 64, .5], script=[COME, dict(replies=3, say="Agent, come here")])), "settings", None),
+    "explores again when Caesar lets him go further": (dict(sea=[[-150, 150, -90, 90]], after="charted everything", settings=dict(ranges=dict(steps=dict(explore=[dict(far=96, tier="iron")]))), orders=3, seconds=140,
+        policy=merge(resolve(DEFAULT.version, agent="eve").policy, dict(chart=dict(view=3, reach=24, out=32), farm=dict(search=0), initiative=dict(idle_seconds=2, priority=["explore"]), ranges=dict(steps=dict(explore=[])), requests=dict(name="Agent"))),
+        stock=dict(iron_pickaxe=1, iron_sword=1, iron_chestplate=1), player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, this is home"), dict(say="Agent, explore", replies=1)])), "again", None),
+    "settings with a mistake": (dict(settings=False, orders=2, seconds=60, player=dict(at=[8.5, 64, .5], script=[COME, dict(replies=3, say="Agent, come here")])), "settings_bad", None),
     "a lone island": (dict(sea=[[-26, 30, -22, 18]], policy=ISLAND, seconds=100, player=dict(at=[2.5, 64, .5],
         script=[dict(say="Magellan, chart the island")])), ["Caesar charted", "sailing*", "Caesar beyond"], None),
     "is not sent out again when all is charted": (dict(sea=[[-26, 30, -22, 18]], orders=3, seconds=100, containers={"-3,64,-3": dict(stone_pickaxe=1, bread=5)}, stock=dict(stone_pickaxe=1, iron_sword=1, bread=4),
@@ -830,6 +844,13 @@ SCENARIOS = {
         doubles=1, wrote=["Blocks", "Blocks"], stock=dict(stone_pickaxe=1), player=farmhand(("sort the chests", 1))), None, None),
     "no wood for another chest": (dict(orders=2, seconds=90, signs={"7,64,-3": dict(facing="east", text="Unsorted")}, containers={"-3,64,-3": dict(egg=3), "6,64,-3": dict(dirt=960, andesite=768)},
         chest={"-3,64,-3": dict(egg=3), "6,64,-3": dict(dirt=960, andesite=768)}, wrote=["Unsorted"], stock=dict(stone_pickaxe=1), player=farmhand(("sort the chests", 1))), None, None),
+    "sets up the closet": (dict(orders=2, seconds=230, policy=dict(ALERT, closet=dict(high=2, batch=2, order=[["stones"], ["seeds"], ["unsorted"]])), blocks=CLOSET,
+        marks=[dict(name="closet", position=[46, 66, -3], sign=True)], signs={"46,66,-3": dict(facing="south", text="Closet")}, containers={"-3,64,-3": dict(oak_log=40, cobblestone=3900, wheat_seeds=300, egg=3)}, doubles=4,
+        wrote=["Closet", "Seeds", "Stones", "Stones", "Unsorted"], stock=dict(stone_pickaxe=1), player=farmhand(("set up the closet", 1))), None, None),
+    "sets up a large closet": (dict(orders=2, seconds=230, policy=dict(ALERT, closet=dict(high=3, batch=4)), blocks=LARGE,
+        marks=[dict(name="closet", position=[46, 66, -3], sign=True)], signs={"46,66,-3": dict(facing="south", text="Closet")}, doubles=17,
+        containers={"-3,64,-3": dict(oak_log=130, cobblestone=12000, wheat_seeds=18300, wheat=5300, egg=600, oak_planks=640, iron_ingot=300, stone_pickaxe=9, poppy=200)},
+        stock=dict(stone_pickaxe=1), player=farmhand(("set up the closet", 1))), None, None),
     "signs for the chests he makes": (dict(orders=2, seconds=140, containers={"-3,64,-3": dict(wheat_seeds=1050, chest=2, spruce_sign=1, egg=3)}, chest={"-3,64,-3": dict(egg=3)}, treasure=dict(wheat_seeds=1050),
         doubles=1, wrote=["Wheat seeds"], stock=dict(stone_pickaxe=1), player=farmhand(("sort the chests", 1))), None, None),
     "leaves new and piled chests alone": (dict(orders=2, seconds=80, containers={"-3,64,-3": dict(egg=3), "6,64,3": {}, "6,64,-3": {}, "6,65,-3": {}}, chest={"-3,64,-3": dict(egg=3), "6,64,3": {}, "6,64,-3": {}, "6,65,-3": {}},
@@ -1049,6 +1070,19 @@ def run(name):
         config.knowledge = replace(DEFAULT, policy=merge(merge(DEFAULT.policy, spec.get("policy", {})), dict(goals=dict(order=spec.get("aims", [])))))
         config._binding, config._trial, config._commander = dict(config), True, "owner"
 
+        if "settings" in spec:
+            polls = iter([None, None, spec["settings"]])
+
+            def poll():
+                """The files change shortly after he is there, or once he has said something."""
+                if spec.get("after", "") not in text.getvalue():
+                    return None
+                change = next(polls, None)
+                if change is False:
+                    raise ValueError("Expected a comma")
+                return change and replace(config.knowledge, policy=merge(config.knowledge.policy, change))
+            config.watch = SimpleNamespace(poll=poll)
+
         async def ready(*_):
             return SimpleNamespace(version=DEFAULT.version, protocol=DEFAULT.protocol, latency_ms=0)
 
@@ -1062,6 +1096,8 @@ def run(name):
             others.free("mine-room")
 
         async def limited():
+            if spec.get("marks"):  # Seen on an earlier day.
+                sites.keep(config, "marks", spec["marks"])
             guest = asyncio.create_task(occupy()) if spec.get("occupied") else None
             try:
                 async with asyncio.timeout(spec.get("seconds", 50)):
@@ -1129,6 +1165,12 @@ def run(name):
         talk, replies = y == 72, None
     elif replies == "eve":
         talk, replies = any(matches([line], [known["idea_explore"]]) for line in (l.removeprefix("Caesar: ") for l in told)) and "Hermione: "+known["counting"] in told, None
+    elif replies in ("settings", "settings_bad"):
+        talk = placed and told.count("I have new settings and go by them now.") == (replies == "settings") and told[-1] == ("Present." if replies == "settings" else known["arrived"])
+        talk, replies = talk and any("Expected a comma" in line for line in told) == (replies == "settings_bad"), None
+    elif replies == "again":
+        order = [next((i for i, line in enumerate(told) if part in line), 999) for part in ("charted everything", "I have new settings", "You may go up to 96 blocks")]
+        talk, replies = order == sorted(order) and order[-1] < 999, None
     elif replies in ("wider", "close"):
         talk, replies = placed and any("You may go up to 96 blocks from home now" in line for line in told) == (replies == "wider"), None
     elif replies == "charting_on":  # Twice, and with every direction left to one of the explorers.

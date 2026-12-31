@@ -336,6 +336,21 @@ function createBot(options) {
     }
   }
   bot.activateBlock = async block => {
+    if (/_door$/.test(block.name)) {
+      // Both halves swing together.
+      await bot.waitForTicks(1)
+      const kind = data.blocksByName[block.name]
+      for (const h of [-1,0,1]) {
+        const p = block.position.offset(0,h,0), now = read(p)
+        if (now.name !== block.name) continue
+        const wanted = {...now.getProperties(),open:!now.getProperties().open}
+        for (let i=0;i<=kind.maxStateId-kind.minStateId;i++) {
+          const props = Block.fromStateId(kind.minStateId+i,0).getProperties()
+          if (Object.entries(wanted).every(([k,v]) => props[k] === v)) { put(p,`${block.name}:${i}`); break }
+        }
+      }
+      return
+    }
     if (!bot.heldItem?.name.endsWith('_hoe') || !['dirt','grass_block'].includes(block.name) || read(block.position.offset(0,1,0)).name !== 'air') return
     await bot.waitForTicks(1)
     put(block.position,'farmland')

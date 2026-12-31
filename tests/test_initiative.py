@@ -53,6 +53,12 @@ class InitiativeTests(unittest.TestCase):
     def test_keeps_what_he_needs_on_him(self):
         self.assertEqual(surplus(dict(EQUIPPED, white_bed=1, crafting_table=3, dirt=5, beef=3, egg=1), DEFAULT), dict(crafting_table=2, egg=1))
 
+    def test_what_rests_can_be_taken_up_again(self):
+        diary = Diary()
+        diary.missed("explore", 240)
+        self.assertTrue(diary.rests("explore") and diary.forget("explore"))
+        self.assertFalse(diary.rests("explore") or diary.misses or diary.forget("explore"))
+
     def test_an_idea_rests_after_it_was_tried_also_after_a_restart(self):
         now = datetime.now(timezone.utc)
         with tempfile.TemporaryDirectory() as folder:

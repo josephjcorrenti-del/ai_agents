@@ -474,6 +474,14 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
 - [ ] Skins for the explorers and the house elves. The owner is drafting them with ChatGPT (2026-12-31).
 - [x] Personality files for SJ, SP, NT, NF and neutral, in `knowledge/personalities` (owner with ChatGPT, 2026-12-31). Nothing reads them yet. They must not override authorization or safety rules.
 - [x] Caesar widens how far agents explore, tunnel and go into caves, step by step (decision 396). Exploring is shown in simulation, tunnels and caves are not yet.
+- [x] Take over changed JSON files without a restart (decision 400). Shown in simulation (2026-12-31), not live yet.
+- [x] Services that keep Adam and Eve in the world without a terminal (decision 399). Tested without a server, not live yet.
+- [ ] Move more rules from code to JSON: the order of chores, what counts as a goal, the groups of the closet.
+- [x] Measure the closet from its sign: door, floor and height (2026-12-31). It fits the real room.
+- [x] “Set up the closet”: Hermione tells her plan, and the agent puts up the chests with their signs (decisions 393, 398, 402). Shown in simulation (2026-12-31), not live yet.
+- [ ] Move the things into the closet, take down the signs outside and pick up the empty chests there. Private ones stay.
+- [ ] Danger and night while somebody is in the closet.
+- [x] Take up exploring again as soon as Caesar can widen the limit, instead of resting for up to a day (2026-12-31).
 - [ ] Simulate a wider step for tunnels and for caves, and see all three live.
 - [ ] Hermione decides when the team moves from wood to stone, iron and diamond, and Caesar plans the work for it (decision 397).
 - [ ] More variety for the house elves: hair, hats, larger ears. Colors for all eight explorers.

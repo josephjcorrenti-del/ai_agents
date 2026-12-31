@@ -50,3 +50,13 @@ def plan(needs, places, high=3):
         own = [next(spots) for _ in range(share.get(sign, 0))]
         given += [(sign, own[n % len(own)], n//len(own)) for n in range(min(count, high*len(own)))]
     return sorted(given, key=lambda entry: entry[2]), [sign for sign, count in wanted if count > high*share.get(sign, 0)]
+
+
+def needs(items, kept, slots):
+    """How many slots the things for each sign fill. `kept` gives for each sign, in order, what goes in, and None for all the rest.
+    What two signs would take goes to the first one."""
+    left, found = {name: n for name, n in items.items() if n}, []
+    for sign, names in kept:
+        mine = [name for name in left if names is None or name in names]
+        found.append((sign, sum(slots(name, left.pop(name)) for name in mine)))
+    return found

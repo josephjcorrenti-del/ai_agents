@@ -37,6 +37,14 @@ class Diary:
         self.due[key] = (now or datetime.now(timezone.utc)) + timedelta(minutes=minutes)
         self.save()
 
+    def forget(self, key):
+        """Things have changed, so it may be tried again at once. Return whether it was resting."""
+        rested = self.rests(key)
+        self.due.pop(key, None)
+        self.misses.pop(key, None)
+        self.save()
+        return rested
+
     def did(self, kind, now=None):
         """This kind of work has had its turn."""
         self.last[kind] = now or datetime.now(timezone.utc)
