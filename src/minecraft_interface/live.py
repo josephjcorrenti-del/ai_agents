@@ -46,6 +46,7 @@ EXPLORED = "I have seen all I can reach down here"
 CHARGE = 8  # From so close he runs up to an archer in a cave. From further away he gets out of its sight.
 BREACH = 4  # So far he digs on to break through to a cave.
 PACES = 5  # Steps he gets along with one action, looking around included.
+NEARLY = "I nearly died there"  # Why an order waits for the owner's word.
 SEA = "swimming"  # How the order to swim out is remembered.
 
 
@@ -346,10 +347,27 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 path.touch(mode=0o600)
             state.append(path, json.dumps(dict(timestamp=datetime.now(timezone.utc).isoformat(timespec="seconds"), world=config["world"], agent=requests["name"], kind=kind, **entry)))
 
+    def beaten():
+        """The adapter has signed him out, nearly dead. Signing in again at once would be the end of him."""
+        if mine.entrance and body.get("position") and (underground() or gap(standing(), mine.entrance) <= 12):
+            if underground():
+                spot = standing()
+                mine.driven[spot] = max(mine.driven.get(spot, 0), knowledge.policy["mine"]["caves"]["driven"])
+                mine.save()
+            # He does not go back there by himself. The owner says when.
+            diary.missed("mine", knowledge.policy["initiative"]["full_minutes"])
+            for entry in assignments.items:
+                if entry["kind"] == "mine" and entry["state"] == "open":
+                    entry.update(state="paused", why=NEARLY)
+            assignments.save()
+        raise Leaving("Signed out to stay alive at {} {} {}.".format(*standing()) if body.get("position") else "Signed out to stay alive.")
+
     async def ask(action, plan):
         """Talking and listening are not world actions, so they are not logged."""
         events = await link.exchange(dict(v=1, config=config, action=action, direction="auto", blocks=5, plan=plan))
         if failure := events[-1]["result"].get("failure"):
+            if failure == "last-resort":
+                beaten()
             raise RuntimeError(f"Disconnected ({failure})")
         return events[-1]["result"]
 
@@ -477,12 +495,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         result = events[-1]["result"]
         body.update(result.get("state") or events[1].get("state") or {} if len(events) > 1 else {})
         if result.get("failure") == "last-resort":
-            # The adapter has signed him out, nearly dead. Signing in again at once would be the end of him.
-            if mine.entrance and underground():
-                spot = standing()
-                mine.driven[spot] = max(mine.driven.get(spot, 0), knowledge.policy["mine"]["caves"]["driven"])
-                mine.save()
-            raise Leaving("Signed out to stay alive at {} {} {}.".format(*standing()))
+            beaten()
         # Refused before it began, or cut short by a mob: neither says anything about the ground.
         if begun := len(events) > 1 and events[1].get("state"):
             if code == 0 or not disturbed():
@@ -3943,7 +3956,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     def can_dig():
         """Whether he may go to the mine for iron by himself."""
-        return bool("mine" in knowledge.policy["initiative"]["priority"] and shaft() and mine.trips and not all(claims.taken(place) for place in crew()))
+        return bool("mine" in knowledge.policy["initiative"]["priority"] and not diary.misses.get("mine") and shaft() and mine.trips and not all(claims.taken(place) for place in crew()))
 
     async def aspire():
         """Choose a goal, the one dearest to him first, and tell why. Return whether there is one."""
@@ -5051,6 +5064,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
               "Say it in the game chat, or type it here. "
               "Press Enter on an empty line to sign out.", flush=True)
         await study()
+        for entry in assignments.items:
+            if entry["state"] == "paused" and entry["why"] == NEARLY:
+                await say("shaken", item="the caves" if entry["goal"] == CAVERNS else "the mine")
+                break
         finished = patience = 0
         typed_back = []  # Orders that arrived while an old one was about to be handed out.
         complained = False
@@ -5118,6 +5135,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     finished += 1
                 elif wanted == "resume":
                     free = True
+                    for entry in assignments.items:
+                        entry["why"] = ""
                     assignments.change(("paused", "aside", "open"), "open")
                     if entry := assignments.next():
                         await reassign(entry)

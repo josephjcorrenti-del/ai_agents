@@ -417,6 +417,8 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 379 | Rules choose the goals for now. The model agreed with the rules in 21 of 113 choices of work, less than by chance (about 34), and often gave wrong reasons. It decides nothing until a model does better in a comparison (291). |
 | 380 | Asked what they are doing, agents also name work they chose themselves, not only orders. |
 | 381 | An agent who signs out to stay alive says where, so that the owner can go there or knows what waits. |
+| 382 | In the mine, someone on the run does not stop when hit. They run on level ground, around corners and down steps, and need not line up at the end of a stretch. Only a monster ahead or a way that is not safe stops them. |
+| 383 | After signing out nearly dead in the mine, an agent does not go back there by themselves. The order waits until the owner says “continue”, and they say so when they are back. |
 
 ## Earlier IDs
 

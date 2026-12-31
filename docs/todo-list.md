@@ -262,7 +262,8 @@ Asked for by the owner on 2026-12-28, to be done right after mining. In this ord
 - [x] Smelt raw metal at home in up to four furnaces while he does other work, with a stack of ingots kept loose (decisions 369 to 372). Shown in simulation (2026-12-30).
 - [x] Get up again after dying in an earlier session, and stay in the shelter while a creeper is outside (decisions 374 and 375). Adam opened his shelter beside a creeper and died, and could not sign in again (2026-12-30, `experiment_003`). Shown in simulation.
 - [x] Take a sword along, not only a pickaxe (decision 376). Adam went into the caves without one (2026-12-30, `experiment_003`). Shown in simulation.
-- [ ] Run on when hit from behind. Leaving a cave on 2026-12-31 Eve stopped at every arrow, came 7 blocks far in about 12 seconds and signed out nearly dead (`experiment_003`).
+- [x] Run on when hit from behind (decision 382), and do not go back by themselves after nearly dying (decision 383). Leaving a cave on 2026-12-31 Eve stopped at every blow, came 7 blocks far in about 12 seconds, signed out nearly dead and later went straight back (`experiment_003`). Shown in simulation (2026-12-31).
+- [ ] Verify live: running from a monster in a cave.
 - [ ] Find out why he left the lapis at (-55, 20, -637), which he stood next to (2026-12-30, `experiment_003`).
 - [ ] A long walk home and getting ready use up the actions of a cave trip, so that hardly any are left for the cave itself.
 - [ ] Do not lead a creeper past the chests. On 2026-12-30 it chased Eve through them, and the iron and copper chest and four others blew up.

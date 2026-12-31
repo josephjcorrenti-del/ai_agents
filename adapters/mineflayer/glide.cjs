@@ -35,13 +35,16 @@ function lane(bot, path) {
   return good
 }
 
+// On the run a blow does not stop him. He also runs where the way is straight, and may begin beside it, where a blow has pushed him.
 async function glide(bot, plan, signal, waiting=() => false) {
   const good = Array.isArray(plan.path) && plan.path.length >= 2 && plan.path.length <= longest+1 &&
     plan.path.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isSafeInteger))
   if (!good) throw Error('invalid-command')
   let path = plan.path.map(p => new Vec3(...p)), health = bot.health
   if (path.some((p,i) => i && (Math.abs(p.x-path[i-1].x)+Math.abs(p.z-path[i-1].z) !== 1 || Math.abs(p.y-path[i-1].y) > 1))) throw Error('invalid-command')
-  const begin = path.findIndex(p => p.equals(stand(bot)))
+  const run = plan.run === true, off = q => Math.hypot(q.x+.5-bot.entity.position.x,q.z+.5-bot.entity.position.z)
+  let begin = path.findIndex(p => p.equals(stand(bot)))
+  if (run && begin < 0) begin = path.findIndex(p => p.y === stand(bot).y && off(p) <= .9)
   if (begin < 0) throw Error('start-mismatch')
   if (!bot.entity.onGround) throw Error('unstable-start')
   // As far as it is good. What stopped him is refused the next time, and the planner looks for another way.
@@ -55,7 +58,7 @@ async function glide(bot, plan, signal, waiting=() => false) {
   try {
     for (let tick=0;tick<80+path.length*20;tick++) {
       signal.throwIfAborted()
-      if (bot.health < health) throw Error('health-dropped')
+      if (!run && bot.health < health) throw Error('health-dropped')
       if (corrected) throw Error('server-correction')
       const p = bot.entity.position, v = bot.entity.velocity, goal = path[next]
       const beside = q => Math.hypot(q.x+.5-p.x,q.z+.5-p.z)
@@ -63,7 +66,7 @@ async function glide(bot, plan, signal, waiting=() => false) {
       const reached = halt || !bot.entity.onGround ? -1 : [3,2,1,0].map(n => next+n).find(n => n < path.length-1 && level(n) && beside(path[n]) < .35) ?? -1
       if (reached >= 0) { next = reached+1; still = 0; continue }
       if (p.y < Math.min(goal.y,path[next-1]?.y ?? goal.y)-1.2) throw Error('route-changed')
-      if (!halt && waiting()) halt = true // Stop on the block ahead, on stairs as well.
+      if (!halt && waiting(goal.toArray())) halt = true // Stop on the block ahead, on stairs as well.
       if (++still > 120) throw Error('stalled')
       // As far ahead as the way is straight and level.
       let ahead = next
@@ -71,14 +74,16 @@ async function glide(bot, plan, signal, waiting=() => false) {
       while (!halt && next && ahead < path.length-1 && ahead < next+3 && path[ahead+1].y === goal.y && along(ahead,ahead+1) === along(next-1,next)) ahead++
       const last = halt || next === path.length-1, aim = path[ahead], dx = aim.x+.5-p.x, dz = aim.z+.5-p.z, left = Math.hypot(dx,dz)
       const floor = bot.blockAt(new Vec3(p.x,p.y-.5,p.z).floored(),false), climb = goal.y > p.y+.1
-      const speed = climb ? .15 : Math.min(.2,Math.max(last || icy(floor) ? 0 : .15,left*(icy(floor) ? .1 : .4)))
+      const sprint = run && !halt && ahead >= next+2 && bot.entity.onGround && !icy(floor)
+      const speed = climb ? .15 : Math.min(sprint ? .28 : .2,Math.max(last || icy(floor) ? 0 : .15,left*(icy(floor) ? .1 : .4)))
       const wantX = left ? dx/left*speed-v.x : 0, wantZ = left ? dz/left*speed-v.z : 0
-      const landed = last && bot.entity.onGround && level(next) && beside(goal) < .14 && Math.hypot(v.x,v.z) < .012
+      const landed = last && bot.entity.onGround && level(next) && beside(goal) < (run ? .3 : .14) && Math.hypot(v.x,v.z) < (run ? .08 : .012)
       calm = landed ? calm+1 : 0
-      if (calm >= 3) return {from:begin,completed:next,steps:next-begin,halted:halt && next < path.length-1,error:beside(goal)}
+      if (calm >= (run ? 1 : 3)) return {from:begin,completed:next,steps:next-begin,halted:halt && next < path.length-1,error:beside(goal)}
       const push = !landed && Math.hypot(wantX,wantZ) > (icy(floor) || !bot.entity.onGround ? .012 : .05)
       if (push) await bot.look(Math.atan2(-wantX,-wantZ),0,true)
       bot.setControlState('forward',push)
+      bot.setControlState('sprint',push && sprint)
       bot.setControlState('jump',climb && bot.entity.onGround && beside(goal) < 1.15)
       await bot.waitForTicks(1)
     }

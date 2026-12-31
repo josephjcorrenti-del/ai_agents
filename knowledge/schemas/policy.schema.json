@@ -1482,7 +1482,8 @@
             "aimed",
             "aimed_land",
             "aimed_discover",
-            "aim_aside"
+            "aim_aside",
+            "shaken"
           ],
           "properties": {
             "coming": {
@@ -2362,6 +2363,10 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "aim_aside": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "shaken": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }

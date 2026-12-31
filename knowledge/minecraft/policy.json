@@ -396,6 +396,7 @@
       "danger": "There's a {mob}! I'm getting away.",
       "fighting": "There's a {mob}! I'm fighting it.",
       "safe": "I'm safe now.",
+      "shaken": "I nearly died in {item}. I won't go back until you say: continue.",
       "leaving": "I'm badly hurt, so I'm signing out at {x} {y} {z} to stay alive.",
       "risky": "It's too dangerous here, so I stopped.",
       "storm": "A thunderstorm brings monsters out. I'm taking shelter.",

@@ -218,26 +218,33 @@ async function tread(bot, {path,danger=false}, signal, halted=() => false, ahead
   if (!Array.isArray(path) || path.length < 2 || path.length > 17 || !path.every(point) ||
       !path.every((p,i) => !i || Math.abs(p[0]-path[i-1][0])+Math.abs(p[2]-path[i-1][2]) === 1 && Math.abs(p[1]-path[i-1][1]) <= 1)) throw Error('invalid-command')
   const first = new Vec3(...path[0])
+  // A blow lifts him off the ground for a moment.
+  for (let ticks=0;danger === true && !bot.entity.onGround && ticks<20;ticks++) await bot.waitForTicks(1)
   // After a bite he may stand on the edge of a step. In danger he gets back on it first.
   if (danger === true && ready(bot) && !bot.entity.position.floored().equals(first) && bot.entity.position.y === first.y &&
-      bot.entity.position.distanceTo(first.offset(.5,0,.5)) <= .8) await settle(bot,first.offset(.5,0,.5),signal)
-  if (!ready(bot) || !bot.entity.position.floored().equals(first)) throw Error('start-mismatch')
+      bot.entity.position.distanceTo(first.offset(.5,0,.5)) <= .8) {
+    // Struck again meanwhile, he runs from where he is.
+    try { await settle(bot,first.offset(.5,0,.5),signal) } catch (error) { if (signal.aborted || error.message !== 'health-dropped') throw error }
+  }
+  const beside = danger === true && bot.entity.position.y === first.y && bot.entity.position.distanceTo(first.offset(.5,0,.5)) <= .9
+  if (!ready(bot) || !beside && !bot.entity.position.floored().equals(first)) throw Error('start-mismatch')
   let i = 0, careful = 0, nudges = 0 // Until which place he takes one step at a time, and how often the server put him back.
   while (i < path.length-1) {
     signal.throwIfAborted()
     if (halted() || danger === true && ahead(path[i+1])) return {steps:i,halted:true}
     const [x,y,z] = path[i], next = path[i+1], change = next[1]-y
     const up = danger === true ? flight(bot,path.slice(i)) : 0
-    if (up > 2) {
+    if (up > 2 && path.slice(i,i+up+1).some(p => p[1] !== y)) { // Up the stairs. On level ground he glides.
       await center(bot,signal)
       i += await flee(bot,path.slice(i,i+up+1),signal,ahead)
       if (bot.entity.position.floored().equals(new Vec3(x,y,z))) throw Error('stalled')
       continue
     }
     // Stairs in one go, around corners too. Where that is not safe, or did not work, he takes them step by step.
-    if (i >= careful && path.slice(i,i+4).some(p => p[1] !== y)) {
+    // With something behind him he runs on level ground as well, whatever hits him.
+    if (i >= careful && (danger === true || path.slice(i,i+4).some(p => p[1] !== y))) {
       try {
-        const done = await glide(bot,{path:path.slice(i)},signal,() => halted() || danger === true && ahead(path[i+1]))
+        const done = await glide(bot,{path:path.slice(i),run:danger === true},signal,step => halted() || danger === true && ahead(step))
         i += done.completed
         if (done.halted) return {steps:i,halted:true}
         careful = i+1
