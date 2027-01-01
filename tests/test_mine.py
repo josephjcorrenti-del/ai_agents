@@ -362,7 +362,14 @@ class MineTest(unittest.TestCase):
         # The block under the step was taken, so he can stand a block lower there, and the next step is too high.
         mine.take(dict(view(places=[here, (19, 44, 0)]), barred=[], whole=True), here)
         self.assertNotIn(gone, mine.places)
-        self.assertEqual(mine.broken, {(19, 44, 0)})
+        top = mine.beside(mine.entrance, 6)
+        self.assertEqual(mine.gaps(here, top)[0], (here, (19, 44, 0)))
+        # An opening beside the step changes nothing, and neither does a hole elsewhere that leads nowhere.
+        mine, side = known(places=STAIRS), (19, 45, 1)
+        mine.places |= {(20, 43, 1), (20, 43, 2)}
+        mine.take(dict(view(places=[here, (19, 44, 0), side]), barred=[], whole=True), here)
+        self.assertNotIn(gone, mine.places)
+        self.assertEqual(mine.gaps(here, top)[0], (here, (19, 44, 0)))
         self.assertIsNone(mine.way(here, mine.beside(mine.entrance, 6)))
 
     def test_ordinary_trips_stay_out_of_caves(self):

@@ -42,7 +42,7 @@ test('movement needs a heard message and runs out', async () => {
   assert.throws(() => ear.spend(),/invalid-command/)
   hear({sender:'boss-id',plainMessage:'Adam, come here'})
   await ear.listen(0,signal)
-  for (let i=0;i<300;i++) ear.spend()
+  for (let i=0;i<480;i++) ear.spend()
   assert.throws(() => ear.spend(),/invalid-command/)
 })
 test('a nudge interrupts once and is cleared by listening', async () => {

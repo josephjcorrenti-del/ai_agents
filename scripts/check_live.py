@@ -603,7 +603,12 @@ SCENARIOS = {
         [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned", "Caesar idea_mine", "withdrew", "Caesar room_short", "descending", "Cortes tunnel", "stopped"], None),
     "puts back a step that is gone": (dict(MINER, orders=3, policy=SHORT, player=miner(dict(told=["Dig north", 1], lay={"21,48,0": "air"})), says="A step of the stairs was gone at 21 48 0"),
         [*OUTSET, "Magellan tunnel", "ascending", "step_mended", "mined", "returned"], None),
+    "puts back a step beside an opening": (dict(MINER, orders=3, policy=SHORT, player=miner(dict(told=["Dig north", 1], lay={f"21,{y},{z}": "air" for y, z in ((48, 0), (49, 1), (50, 1), (51, 1))})), says="A step of the stairs was gone at 21 48 0"),
+        [*OUTSET, "Magellan tunnel", "ascending", "step_mended", "mined", "returned"], None),
     "has had enough of mining": (dict(MINER, orders=4, seconds=150, policy=dict(ALERT, mine=dict(trip=60), timing=dict(least=.01, work=dict(mine=dict(minutes=.02))), interests=dict(mining=.2), initiative=dict(idle_seconds=5, priority=["tidy", "mine"])),
+        containers={"-3,64,-3": dict(cobblestone=70, torch=40, stone_pickaxe=3, bread=9, coal=10, iron_sword=1, crafting_table=1)},
+        player=miner(dict(told=["Back from the mine", 2], say="Agent, stop")), says="I'm coming up: that's enough digging for me."), None, None),
+    "stays in the mine for as long as he likes": (dict(MINER, orders=4, seconds=150, policy=dict(ALERT, mine=dict(trip=4, actions=12), timing=dict(least=.01, work=dict(mine=dict(minutes=.06))), interests=dict(mining=.2), initiative=dict(idle_seconds=5, priority=["tidy", "mine"])),
         containers={"-3,64,-3": dict(cobblestone=70, torch=40, stone_pickaxe=3, bread=9, coal=10, iron_sword=1, crafting_table=1)},
         player=miner(dict(told=["Back from the mine", 2], say="Agent, stop")), says="I'm coming up: that's enough digging for me."), None, None),
     "wins a fight in the mine and goes on": (dict(MINER, orders=3, policy=SHORT, mobs=[dict(name="zombie", at=[24.5, 47, .5])], player=miner()),
@@ -773,6 +778,10 @@ SCENARIOS = {
         containers={"-3,64,-3": dict(cobblestone=90, torch=60, stone_pickaxe=5, bread=9, oak_log=80, coal=60, charcoal=12)},
         player=miner(dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"), dict(told=["Back from the mine", 2], wait=100, say="Agent, go spelunking"),
             dict(told=["There is a cave behind this. I'm breaking through,", 1], wait=60, lay={k: "torch" for k in ("20,51,28", "24,51,28", "22,51,25", "22,51,31")}))), None, None),
+    "finds a way out of trouble by himself": (dict(MINER, orders=3, seconds=110, then=40, cut=True, policy=dict(ALERT, mine=dict(trip=8), initiative=dict(idle_seconds=1, check_minutes=.005, priority=["mine"])), player=miner(), strayed=dict(at=[24.5, 47, .5], blocks={}),
+        says="I learned something: when I'm stuck like that, it helps to climb out of the mine", later=[dict(wait=999999, say="Agent, stop")]), None, None),
+    "does what the other one has found out": (dict(MINER, orders=3, seconds=110, then=40, cut=True, policy=dict(ALERT, mine=dict(trip=8), initiative=dict(idle_seconds=1, check_minutes=.005, priority=["mine"])), player=miner(), strayed=dict(at=[24.5, 47, .5], blocks={}), taught={"lost": {"climb_out": dict(worked=["Eve"], failed=[])}},
+        says="Good to know from Eve, this helps here: climb out of the mine", unsaid="This leads nowhere", later=[dict(wait=999999, say="Agent, stop")]), None, None),
     "signed out in the middle of a dig": (dict(MINER, orders=3, seconds=110, policy=SHORT, player=miner(), strayed=dict(at=[26.5, 44, -15.5], blocks={f"26,{y},{-z}": "air" for y in (44, 45) for z in range(1, 17)}),
         says="I'm home", shuns=["over the water"], later=[dict(say="Agent, go home", wait=20)]), None, None),
     "breaks through to a cavern": (dict(MINER, orders=4, seconds=190, policy=dict(SHORT, mine=dict(trip=24)), treasure=dict(raw_iron=1), unhurt=True,
@@ -833,6 +842,10 @@ SCENARIOS = {
         planted="oak_sapling", player=farmhand()), None, None),
     "has had enough of farming": (dict(orders=2, seconds=60, policy=dict(ALERT, timing=dict(least=.01, work=dict(farm=dict(minutes=.05))), interests=dict(farming=.2)), containers={"-3,64,-3": dict(oak_log=16, coal=8)},
         stock=dict(stone_pickaxe=1, iron_sword=1), blocks=plot(lambda x, z: "wheat:7"), player=farmhand(), says="enough farming for me"), None, None),
+    "gets well after he had to sign out": (dict(orders=2, seconds=80, returning=True, health=11, food=16, heals=True, policy=dict(ALERT, comeback=dict(heal_minutes=60)), containers={"-3,64,-3": dict(oak_log=16, coal=8)},
+        stock=dict(stone_pickaxe=1, iron_sword=1, bread=5), blocks=plot(lambda x, z: "wheat:7"), player=farmhand(), says="I'll work on the farm"), None, None),
+    "does not work while he is badly hurt": (dict(orders=2, seconds=60, returning=True, health=11, policy=dict(ALERT, initiative=dict(idle_seconds=1), comeback=dict(heal_minutes=60)), containers={"-3,64,-3": dict(oak_log=16, coal=8)},
+        stock=dict(stone_pickaxe=1, iron_sword=1, bread=5), blocks=plot(lambda x, z: "wheat:7"), player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(told=["This is home", 1], wait=30000, say="Agent, this is home")]), says="I'll eat and get well", unsaid="work on the farm"), None, None),
     "farms to the end for the owner": (dict(orders=2, seconds=80, policy=dict(ALERT, initiative=dict(idle_seconds=30), timing=dict(least=.01, work=dict(farm=dict(minutes=.05))), interests=dict(farming=.2)), containers={"-3,64,-3": {}},
         blocks=plot(lambda x, z: "wheat:7"), player=farmhand(("work on the farm", 1)), says="Done with the wheat: 64 cut, 64 planted"), None, None),
     "finds the farm by himself": (dict(orders=3, seconds=110, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=8)}, stock=dict(stone_pickaxe=1, iron_sword=1),
@@ -868,7 +881,7 @@ SCENARIOS = {
     "presses at the table he has, far from the chest": (dict(orders=3, seconds=80, blocks={"-3,64,3": "crafting_table"}, containers={"9,64,-3": dict(coal=250)}, chest={"9,64,-3": dict(coal=7, coal_block=27)},
         stock=dict(stone_pickaxe=1, oak_planks=8), player=farmhand(("make a chest", 1), ("compress everything", 2))), None, None),
     "gathers what fills many chests in one of its own": (dict(orders=2, seconds=110, policy=ALERT, blocks={"-3,64,3": "crafting_table"}, doubles=1,
-        containers={"-3,64,-3": dict(oak_log=16, cobblestone=1100, egg=3), "6,64,-3": dict(cobblestone=200, egg=2)}, wrote=["Cobblestone"], chest={"-3,64,-3": dict(oak_log=10, oak_sign=2, egg=3), "6,64,-3": dict(egg=2)}, treasure=dict(cobblestone=1288),
+        containers={"-3,64,-3": dict(oak_log=16, cobblestone=1100, egg=3, coal=8), "6,64,-3": dict(cobblestone=200, egg=2)}, wrote=["Cobblestone"], chest={"-3,64,-3": dict(oak_log=10, oak_sign=2, egg=3, coal=8), "6,64,-3": dict(egg=2)}, treasure=dict(cobblestone=1288),
         stock=dict(stone_pickaxe=1, iron_sword=1), player=farmhand()), None, None),
     "sorts when he is told to": (dict(orders=2, seconds=80, blocks={"-3,64,3": "crafting_table"}, doubles=1, containers={"-3,64,-3": dict(oak_log=16, wheat_seeds=1050, egg=3)},
         wrote=["Wheat seeds"], chest={"-3,64,-3": dict(oak_log=10, oak_sign=2, egg=3)}, treasure=dict(wheat_seeds=1050), stock=dict(stone_pickaxe=1), player=farmhand(("sort the chests", 1))),
@@ -1230,6 +1243,7 @@ def run(name):
             guest = asyncio.create_task(occupy()) if spec.get("occupied") else asyncio.create_task(busy()) if spec.get("chests_busy") else None
             try:
                 async with asyncio.timeout(spec.get("seconds", 50)):
+                    config.returning = spec.get("returning", False)
                     return await live.live_session(config, cache, orders=spec.get("orders", 1))
             except TimeoutError:
                 return "timed out"
@@ -1248,6 +1262,8 @@ def run(name):
                 others.looked.append(what)
             return found
 
+        if spec.get("taught"):  # What another agent of this world has found out.
+            state.write(Path(home) / ".local/state/ai_agents/lessons" / (state.key(sites.scope(config)) + ".json"), json.dumps(dict(lessons=spec["taught"])))
         for what in spec.get("theirs", ()):
             others.take(what)
         with patch.dict(os.environ, HOME=home), patch.object(state.Claims, "taken", watched), patch.object(player, "ensure_ready", ready), \

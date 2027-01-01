@@ -8,6 +8,7 @@ from ai_agent_core.schema import check
 
 ROOT = Path(__file__).resolve().parents[2] / "knowledge"
 # Overrides cannot raise these, even if a schema file is edited (decision 154).
+LONG_ACTIONS = 400  # The same for mining somebody chose himself. The adapter allows 480 for everything.
 MINE_ACTIONS = 240  # The rest of what he may do after an order is for the way back.
 CEILINGS = {"objective_max": 16, "leg_steps": 5, "scout_legs": 12, "task_base": 200, "task_per_item": 25, "task_per_gather": 40}
 GATHER_CEILINGS = {"farm": 4, "mine": 4, "raised": 4, "adjacent_trunk": 1, "hunt": 4, "forage": 16}
@@ -134,6 +135,9 @@ def check_policy(value, mechanics):
     require(digging["better"] in mechanics["recipes"] and digging["better"].endswith("_pickaxe"), "the better pickaxe for the mine has no recipe")
     require(all(n in mechanics["recipes"] and n.endswith("_pickaxe") for n in digging["swift"]), "a fast pickaxe for the mine has no recipe")
     require(digging["actions"] <= MINE_ACTIONS and digging["health"] > value["danger"]["leave_below"], "a trip to the mine would go too far")
+    if "timing" in value:
+        require(all(set(w["ask"]) <= set(value["timing"]["questions"]) for w in value["timing"]["work"].values()), "a kind of work asks a question that nobody knows")
+        require(digging["actions"] <= value["timing"]["work"]["mine"].get("actions", 0) <= LONG_ACTIONS, "mining for a long time would leave too little for the way back")
     raws = {i["item"] for rule in mechanics["recipes"].values() if rule.get("smelt") for i in rule["inputs"]}
     require(set(value["smelting"]["metals"]) <= raws, "a metal to smelt has no recipe")
     require(set(value["chests"]["loose"]) <= set(mechanics["packs"]), "something to keep loose is never pressed")

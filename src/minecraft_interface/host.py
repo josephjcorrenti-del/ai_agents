@@ -7,10 +7,49 @@ PAUSE, LONGEST = 15, 300  # Seconds between two tries, doubled up to the longest
 BRIEF, GIVE_UP = 60, 5  # So many sessions in a row that were over at once mean that something is wrong.
 
 
-async def host(config, session, up, *, sleep=asyncio.sleep, clock=monotonic, tell=print):
+async def present(config):
+    """Who is in the world, or None when the server does not answer."""
+    from .status import query
+    try:
+        return (await query(config["host"], config["port"])).names
+    except (OSError, EOFError, ValueError, TimeoutError):
+        return None
+
+
+class Returns:
+    """Signing in again some time after the agent left to stay alive. The knowledge files say when, and how often in a row."""
+    def __init__(self, config, *, who=None, sleep=asyncio.sleep, clock=monotonic, tell=print):
+        self.config, self.sleep, self.clock, self.tell = config, sleep, clock, tell
+        self.who = who or (lambda: present(config))
+        self.count, self.since = 0, clock()
+
+    async def wait(self):
+        """Wait until he may come back. Return False when he has to stay out."""
+        rules = getattr(self.config, "comeback", None)
+        if not rules:
+            return False
+        if self.clock()-self.since >= rules["calm_minutes"]*60:
+            self.count = 0  # It went well for a while, so this is a new case.
+        self.count += 1
+        if self.count > rules["tries"]:
+            self.tell(f"Signed out to stay alive {self.count} times in a row. Sign in again when it is safe." if rules["tries"] else "Signed out to stay alive.", flush=True)
+            return False
+        self.tell(f"Signed out to stay alive. Coming back in {rules['minutes']:g} minutes.", flush=True)
+        await self.sleep(rules["minutes"]*60)
+        while (names := await self.who()) is None:
+            await self.sleep(PAUSE)
+        if self.config["username"].casefold() in {name.casefold() for name in names}:
+            self.tell("Somebody else uses this account now, so the agent stays out.", flush=True)
+            return False
+        self.config.returning, self.since = True, self.clock()
+        return True
+
+
+async def host(config, session, up, *, who=None, sleep=asyncio.sleep, clock=monotonic, tell=print):
     """Sign in whenever the server is up. `session` runs one stay in the world and leaves in `config.ended` how it ended, `up` tells whether the server answers.
-    Ends when the agent left to stay alive, when somebody else uses the account, or when signing in keeps failing."""
+    Ends when the agent left to stay alive too often, when somebody else uses the account, or when signing in keeps failing."""
     failed, waiting, pause = 0, False, PAUSE
+    returns = Returns(config, who=who, sleep=sleep, clock=clock, tell=tell)
     while True:
         if not await up():
             if not waiting:
@@ -24,6 +63,8 @@ async def host(config, session, up, *, sleep=asyncio.sleep, clock=monotonic, tel
         except (OSError, ValueError, RuntimeError, TimeoutError) as exc:
             tell("Session failed:", exc, flush=True)
         if config.ended == "left":
+            if await returns.wait():
+                continue
             tell("Signed out to stay alive. Start the service again when it is safe.", flush=True)
             return 0
         if config.ended == "kicked":
@@ -46,15 +87,10 @@ async def host(config, session, up, *, sleep=asyncio.sleep, clock=monotonic, tel
 def run(config, cache):
     """Stay until the service is stopped. Then sign out properly."""
     from .live import live_session
-    from .status import query
     config["auth_ui"] = "terminal"  # Without a terminal a new sign-in fails instead of opening a window.
 
     async def up():
-        try:
-            await query(config["host"], config["port"])
-            return True
-        except (OSError, EOFError, ValueError, TimeoutError):
-            return False
+        return await present(config) is not None
 
     async def stay():
         task = asyncio.current_task()

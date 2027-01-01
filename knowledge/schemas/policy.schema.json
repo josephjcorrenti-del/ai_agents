@@ -53,7 +53,10 @@
     "goals",
     "tiers",
     "ranges",
-    "closet"
+    "closet",
+    "comeback",
+    "stuck",
+    "deciding"
   ],
   "properties": {
     "schema_version": {
@@ -1559,7 +1562,14 @@
             "seen_enough",
             "enough_work",
             "chosen_time",
-            "step_mended"
+            "step_mended",
+            "back_again",
+            "other_way",
+            "taught",
+            "lesson",
+            "at_wits_end",
+            "chosen_why",
+            "idea_mine_try"
           ],
           "properties": {
             "coming": {
@@ -2539,6 +2549,34 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "step_mended": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "back_again": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "other_way": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "taught": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "lesson": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "at_wits_end": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "chosen_why": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "idea_mine_try": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
@@ -5693,7 +5731,512 @@
                     "daylight"
                   ]
                 }
+              },
+              "actions": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 400
               }
+            }
+          }
+        }
+      }
+    },
+    "comeback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minutes",
+        "tries",
+        "calm_minutes",
+        "health",
+        "heal_minutes"
+      ],
+      "properties": {
+        "minutes": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1440
+        },
+        "tries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "calm_minutes": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1440
+        },
+        "health": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "heal_minutes": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 60
+        }
+      }
+    },
+    "stuck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repeats",
+        "near",
+        "minutes",
+        "forget_minutes",
+        "moved",
+        "away",
+        "ignore",
+        "options",
+        "names"
+      ],
+      "properties": {
+        "repeats": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 20
+        },
+        "near": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 240
+        },
+        "forget_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
+        },
+        "moved": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "away": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
+        },
+        "ignore": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "options": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "climb_out",
+              "ashore",
+              "step_off",
+              "look_again",
+              "open_ground",
+              "other_side",
+              "home"
+            ]
+          }
+        },
+        "names": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "climb_out",
+            "ashore",
+            "step_off",
+            "look_again",
+            "open_ground",
+            "other_side",
+            "home"
+          ],
+          "properties": {
+            "climb_out": {
+              "type": "string"
+            },
+            "ashore": {
+              "type": "string"
+            },
+            "step_off": {
+              "type": "string"
+            },
+            "look_again": {
+              "type": "string"
+            },
+            "open_ground": {
+              "type": "string"
+            },
+            "other_side": {
+              "type": "string"
+            },
+            "home": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "deciding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "weights",
+        "use",
+        "risk",
+        "counts",
+        "outdoors",
+        "food",
+        "turn_minutes",
+        "dusk_minutes",
+        "words",
+        "fade_hours",
+        "effort"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "turns",
+            "weigh"
+          ]
+        },
+        "weights": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "need",
+            "interest",
+            "experience",
+            "curiosity",
+            "turn",
+            "risk",
+            "effort"
+          ],
+          "properties": {
+            "need": {
+              "type": "number",
+              "minimum": -10,
+              "maximum": 10
+            },
+            "interest": {
+              "type": "number",
+              "minimum": -10,
+              "maximum": 10
+            },
+            "experience": {
+              "type": "number",
+              "minimum": -10,
+              "maximum": 10
+            },
+            "curiosity": {
+              "type": "number",
+              "minimum": -10,
+              "maximum": 10
+            },
+            "turn": {
+              "type": "number",
+              "minimum": -10,
+              "maximum": 10
+            },
+            "risk": {
+              "type": "number",
+              "minimum": -10,
+              "maximum": 10
+            },
+            "effort": {
+              "type": "number",
+              "minimum": -10,
+              "maximum": 10
+            }
+          }
+        },
+        "use": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "trees": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "farm": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "tidy": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "smelt": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "press": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "sort": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "make": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "tool": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "mine": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "stock": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "explore": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "risk": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "trees": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "farm": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "tidy": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "smelt": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "press": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "sort": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "make": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "tool": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "mine": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "stock": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "explore": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "counts": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "trees",
+              "farm",
+              "tidy",
+              "smelt",
+              "press",
+              "sort",
+              "make",
+              "tool",
+              "mine",
+              "stock",
+              "explore"
+            ]
+          }
+        },
+        "outdoors": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "trees",
+              "farm",
+              "tidy",
+              "smelt",
+              "press",
+              "sort",
+              "make",
+              "tool",
+              "mine",
+              "stock",
+              "explore"
+            ]
+          }
+        },
+        "food": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "turn_minutes": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1440
+        },
+        "dusk_minutes": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "words": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "need",
+            "interest",
+            "experience",
+            "curiosity",
+            "turn",
+            "risk",
+            "effort"
+          ],
+          "properties": {
+            "need": {
+              "type": "string"
+            },
+            "interest": {
+              "type": "string"
+            },
+            "experience": {
+              "type": "string"
+            },
+            "curiosity": {
+              "type": "string"
+            },
+            "turn": {
+              "type": "string"
+            },
+            "risk": {
+              "type": "string"
+            },
+            "effort": {
+              "type": "string"
+            }
+          }
+        },
+        "fade_hours": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1000
+        },
+        "effort": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "trees": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "farm": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "tidy": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "smelt": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "press": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "sort": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "make": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "tool": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "mine": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "stock": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "explore": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
             }
           }
         }

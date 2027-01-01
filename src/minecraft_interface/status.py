@@ -15,6 +15,7 @@ class Status:
     online: int | None
     maximum: int | None
     latency_ms: float
+    names: tuple = ()  # Who is online, as far as the server tells.
 
 
 def varint(value: int) -> bytes:
@@ -61,8 +62,10 @@ def parse_status(payload, latency):
     for key in ("online", "max"):
         if key in players and (type(players[key]) is not int or players[key] < 0):
             raise ValueError("Invalid player count")
+    sample = players.get("sample") or []
+    names = tuple(p["name"] for p in sample if isinstance(p, dict) and isinstance(p.get("name"), str)) if isinstance(sample, list) else ()
     return Status(version["name"], version["protocol"], players.get("online"),
-                  players.get("max"), latency)
+                  players.get("max"), latency, names)
 
 
 async def query(host, port=25565, timeout=5):

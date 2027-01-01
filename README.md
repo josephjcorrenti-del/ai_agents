@@ -121,6 +121,8 @@ is optional.
 - “Adam, stop” ends any order. He stops within about two blocks while walking, and between
   actions while working. He finishes and climbs out of a staircase first. “Come here” interrupts work.
 - How long somebody works on their own is worked out before they begin, by the questions in `knowledge/minecraft/timing.json`. Caesar or Hermione gives the minutes for each kind of work, and the answers make it longer or shorter. How much an agent cares for it stands under `interests` in `knowledge/agents/<name>.json`, from 0 to 1. Your orders are always done to the end.
+- When the same trouble comes back three times, an agent tries something else, remembers what helped and shares it with the others (`stuck` in the policy).
+- What an agent does on their own is weighed by need, interest, experience, curiosity, time and risk (`deciding` in the policy). Ask “what are you doing” to hear why. `"mode": "turns"` brings the old fixed order back.
 - Caesar remembers an order until it is done, also after a restart. When Adam has been idle for 45 seconds he
   gets it back. After a failure Caesar waits longer each time, and after five attempts he sets it aside.
   “Stop” pauses it, “continue” resumes it and “forget it” drops it. Without a word from you he resumes orders at
@@ -145,7 +147,8 @@ While he listens, he also looks after himself:
 - **Danger:** he runs from hostile mobs, toward you when possible, then continues the order. With a
   sword or axe and at least 14 health he stands and fights a lone zombie, husk, zombie villager, spider, cave spider,
   silverfish or slime. He
-  fights others only when cornered or followed, and never a creeper. Badly hurt with danger close by, he signs out.
+  fights others only when cornered or followed, and never a creeper. Badly hurt with danger close by, he signs out. He comes back ten minutes later
+  and gets well first, at most three times in a row (`comeback` in the policy).
 - **Night:** at dusk he closes himself in with up to ten blocks of dirt or cobblestone, takes them back in the morning and continues. Without blocks, or without a place for them, he digs a sealed hole three blocks deep.
 
 Distances, food choices and times are in `knowledge/minecraft/policy.json`.
@@ -408,7 +411,7 @@ journalctl --user -u "ai-agents-$EXPERIMENT-adam-agent.service" -f
 ```
 
 The installer does not start or enable it, and the service never starts the Minecraft server. It waits while the server is down and signs in again when it is back.
-It stays out after an agent left to stay alive, when somebody else signs in with the account, and after five failed sign-ins in a row. `stop` signs the agent out.
+After an agent left to stay alive it comes back ten minutes later, at most three times in a row. It stays out when somebody else signs in with the account, and after five failed sign-ins in a row. `stop` signs the agent out.
 A new Microsoft sign-in takes a terminal session.
 
 ### The closet

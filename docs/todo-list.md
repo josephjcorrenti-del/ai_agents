@@ -19,7 +19,7 @@ Original IDs trace the work to the review. They do not set execution order.
 
 The order of work. Each line stands for open items further down. New wishes are added to the list first and then get their place here.
 
-1. Let them do things on their own accord: goals of their own, characters, learning from results, then a model that chooses between goals.
+1. **From scripts to agents that learn and decide.** The four milestones below come before everything else (owner, 2027-01-01, decision 445). Other work, like the kitchen or the comparator, is chosen when it helps to reach them.
 2. The closet: a room for all chests, with signs and a fixed order. Then the rest about chests: count them all, and make double ones.
 3. See the open mining items of 2026-12-28 live, beside the other work.
 4. Go spelunking: explore the caverns and take the ore there.
@@ -28,6 +28,57 @@ The order of work. Each line stands for open items further down. New wishes are 
 7. Places: walk to a named place, and keep away from marked dangers.
 8. Bodies for the team: fairies, a house elf and people, on a modded copy of the world.
 9. Settle in at home: the last open work under “Presence and home bases”.
+
+## From scripts to agents that learn and decide
+
+Proposed by ChatGPT and agreed with the owner on 2027-01-01. No new dependencies and no rewrite at one go. What counts is that Adam and Eve do better **without anybody changing the code or the settings in between**.
+
+### 1. Learning from experience
+
+Done when an agent changes the approach after a failure, and remembers after a restart what helped.
+
+- [x] Notice it: the same trouble at the same spot, whatever the work. In the log up to 2027-01-01 the same one came 19, 17, 11, 10 and 9 times in a row, on land, in the mine and in the water.
+- [x] Choose another safe thing they can do already, try it, and see whether the work goes on after it.
+- [x] Remember what helped and what did not, for the kind of trouble and not for the spot.
+- [x] Share it, so that the other one tries it first.
+- [x] Ask the owner when nothing helps, once, instead of trying on and on.
+- [x] Dangers are not learned by trying: lava, deep falls, fire and the like stay forbidden.
+- [x] Shown in simulation with trouble that has no rule of its own: Eve's loop in the mine of 2027-01-01, where she said the same thing every minute. The restart and the other agent are shown in tests.
+- [ ] Notice work that leads nowhere without any complaint, too, such as walking back and forth.
+- [ ] Verify live: both get out of something nobody wrote a rule for.
+
+### 2. Deciding
+
+Done when an agent weighs what is possible by need, character, experience, risk and curiosity, instead of taking the first thing on the list.
+
+- [ ] Take the decisions out of `live.py` (nearly 6000 lines), piece by piece, each time one is worked on. Being stuck is the first.
+- [x] Give every possible job a value, and write down why one was chosen (decision 447). The weighing is in `deciding.py`, the motives in `motives.py`. They tell it when asked what they are doing.
+- [ ] Have something small to do when everything rests. Eve did nothing from 12:46 to 13:01 on 2027-01-01, until the first rest was over. An agent also looks into the chests only when there is an idea already.
+- [ ] The goals of their own still take turns with the daily work. Weigh them too.
+- [ ] Choose where to dig by what the heights and directions have brought.
+- [x] Compare with the fixed order in a model of the days (`scripts/compare_deciding.py`), 160 days that were not used for tuning. In Adam's stores 38% was missing with turns, 30% with the new rest times and 25% with weighing, and where diamonds and copper had run out 60%, 59% and 41%. For Eve nothing changes in the stores, as she does not mine by herself. Chances and amounts in it are only close to what the log shows.
+- [ ] Compare live: what the stores gain in a day, and how many trips are for nothing.
+
+### 3. Discovering
+
+Done when an agent makes a goal out of something they saw or were asked for, without an entry of its own in the settings.
+
+- [ ] Work backwards from a thing to what it takes: recipe, station, material, and where that comes from.
+- [ ] Say what is missing and where it would come from, instead of “I know: come here, stop, …”. First test: the **comparator**. It takes 3 stone, 3 redstone torches and 1 quartz. All but the quartz can be had at home.
+- [ ] Get **quartz**. It comes from the Nether only, so it is a goal with goals of its own. The agents do all of it, and the owner goes along to the Nether (decision 449):
+  - [ ] Look in all chests and ask the owner first.
+  - [ ] Get ready: 10 obsidian (diamond pickaxe, by the lava deep in the mine), flint and steel, food, armor with one golden piece so that piglins leave them alone, and blocks to wall themselves in.
+  - [ ] Know the Nether as a world of its own: maps, home and safety rules only know the overworld today. Lava, ghasts and falls need rules before the first trip, for dangers are not learned by trying.
+  - [ ] Build the portal where the owner says, go through, mark the way back, take the nearest quartz ore and come back.
+- [ ] Find out what a **kitchen** needs from what its things do (cook, keep food, a table), and furnish a room the owner has built and named. Building rooms comes after that.
+- [ ] More than one closet. Only the one nearest to home is used today.
+
+### 4. Reasoning with a model
+
+Done when a model's decisions are compared with the rules by what really came of them, in simulation.
+
+- [ ] Where it stands: `qwen2.5:3b` chose the same as the rules in 48 of 210 cases, and by chance it would be about 63 (2027-01-01). That shows only that they differ, not who is right.
+- [ ] Play the same days twice, once with each, and compare the stores, the time and the injuries.
 
 ## Phase 0 execution order
 
@@ -512,15 +563,14 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
 - [x] Find out why Eve could not get back over the water at (-829, 63, -400). She sat on a ledge and swam to the foot of the same cliff every time (2026-12-31). Now low banks go first, and no spot is tried twice (decision 418). On a copy of her map the second try is a beach.
 - [ ] Verify live: the way back from there, and the swim home when hungry (decision 420). Eve swam home from islets several times on the night of 2027-01-01, but not hungry.
 - [x] Verify live: Eve fetches food from the closet when she is hungry. Five bread within 20 seconds, then she ate and went exploring (2027-01-01, `experiment_003`).
-- [ ] Come back after signing out badly hurt. Eve left at 02:41 because of a creeper, at (-683, 76, -429), and was gone until the owner started her again at 06:23 (2027-01-01). The services do not come back by themselves after that either, on purpose (decision 399), so the owner has to settle when it is safe to.
+- [x] Come back after signing out badly hurt, ten minutes later, and get well first (decision 444). Shown in simulation. Eve left at 02:41 because of a creeper, at (-683, 76, -429), and was gone until the owner started her again at 06:23 (2027-01-01).
+  - [ ] Verify live.
 - [ ] Find out why Adam looks for a way to the top chests in the closet and finds none: 40 times at (-67, 65, -750), (-70, 65, -750) and (-74, 65, -744) on the night of 2027-01-01.
 - [x] Notice that a step of the stairs in the mine is gone, and put it back (decision 442). On 2027-01-01 Adam tried the same way 13 times and gave up, because the map still showed the step. Shown in simulation.
-- [ ] Learn from being stuck, instead of trying the same thing again (asked for on 2026-12-31, after Adam stood in seagrass for 20 minutes).
-  - [ ] Notice it: the same step refused several times at the same spot, for the same reason.
-  - [ ] Then try something else that is safe, such as another direction, walking instead of swimming, or standing on another side.
-  - [ ] Remember what worked, by the block or the kind of place, in the same file as the plants they can walk through, and say so once ("I learned something").
-  - [ ] Share it, so that the other one does not get stuck there too. What they learn is now kept by each alone.
-  - [ ] Dangers are not learned by trying: lava, deep falls, fire and the like stay forbidden.
+  - [x] Find the right gap also when there is an opening beside it. Eve filled an old hole by the mining room instead on 2027-01-01. Replayed on her map.
+  - [x] Verify live: the owner took a step at (-74, 57, -686). Eve put it back on her way up and was out seven seconds later (2027-01-01 11:36).
+  - [ ] Verify live: take a step with an opening beside it.
+- Learning from being stuck (asked for on 2026-12-31) is now the first milestone under “From scripts to agents that learn and decide”.
 - [x] Being teleported while swimming ends the session: the goal is suddenly too far away ("invalid-command", 2026-12-31). He should look around and go on. Shown in a test.
 - [x] Let the closet grow when a chest in it is full, and give minerals, soil and mob drops chests of their own (decisions 407 and 408, asked for on 2026-12-31). Seen live: all three were put up, and seeds and plants got another chest each (2027-01-01, `experiment_003`).
   - [ ] New piles along the wall, when every pile is three high.
@@ -546,8 +596,9 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
   - [x] The same for exploring, with the walk home and a rest from it (decision 439). Shown in simulation.
   - [ ] Verify live: Eve comes home by herself after about 24 minutes, and works at home before she goes out again.
   - [x] The same for mining, the tree farm, sorting and pressing. Shown in simulation for mining.
-  - [ ] Verify live: Adam ends a mining trip because he has had enough, or stays longer than Eve.
-  - [ ] Let somebody who loves mining stay longer than the actions for one trip allow (`mine.trip` and `expedition.actions`).
+  - [x] Verify live: Adam ended two mining trips of his own because he had enough, at 12:59 and 13:43 on 2027-01-01.
+  - [x] Let somebody who loves mining stay longer than the actions for one trip allow. `timing.json` decides (decision 443). Shown in simulation.
+  - [x] Verify live: Adam went by himself at 12:43 on 2027-01-01, dug for about 15 minutes, came up with “that's enough digging for me” and brought 5 diamonds and 8 raw gold.
   - [ ] The same for building, once they build.
   - [ ] Whoever likes the work more goes first.
   - [ ] Who likes it very much goes on to the end, and may enlarge the field when Caesar allows it.

@@ -110,7 +110,6 @@ class Mine:
         self.main = None, []  # The main way down, and what it was worked out from.
         self.hollow = None, set(), []  # The same for natural caves.
         self.stairs = []  # Ways he dug further down, like tunnels.
-        self.broken = set()  # Holes where a step of his stairs used to be.
         self.unseen = set()  # Places he could walk to, but has not seen from close by.
         self.room, self.nooks = None, []  # The room he made, and places where none could be.
         self.tries, self.reviewed = {}, None  # How often he gave up on an ore, and the trip on which he went over them.
@@ -258,12 +257,8 @@ class Mine:
     def mend(self, seen, barred, here, far):
         """Forget places that are not there any more, and learn which steps cannot be climbed. He sees all places up to `far` that he can walk to."""
         for x, y, z in seen:
-            # Where he can stand here, there is no ground for him a block higher or lower. So a step above it is gone.
-            for p in ((x, y+1, z), (x, y-1, z)):
-                if p in self.places and p not in seen:
-                    self.places.discard(p)
-                    if p[1] > y:
-                        self.broken.add((x, y, z))
+            # Where he can stand here, there is no ground for him a block higher or lower.
+            self.places -= {(x, y+1, z), (x, y-1, z)}-seen
             for dx, dz in WAYS.values():
                 p = x+dx, y, z+dz
                 # Nothing keeps him from the block beside him but a wall, or a hole in the floor.
@@ -314,6 +309,17 @@ class Mine:
                     cost[side], parent[side] = total, place
                     heapq.heappush(queue, (total, side))
         return cost, parent
+
+    def gaps(self, here, top):
+        """Where one block would join the ways from here with those from the top, as on stairs with a step gone. Return pairs of where to stand and the hole, nearest first."""
+        below, above = self.costs(here)[0], self.costs(top)[0]
+        found = []
+        for x, y, z in below:
+            for dx, dz in WAYS.values():
+                a, b = x+dx, z+dz
+                if (a, y+1, b) not in below and any(p in above for p in ((a, y+1, b), *((a+i, y+1+h, b+k) for i, k in WAYS.values() for h in (-1, 0, 1)))):
+                    found.append(((x, y, z), (a, y, b)))
+        return sorted(found, key=lambda pair: below[pair[0]])
 
     @staticmethod
     def trace(parent, goal):

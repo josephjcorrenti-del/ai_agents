@@ -12,7 +12,7 @@
   "work": {
     "farm":    {"lead": "caesar",   "interest": "farming",    "minutes": 6,  "ask": ["ordered", "interest", "short", "waiting", "health", "daylight"]},
     "trees":   {"lead": "caesar",   "interest": "farming",    "minutes": 8,  "ask": ["ordered", "interest", "waiting", "health", "daylight"]},
-    "mine":    {"lead": "caesar",   "interest": "mining",     "minutes": 12, "ask": ["ordered", "interest", "short", "waiting", "health"]},
+    "mine":    {"lead": "caesar",   "interest": "mining",     "minutes": 12, "actions": 360, "ask": ["ordered", "interest", "short", "waiting", "health"]},
     "explore": {"lead": "caesar",   "interest": "exploring",  "minutes": 15, "ask": ["ordered", "interest", "waiting", "health", "daylight"]},
     "stock":   {"lead": "caesar",   "interest": "collecting", "minutes": 8,  "ask": ["ordered", "whole"], "whole": true},
     "make":    {"lead": "caesar",   "interest": "building",   "minutes": 5,  "ask": ["ordered", "whole"], "whole": true},

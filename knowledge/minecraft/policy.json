@@ -138,6 +138,23 @@
       "patience": 100
     }
   },
+  "deciding": {
+    "mode": "weigh",
+    "weights": {"need": 3, "interest": 2, "experience": 1.5, "curiosity": 0.5, "turn": 2, "risk": -1, "effort": -1.5},
+    "effort": {"stock": 0.9, "explore": 0.6, "mine": 0.5, "trees": 0.4, "farm": 0.3, "sort": 0.3, "press": 0.2, "smelt": 0.1, "make": 0.1, "tool": 0.1},
+    "use": {"smelt": 0.6, "tool": 0.8, "make": 0.5, "sort": 0.4, "press": 0.3, "trees": 0.3, "explore": 0.1},
+    "risk": {"mine": 0.4, "explore": 0.3, "stock": 0.3, "farm": 0.1, "trees": 0.1},
+    "counts": ["mine", "stock", "make", "tool"], "outdoors": ["explore", "farm", "trees", "stock"],
+    "food": 32, "turn_minutes": 120, "fade_hours": 3, "dusk_minutes": 3,
+    "words": {"need": "we need it", "interest": "I like doing it", "experience": "it went well before", "curiosity": "I want to see what comes of it", "turn": "nobody has done it for a while", "risk": "it is safe", "effort": "it is little work"}
+  },
+  "stuck": {
+    "repeats": 3, "near": 3, "minutes": 30, "forget_minutes": 60, "moved": 4, "away": 16,
+    "ignore": ["risky", "exposed", "weary", "tired", "buried", "dangerous", "dark", "monsters", "hungry"],
+    "options": ["climb_out", "ashore", "step_off", "look_again", "open_ground", "other_side", "home"],
+    "names": {"climb_out": "climb out of the mine", "ashore": "swim to land", "step_off": "step off the field", "look_again": "look around again", "open_ground": "walk to open ground", "other_side": "try another side", "home": "go home first"}
+  },
+  "comeback": {"minutes": 10, "tries": 3, "calm_minutes": 30, "health": 18, "heal_minutes": 10},
   "shelter": {"dusk": 12000, "steps": 12, "attempts": 14, "retry": 60, "bed_seconds": 300, "blocks": 12, "seek": 32},
   "council": {
     "files": "",
@@ -507,6 +524,11 @@
     "replies": {
       "coming": "On my way.",
       "arrived": "I'm here.",
+      "other_way": "This leads nowhere. I'll try something else: {what}.",
+      "taught": "Good to know from {who}, this helps here: {what}.",
+      "lesson": "I learned something: when I'm stuck like that, it helps to {what}.",
+      "at_wits_end": "I've tried all I know and I'm still stuck. Can you help me?",
+      "back_again": "I'm back. I'll eat and get well before I go on.",
       "stopped": "Stopping here.",
       "idle": "I'm not going anywhere.",
       "unseen": "I can't see you from here. Come a bit closer.",
@@ -557,6 +579,7 @@
       "unlocated": "I can't see where you are. Say it like this: mark -10 64 20 as {item}.",
       "mineless": "I don't know where the mine is. Stand at the top of it and say \"this is the mine\".",
       "idea_mine": "We're low on {item}. Look for it in the mine, {me}.",
+      "idea_mine_try": "We have enough, but more {item} would be good. Look in the mine, {me}.",
       "idea_mine_more": "We have enough, but least of {item}. Look for more in the mine, {me}.",
       "idea_explore": "We do not know all the land yet. Have a look around, {me}.",
       "famished": "I have nothing left to eat, so I'm going home first.",
@@ -741,6 +764,7 @@
       "tidied": "I have nothing to put away.",
       "farming": "I'll work on the {item}.",
       "enough_work": "That's enough for now. The rest is left for later, or for somebody else.",
+      "chosen_why": "I chose it because {why}.",
       "chosen_time": "I give it about {n} minutes.",
       "step_mended": "A step of the stairs was gone at {x} {y} {z}. I put it back.",
       "enough": "That's enough farming for me. Some of the {item} is left for later, or for somebody else.",

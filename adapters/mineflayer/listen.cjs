@@ -2,7 +2,7 @@
 // Hear one authorized player and speak in chat. Meaning is decided by the planner, not here.
 const reach = 64 // How far away a player is reported who may be walked to.
 const farthest = 160 // Nobody further away is ever reported.
-const allowance = 300 // World actions permitted after each heard message.
+const allowance = 480 // World actions permitted after each heard message.
 const renewals = 5 // How often the planner may go on with a remembered order before the owner speaks again.
 
 function ears(bot, speaker) {
