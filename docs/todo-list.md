@@ -479,7 +479,7 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
 - [ ] Move more rules from code to JSON: the order of chores, what counts as a goal, the groups of the closet.
 - [x] Measure the closet from its sign: door, floor and height (2026-12-31). It fits the real room.
 - [x] “Set up the closet”: Hermione tells her plan, and the agent puts up the chests with their signs (decisions 393, 398, 402). Seen live: all 20 stand (2026-12-31).
-- [x] Move the things into the closet, take down the signs outside and pick up the empty chests there. Private ones stay. Seen live: Adam moved about 740 stacks in a little over an hour and nothing got lost (2026-12-31).
+- [x] Move the things into the closet, take down the signs outside and pick up the empty chests there. Private ones stay. Seen live: Adam moved about 740 stacks in a little over an hour (2026-12-31). Every load he took arrived. 256 cobblestone were gone from a chest before he opened it; ask the owner whether they took them.
 - [ ] Danger and night while somebody is in the closet.
 - [ ] Use the owner's auto-furnace near home, at (-84, 65, -720) (asked for on 2026-12-31). Two furnaces run by hoppers, with three double chests and a sign on each: "Unsmelted" on top at y 67, "Fuel" at the side at y 66, "Smelted" at the bottom at y 63.
   - [ ] Understand the three signs. Agents say now that they can't tell what they mean, and leave the chests alone. That must stay so for sorting and for the closet: nothing is tidied out of them, and they are never picked up.
