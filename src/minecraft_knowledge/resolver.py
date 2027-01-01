@@ -312,4 +312,5 @@ def resolve(version=None, *, edition=None, rules=None, world=None, agent=None, r
         layers.append(override(root, "world", world))
     if agent is not None:
         layers.append(override(root, "agent", agent))
-    return compose(mechanics, load(root, index["policy"]), layers, root)
+    policy = load(root, index["policy"]) | ({"timing": load(root, index["timing"])} if "timing" in index else {})
+    return compose(mechanics, policy, layers, root)

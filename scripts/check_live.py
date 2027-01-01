@@ -290,6 +290,10 @@ SCENARIOS = {
     # Eve chooses to look around, with explorers and files of her own.
     "Eve explores by herself": (dict(orders=2, seconds=60, policy=merge(resolve(DEFAULT.version, agent="eve").policy, dict(ALERT, requests=dict(name="Agent"))),
         containers={"-3,64,-3": dict(stone_pickaxe=1, bread=5)}, stock=dict(stone_pickaxe=1, iron_sword=1, bread=4), player=farmhand(("stop", 6))), "eve", None),
+    "his own trip is no order": (dict(orders=3, seconds=60, policy=dict(ALERT, initiative=dict(idle_seconds=5, priority=["explore"]), expedition=dict(actions=12), campaign=dict(idle_seconds=1, retry_seconds=1)),
+        containers={"-3,64,-3": dict(stone_pickaxe=1, bread=5)}, stock=dict(stone_pickaxe=1, iron_sword=1, bread=4), player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(told=["enough for one go", 1], wait=30000, say="Agent, where are you?")]), says="That's enough for one go", unsaid="Back to work"), "back_home", None),
+    "has explored enough": (dict(orders=2, seconds=100, policy=dict(ALERT, timing=dict(least=.05, work=dict(explore=dict(minutes=.1))), initiative=dict(idle_seconds=5, priority=["explore"])),
+        containers={"-3,64,-3": dict(stone_pickaxe=1, bread=5)}, stock=dict(stone_pickaxe=1, iron_sword=1, bread=4), player=farmhand(), says="enough exploring for now"), "back_home", None),
     "signed out inside his blocks": (dict(time=12500, stock=dict(dirt=16), untouched=True, player=dict(at=[9.5, 64, .5], script=[]), seconds=20, cut=True,
         later=[dict(wait=60, time=1000), dict(COME, wait=300)]), None, True),
     "his blocks on uneven ground": (dict(time=12500, stock=dict(cobblestone=6, dirt=6, stone_pickaxe=1), blocks={"1,64,0": "short_grass", "-1,64,0": "oak_log", "0,64,-1": "torch"},
@@ -597,6 +601,11 @@ SCENARIOS = {
     "goes back to the mine by himself": (dict(MINER, advised=True, orders=4, policy=dict(ALERT, mine=dict(trip=8), initiative=dict(idle_seconds=5, priority=["tidy", "press", "sort", "farm", "make", "tool", "mine"])), containers={"-3,64,-3": dict(cobblestone=70, torch=40, stone_pickaxe=3, bread=9, coal=10, wheat_seeds=9, iron_sword=1, crafting_table=1)},
         player=miner(dict(replies=15, say="Agent, stop"))),
         [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned", "Caesar idea_mine", "withdrew", "Caesar room_short", "descending", "Cortes tunnel", "stopped"], None),
+    "puts back a step that is gone": (dict(MINER, orders=3, policy=SHORT, player=miner(dict(told=["Dig north", 1], lay={"21,48,0": "air"})), says="A step of the stairs was gone at 21 48 0"),
+        [*OUTSET, "Magellan tunnel", "ascending", "step_mended", "mined", "returned"], None),
+    "has had enough of mining": (dict(MINER, orders=4, seconds=150, policy=dict(ALERT, mine=dict(trip=60), timing=dict(least=.01, work=dict(mine=dict(minutes=.02))), interests=dict(mining=.2), initiative=dict(idle_seconds=5, priority=["tidy", "mine"])),
+        containers={"-3,64,-3": dict(cobblestone=70, torch=40, stone_pickaxe=3, bread=9, coal=10, iron_sword=1, crafting_table=1)},
+        player=miner(dict(told=["Back from the mine", 2], say="Agent, stop")), says="I'm coming up: that's enough digging for me."), None, None),
     "wins a fight in the mine and goes on": (dict(MINER, orders=3, policy=SHORT, mobs=[dict(name="zombie", at=[24.5, 47, .5])], player=miner()),
         [*OUTSET, "fighting*", "safe", "Magellan tunnel", "ascending", "mined", "returned"], None),
     "leaves the mine for a creeper": (dict(MINER, orders=3, policy=SHORT, mobs=[dict(name="creeper", at=[25.5, 46, .5])], player=miner()), None, None),
@@ -822,6 +831,10 @@ SCENARIOS = {
     "no saplings to plant": (dict(orders=2, containers={"-3,64,-3": {}}, player=farmhand(("plant trees", 1))), ["settled", "farming", "saplingless"], None),
     "plants trees by himself": (dict(orders=2, seconds=80, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=8)}, stock=dict(oak_sapling=2, stone_pickaxe=1, iron_sword=1),
         planted="oak_sapling", player=farmhand()), None, None),
+    "has had enough of farming": (dict(orders=2, seconds=60, policy=dict(ALERT, timing=dict(least=.01, work=dict(farm=dict(minutes=.05))), interests=dict(farming=.2)), containers={"-3,64,-3": dict(oak_log=16, coal=8)},
+        stock=dict(stone_pickaxe=1, iron_sword=1), blocks=plot(lambda x, z: "wheat:7"), player=farmhand(), says="enough farming for me"), None, None),
+    "farms to the end for the owner": (dict(orders=2, seconds=80, policy=dict(ALERT, initiative=dict(idle_seconds=30), timing=dict(least=.01, work=dict(farm=dict(minutes=.05))), interests=dict(farming=.2)), containers={"-3,64,-3": {}},
+        blocks=plot(lambda x, z: "wheat:7"), player=farmhand(("work on the farm", 1)), says="Done with the wheat: 64 cut, 64 planted"), None, None),
     "finds the farm by himself": (dict(orders=3, seconds=110, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=8)}, stock=dict(stone_pickaxe=1, iron_sword=1),
         blocks=plot(lambda x, z: "wheat:7" if x == 4 else "wheat:3"), player=farmhand(("where are you", 1))),
         ["settled", "whereabouts", "Hermione counting", "Caesar idea_farm", "farming", "farmed", "returned"], None),
@@ -919,6 +932,11 @@ SCENARIOS = {
         signs=FITTED["signs"] | {"28,64,0": dict(facing="south", text="Tree farm")},
         containers={"-3,64,-3": dict(egg=9), "43,64,-6": {}, "43,64,-7": {}, "43,64,-9": {}, "43,64,-10": dict(oak_sapling=3)},
         player=farmhand(("take stock", 1), ("plant oak", 3))), None, None),
+    "follows the owner into the closet": (dict(FITTED, orders=3, seconds=90, containers={"-3,64,-3": {}, "43,64,-6": {}, "43,64,-7": {}, "43,64,-9": {}, "43,64,-10": {}},
+        player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(to=[40.5, 64, 1.5], say="Agent, follow me", replies=1), dict(to=[47.5, 64, -9.5], told=["I'm here", 1], say="Agent, follow me")])), None, True),
+    "follows the owner out of the closet": (dict(FITTED, orders=4, seconds=110, containers={"-3,64,-3": {}, "43,64,-6": {}, "43,64,-7": {}, "43,64,-9": {}, "43,64,-10": {}},
+        player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(to=[40.5, 64, 1.5], say="Agent, follow me", replies=1), dict(to=[47.5, 64, -9.5], told=["I'm here", 1], say="Agent, follow me"),
+            dict(to=[36.5, 64, 3.5], told=["I'm here", 2], say="Agent, come here")])), None, True),
     "starving outside the closet": (dict(FITTED, orders=2, seconds=70, food=5, policy=ALERT,
         containers={"2,64,-3": dict(egg=9), "-3,64,-3": dict(cobblestone=9), "0,64,-5": dict(oak_log=3), "3,64,-5": dict(dirt=3), "43,64,-6": {}, "43,64,-7": {}, "43,64,-9": {}, "43,64,-10": dict(bread=20)},
         player=dict(farmhand(("get food", 1)), at=[1.5, 64, .5]), says="I have food now"), None, None),
@@ -1285,6 +1303,8 @@ def run(name):
         talk, replies = order == sorted(order) and order[-1] < 999, None
     elif replies in ("wider", "close"):
         talk, replies = placed and any("You may go up to 96 blocks from home now" in line for line in told) == (replies == "wider"), None
+    elif replies == "back_home":  # However his trip ended, he is at home again.
+        talk, replies = placed and math.hypot(x, z) <= 12, None
     elif replies == "charting_on":  # Twice, and with every direction left to one of the explorers.
         talk, replies = placed and told.count(known["charting_on"]) == 2 and any(" I'm charting the " in line for line in told), None
     elif replies == "landfall":  # Over the water, a look around, and home again.

@@ -7,5 +7,6 @@
       "file": "minecraft/java-1.21.1.json"
     }
   ],
-  "policy": "minecraft/policy.json"
+  "policy": "minecraft/policy.json",
+  "timing": "minecraft/timing.json"
 }

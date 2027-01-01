@@ -110,6 +110,7 @@ class Mine:
         self.main = None, []  # The main way down, and what it was worked out from.
         self.hollow = None, set(), []  # The same for natural caves.
         self.stairs = []  # Ways he dug further down, like tunnels.
+        self.broken = set()  # Holes where a step of his stairs used to be.
         self.unseen = set()  # Places he could walk to, but has not seen from close by.
         self.room, self.nooks = None, []  # The room he made, and places where none could be.
         self.tries, self.reviewed = {}, None  # How often he gave up on an ore, and the trip on which he went over them.
@@ -257,6 +258,12 @@ class Mine:
     def mend(self, seen, barred, here, far):
         """Forget places that are not there any more, and learn which steps cannot be climbed. He sees all places up to `far` that he can walk to."""
         for x, y, z in seen:
+            # Where he can stand here, there is no ground for him a block higher or lower. So a step above it is gone.
+            for p in ((x, y+1, z), (x, y-1, z)):
+                if p in self.places and p not in seen:
+                    self.places.discard(p)
+                    if p[1] > y:
+                        self.broken.add((x, y, z))
             for dx, dz in WAYS.values():
                 p = x+dx, y, z+dz
                 # Nothing keeps him from the block beside him but a wall, or a hole in the floor.

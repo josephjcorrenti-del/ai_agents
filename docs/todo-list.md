@@ -431,7 +431,10 @@ The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 
 - [x] Understand "follow me" as "come here" (decision 411, asked on 2026-12-30).
 - [x] Do not slow down beside water, at the farm and at corners, and do not duck in doors (decisions 426 to 428, asked for on 2027-01-01). On a copy of the land at home the way along the shore takes 2.6 seconds instead of 5.8.
 - [ ] Verify live: walking along the water and through the door of the closet.
-- [ ] Verify live: "follow me".
+- [x] Verify live: "follow me" in the open. Adam came within sight of the owner, but not through the closet door (2027-01-01).
+- [x] Follow the owner through the door of the closet, in and out (decision 440). Shown in simulation.
+- [ ] Verify live: "follow me" into the closet and out again.
+- [ ] The same for any other door. He must also find out again afterwards.
 - [ ] Really follow the owner about until told to stop.
 - [x] Verify live: the lower part of the big cave, from about (-49, 25, -676), with the limit of 40 blocks (decision 366). Two trips without a fight, 6 raw iron (2026-12-30, `experiment_003`).
 - [ ] Note cave openings on the surface while exploring, and begin with those.
@@ -511,6 +514,7 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
 - [x] Verify live: Eve fetches food from the closet when she is hungry. Five bread within 20 seconds, then she ate and went exploring (2027-01-01, `experiment_003`).
 - [ ] Come back after signing out badly hurt. Eve left at 02:41 because of a creeper, at (-683, 76, -429), and was gone until the owner started her again at 06:23 (2027-01-01). The services do not come back by themselves after that either, on purpose (decision 399), so the owner has to settle when it is safe to.
 - [ ] Find out why Adam looks for a way to the top chests in the closet and finds none: 40 times at (-67, 65, -750), (-70, 65, -750) and (-74, 65, -744) on the night of 2027-01-01.
+- [x] Notice that a step of the stairs in the mine is gone, and put it back (decision 442). On 2027-01-01 Adam tried the same way 13 times and gave up, because the map still showed the step. Shown in simulation.
 - [ ] Learn from being stuck, instead of trying the same thing again (asked for on 2026-12-31, after Adam stood in seagrass for 20 minutes).
   - [ ] Notice it: the same step refused several times at the same spot, for the same reason.
   - [ ] Then try something else that is safe, such as another direction, walking instead of swimming, or standing on another side.
@@ -536,8 +540,16 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
 - [x] Take up exploring again as soon as Caesar can widen the limit, instead of resting for up to a day (2026-12-31).
 - [ ] Simulate a wider step for tunnels and for caves, and see all three live.
 - [ ] Time for a piece of work by interest (asked for on 2027-01-01). Somebody who cares little for farming may leave the field half done. Bartram, a farmer who may join later, goes on until it is done and may make it larger.
-  - [ ] Each agent has an interest in every kind of work, in their own JSON file. Caesar sets the time for each kind in `policy.json`, and the interest makes it shorter or longer.
-  - [ ] When the time is up he finishes the piece in hand, puts the harvest away and says so. The rest stays open, and whoever likes it more goes first.
+  - [x] For farming: an interest in the agent's own JSON file, a time from Caesar in `policy.json`, and a clean stop when it is over (decision 438). Shown in simulation.
+  - [x] Verify live: Eve farmed by herself from 08:46 to 08:49 and had enough then. 65 beets and 11 sugar cane, and the rest was left (2027-01-01).
+  - [x] The questions for it in a file of their own, `timing.json`, and walked through before every piece of work (decision 438).
+  - [x] The same for exploring, with the walk home and a rest from it (decision 439). Shown in simulation.
+  - [ ] Verify live: Eve comes home by herself after about 24 minutes, and works at home before she goes out again.
+  - [x] The same for mining, the tree farm, sorting and pressing. Shown in simulation for mining.
+  - [ ] Verify live: Adam ends a mining trip because he has had enough, or stays longer than Eve.
+  - [ ] Let somebody who loves mining stay longer than the actions for one trip allow (`mine.trip` and `expedition.actions`).
+  - [ ] The same for building, once they build.
+  - [ ] Whoever likes the work more goes first.
   - [ ] Who likes it very much goes on to the end, and may enlarge the field when Caesar allows it.
   - [x] Settle with the owner: his orders are always done to the end, Adam has a medium interest in farming and Eve a low one (decisions 434 and 435).
 - [ ] Feelings about the owner, later: note which work was ordered and how much the agent cares for it, and let that shape how they feel about the owner (decision 436).

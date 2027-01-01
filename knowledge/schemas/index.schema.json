@@ -82,6 +82,9 @@
     },
     "policy": {
       "$ref": "#/$defs/file"
+    },
+    "timing": {
+      "$ref": "#/$defs/file"
     }
   },
   "$defs": {

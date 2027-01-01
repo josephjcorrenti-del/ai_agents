@@ -474,6 +474,11 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 435 | For farming Adam has a medium interest and Eve a low one (owner, 2027-01-01). Interests use the scale from 0 to 1 of the files in `knowledge/personalities`. |
 | 436 | What the owner makes an agent do counts later in how that agent feels about the owner (owner, 2027-01-01). It never changes whether an order is followed. |
 | 437 | Each of the eight explorers has a fairy of its own colour: Magellan azure, Columbus amber, Cortes coral, Buzz lime, Bell mint, Baret violet, Coleman fuchsia, Ride pearl (`assets/fairies/colors.json`). |
+| 438 | How long an agent keeps at work they chose themselves is worked out before they begin, by the questions in `knowledge/minecraft/timing.json`. Each kind of work has somebody who leads it, Caesar or Hermione, with the minutes they allow for a middling interest, and its own relevant questions: whether it was ordered, how much the agent cares for it, whether we are short of it, whether other work waits, whether the agent is hurt and how much daylight is left (owner, 2027-01-01). When the time is over, the piece in hand is finished, the yield is put away, and the rest stays open to everybody. From an interest of 0.9 on there is no limit. Making, fetching, smelting and putting away are short and only of use when finished, so they have none. |
+| 439 | After exploring, or when the actions for it are used up, an agent goes home and stays for `rest_minutes` (45), because there is work too (owner, 2027-01-01). Something at the edge of the known land is always charted first. The same holds for their own goal to find new land. Such a trip is not kept as an order, or Caesar would send them out again a minute later. |
+| 440 | When the owner calls an agent and only one of them is inside the closet, the agent goes through its door. Other doors he does not know yet. |
+| 441 | The interests now: Adam 0.8 in mining, Eve 0.8 in exploring, 0.3 in mining and 0.2 in farming, and 0.5 in everything else. They stand in `knowledge/agents/<name>.json`, and the 0.5 in `policy.json`. |
+| 442 | A step of the stairs that is gone is put back with rubble, also when somebody else took it. |
 
 ## Earlier IDs
 

@@ -120,6 +120,7 @@ is optional.
 - “Stop” and “continue” also work without a name. “Adam, what are you doing?” lists open orders too.
 - “Adam, stop” ends any order. He stops within about two blocks while walking, and between
   actions while working. He finishes and climbs out of a staircase first. “Come here” interrupts work.
+- How long somebody works on their own is worked out before they begin, by the questions in `knowledge/minecraft/timing.json`. Caesar or Hermione gives the minutes for each kind of work, and the answers make it longer or shorter. How much an agent cares for it stands under `interests` in `knowledge/agents/<name>.json`, from 0 to 1. Your orders are always done to the end.
 - Caesar remembers an order until it is done, also after a restart. When Adam has been idle for 45 seconds he
   gets it back. After a failure Caesar waits longer each time, and after five attempts he sets it aside.
   “Stop” pauses it, “continue” resumes it and “forget it” drops it. Without a word from you he resumes orders at

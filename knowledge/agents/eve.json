@@ -20,6 +20,11 @@
         "west": "ride"
       }
     },
+    "interests": {
+      "mining": 0.3,
+      "exploring": 0.8,
+      "farming": 0.2
+    },
     "initiative": {
       "priority": [
         "tidy",

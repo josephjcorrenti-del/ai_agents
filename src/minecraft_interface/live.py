@@ -17,6 +17,7 @@ from ai_agent_core.task_core import State, TaskBlocked
 from minecraft_agent_core.production import production
 from minecraft_agent_core.farm import Farming, Planting, batches, circuit, claim, meadow, near, places, square, stand, standing as grows, strays, within
 from ai_agent_core.diary import Diary
+from ai_agent_core.timing import walk_through
 from ai_agent_core.goals import Goals
 from ai_agent_core.ranges import Ranges
 from minecraft_agent_core import advice
@@ -42,6 +43,10 @@ SMELTER = ("ore", "fuel", "smelted")  # What the signs at a furnace that runs by
 FACING = {(0, -1): "north", (0, 1): "south", (-1, 0): "west", (1, 0): "east"}
 NEARLY = "I nearly died there"  # Why an order waits for the owner's word.
 SEA = "swimming"  # How the order to swim out is remembered.
+
+
+class Sated(TaskBlocked):
+    """He has done his share of work he cares little for. The rest is left for others, or for later."""
 
 
 class Weary(TaskBlocked):
@@ -89,6 +94,7 @@ class Mapping:
         self.charted = None  # Size of the land already reported.
         self.entry, self.finished, self.trouble = None, False, ""
         self.nowhere = False  # Nothing is left that he can reach.
+        self.edge = False  # Whether he has been where the chart ends.
 
 
 def listed(items):
@@ -256,6 +262,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     free, own, eager = True, False, False  # May find work for himself, is doing such work, and need not wait to begin.
     besieged = False  # A creeper stands outside his shelter, and he waits until it is gone.
     idled = [0]  # Stages in a row that brought nothing into the closet.
+    allowed = until = None  # How many minutes he gives the work at hand, and when they are over. None for as long as it takes.
+    waiting, paused = (), (None, None)  # The kinds of work that could be done now, and the time left for sorting that goes on after a pause.
     moving = False  # There is more to do in the closet: to set it up, or with "sort" to sort what is in it. He goes on by himself, with a new allowance of actions each time.
     kiln = None  # The metal he was told to smelt, or "" for all of it. He goes on with that until nothing is left.
     pressing = []  # Orders that ended work he had chosen himself.
@@ -321,6 +329,35 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     model = None
     if knowledge.policy["advice"]["mode"] != "off":
         model = inference_core.connect(getattr(config, "inference", None), seconds=knowledge.policy["advice"]["seconds"])
+
+    def reckon(wanted):
+        """The first step of every piece of work: how long to keep at it. The questions for that are in the knowledge files."""
+        nonlocal allowed, until
+        rules, name = knowledge.policy["timing"], wanted[0] if isinstance(wanted, tuple) else wanted
+        kind = {Farming: "farm", Planting: "trees", Mining: "mine", Mapping: "explore", Campaign: "make", Errand: "stock"}.get(type(wanted)) or {"mining": "mine", "chart": "explore"}.get(name, name)
+        allowed = until = None
+        if kind not in rules["work"]:
+            return
+        short = None
+        if own and kind == "farm":
+            short = not fed(Counter(totals(body["inventory"]))+Counter(at_hand()), knowledge)
+        elif own and kind == "mine" and getattr(wanted, "goal", None) in knowledge.policy["mine"]["wants"]:
+            short = plenty(wanted.goal, wealth(), knowledge.policy["mine"]) < 1
+        left = (knowledge.policy["shelter"]["dusk"]-link.time)/1200  # So many ticks are a minute.
+        facts = dict(ordered=not own, short=short, waiting=bool(set(waiting)-{kind, "explore", "mine"}), health=body.get("health"), daylight=None if left <= 0 else left)
+        allowed, answers = walk_through(kind, facts, rules, knowledge.policy["interests"])
+        for question, answer in answers:
+            print(f"  {question} {('yes' if answer else 'no') if isinstance(answer, bool) else round(answer, 1)}")
+        print(f"  {rules['work'][kind]['lead'].capitalize()}: {kind}, " + ("until it is done" if allowed is None else f"{allowed:.1f} minutes"), flush=True)
+
+    def begin_work():
+        """He has arrived, so the time starts to count."""
+        nonlocal until
+        if allowed is not None and until is None:
+            until = monotonic()+allowed*60
+
+    def time_up():
+        return until is not None and monotonic() > until
 
     def dark():
         """Night, or a storm that is as good as one."""
@@ -632,6 +669,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             left = [plural(i["goal"].removeprefix("$"), i["quantity"]) for i in assignments.items]
             if own and doing:
                 await say("chosen", item=doing)
+                if allowed is not None:
+                    await say("chosen_time", n=ceil(allowed))
             if left:
                 await say("pending", by=planner, items=", ".join(left))
             elif not (own and doing):
@@ -813,10 +852,30 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     async def come():
         if owner_at and mine.inside(tuple(floor(n) for n in owner_at)):
             return await follow_down(owner_at)
+
+        async def through():
+            """Go through the door of the closet when only one of them is inside. Return whether he did and what ended it early."""
+            _, events = await execute(None, "survey", None)
+            owner = (events[-1]["result"].get("speaker") or {}).get("position")
+            if not owner or not await measured(owner) or in_closet(owner) == in_closet(body["position"]):
+                return False, None
+            ending = await cross(owner)
+            return ending is None, ending
+
+        _, ending = await through()
+        if ending in ("stop", "danger", "night"):
+            return await stopped(ending)
         order, state, ending = await walk()
-        for _ in range(2):
+        for _ in range(3):
             if state == State.SUCCEEDED or ending or disturbed() or order.reason not in ("water", "blocked"):
                 break
+            # The owner may have gone in since, or from far away he could not tell where the walls are.
+            passed, ending = await through()
+            if ending in ("stop", "danger", "night"):
+                return await stopped(ending)
+            if passed:
+                order, state, ending = await walk(quiet=order.announced)
+                continue
             try:
                 met, ending = await swim_over()
             except TaskBlocked as exc:
@@ -1060,6 +1119,23 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             goal = min(outside, key=lambda p: cost[p] + (gap(p, site["position"]) if site else 0))
             await tread(yard.way(standing(), goal))
 
+    async def mend_step():
+        """Put back a step of the stairs that is gone. Return whether he could."""
+        cost, parent = mine.costs(standing())
+        for hole in sorted(mine.broken, key=lambda p: gap(p, standing())):
+            x, y, z = hole
+            stand = min((p for dx, dz in WAYS.values() if (p := (x+dx, y, z+dz)) in cost and hole not in mine.trace(parent, p)), key=cost.get, default=None)
+            if stand is None or len(way := mine.trace(parent, stand)) > 1 and not await tread(way):
+                continue
+            passed, events = await execute(None, "plug", dict(cell=list(hole), step=True))
+            if passed and events[-1]["result"]["plugged"]:
+                mine.broken.discard(hole)
+                mine.places.discard(hole)
+                await look_below()
+                await say("step_mended", **dict(zip("xyz", hole)))
+                return True
+        return False
+
     async def climb_out():
         """Go up to where the mine begins. Return what ended it early."""
         for _ in range(12):
@@ -1082,6 +1158,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 await look_below()
                 mine.shut.clear()
                 if (way := mine.way(standing(), top)) is None:
+                    if await mend_step():
+                        continue
                     raise blocked("mine_exit")
             if dark():
                 # Up there are the monsters of the night, so he stays below the first steps.
@@ -1851,6 +1929,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if spent - begun >= rules["actions"] or spent >= knowledge.policy["expedition"]["actions"]:
                 job.why = because("trip_over")
                 return None
+            begin_work()
+            if time_up() and job.visit != "leaving":
+                if leave(because("time_up")):
+                    return None
+                continue
             # Both limits count: the one for the mine, and the one for the whole order with all he did at home before.
             left = min(rules["actions"]-(spent-begun), knowledge.policy["expedition"]["actions"]-spent)
             if left <= 4*posts["errand"] and mine.ready() and job.visit != "leaving" and "leaving" not in job.done:
@@ -2676,8 +2759,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 return await stopped(ending)
             if ending := await check_chests(knowledge.policy["initiative"]["check_minutes"], None):
                 return None if ending == "lost" else await stopped(ending)
+            begin_work()
             for _ in range(knowledge.policy["chests"]["loads"]):
-                if spent >= knowledge.policy["expedition"]["actions"]*3//4 or not (load := to_press()):
+                if time_up() or spent >= knowledge.policy["expedition"]["actions"]*3//4 or not (load := to_press()):
                     break
                 name, blocks = load
                 # As much as fits into his bag, with some room left for the blocks.
@@ -2759,7 +2843,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     async def sort(item=None):
         """Bring what lies in the wrong chest where it belongs, and gather what we have a lot of in chests of its own.
         With an `item` only that. In the closet he goes on with the rest by himself. Return what ended it early."""
-        nonlocal moving
+        nonlocal moving, paused
         moving, later, stood = False, False, 0
         if sites.home(config) is None:
             return await say("homeless")
@@ -2777,7 +2861,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if ending := await check_chests(knowledge.policy["initiative"]["check_minutes"], None):
                 return None if ending == "lost" else await stopped(ending)
             await execute(None, "survey", None)  # The signs may be newer than the last look into the chests.
+            begin_work()
             for _ in range(knowledge.policy["chests"]["loads"]):
+                if time_up():
+                    await say("enough_work")
+                    break
                 if spent >= knowledge.policy["expedition"]["actions"]*(2 if closet_spots() else 3)//4:
                     later = bool(closet_spots())
                     break  # A load for the closet takes more steps.
@@ -2852,7 +2940,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 if ending:
                     return await stopped(ending)
                 if later and (stood or +moved or +cleared or +boxed):
-                    moving = "sort"
+                    moving, paused = "sort", (allowed, until)
             for key, found in (("unmixed", cleared), ("boxed", boxed)):
                 if +found:
                     await say(key, items=listed(dict(found.most_common(6))) + (" and more" if len(found) > 6 else ""))
@@ -3926,6 +4014,17 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         site, rules, side = sites.home(config), chart.rules, job.heading
         origin = tuple(site["position"]) if site else job.start
         misses = Counter()
+        if site:
+            begin_work()
+
+        async def turn_back(reply):
+            """Go home from a trip of his own, and stay there for a while. Return what ended it early."""
+            diary.rest("outing", knowledge.policy["initiative"]["rest_minutes"])
+            await say(reply)
+            ending = await attend("own")  # The way home may be long, so it gets actions of its own.
+            if not ending:
+                _, ending = await go_home()
+            return await stopped(ending) if ending else None
 
         async def announce(reply, direction, **values):
             if job.told != (reply, direction):
@@ -3936,6 +4035,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             while True:
                 if ending := disturbed() or (typed or link.waiting) and await attend():
                     return await stopped(ending)
+                if job.edge and time_up():
+                    # There is work at home as well. However far the way was, he has charted something before he turns back.
+                    job.finished = True
+                    return await turn_back("seen_enough")
                 if spent >= knowledge.policy["expedition"]["actions"]:
                     raise Weary("land")
                 result, ground = await look_far()
@@ -3971,6 +4074,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     if ending:
                         return await stopped(ending)
                     misses[chunk] += 1 if not arrived else 0
+                    job.edge = job.edge or gap((x, body["position"][1], z), body["position"]) <= 16*rules["view"]
                     continue
                 if side is None and not job.sea and job.charted != chart.size(ground):
                     job.charted = chart.size(ground)
@@ -4002,6 +4106,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     job.finished = job.nowhere = True
                     return None
                 job.swum = job.sea and outcome is not None
+                job.edge = True
                 if outcome and outcome[0] == "landed":
                     chart.away.append((outcome[1], outcome[2]))
                     chart.reached(outcome[1])  # From over there, the land he left is no discovery.
@@ -4013,6 +4118,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         except Weary:
             job.trouble = because("unfinished")
             job.patient = True
+            if own and site:
+                return await turn_back("charting_on")
             await say("charting_on")
         except TaskBlocked as exc:
             job.trouble, job.patient = str(exc), getattr(exc, "reason", None) == "too_late"
@@ -4222,7 +4329,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         if job.every and not job.told:
             await say("farming", item="farm")
             # What had to wait longest comes first. One round may not be enough for all.
-            job.crops.sort(key=lambda name: diary.last.get("crop "+name, datetime.min.replace(tzinfo=timezone.utc)))
+            # Before that comes what somebody else has left undone.
+            undone = {name for w in sites.kept(config, "work") if w["kind"] == "farm" and half_done("farm") for name in w["left"]}
+            job.crops.sort(key=lambda name: (name not in undone, diary.last.get("crop "+name, datetime.min.replace(tzinfo=timezone.utc))))
             note_work("farm", left=job.crops)
         try:
             while job.crops:
@@ -4248,6 +4357,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 await say("fieldless", item="crops")
         except Interrupted as stop:
             return await stopped(stop.following)
+        except Sated as exc:
+            if job.cut or job.planted:
+                await say("farmed", item=exc, n=job.cut, size=job.planted)
+            await say("enough", item=exc)
         except TaskBlocked as exc:
             job.trouble = str(exc)
             await (say("farmed", item=exc, n=job.cut, size=job.planted) if isinstance(exc, Weary) and job.cut else
@@ -4386,7 +4499,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         done = seen_to()
         farms = any(atlas.find(grown, at, reach) for at, reach in ((home, knowledge.policy["farm"]["range"]), *((at, knowledge.policy["satellites"]["radius"]) for at, _ in satellites("farm"))))
         return [idea for idea in ideas(carried, stock, farms, knowledge, diary, craft, ore, mine.held(),
-                                       (to_press() or (None,))[0], (to_sort() or (None,))[0], bool(satellites("trees") and trunks()), to_smelt(least=knowledge.policy["smelting"]["least"])) if idea.kind not in done]
+                                       (to_press() or (None,))[0], (to_sort() or (None,))[0], bool(satellites("trees") and trunks()), to_smelt(least=knowledge.policy["smelting"]["least"])) if idea.kind not in done and not (idea.kind == "explore" and diary.rests("outing"))]
 
     async def ask_first(names):
         """Tools he could make, but not without using up what there is. He asks once a day, and an order is the answer."""
@@ -4463,7 +4576,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     def aspires():
         """Whether there is a goal of his own to work on or to choose."""
         rules = knowledge.policy["goals"]
-        return sites.home(config) is not None and bool(goals.now or goals.open(rules["order"]))
+        return sites.home(config) is not None and any(kind != "discover" or not diary.rests("outing") for kind in ([goals.now["kind"]] if goals.now else goals.open(rules["order"])))
 
     async def dressed():
         """Put on what armour he carries. Return what he wears."""
@@ -4514,6 +4627,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         """Choose a goal, the one dearest to him first, and tell why. Return whether there is one."""
         rules = knowledge.policy["goals"]
         for kind in goals.open(rules["order"]):
+            if kind == "discover" and diary.rests("outing"):
+                continue  # He has just been out.
             # Two of them do not build the same chests.
             if kind == "chests" and not claims.take("goal-chests"):
                 continue
@@ -4614,11 +4729,21 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         finally:
             striving, doing = False, None
 
+    strayed = {}  # Where he last set out for home from a trip that had ended too early.
+
     async def pursue():
         """Look at what there is, choose something useful and do it. Return whether he did anything."""
-        nonlocal own, doing
+        nonlocal own, doing, waiting
         rules, own = knowledge.policy["initiative"], True
         try:
+            site = sites.home(config)
+            if site and diary.rests("outing") and gap(site["position"], body["position"]) > knowledge.policy["home"]["range"] and gap(body["position"], strayed.get("at", site["position"])) > 16:
+                # Something came in between on the way home from a trip. Where he gets no further he leaves it at that.
+                strayed["at"] = tuple(body["position"])
+                _, ending = await go_home()
+                if ending == "come":
+                    pressing.append(ending)
+                return not ending
             if ending := await check_chests(rules["check_minutes"], None):
                 if ending == "come":
                     pressing.append(ending)
@@ -4629,6 +4754,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 return False
             await ask_first([*rules["tools"], *([knowledge.policy["mine"]["better"]] if shaft() and mine.too_hard() else [])])
             options = consider()
+            waiting = tuple(idea.kind for idea in options)
             everything = owned(bases(), totals(body["inventory"]))
             urgent = options and pressing_job(options[0], fed(everything, knowledge), knowledge)
             # His own goal takes turns with the daily work.
@@ -4645,7 +4771,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             asked = seek_advice(options)
             diary.did(idea.kind)
             job = (Planting() if idea.kind == "trees" else Mining(idea.goal) if idea.kind == "mine" else Farming(knowledge.mechanics["crops"], every=True) if idea.kind == "farm" else idea.kind if idea.kind in ("tidy", "smelt", "press", "sort") else
-                   "chart" if idea.kind == "explore" else Campaign(idea.goal, idea.quantity + carried.get(idea.goal, 0), body["position"]) if idea.kind in ("make", "tool") else Errand(idea.goal, idea.quantity, body, knowledge))
+                   Mapping(body["position"]) if idea.kind == "explore" else  # Not by name, or it would be kept like an order from the owner, and he would be sent out again until all is charted.
+                   Campaign(idea.goal, idea.quantity + carried.get(idea.goal, 0), body["position"]) if idea.kind in ("make", "tool") else Errand(idea.goal, idea.quantity, body, knowledge))
             await obey(job)
             fruitless = idea.kind == "stock" and not job.finished and not job.gained(body)
             if fruitless:
@@ -4662,7 +4789,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 diary.rest(idea.key, rules["rest_minutes" if job.growing or job.felled else "full_minutes"])
             elif isinstance(job, Campaign) and not job.finished and job.trouble in ("", because("dangerous")):
                 diary.missed(idea.key, rules["every_minutes"])  # Something came in between, which says nothing about the work.
-            elif job not in ("tidy", "chart", "smelt", "press", "sort") and (not job.finished or idea.kind == "trees" and not job.planted + job.felled):
+            elif job not in ("tidy", "smelt", "press", "sort") and not isinstance(job, Mapping) and (not job.finished or idea.kind == "trees" and not job.planted + job.felled):
                 diary.missed(idea.key, rules["rest_minutes"])
             elif idea.kind != "stock":
                 if not diary.rests(idea.key):  # Unless the work itself has shown that there is none for a longer time.
@@ -4816,6 +4943,15 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 break
             if ending := disturbed() or (typed or link.waiting) and await attend():
                 return ending
+            begin_work()
+            if time_up() and field["ripe"]:
+                # He cuts no more, but plants again where he has cut.
+                field = dict(field, ripe=[])
+                if not places(field, seeds(), {p for p, n in tried.items() if n >= 2}):
+                    if ending := await glean():
+                        return ending
+                    if not places(field, seeds(), {p for p, n in tried.items() if n >= 2}):
+                        raise Sated(label)
             if spent >= most-min(rules["spare"], most//2):
                 # The last steps are for what lies about, so that nothing is left behind.
                 if ending := await glean():
@@ -4980,6 +5116,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     break
                 if ending := disturbed() or (typed or link.waiting) and await attend():
                     return await stopped(ending)
+                begin_work()
+                if time_up():
+                    await say("enough_work")
+                    break
                 if (job.fell or job.felled) and spent >= knowledge.policy["expedition"]["actions"]-knowledge.policy["grove"]["homeward"]:
                     break  # The rest is for bringing the wood home.
                 if spent >= knowledge.policy["expedition"]["actions"]:
@@ -5413,11 +5553,16 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             mine.take(view, standing())
             mine.save()
 
-    async def obey(wanted):
-        """Carry out one order. When an action fails so badly that he has to sign in again, the new session may go on with it."""
+    async def obey(wanted, left=None):
+        """Carry out one order. When an action fails so badly that he has to sign in again, the new session may go on with it.
+        Work that goes on after a pause has the time that was `left` of it."""
+        nonlocal allowed, until
         busy, link.working = link.working, True
         try:
             await rejoin()
+            reckon(wanted)
+            if left:
+                allowed, until = left
             return await carry_out(wanted)
         finally:
             link.working = busy
@@ -5759,7 +5904,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 if link_wishes := await hear(0, resume="own"):
                     typed_back.extend(link_wishes)
                 elif granted:
-                    await obey(("sort", None) if moving == "sort" else "closet")
+                    await (obey(("sort", None), paused) if moving == "sort" else obey("closet"))
                     finished += not moving
                     typed_back.extend(pressing)
                     pressing.clear()

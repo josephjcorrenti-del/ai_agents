@@ -1,0 +1,24 @@
+{
+  "least": 2,
+  "questions": {
+    "ordered":  {"ask": "Did the owner order this?", "yes": {"to_the_end": true}},
+    "whole":    {"ask": "Is it only of use when it is finished?", "yes": {"to_the_end": true}},
+    "interest": {"ask": "How much do I care for this kind of work?", "middle": 0.5, "to_the_end_from": 0.9},
+    "short":    {"ask": "Are we short of what it brings?", "yes": {"times": 1.5}},
+    "waiting":  {"ask": "Does other work wait at home?", "yes": {"times": 0.75}},
+    "health":   {"ask": "Am I hurt?", "below": 14, "yes": {"times": 0.5}},
+    "daylight": {"ask": "How many minutes of daylight are left?", "limit": true}
+  },
+  "work": {
+    "farm":    {"lead": "caesar",   "interest": "farming",    "minutes": 6,  "ask": ["ordered", "interest", "short", "waiting", "health", "daylight"]},
+    "trees":   {"lead": "caesar",   "interest": "farming",    "minutes": 8,  "ask": ["ordered", "interest", "waiting", "health", "daylight"]},
+    "mine":    {"lead": "caesar",   "interest": "mining",     "minutes": 12, "ask": ["ordered", "interest", "short", "waiting", "health"]},
+    "explore": {"lead": "caesar",   "interest": "exploring",  "minutes": 15, "ask": ["ordered", "interest", "waiting", "health", "daylight"]},
+    "stock":   {"lead": "caesar",   "interest": "collecting", "minutes": 8,  "ask": ["ordered", "whole"], "whole": true},
+    "make":    {"lead": "caesar",   "interest": "building",   "minutes": 5,  "ask": ["ordered", "whole"], "whole": true},
+    "sort":    {"lead": "hermione", "interest": "collecting", "minutes": 8,  "ask": ["ordered", "interest", "health"]},
+    "press":   {"lead": "hermione", "interest": "collecting", "minutes": 5,  "ask": ["ordered", "interest", "health"]},
+    "smelt":   {"lead": "hermione", "interest": "collecting", "minutes": 5,  "ask": ["ordered", "whole"], "whole": true},
+    "tidy":    {"lead": "hermione", "interest": "collecting", "minutes": 3,  "ask": ["ordered", "whole"], "whole": true}
+  }
+}

@@ -487,13 +487,13 @@ const taken = (bot, hole) => Object.values(bot.entities).some(e => {
   const {x,y,z} = e.position, reach = .5+(e.width ?? .6)/2
   return Math.abs(x-hole.x-.5) < reach && Math.abs(z-hole.z-.5) < reach && y < hole.y+1 && y+(e.height ?? 1.8) > hole.y
 })
-// Close the way beside him with rubble, so that nothing comes after him, also on stairs. Return whether it is closed.
-async function plug(bot, {cell}, signal) {
+// Close the way beside him with rubble, so that nothing comes after him, also on stairs. With `step` only one block goes there, to climb on. Return whether it is closed.
+async function plug(bot, {cell,step}, signal) {
   if (!point(cell)) throw Error('invalid-command')
   const here = bot.entity.position.floored(), gap = new Vec3(...cell)
   if (!ready(bot) || gap.y !== here.y || Math.abs(gap.x-here.x)+Math.abs(gap.z-here.z) !== 1) throw Error('start-mismatch')
   // Up to where he can jump. Where it is higher than that, the rest is out of reach for what walks.
-  for (let h=0;h<4;h++) {
+  for (let h=0;h<(step === true ? 1 : 4);h++) {
     const hole = gap.offset(0,h,0)
     if (h > 1 && !free(read(bot,here.offset(0,h,0)))) break // Nothing gets to him over there.
     for (let tries=0;tries<2 && free(read(bot,hole));tries++) {

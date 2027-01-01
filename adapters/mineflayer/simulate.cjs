@@ -9,7 +9,7 @@ const request = streaming ? {action:'navigate'} : JSON.parse(fs.readFileSync(0,'
 const saved = require('node:path').join(process.argv[2], 'simulated-position.json')
 function createBot(options) {
   const bot = new EventEmitter()
-  let held = false, ticking = false
+  let held = false, ticking = false, waiting = 0
   const run = () => {
     if (ticking) return
     ticking = true
@@ -23,7 +23,7 @@ function createBot(options) {
       velocity.x *= .546; velocity.z *= .546
       bot.emit('physicsTick')
       still = held || velocity.x || velocity.z ? 0 : still+1
-      if (still > 40) ticking = false
+      if (still > 40 && !waiting) ticking = false // Whoever waits for the clock would wait forever.
       else setImmediate(tick)
     }
     setImmediate(tick)
@@ -32,7 +32,7 @@ function createBot(options) {
     game: {dimension:'overworld'}, username: options.username, health: 20, food: 19,
     entity: {position: new Vec3(0.5, 64, 0.5), velocity: new Vec3(0,0,0), onGround: true, yaw:0},
     inventory: {items: () => []},
-    waitForTicks: n => ticking ? new Promise(done => { const on = () => { if (!--n) { bot.off('physicsTick',on); done() } }; bot.on('physicsTick',on) }) : Promise.resolve(), waitForChunksToLoad: async () => {},
+    waitForTicks: n => ticking ? new Promise(done => { waiting++; const on = () => { if (!--n) { waiting--; bot.off('physicsTick',on); done() } }; bot.on('physicsTick',on) }) : Promise.resolve(), waitForChunksToLoad: async () => {},
     quit: () => bot.emit('end'), clearControlStates: () => { held = false },
     blockAt: p => p.y < 64 || (request.obstacle && p.x === 0 && p.z === -1 && p.y === 64) ? {
       name: 'stone', material: 'mineable/pickaxe', transparent: false,

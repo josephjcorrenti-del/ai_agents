@@ -34,6 +34,7 @@
     "chests",
     "signs",
     "loose",
+    "interests",
     "initiative",
     "farm",
     "council",
@@ -1553,7 +1554,12 @@
             "famished",
             "ungrowable",
             "learned_loss",
-            "nothing_raw"
+            "nothing_raw",
+            "enough",
+            "seen_enough",
+            "enough_work",
+            "chosen_time",
+            "step_mended"
           ],
           "properties": {
             "coming": {
@@ -2515,6 +2521,26 @@
             "nothing_raw": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "enough": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "seen_enough": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "enough_work": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "chosen_time": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "step_mended": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
           }
         },
@@ -2755,7 +2781,8 @@
             "not_found",
             "lost_sight",
             "too_long",
-            "unreached"
+            "unreached",
+            "time_up"
           ],
           "properties": {
             "dark": {
@@ -3039,6 +3066,10 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "unreached": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "time_up": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
@@ -5494,6 +5525,177 @@
           "type": "integer",
           "minimum": 8,
           "maximum": 32
+        }
+      }
+    },
+    "interests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mining",
+        "exploring",
+        "farming",
+        "building",
+        "collecting"
+      ],
+      "properties": {
+        "mining": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1
+        },
+        "exploring": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1
+        },
+        "farming": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1
+        },
+        "building": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1
+        },
+        "collecting": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1
+        }
+      }
+    },
+    "timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "least",
+        "questions",
+        "work"
+      ],
+      "properties": {
+        "least": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 240
+        },
+        "questions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ask"
+            ],
+            "properties": {
+              "ask": {
+                "type": "string"
+              },
+              "yes": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "to_the_end": {
+                    "type": "boolean"
+                  },
+                  "times": {
+                    "type": "number",
+                    "minimum": 0.05,
+                    "maximum": 20
+                  }
+                }
+              },
+              "no": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "to_the_end": {
+                    "type": "boolean"
+                  },
+                  "times": {
+                    "type": "number",
+                    "minimum": 0.05,
+                    "maximum": 20
+                  }
+                }
+              },
+              "middle": {
+                "type": "number",
+                "minimum": 0.05,
+                "maximum": 1
+              },
+              "to_the_end_from": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2
+              },
+              "below": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 240
+              },
+              "limit": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "work": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "lead",
+              "interest",
+              "minutes",
+              "ask"
+            ],
+            "properties": {
+              "lead": {
+                "enum": [
+                  "caesar",
+                  "hermione"
+                ]
+              },
+              "interest": {
+                "enum": [
+                  "mining",
+                  "exploring",
+                  "farming",
+                  "building",
+                  "collecting"
+                ]
+              },
+              "minutes": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 240
+              },
+              "whole": {
+                "type": "boolean"
+              },
+              "ask": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "ordered",
+                    "whole",
+                    "interest",
+                    "short",
+                    "waiting",
+                    "health",
+                    "daylight"
+                  ]
+                }
+              }
+            }
+          }
         }
       }
     }

@@ -2,5 +2,8 @@
   "schema_version": 1,
   "kind": "override",
   "scope": {"domain": "minecraft", "layer": "agent", "id": "adam"},
-  "policy": {"requests": {"name": "Adam"}}
+  "policy": {
+    "requests": {"name": "Adam"},
+    "interests": {"mining": 0.8}
+  }
 }

@@ -355,6 +355,16 @@ class MineTest(unittest.TestCase):
         self.assertNotIn((30, 44, 1), mine.places)
         self.assertIn((31, 44, 1), mine.places)  # Out of sight now, so it may still be there.
 
+    def test_notices_that_a_step_is_gone(self):
+        mine, here = known(places=STAIRS), (20, 44, 0)
+        gone = (19, 45, 0)
+        self.assertIn(gone, mine.places)
+        # The block under the step was taken, so he can stand a block lower there, and the next step is too high.
+        mine.take(dict(view(places=[here, (19, 44, 0)]), barred=[], whole=True), here)
+        self.assertNotIn(gone, mine.places)
+        self.assertEqual(mine.broken, {(19, 44, 0)})
+        self.assertIsNone(mine.way(here, mine.beside(mine.entrance, 6)))
+
     def test_ordinary_trips_stay_out_of_caves(self):
         cave = [(x, 44, z) for x in range(20, 32) for z in range(1, 14)]
         mine = known(places=STAIRS+cave, ores=[("iron_ore", (25, 45, 14), False), ("iron_ore", (30, 35, 0), False)])
