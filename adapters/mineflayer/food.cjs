@@ -159,11 +159,14 @@ async function withdraw(bot, {position,items,uses={}}, signal, report={}) {
 async function look(bot, {position}, signal, report) { await opened(bot,position,signal,async () => {},report) }
 // Take away an empty chest, both halves of a double one. Never one with a sign, with anything in it or in a pile.
 // He looks into it himself right before. Returns which blocks are gone; what falls he picks up by walking there.
-async function unplace(bot, {position}, signal, report={}) {
+// With `signed` also one with a sign, which comes down with it, or from the top of a pile. A private one stays in any case.
+async function unplace(bot, {position,signed=false}, signal, report={}) {
+  if (typeof signed !== 'boolean') throw Error('invalid-command')
   const block = bot.blockAt(new Vec3(...position),false)
   if (block?.name !== 'chest') throw Error('chest-changed')
   const blocks = halves(block), beside = (p,y) => is('container',bot.blockAt(p.offset(0,y,0),false))
-  if (posted(bot,block).length || blocks.some(p => beside(p,1) || beside(p,-1)) || bot.inventory.emptySlotCount() < 2) throw Error('chest-blocked')
+  if (barred(bot,block)) throw Error('chest-private')
+  if (!signed && posted(bot,block).length || blocks.some(p => beside(p,1) || !signed && beside(p,-1)) || bot.inventory.emptySlotCount() < 2) throw Error('chest-blocked')
   let bare = false
   await opened(bot,position,signal,async window => { bare = !window.containerItems().length },report)
   if (!bare) throw Error('chest-blocked')

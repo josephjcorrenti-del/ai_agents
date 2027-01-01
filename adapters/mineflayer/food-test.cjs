@@ -184,4 +184,7 @@ test('only an empty chest without a sign is taken away', async () => {
     await assert.rejects(unplace(other,{position:[2,64,0]},signal),/chest-blocked/)
     assert.equal(other.dug,0)
   }
+  // Told so, he takes the sign down with it, but not a chest with another one on it.
+  assert.deepEqual(await unplace(ready({},p => p.equals(at.offset(1,0,0)) ? 'oak_wall_sign' : p.equals(at.offset(0,-1,0)) ? 'chest' : null),{position:[2,64,0],signed:true},signal),[[2,64,0]])
+  await assert.rejects(unplace(ready({},p => p.equals(at.offset(0,1,0)) ? 'chest' : null),{position:[2,64,0],signed:true},signal),/chest-blocked/)
 })

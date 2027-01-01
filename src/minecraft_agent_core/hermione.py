@@ -233,12 +233,13 @@ def unboxed(known, own, inbox, leave=()):
     return (found, free) if free else ([], 0)
 
 
-def idle(known, own, leave, since, minutes, reserve=1, now=None):
+def idle(known, own, leave, since, minutes, reserve=1, now=None, piled=False):
     """Empty chests nobody needs: no sign, no plan, not in a pile, and known for some minutes, so that the owner has time to put up a sign.
-    For loose things `reserve` free slots stay, in the largest of them if need be. `own` are the chests kept for something, `since` tells when each was first seen."""
+    For loose things `reserve` free slots stay, in the largest of them if need be. `own` are the chests kept for something, `since` tells when each was first seen.
+    With `piled` a pile is taken down too, from the top."""
     now, every = now or datetime.now(timezone.utc), {p for blocks in known for p in blocks}
     found = [blocks for blocks, entry in known.items() if not any(entry["items"].values()) and blocks.isdisjoint({*own, *leave})
-             and not any((x, y+up, z) in every for x, y, z in blocks for up in (-1, 1))
+             and not any((x, y+up, z) in every for x, y, z in blocks for up in ((1,) if piled else (-1, 1)))
              and all(since.get(p) and (now-since[p]).total_seconds() >= 60*minutes for p in blocks)]
     left = sum(max(0, room(blocks, entry)) for blocks, entry in known.items() if blocks not in found and blocks.isdisjoint(own))
     return found if left >= reserve else sorted(found, key=len, reverse=True)[1:]

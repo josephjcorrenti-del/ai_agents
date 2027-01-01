@@ -474,13 +474,30 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
 - [ ] Skins for the explorers and the house elves. The owner is drafting them with ChatGPT (2026-12-31).
 - [x] Personality files for SJ, SP, NT, NF and neutral, in `knowledge/personalities` (owner with ChatGPT, 2026-12-31). Nothing reads them yet. They must not override authorization or safety rules.
 - [x] Caesar widens how far agents explore, tunnel and go into caves, step by step (decision 396). Exploring is shown in simulation, tunnels and caves are not yet.
-- [x] Take over changed JSON files without a restart (decision 400). Shown in simulation (2026-12-31), not live yet.
+- [x] Take over changed JSON files without a restart (decision 400). Seen live with both agents (2026-12-31).
 - [x] Services that keep Adam and Eve in the world without a terminal (decision 399). Tested without a server, not live yet.
 - [ ] Move more rules from code to JSON: the order of chores, what counts as a goal, the groups of the closet.
 - [x] Measure the closet from its sign: door, floor and height (2026-12-31). It fits the real room.
-- [x] “Set up the closet”: Hermione tells her plan, and the agent puts up the chests with their signs (decisions 393, 398, 402). Shown in simulation (2026-12-31), not live yet.
-- [ ] Move the things into the closet, take down the signs outside and pick up the empty chests there. Private ones stay.
+- [x] “Set up the closet”: Hermione tells her plan, and the agent puts up the chests with their signs (decisions 393, 398, 402). Seen live: all 20 stand (2026-12-31).
+- [x] Move the things into the closet, take down the signs outside and pick up the empty chests there. Private ones stay. Seen live: Adam moved about 740 stacks in a little over an hour and nothing got lost (2026-12-31).
 - [ ] Danger and night while somebody is in the closet.
+- [ ] Use the owner's auto-furnace near home, at (-84, 65, -720) (asked for on 2026-12-31). Two furnaces run by hoppers, with three double chests and a sign on each: "Unsmelted" on top at y 67, "Fuel" at the side at y 66, "Smelted" at the bottom at y 63.
+  - [ ] Understand the three signs. Agents say now that they can't tell what they mean, and leave the chests alone. That must stay so for sorting and for the closet: nothing is tidied out of them, and they are never picked up.
+  - [ ] Put raw metal into "Unsmelted" and fuel into "Fuel", and later bring what lies in "Smelted" to the closet. No waiting beside it. The top chest is four blocks above the ground: see whether they reach it.
+  - [ ] Use it before the single furnaces, which stay for when it is full or gone. Count what is in it as ours, like what is in the furnaces now.
+  - [ ] Find it by its signs, not by fixed coordinates, so that a second one works too.
+- [ ] Call the other agent home for a large job, such as filling the closet (asked for on 2026-12-31).
+  - [ ] Caesar judges the size of a job, such as the number of loads, and calls when it is above a limit in `policy.json`. He says so in the chat.
+  - [ ] Whoever is called ends the trip safely and walks home. An order from the owner, danger, night and hunger go first. Too far away, it is not worth the walk.
+  - [ ] Two at the chests at once. Now one claim covers all of them, so the second one is turned away ("Somebody else is busy with the chests"). Each takes a chest of their own to empty instead, and nobody counts a load twice.
+  - [ ] Both through the door of the closet without standing in each other's way.
+  - [ ] When the job is done or stopped, both go back to their own work.
+- [ ] Mine the way the owner does (asked for on 2026-12-31). The example is at the sign "Mine" at (-76, -51, -576): a corridor two blocks high with the floor at y -52, going south along x -77 for at least 34 blocks. About every four blocks a hole one block high goes in at head height on both sides, five blocks deep, to look for ore.
+  - [x] The distances, from the owner (2026-12-31): five deep, because that is as far as one can dig without stepping into the hole, and about four apart, because most ore lies in lumps of 2x2x2. The corridor itself may go on further than the example, which ended at a cavern.
+  - [ ] Compare both ways in simulation: ore found for each block dug and for each minute. Agents now dig side tunnels two high and up to 48 long, four to eight blocks apart.
+  - [ ] Dig this pattern, with its numbers in `policy.json`. The rules for water, lava and caves hold for the holes too.
+  - [ ] Take the sign "Mine" as the place to start from. Another place is already called "mine" (the entrance), so the two need telling apart.
+  - [ ] Add the owner's corridor to the mine map, which does not know it yet, so that nobody tunnels into it by accident.
 - [x] Take up exploring again as soon as Caesar can widen the limit, instead of resting for up to a day (2026-12-31).
 - [ ] Simulate a wider step for tunnels and for caves, and see all three live.
 - [ ] Hermione decides when the team moves from wood to stone, iron and diamond, and Caesar plans the work for it (decision 397).

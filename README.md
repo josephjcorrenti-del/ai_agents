@@ -413,7 +413,9 @@ A new Microsoft sign-in takes a terminal session.
 
 Build a room with walls all around, a wooden door and at least three blocks of height, and put a sign that says `closet` beside the door, within `home.range` of home.
 “Set up the closet” makes Hermione measure it, tell her plan and have the chests put up with their signs, in the order of `closet.order` in the policy.
-Each group gets places of its own, up to three high, with a free place between them. The things are not moved in yet.
+Each group gets places of its own, up to three high, with a free place between them. Once all of them have their signs, the signs on the other chests at home count no more: the agent carries everything over,
+takes those signs down and picks up the empty chests. Private chests stay as they are. This takes many trips. He goes on until it is done or somebody says stop.
+“Fill the closet” goes on with it later.
 
 ### Change settings while they play
 

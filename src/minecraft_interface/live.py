@@ -38,6 +38,8 @@ from minecraft_knowledge.names import label as spoken
 JOBS = ("food", "come", "home", "settle", "stock", "chart", "sea", "farm", "tidy", "smelt", "press", "sort", "mining", "spelunk", "deepen", "haul", "unplace", "closet", "seeds", "trees", "fell")
 QUESTIONS = ("find", "recipe", "held", "mark", "unmark")  # Answered at once, also during an order.
 STRIDE = 17  # Places of a path the adapter walks in one go.
+PAUSE = 2  # Seconds between two loads for the closet, in which he listens.
+ACROSS = 80  # So far he may walk between a chest at home and the closet.
 ROOMY = 24  # From here on he can see the whole closet.
 FACING = {(0, -1): "north", (0, 1): "south", (-1, 0): "west", (1, 0): "east"}
 WAIT = 2  # Seconds he waits before he looks again whether the mining room is free.
@@ -268,6 +270,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     resumed = False  # Is at work on an old order that he took up again by himself.
     free, own, eager = True, False, False  # May find work for himself, is doing such work, and need not wait to begin.
     besieged = False  # A creeper stands outside his shelter, and he waits until it is gone.
+    idled = [0]  # Stages in a row that brought nothing into the closet.
+    moving = False  # He was told to set up the closet, and there is more to do. He goes on by himself, with a new allowance of actions each time.
     kiln = None  # The metal he was told to smelt, or "" for all of it. He goes on with that until nothing is left.
     pressing = []  # Orders that ended work he had chosen himself.
     queue = deque()  # Orders to carry out after the one he is working on.
@@ -766,6 +770,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     async def walk(goal=None, quiet=False, until=None, **options):
         """Walk to the owner or a fixed place. Return the finished task and any request that ended it."""
         ending = None
+        if goal and satellites("closet") and not underground():
+            options = dict(within=ACROSS) | options  # The closet may lie on one side of home and a chest on the other.
 
         async def command(action, plan):
             if (typed or disturbed() or until and until()) and action != "survey":
@@ -941,9 +947,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         return order.run.history[-1].detail.split(". ")[0].rstrip(".")
 
     async def stopped(ending):
-        nonlocal kiln
+        nonlocal kiln, moving
         if ending == "stop":
-            kiln = None
+            kiln, moving = None, False
         if ending == "stop" and not pressing:
             queue.clear()
             await say("stopped")
@@ -2137,7 +2143,17 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     async def cross(goal):
         """Go through the door of the closet when he is on the wrong side of it. Return None when the way is free, otherwise what ended it, or ""."""
-        if sites.home(config) is None or underground() or not await measured(goal) or in_closet(goal) == in_closet(body["position"]):
+        if sites.home(config) is None or underground():
+            return None
+        if not await measured(goal):
+            # Since he signed in he has not been near it. A chest of the closet or the place before it is no use to him without the door.
+            sign = next((at for at, _ in satellites("closet")), None)
+            if not sign or (floor(goal[0]), floor(goal[2])) not in {(p[0], p[2]) for entry in sites.kept(config, "closet") for p in entry["blocks"]+entry["stands"]}:
+                return None
+            _, state, ending = await walk((sign[0], sign[1]-1, sign[2]), near=3)
+            if state != State.SUCCEEDED or not await measured(goal):
+                return ending or disturbed() or ""
+        if in_closet(goal) == in_closet(body["position"]):
             return None
         (x, z), y = room["door"], room["y"]
         inner = next((x+dx, z+dz) for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (x+dx, z+dz) in room["floor"])
@@ -2459,11 +2475,27 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 await execute(None, "survey", None)  # From here he may see some that he did not know.
         return None
 
+    def closet_spots():
+        """The places of the chests in the closet, once all of them stand and have their signs. Before that none."""
+        entries = [{tuple(p) for p in entry["blocks"]} for entry in sites.kept(config, "closet")]
+        named = {tuple(p) for sign in sites.kept(config, "signs") if sign["kind"] in ("item", "unsorted") for p in sign["blocks"]}
+        return set().union(*entries) if entries and all(entry & named for entry in entries) else set()
+
+    def outside():
+        """The chests at home that the closet takes the place of: what they hold, by their places. Private ones and those with a sign nobody understands stay."""
+        spots, home = closet_spots(), sites.home(config)
+        if not spots or not home:
+            return {}
+        leave = {*signed("private"), *puzzling, *(mine.room.spots("chest") if mine.room else ())}
+        return {blocks: entry for blocks, entry in stored().items() if blocks.isdisjoint(spots | leave) and all(gap(p, home["position"]) <= knowledge.policy["home"]["radius"] for p in blocks)}
+
     def signed(*kinds):
         """The chests with a sign of one of these kinds, by place. Private ones count anywhere, the others within reach of home."""
-        home = sites.home(config)
+        home, rules = sites.home(config), knowledge.policy["home"]
+        spots = closet_spots() if {*kinds} - {"private"} else set()  # Once the closet is ready, the signs around home count no more.
         return {tuple(p): kept_for(sign.get("of", ())) for sign in sites.kept(config, "signs") if sign["kind"] in kinds for p in sign["blocks"]
-                if sign["kind"] == "private" or home and gap(p, home["position"]) <= knowledge.policy["home"]["range"]}
+                if sign["kind"] == "private" or home and gap(p, home["position"]) <= rules["range"]
+                and (not spots or tuple(p) in spots or gap(p, home["position"]) > rules["radius"])}
 
     def kept_for(words, planned=False):
         """The items that go into a chest kept for these, by a sign or as `planned` by the keeper."""
@@ -2550,6 +2582,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             wanted = {name: min(n, entry["items"].get(name, 0)) for name, n in left.items() if entry["items"].get(name) and uses.get(name, 1) > 0}
             if not (wanted := {name: n for name, n in wanted.items() if n}):
                 continue
+            if strewn:  # One visit to a chest moves no more than this. He comes back for the rest.
+                wanted = hermione.cut(wanted, 27, knowledge.mechanics)
             chest = min(blocks, key=lambda p: gap(p, body["position"]))
             arrived, ending = await go_to_chest(chest)
             if ending:
@@ -2664,7 +2698,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     def to_sort():
         """What Hermione wants sorted next, and how much of it: what needs a chest of its own, or a stack and more of what lies in the wrong one."""
         known, own = stored(), usable()
-        if load := hermione.sort(known, own, knowledge.policy["chests"]):
+        if not closet_spots() and (load := hermione.sort(known, own, knowledge.policy["chests"])):
             return load
         astray = Counter(hermione.due(known, own))
         for _, items in hermione.strays(known, own):
@@ -2690,8 +2724,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 return None if ending == "lost" else await stopped(ending)
             await execute(None, "survey", None)  # The signs may be newer than the last look into the chests.
             for _ in range(knowledge.policy["chests"]["loads"]):
-                if spent >= knowledge.policy["expedition"]["actions"]*3//4:
-                    break
+                if spent >= knowledge.policy["expedition"]["actions"]*(2 if closet_spots() else 3)//4:
+                    break  # A load for the closet takes more steps.
                 release()
                 known, own = stored(), usable()
                 wrong = hermione.strays(known, own, names)
@@ -2703,6 +2737,15 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 load = hermione.due(known, own, names)
                 if load and sum(load.values()) < least["due"]:
                     least["due"] = sum(load.values())
+                elif closet_spots() and not names:
+                    # In the closet every chest has its place, so none is added. What has none of its own goes to the unsorted things.
+                    inbox, old = signed("unsorted"), outside()
+                    loose, free = hermione.unboxed({b: e for b, e in known.items() if b in old or not b.isdisjoint(inbox)}, own, inbox, puzzling)
+                    if not loose or (n := sum(sum(items.values()) for _, items in loose)) >= least["loose"]:
+                        break
+                    load, least["loose"] = None, n
+                    if ending := await clear_out(home, *loose[0], boxed, free):
+                        return await stopped(ending)
                 elif new := hermione.sort(known, own, knowledge.policy["chests"], names):
                     await allot(new[0], home)
                     load, least["due"] = dict([new]), float("inf")
@@ -2795,9 +2838,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
         before, tried = carried(), set()
         leave = {*signed("unsorted", "private"), *puzzling, *(mine.room.spots("chest") if mine.room else ())}
-        while body.get("room", 0) >= 3:
-            idle = [blocks for blocks in hermione.idle(stored(), allotted(), leave, nearby_memory(config, first_seen) or {}, knowledge.policy["chests"]["settled"], knowledge.policy["chests"]["reserve"])
-                    if blocks not in tried]
+        spots = closet_spots()
+        while body.get("room", 0) >= 3 and spent < knowledge.policy["expedition"]["actions"]*3//4:
+            idle = [blocks for blocks in hermione.idle(stored(), allotted(), leave, nearby_memory(config, first_seen) or {}, knowledge.policy["chests"]["settled"], knowledge.policy["chests"]["reserve"],
+                                                                piled=bool(spots)) if blocks not in tried]
             if not idle:
                 break
             blocks = min(idle, key=lambda known: min(gap(at, body["position"]) for at in known))
@@ -2809,7 +2853,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if not arrived:
                 continue
             had = carried()
-            passed, events = await execute(None, "unplace", dict(position=list(chest)))
+            passed, events = await execute(None, "unplace", dict(position=list(chest)) | (dict(signed=True) if spots else {}))
             if not passed:
                 if ending := disturbed():
                     return carried()-before, ending
@@ -2817,7 +2861,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             removed = events[-1]["result"]["removed"]
             for at in removed:
                 if carried() < had+len(removed):  # The rest fell where it stood.
-                    _, ending = await go(tuple(at), near=.6)
+                    # From a pile it falls on the chest below, where he reaches it from beside.
+                    low = tuple(at) if at[1] <= body["position"][1]+.5 else (at[0], floor(body["position"][1]), at[2])
+                    _, ending = await go(low, near=.6 if low == tuple(at) else 1.3)
                     if ending:
                         return carried()-before, ending
                     await execute(None, "survey", None)
@@ -2981,7 +3027,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             await part(item, quantity)
 
     async def fit_out():
-        """Put up the chests of the closet with their signs, as Hermione has planned them. Return what ended it early."""
+        """Put up the chests of the closet with their signs, as Hermione has planned them, and move everything in. Return what ended it early.
+        He does it in stages, for each order allows only so many actions."""
+        nonlocal moving
+        going, moving = moving, False
         site, rules = sites.home(config), knowledge.policy["closet"]
         if site is None:
             return await say("homeless")
@@ -3026,10 +3075,15 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             def bare(entry):
                 return not {tuple(at) for at in entry["blocks"]} & {*signed("item", "unsorted")}
 
+            built = False
             for start in range(0, len(plans), rules["batch"]):
                 some = [entry for entry in plans[start:start+rules["batch"]] if missing(entry) or bare(entry)]
                 if not some:
                     continue
+                if spent > knowledge.policy["expedition"]["actions"]//3:
+                    moving = True
+                    return None
+                built = True
                 # The chests at home may be too far for one walk from the closet, and the closet from them. Home is within reach of both.
                 if (ending := await cross(home)) is not None:
                     return await stopped(ending or None)
@@ -3064,7 +3118,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 for entry in some:
                     if bare(entry) and not await write_on([tuple(at) for at in entry["blocks"]], entry["words"]):
                         raise TaskBlocked("I can't hang up the sign")
-            await say("closet_done", by=keeper, n=len(plans))
+            if built or not going:
+                await say("closet_done", by=keeper, n=len(plans))
+            if built and outside():
+                moving = True
+                return None
         except Interrupted as stop:
             return await stopped(stop.following)
         except TaskBlocked as exc:
@@ -3073,6 +3131,26 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             claims.free("chests")
             if room and in_closet(body["position"]):
                 await cross(home)  # Nothing else he does knows its way through a door.
+        return await move_in() if closet_spots() else None
+
+    async def move_in():
+        """Carry a few loads from the chests outside into the closet, and pick up the empty ones. Return what ended it early."""
+        nonlocal moving
+
+        def left():
+            return sum(sum(entry["items"].values()) for entry in outside().values()), len(outside())
+        if (before := left()) == (0, 0):
+            return await say("closet_filled", by=keeper)
+        if ending := await sort():
+            return ending
+        after = left()
+        # Opening all the chests may take up a whole stage. Without progress in two of them he leaves it.
+        idled[0] = 0 if after < before else idled[0]+1
+        moving = idled[0] < 2 and after != (0, 0)
+        if not moving:
+            idled[0] = 0
+        if not moving:
+            await say("closet_left" if after[0] else "closet_filled", by=keeper, n=after[1])
         return None
 
     async def name_plans(home):
@@ -5410,7 +5488,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 resting = shelved = False
                 if is_job(wanted) and not (isinstance(wanted, tuple) and wanted[0] in QUESTIONS):
                     await obey(wanted)
-                    finished += 0 if postponed else 1
+                    finished += 0 if postponed or moving else 1
                 elif await answer(wanted):
                     finished += 1
                 elif wanted == "resume":
@@ -5425,13 +5503,13 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     finished += 1
                 elif wanted == "forget":
                     queue.clear()
-                    kiln = None
+                    kiln, moving = None, False
                     await say("forgotten" if assignments.drop() else "nothing", by=planner)
                 elif wanted == "stop" and (assignments.change(("open",), "paused") or free and consider()):
-                    free, kiln = False, None
+                    free, kiln, moving = False, None, False
                     await say("paused", by=planner)
                 else:
-                    free, kiln = free and wanted != "stop", None if wanted == "stop" else kiln
+                    free, kiln, moving = free and wanted != "stop", None if wanted == "stop" else kiln, moving and wanted != "stop"
                     await (say("idle") if wanted == "stop" else puzzled())
             if wishes:
                 idle_since = monotonic()
@@ -5455,6 +5533,16 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 else:
                     resting = True
                     await say("resting")
+                idle_since = monotonic()
+            elif (moving and not (link.sealed or dug_in or postponed or resting) and not disturbed() and not food.hungry(body, diet)
+                  and monotonic()-idle_since >= PAUSE):
+                if link_wishes := await hear(0, resume="own"):
+                    typed_back.extend(link_wishes)
+                elif granted:
+                    await obey("closet")
+                    finished += not moving
+                    typed_back.extend(pressing)
+                    pressing.clear()
                 idle_since = monotonic()
             elif (kiln is not None and not (link.sealed or dug_in or postponed or resting) and not disturbed() and not food.hungry(body, diet)
                   and monotonic()-idle_since >= knowledge.policy["initiative"]["idle_seconds"] and to_smelt(kiln or None)):

@@ -267,6 +267,12 @@ function createBot(options) {
       const beside = block.position.offset(dx,0,dz), stem = read(beside).name
       if (['pumpkin','melon'].includes(block.name) && stem === `attached_${block.name}_stem`) put(beside,block.name+'_stem:7')
     }
+    // So does a sign.
+    for (const [at,{facing}] of Object.entries(spec.signs ?? {})) {
+      const p = new Vec3(...at.split(',').map(Number)), [dx,dz] = {north:[0,-1],south:[0,1],west:[-1,0],east:[1,0]}[facing]
+      if (!p.offset(-dx,0,-dz).equals(block.position)) continue
+      delete spec.signs[at]; put(p,'air'); drop(p,'oak_sign')
+    }
     // A torch falls when what it hangs on goes.
     for (const [torch,wall] of hung) if (wall.equals(block.position)) {
       hung.delete(torch)

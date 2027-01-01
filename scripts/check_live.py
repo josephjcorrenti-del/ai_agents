@@ -847,10 +847,24 @@ SCENARIOS = {
     "sets up the closet": (dict(orders=2, seconds=230, policy=dict(ALERT, closet=dict(high=2, batch=2, order=[["stones"], ["seeds"], ["unsorted"]])), blocks=CLOSET,
         marks=[dict(name="closet", position=[46, 66, -3], sign=True)], signs={"46,66,-3": dict(facing="south", text="Closet")}, containers={"-3,64,-3": dict(oak_log=40, cobblestone=3900, wheat_seeds=300, egg=3)}, doubles=4,
         wrote=["Closet", "Seeds", "Stones", "Stones", "Unsorted"], stock=dict(stone_pickaxe=1), player=farmhand(("set up the closet", 1))), None, None),
-    "sets up a large closet": (dict(orders=2, seconds=230, policy=dict(ALERT, closet=dict(high=3, batch=4)), blocks=LARGE,
-        marks=[dict(name="closet", position=[46, 66, -3], sign=True)], signs={"46,66,-3": dict(facing="south", text="Closet")}, doubles=17,
-        containers={"-3,64,-3": dict(oak_log=130, cobblestone=12000, wheat_seeds=18300, wheat=5300, egg=600, oak_planks=640, iron_ingot=300, stone_pickaxe=9, poppy=200)},
-        stock=dict(stone_pickaxe=1), player=farmhand(("set up the closet", 1))), None, None),
+    "moves into the closet": (dict(orders=2, seconds=230, policy=dict(ALERT, chests=dict(settled=0), closet=dict(high=2, order=[["stones"], ["seeds"], ["unsorted"]])), blocks=CLOSET,
+        marks=[dict(name="closet", position=[46, 66, -3], sign=True)],
+        signs={"46,66,-3": dict(facing="south", text="Closet"), "-3,64,-2": dict(facing="south", text="Wheat seeds"), "7,64,3": dict(facing="east", text="Private"), "7,64,-3": dict(facing="east", text="Cobblestone"), "7,65,-3": dict(facing="east", text="Cobblestone")},
+        containers={"-3,64,-3": dict(wheat_seeds=300, egg=3), "6,64,3": dict(diamond=5), "6,64,-3": dict(cobblestone=900), "6,65,-3": dict(cobblestone=700, oak_log=40), "0,64,-5": {}},
+        treasure=dict(wheat_seeds=300, cobblestone=1600, egg=3, diamond=5), wrote=["Closet", "Private", "Seeds", "Stones", "Unsorted"], doubles=3, stock=dict(stone_pickaxe=1), player=farmhand(("set up the closet", 1)), says="Everything at home has moved"), None, None),
+    "goes on with the closet after a restart": (dict(orders=2, seconds=9, then=230, cut=True, later=[dict(say="Agent, set up the closet", replies=1)], doubles=3,
+        policy=dict(ALERT, chests=dict(settled=0), closet=dict(high=2, batch=1, order=[["stones"], ["seeds"], ["unsorted"]])), blocks=CLOSET,
+        marks=[dict(name="closet", position=[46, 66, -3], sign=True)], signs={"46,66,-3": dict(facing="south", text="Closet")},
+        containers={"-3,64,-3": dict(oak_log=60, wheat_seeds=300, cobblestone=900, egg=3)}, treasure=dict(wheat_seeds=300, cobblestone=900, egg=3),
+        stock=dict(stone_pickaxe=1), player=farmhand(("set up the closet", 1)), says="Everything at home has moved"), None, None),
+    "sets up and fills a large closet": (dict(orders=2, seconds=480, policy=dict(ALERT, chests=dict(settled=0), closet=dict(high=3, batch=4)), blocks=LARGE,
+        marks=[dict(name="closet", position=[46, 66, -3], sign=True)], doubles=12, stock=dict(stone_pickaxe=1), player=farmhand(("set up the closet", 1)),
+        signs={"46,66,-3": dict(facing="south", text="Closet"), "-7,64,-8": dict(facing="east", text="Cobblestone"), "-7,64,-4": dict(facing="east", text="Wheat seeds")},
+        containers={"-3,64,-3": dict(oak_log=130, egg=60, oak_planks=640, iron_ingot=300, poppy=200), "-8,64,-8": dict(cobblestone=1700), "-12,64,-8": dict(cobblestone=1700),
+                    "-8,64,-6": dict(cobbled_deepslate=1700), "-12,64,-6": dict(cobblestone=1500, diorite=100), "-8,64,-4": dict(wheat_seeds=1700), "-12,64,-4": dict(wheat_seeds=1700),
+                    "-8,64,-2": dict(wheat_seeds=1700), "-12,64,-2": dict(beetroot_seeds=1700), "-8,64,0": dict(beetroot_seeds=900, wheat=600), "-12,64,0": dict(wheat=1700),
+                    "-8,64,2": dict(diamond=30, redstone=400, raw_iron=90, stone_pickaxe=6)},
+        treasure=dict(cobblestone=4900, wheat_seeds=5100, beetroot_seeds=2600, wheat=2300, diamond=30), says="Everything at home has moved"), None, None),
     "signs for the chests he makes": (dict(orders=2, seconds=140, containers={"-3,64,-3": dict(wheat_seeds=1050, chest=2, spruce_sign=1, egg=3)}, chest={"-3,64,-3": dict(egg=3)}, treasure=dict(wheat_seeds=1050),
         doubles=1, wrote=["Wheat seeds"], stock=dict(stone_pickaxe=1), player=farmhand(("sort the chests", 1))), None, None),
     "leaves new and piled chests alone": (dict(orders=2, seconds=80, containers={"-3,64,-3": dict(egg=3), "6,64,3": {}, "6,64,-3": {}, "6,65,-3": {}}, chest={"-3,64,-3": dict(egg=3), "6,64,3": {}, "6,64,-3": {}, "6,65,-3": {}},
@@ -1133,6 +1147,7 @@ def run(name):
                     left_off["blocks"] |= strayed["blocks"]
                 (cache / "world.json").write_text(json.dumps(left_off))
                 spec["orders"] = 1
+                spec["seconds"] = spec.get("then", spec.get("seconds", 50))
                 code = (None if spec.get("cut") else code) or asyncio.run(limited())
         end = json.loads((cache / "world.json").read_text())
         noted = Path(home) / ".local" / "state" / "ai_agents" / "advice.jsonl"

@@ -1512,7 +1512,9 @@
             "closet_open",
             "closet_plan",
             "closet_short",
-            "closet_done"
+            "closet_done",
+            "closet_filled",
+            "closet_left"
           ],
           "properties": {
             "coming": {
@@ -2440,6 +2442,14 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "closet_done": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "closet_filled": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "closet_left": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }

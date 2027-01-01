@@ -438,6 +438,8 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 400 | Changes go into JSON where possible, so that nobody has to restart the agents (owner, 2026-12-31). A running agent takes over changed files between two pieces of work and says so. Files that do not pass the checks are refused as a whole. |
 | 401 | The steps for exploring, tunnels and caves have limits in the code too: 1200, 160 and 110 blocks. JSON cannot raise them. Refines 154 and 396. |
 | 402 | Agents go through a door only at the closet. They close it behind them, and do not stay inside when their work there is done. Everywhere else a door counts as a wall. |
+| 403 | A complete closet takes the place of the other chests within `home.radius`: their signs count no more, except private ones and those nobody understands. No chest is added while there is a closet; what fits nowhere stays outside. |
+| 404 | Work that takes more actions than one order allows is done in stages, each with a new allowance. Setting up the closet ended the session before that (2026-12-31). |
 
 ## Earlier IDs
 
