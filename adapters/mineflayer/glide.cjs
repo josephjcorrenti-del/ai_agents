@@ -25,7 +25,12 @@ function lane(bot, path) {
       if (rising && [p,next].some(q => { const b = bot.blockAt(new Vec3(q.x,p.y+3,q.z),false); return classify(b,'feet') === 'blocked' && !bump(b) })) return false
     }
     for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-      if ([-3,-2,-1,0,1].some(h => is('hazard',at(p,dx,h,dz)))) return false
+      // Down to the first ground that holds him. What lies under that does no harm.
+      for (const h of [1,0,-1,-2,-3]) {
+        const b = at(p,dx,h,dz)
+        if (is('hazard',b)) return false
+        if (h < 1 && firm(b)) break
+      }
       if (![-3,-2,-1,0].some(h => { const b = at(p,dx,h-1,dz); return b && classify(b,'feet') !== 'clear' }) && !(at(p,dx,0,dz)?.boundingBox === 'block')) return false
     }
     return true
@@ -36,7 +41,8 @@ function lane(bot, path) {
 }
 
 // On the run a blow does not stop him. He also runs where the way is straight, and may begin beside it, where a blow has pushed him.
-async function glide(bot, plan, signal, waiting=() => false) {
+// `watch` is asked every tick about the next blocks of the way, and may throw.
+async function glide(bot, plan, signal, waiting=() => false, watch=null) {
   const good = Array.isArray(plan.path) && plan.path.length >= 2 && plan.path.length <= longest+1 &&
     plan.path.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isSafeInteger))
   if (!good) throw Error('invalid-command')
@@ -57,6 +63,7 @@ async function glide(bot, plan, signal, waiting=() => false) {
   bot.on('forcedMove',pushed)
   try {
     for (let tick=0;tick<80+path.length*20;tick++) {
+      watch?.(path.slice(next,next+3))
       signal.throwIfAborted()
       if (!run && bot.health < health) throw Error('health-dropped')
       if (corrected) throw Error('server-correction')

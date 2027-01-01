@@ -10,6 +10,7 @@ import re
 import sys
 import tempfile
 import threading
+from datetime import datetime, timedelta, timezone
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -79,9 +80,22 @@ CANE = pool(range(4, 9), range(8, 12)) | {f"{x},{64+n},7": "sugar_cane" for x, h
 CLOSET = {f"{x},{y},{z}": "oak_planks" for x in range(42, 51) for z in range(-12, -3) for y in range(64, 69) if y == 68 or x in (42, 50) or z in (-12, -4)} | {
     "46,64,-4": "oak_door:11", "46,65,-4": "oak_door:3", "3,64,3": "crafting_table"}
 
+# One with its chests in place.
+FITTED = dict(blocks=CLOSET, stock=dict(stone_pickaxe=1), marks=[dict(name="closet", position=[46, 66, -3], sign=True)], halves={"43,64,-6": "43,64,-7", "43,64,-9": "43,64,-10"},
+    signs={"46,66,-3": dict(facing="south", text="Closet"), "44,64,-6": dict(facing="east", text="Stones"), "44,64,-9": dict(facing="east", text="Unsorted")},
+    closet=[dict(words=[word], facing="east", blocks=[[43, 64, z], [43, 64, z+1]], stands=[[44, 64, z], [44, 64, z+1]]) for word, z in (("stones", -7), ("unsorted", -10))])
+
 # The same with 11 by 11 inside: from the door he cannot see into the far corners.
 LARGE = {f"{x},{y},{z}": "oak_planks" for x in range(40, 53) for z in range(-16, -3) for y in range(64, 69) if y == 68 or x in (40, 52) or z in (-16, -4)} | {
     "46,64,-4": "oak_door:11", "46,65,-4": "oak_door:3", "3,64,3": "crafting_table"}
+
+# A furnace that hoppers fill from two chests and empty into a third.
+TOWER = {"7,65,6": "hopper", "7,66,6": "furnace", "7,67,6": "hopper", "8,66,6": "hopper"}
+LABELS = {"7,64,7": dict(facing="south", text="Smelted"), "8,67,7": dict(facing="south", text="Fuel"), "7,68,7": dict(facing="south", text="Unsmelted")}
+
+# The same with the fuel on the side he comes from, where it hides the chest on top.
+BEHIND = {"7,65,6": "hopper", "7,66,6": "furnace", "7,67,6": "hopper", "6,66,6": "hopper"} | {at: "stone" for at in ("7,64,5", "7,65,5", "7,66,5", "7,67,5", "7,68,5", "6,66,5", "6,67,5")}
+LABELS_BEHIND = {"7,64,7": dict(facing="south", text="Smelted"), "6,67,7": dict(facing="south", text="Fuel"), "7,68,7": dict(facing="south", text="Unsmelted")}
 
 # Stems in a row, each with its fruit on the grass to the east.
 POND = pool(range(-16, -11), range(8, 13))
@@ -369,6 +383,12 @@ SCENARIOS = {
         player=dict(at=[2.5, 64, .5], script=[dict(say="Agent, get wool")])), ["getting", "searching*", "nowhere"], None),
     "stop an errand": (dict(blocks=pool(range(14, 20), range(-3, 4), "sand"), player=dict(at=[2.5, 64, .5], script=[
         dict(say="Agent, get three sand"), dict(say="Agent, stop", after=5)])), ["getting", "stopped"], None),
+    # A creeper comes in between, and "too dangerous" says nothing about the tool. He tries again soon.
+    "tries again after a creeper came in between": (dict(orders=4, seconds=60, holds="stone_pickaxe", containers={"-3,64,-3": dict(iron_ingot=2, oak_log=3, bread=9, torch=20, stone_pickaxe=1, stone_axe=1)},
+        policy=dict(ALERT, expedition=dict(interruptions=1), initiative=dict(idle_seconds=3, every_minutes=0, rest_minutes=45, priority=["make", "tool"])),
+        player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(say="Agent, take stock", replies=1),
+            dict(told=["Make one", 1], mob=dict(name="creeper", at=[5.5, 64, -3.5], speed=0)), dict(told=["too dangerous", 1], wait=60, vanish="creeper")]),
+        says="It's too dangerous here"), None, None),
     "make an iron sword": (dict(MEADOW, seconds=100, blocks=ORE, player=dict(at=[2.5, 64, 2.5], script=[
         dict(say="Agent, make an iron sword")]), holds="iron_sword"), None, None),
     "iron sword from the home chest": (dict(MEADOW, orders=2, containers={"-3,64,2": dict(iron_ingot=2, stick=1, oak_log=2)}, player=dict(
@@ -397,10 +417,18 @@ SCENARIOS = {
         policy=merge(resolve(DEFAULT.version, agent="eve").policy, dict(farm=dict(search=0), initiative=dict(idle_seconds=1), chart=ISLAND["chart"], requests=dict(name="Agent"))), shuns=["We do not know all the land yet"],
         player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(say="Agent, explore", replies=1), dict(told=["everything I can reach", 1], wait=30000, say="Agent, take stock")])),
         None, None),
+    "does not explore on an empty stomach": (dict(sea=[[-26, 30, -22, 18]], policy=ISLAND, seconds=60, orders=2, food=12,
+        player=farmhand(("chart the island", 1)), says="I need food before I go exploring", shuns=["This land is charted"]), None, None),
     "only the side asked for": (dict(sea=[[-26, 30, -22, 18]], policy=ISLAND, seconds=100, player=dict(at=[2.5, 64, .5],
         script=[dict(say="Agent, explore the east")])), ["Columbus sailing", "turning", "Columbus charted_side"], None),
     "land across the water": (dict(sea=[[-26, 30, -22, 18], [74, 100, -10, 14]], policy=ISLAND, orders=2, seconds=100, player=dict(at=[2.5, 64, .5],
         script=[dict(say="Agent, this is home"), dict(say="Agent, explore", replies=1)])), "landfall", None),
+    "swims home hungry": (dict(sea=[[-26, 30, -22, 18], [74, 100, -10, 14]], policy=dict(ISLAND, food=dict(eat_below=6)), orders=3, seconds=100, player=dict(at=[2.5, 64, .5],
+        script=[dict(say="Agent, this is home"), dict(say="Agent, explore", replies=1), dict(told=["Land! I'll look around here", 1], food=10, say="Agent, stop"),
+                dict(told=["Stopping here", 1], say="Agent, go home")]), says="I'm home", shuns=["I need food and rest"]), None, None),
+    "says what was in a chest that is gone": (dict(orders=3, seconds=60, policy=ALERT, containers={"-3,64,-3": dict(egg=3), "3,64,-3": dict(iron_ingot=9, bread=2)},
+        player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(say="Agent, take stock", replies=1), dict(told=["We have", 1], wait=60, blown=["3,64,-3"], say="Agent, get food")]),
+        says="Our chest at 3 64 -3 is gone. It held 9 iron ingot, 2 bread"), None, None),
     "over a frozen lake": (dict(blocks={f"{x},63,{z}": "ice" for x in range(4, 26) for z in range(-45, 46)}, player=dict(at=[30.5, 64, .5],
         script=[dict(say="Agent, come here")])), ["coming", "arrived"], True),
     "harvests the wheat": (dict(orders=2, seconds=110, containers={"-3,64,-3": {}}, regrown=64, blocks=plot(lambda x, z: "wheat:7"),
@@ -467,6 +495,8 @@ SCENARIOS = {
         player=farmhand(("harvest the wheat and then make bread", 1)), holds="bread"), None, None),
     "bakes bread by himself": (dict(orders=2, seconds=60, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=8, wheat=7)}, stock=dict(stone_pickaxe=1, iron_sword=1, crafting_table=1),
         player=farmhand(), holds="bread"), ["settled", "Hermione counting", "Caesar idea_make", "Caesar supplied", "withdrew", "made"], None),
+    "cooks his food": (dict(orders=2, seconds=60, containers={"-3,64,-3": dict(oak_planks=4)}, stock=dict(beef=3, mutton=1), blocks={"3,64,-3": "furnace"},
+        player=farmhand(("cook your food", 1)), holds="cooked_beef"), None, None),
     "cooks the beef": (dict(orders=2, seconds=60, containers={"-3,64,-3": dict(oak_planks=4)}, stock=dict(beef=3), blocks={"3,64,-3": "furnace"},
         player=farmhand(("cook the beef", 1)), holds="cooked_beef"), None, None),
     "looks for seeds": (dict(orders=2, seconds=80, grass=3, containers={"-3,64,-3": {}}, player=farmhand(("look for seeds", 1))),
@@ -561,6 +591,8 @@ SCENARIOS = {
         player=farmhand(("make a wooden pickaxe", 1))), None, None),
     "two trips in a row": (dict(MINER, orders=4, seconds=110, policy=dict(SHORT, expedition=dict(actions=30)), containers={"-3,64,-3": dict(cobblestone=8, torch=48, stone_pickaxe=3, bread=9)}, player=miner(dict(told=["down the mine", 1], say="Agent, go mining"))),
         [*OUTSET, "queued", "Magellan tunnel", "ascending", "mined", "returned", "Caesar idea_mine", "withdrew", "Caesar room_short", "descending", "Cortes tunnel", "ascending", "unmined", "returned"], None),
+    "digs although getting ready took long": (dict(MINER, orders=3, policy=dict(SHORT, expedition=dict(actions=24), mine=dict(trip=8, fresh=6)), items=[["wheat_seeds", [9.5, 62, .5]]],
+        player=miner(), says="Back from the mine with", treasure=dict(cobblestone=12), shuns=["iron, 1 wheat seeds"]), None, None),
     "a trip to the mine": (dict(MINER, orders=3, policy=SHORT, player=miner()), [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned"], None),
     "goes back to the mine by himself": (dict(MINER, advised=True, orders=4, policy=dict(ALERT, mine=dict(trip=8), initiative=dict(idle_seconds=5, priority=["tidy", "press", "sort", "farm", "make", "tool", "mine"])), containers={"-3,64,-3": dict(cobblestone=70, torch=40, stone_pickaxe=3, bread=9, coal=10, wheat_seeds=9, iron_sword=1, crafting_table=1)},
         player=miner(dict(replies=15, say="Agent, stop"))),
@@ -594,6 +626,9 @@ SCENARIOS = {
         containers={"-3,64,-3": dict(cobblestone=8, torch=40, stone_pickaxe=3, bread=9)},
         player=miner(dict(told=["Back from the mine", 1], wait=100, put=dict(iron_pickaxe=1)), dict(told=["Back from the mine", 1], wait=200, say="Agent, take stock"),
                      dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"))), None, None),
+    "mines with the diamond pickaxe": (dict(MINER, orders=3, seconds=150, policy=SHORT, brews="diamond",
+        blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"20,52,1": "diamond_ore"},
+        containers={"-3,64,-3": dict(torch=40, diamond_pickaxe=1, bread=9)}, player=miner()), None, None),
     # Somebody else digs for iron at the height he would choose himself.
     "mines beside another agent": (dict(MINER, orders=3, policy=SHORT, player=miner(), theirs=["mine-1", "mine-room", "mine-goal-raw_iron", "mine-height-45"], shuns=["for iron", *(f"height {y}." for y in range(42, 49))]),
         [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned"], None),
@@ -782,6 +817,8 @@ SCENARIOS = {
     "no grown trees to harvest": (dict(orders=2, containers={"-3,64,-3": {}}, player=farmhand(("cut down the trees", 1))), ["settled", "farming", "ungrown"], None),
     "notes a place far off": (dict(orders=2, player=dict(at=[90.5, 64, .5], script=[dict(say="Hermoine mark my location as a spider spawner"), dict(say="Hermione make -73, 36,-650 as a cave", replies=1)])),
         ["Hermione noted", "Hermione noted"], None),
+    "plants one kind of tree": (dict(orders=4, seconds=80, containers={"-3,64,-3": dict(oak_sapling=6, spruce_sapling=2)}, player=farmhand(("take stock", 1), ("plant dark oak", 3), ("plant spruce", 4)),
+        says="I planted 2", treasure=dict(oak_sapling=6)), None, None),
     "no saplings to plant": (dict(orders=2, containers={"-3,64,-3": {}}, player=farmhand(("plant trees", 1))), ["settled", "farming", "saplingless"], None),
     "plants trees by himself": (dict(orders=2, seconds=80, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=8)}, stock=dict(oak_sapling=2, stone_pickaxe=1, iron_sword=1),
         planted="oak_sapling", player=farmhand()), None, None),
@@ -797,6 +834,21 @@ SCENARIOS = {
     "puts his diamonds away before he goes mining": (dict(MINER, orders=3, stock=dict(iron_sword=1, diamond=3), treasure=dict(diamond=3), policy=SHORT, player=miner()), None, None),
     "leaves alone what others smelt": (dict(orders=2, seconds=80, blocks={"-3,64,3": "crafting_table", "3,64,-3": "furnace"}, furnace=dict(input=dict(name="beef", count=3)),
         containers={"-3,64,-3": dict(raw_iron=9, coal=70)}, stock=dict(stone_pickaxe=1), player=farmhand(("smelt iron", 1))), None, None),
+    "uses a furnace that runs by itself": (dict(orders=3, seconds=150, policy=dict(ALERT, smelting=dict(seconds=1), initiative=dict(idle_seconds=3, priority=["tidy"])), blocks=TOWER | {"3,64,-3": "furnace"}, signs=LABELS,
+        smelter=dict(ore="7,68,6", fuel="8,67,6", smelted="7,64,6"), containers={"-3,64,-3": dict(raw_copper=20, raw_iron=12, coal=120, egg=3), "7,68,6": {}, "8,67,6": {}, "7,64,6": dict(gold_ingot=14)},
+        treasure=dict(copper_ingot=20, iron_ingot=12, gold_ingot=14), chest={"7,68,6": {}, "7,64,6": {}}, stock=dict(stone_pickaxe=1), player=farmhand(("smelt everything", 1)), says="ingot out of the furnaces"), None, None),
+    "walks around such a furnace to the chest on top": (dict(orders=3, seconds=150, policy=dict(ALERT, smelting=dict(seconds=1), initiative=dict(idle_seconds=3, priority=["tidy"])), blocks=BEHIND | {"3,64,-3": "furnace"}, signs=LABELS_BEHIND,
+        smelter=dict(ore="7,68,6", fuel="6,67,6", smelted="7,64,6"), containers={"-3,64,-3": dict(raw_copper=20, raw_iron=12, coal=120, egg=3), "7,68,6": {}, "6,67,6": {}, "7,64,6": dict(gold_ingot=14)},
+        treasure=dict(copper_ingot=20, iron_ingot=12, gold_ingot=14), chest={"7,68,6": {}, "7,64,6": {}}, stock=dict(stone_pickaxe=1), player=farmhand(("smelt everything", 1)), says="ingot out of the furnaces"), None, None),
+    "says that it cannot fill such a furnace": (dict(orders=2, seconds=100, policy=dict(ALERT, smelting=dict(seconds=1), initiative=dict(idle_seconds=3, priority=["tidy"])), blocks=BEHIND | {"7,69,6": "stone"} | {"3,64,-3": "furnace"}, signs=LABELS_BEHIND,
+        smelter=dict(ore="7,68,6", fuel="6,67,6", smelted="7,64,6"), containers={"-3,64,-3": dict(raw_copper=20, raw_iron=12, coal=120, egg=3), "7,68,6": {}, "6,67,6": {}, "7,64,6": dict(gold_ingot=14)},
+        treasure=dict(raw_copper=20, raw_iron=12, gold_ingot=14), chest={"7,68,6": {}, "7,64,6": {}}, stock=dict(stone_pickaxe=1), player=farmhand(("smelt everything", 1)), says="I can't get metal and coal"), None, None),
+    "feeds such a furnace from blocks of coal": (dict(orders=3, seconds=150, policy=dict(ALERT, smelting=dict(seconds=1), initiative=dict(idle_seconds=3, priority=["tidy"])), blocks=TOWER | {"3,64,-3": "furnace"}, signs=LABELS,
+        smelter=dict(ore="7,68,6", fuel="8,67,6", smelted="7,64,6"), containers={"-3,64,-3": dict(raw_copper=20, raw_iron=12, coal_block=14, egg=3), "7,68,6": {}, "8,67,6": {}, "7,64,6": dict(gold_ingot=14)},
+        treasure=dict(copper_ingot=20, iron_ingot=12, gold_ingot=14), chest={"7,68,6": {}, "7,64,6": {}}, stock=dict(stone_pickaxe=1), player=farmhand(("smelt everything", 1)), says="ingot out of the furnaces"), None, None),
+    "leaves the chests of such a furnace alone": (dict(orders=2, seconds=100, policy=dict(ALERT, chests=dict(settled=0)), blocks=TOWER, signs=LABELS,
+        containers={"-3,64,-3": dict(egg=3), "7,68,6": {}, "8,67,6": dict(wheat_seeds=90), "7,64,6": dict(cobblestone=90), "6,64,-3": dict(wheat_seeds=90)},
+        chest={"7,68,6": {}, "8,67,6": dict(wheat_seeds=90), "7,64,6": dict(cobblestone=90)}, stock=dict(stone_pickaxe=1), player=farmhand(("sort the chests", 1))), None, None),
     "nothing to smelt": (dict(orders=2, blocks={"3,64,-3": "furnace"}, containers={"-3,64,-3": {}}, player=farmhand(("smelt", 1))), None, None),
     "presses what there is a lot of": (dict(orders=2, seconds=80, policy=ALERT, containers={"-3,64,-3": dict(oak_log=16, coal=250)}, chest={"-3,64,-3": dict(oak_log=15, coal=7, coal_block=27)},
         stock=dict(stone_pickaxe=1, iron_sword=1), player=farmhand()), None, None),
@@ -851,14 +903,41 @@ SCENARIOS = {
         marks=[dict(name="closet", position=[46, 66, -3], sign=True)],
         signs={"46,66,-3": dict(facing="south", text="Closet"), "-3,64,-2": dict(facing="south", text="Wheat seeds"), "7,64,3": dict(facing="east", text="Private"), "7,64,-3": dict(facing="east", text="Cobblestone"), "7,65,-3": dict(facing="east", text="Cobblestone")},
         containers={"-3,64,-3": dict(wheat_seeds=300, egg=3), "6,64,3": dict(diamond=5), "6,64,-3": dict(cobblestone=900), "6,65,-3": dict(cobblestone=700, oak_log=40), "0,64,-5": {}},
-        treasure=dict(wheat_seeds=300, cobblestone=1600, egg=3, diamond=5), wrote=["Closet", "Private", "Seeds", "Stones", "Unsorted"], doubles=3, stock=dict(stone_pickaxe=1), player=farmhand(("set up the closet", 1)), says="Everything at home has moved"), None, None),
+        treasure=dict(wheat_seeds=300, cobblestone=1600, egg=3, diamond=5), wrote=["Closet", "Private", "Seeds", "Stones", "Unsorted"], doubles=3, gone=("-3,64,-3", "6,64,-3", "6,65,-3", "0,64,-5"), stock=dict(stone_pickaxe=1), player=farmhand(("set up the closet", 1)), says="Everything at home has moved"), None, None),
+    "another chest in the closet when one is full": (dict(FITTED, orders=2, seconds=110, policy=dict(ALERT, chests=dict(settled=0), closet=dict(high=2, more=[])), doubles=3,
+        containers={"-3,64,-3": dict(chest=2, oak_sign=1, egg=9), "43,64,-6": {}, "43,64,-7": {}, "43,64,-9": {}, "43,64,-10": dict(dirt=640, gravel=640, flint=640, string=640, bone=640, sand=256)},
+        treasure=dict(dirt=640, gravel=640, flint=640, string=640, bone=640, sand=256, egg=9), gone=("-3,64,-3",), wrote=["Closet", "Stones", "Unsorted", "Unsorted"],
+        player=farmhand(("sort the chests", 1)), says="I put up another with the same sign"), None, None),
+    "a chest of its own in the closet": (dict(FITTED, orders=2, seconds=110, policy=dict(ALERT, chests=dict(settled=0), closet=dict(high=2, more=[])), doubles=3,
+        containers={"43,64,-6": {}, "43,64,-7": {}, "43,64,-9": {}, "43,64,-10": dict(dirt=1280, egg=3, chest=2, oak_sign=1)},
+        treasure=dict(dirt=1280, egg=3), chest={"43,64,-10": dict(egg=3)}, wrote=["Closet", "Dirt", "Stones", "Unsorted"],
+        player=farmhand(("sort the chests", 1)), says="I put up a chest for"), None, None),
+    "no room left in the closet": (dict(FITTED, orders=2, seconds=80, policy=dict(ALERT, chests=dict(settled=0), closet=dict(high=1, more=[])), doubles=2,
+        containers={"43,64,-6": {}, "43,64,-7": {}, "43,64,-9": {}, "43,64,-10": dict(dirt=1280, egg=3, chest=2, oak_sign=1)},
+        treasure=dict(dirt=1280, egg=3), wrote=["Closet", "Stones", "Unsorted"], player=farmhand(("sort the chests", 1)), says="no room left in the closet"), None, None),
+    "plants saplings from the closet": (dict(FITTED, orders=3, seconds=130, policy=ALERT, trees=[[24, 6]], there=["oak_sapling", 24, 6, 1],
+        signs=FITTED["signs"] | {"28,64,0": dict(facing="south", text="Tree farm")},
+        containers={"-3,64,-3": dict(egg=9), "43,64,-6": {}, "43,64,-7": {}, "43,64,-9": {}, "43,64,-10": dict(oak_sapling=3)},
+        player=farmhand(("take stock", 1), ("plant oak", 3))), None, None),
+    "starving outside the closet": (dict(FITTED, orders=2, seconds=70, food=5, policy=ALERT,
+        containers={"2,64,-3": dict(egg=9), "-3,64,-3": dict(cobblestone=9), "0,64,-5": dict(oak_log=3), "3,64,-5": dict(dirt=3), "43,64,-6": {}, "43,64,-7": {}, "43,64,-9": {}, "43,64,-10": dict(bread=20)},
+        player=dict(farmhand(("get food", 1)), at=[1.5, 64, .5]), says="I have food now"), None, None),
+    "waits until the chests are free": (dict(FITTED, orders=2, seconds=90, chests_busy=8, policy=dict(ALERT, chests=dict(settled=0), closet=dict(high=2, more=[])),
+        containers={"-3,64,-3": dict(cobblestone=300), "43,64,-6": {}, "43,64,-7": {}, "43,64,-9": {}, "43,64,-10": {}}, chest={"43,64,-7": dict(cobblestone=300)},
+        player=farmhand(("sort the chests", 1)), says="I'll wait until they are done"), None, None),
+    "puts one thing in the chest": (dict(orders=2, seconds=40, policy=ALERT, stock=dict(iron_sword=1, torch=5), containers={"-3,64,-3": dict(egg=3)},
+        chest={"-3,64,-3": dict(egg=3, iron_sword=1)}, player=farmhand(("deposit iron sword", 1)), says="I put 1 iron sword in the chest"), None, None),
+    "minerals, soil and mob drops in the closet": (dict(FITTED, orders=2, seconds=170, policy=dict(ALERT, chests=dict(settled=0), closet=dict(high=3)), doubles=5,
+        containers={"43,64,-6": {}, "43,64,-7": {}, "43,64,-9": {}, "43,64,-10": dict(gravel=487, dirt=175, flint=41, redstone=197, coal=130, diamond=54, bone=70, string=65, egg=3, chest=6, oak_sign=3)},
+        treasure=dict(gravel=487, dirt=175, flint=41, redstone=197, coal=130, diamond=54, bone=70, string=65, egg=3), chest={"43,64,-10": dict(egg=3)},
+        wrote=["Closet", "Minerals", "Mob drops", "Soil", "Stones", "Unsorted"], player=farmhand(("sort the chests", 1)), says="I put up a chest for mob drops"), None, None),
     "goes on with the closet after a restart": (dict(orders=2, seconds=9, then=230, cut=True, later=[dict(say="Agent, set up the closet", replies=1)], doubles=3,
         policy=dict(ALERT, chests=dict(settled=0), closet=dict(high=2, batch=1, order=[["stones"], ["seeds"], ["unsorted"]])), blocks=CLOSET,
         marks=[dict(name="closet", position=[46, 66, -3], sign=True)], signs={"46,66,-3": dict(facing="south", text="Closet")},
         containers={"-3,64,-3": dict(oak_log=60, wheat_seeds=300, cobblestone=900, egg=3)}, treasure=dict(wheat_seeds=300, cobblestone=900, egg=3),
         stock=dict(stone_pickaxe=1), player=farmhand(("set up the closet", 1)), says="Everything at home has moved"), None, None),
     "sets up and fills a large closet": (dict(orders=2, seconds=480, policy=dict(ALERT, chests=dict(settled=0), closet=dict(high=3, batch=4)), blocks=LARGE,
-        marks=[dict(name="closet", position=[46, 66, -3], sign=True)], doubles=12, stock=dict(stone_pickaxe=1), player=farmhand(("set up the closet", 1)),
+        marks=[dict(name="closet", position=[46, 66, -3], sign=True)], doubles=13, stock=dict(stone_pickaxe=1), player=farmhand(("set up the closet", 1)),
         signs={"46,66,-3": dict(facing="south", text="Closet"), "-7,64,-8": dict(facing="east", text="Cobblestone"), "-7,64,-4": dict(facing="east", text="Wheat seeds")},
         containers={"-3,64,-3": dict(oak_log=130, egg=60, oak_planks=640, iron_ingot=300, poppy=200), "-8,64,-8": dict(cobblestone=1700), "-12,64,-8": dict(cobblestone=1700),
                     "-8,64,-6": dict(cobbled_deepslate=1700), "-12,64,-6": dict(cobblestone=1500, diorite=100), "-8,64,-4": dict(wheat_seeds=1700), "-12,64,-4": dict(wheat_seeds=1700),
@@ -1109,10 +1188,28 @@ def run(name):
             others.waited = len(others.looked)-looks
             others.free("mine-room")
 
+        async def busy():
+            """Another agent is at the chests from the start, until a while after he has said that he waits."""
+            others.take("chests")
+            while "wait until they are done" not in text.getvalue():
+                await asyncio.sleep(.02)
+            await asyncio.sleep(spec["chests_busy"])
+            others.free("chests")
+
         async def limited():
             if spec.get("marks"):  # Seen on an earlier day.
                 sites.keep(config, "marks", spec["marks"])
-            guest = asyncio.create_task(occupy()) if spec.get("occupied") else None
+            if spec.get("closet"):
+                sites.keep(config, "closet", spec["closet"])
+                sites.keep(config, "signs", [dict(blocks=e["blocks"], kind="unsorted") if e["words"] == ["unsorted"] else dict(blocks=e["blocks"], kind="item", of=e["words"]) for e in spec["closet"]])
+                then = (datetime.now(timezone.utc)-timedelta(hours=1)).isoformat()
+                scope = dict(host=config["host"], port=config["port"], version=config["version"], world=config["world"], dimension="overworld", position=[44, 64, -7])
+                with (state.folder() / "sessions.jsonl").open("a") as log:
+                    for e in spec["closet"]:
+                        held = next((spec["containers"][at] for p in e["blocks"] if spec["containers"].get(at := ",".join(map(str, p)))), {})
+                        log.write(json.dumps(dict(timestamp=then, action="look", passed=True, observation=dict(scope=scope), containers=e["blocks"],
+                                                  contents=dict(blocks=e["blocks"], items=held, free=54-sum(-(-n//64) for n in held.values())))) + "\n")
+            guest = asyncio.create_task(occupy()) if spec.get("occupied") else asyncio.create_task(busy()) if spec.get("chests_busy") else None
             try:
                 async with asyncio.timeout(spec.get("seconds", 50)):
                     return await live.live_session(config, cache, orders=spec.get("orders", 1))

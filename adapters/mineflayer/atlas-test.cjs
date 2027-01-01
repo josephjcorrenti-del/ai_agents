@@ -134,6 +134,7 @@ test('ice is crossed only as far as nothing beside it is harmful or deep', () =>
   const ice = Object.fromEntries([0,1,2,3,4,5].map(x => [`${x},63,0`,'ice'])), way = [0,1,2,3,4,5].map(x => new Vec3(x,64,0))
   assert.equal(lane(world(ice),way),6)
   assert.equal(lane(world({...ice,'4,63,1':'lava'}),way),4)
+  assert.equal(lane(world({...ice,'4,61,1':'magma_block'}),way),6) // Under solid ground.
   assert.equal(lane(world({...ice,'3,63,0':'water'}),way),3)
   assert.equal(lane(world({...ice,'3,65,0':'stone'}),way),3)
 })
@@ -182,7 +183,7 @@ test('a leg over open water is refused past land, hazards, or too far', async ()
   const sea = {}
   for (let x=1;x<=9;x++) for (let z=-3;z<=3;z++) sea[`${x},63,${z}`] = 'water'
   const go = (blocks,to) => cross(world({...sea,...blocks}),{to},signal)
-  await assert.rejects(go({},[40,0]),/invalid-command/)
+  await assert.rejects(go({},[40,0]),/start-mismatch/) // He was teleported after the way was planned, so he looks around again.
   await assert.rejects(go({},[8,.5]),/invalid-command/)
   const wall = name => Object.fromEntries([-3,-2,-1,0,1,2,3].map(z => [`3,${name === 'stone' ? 63 : 61},${z}`,name]))
   await assert.rejects(go(wall('stone'),[8,0]),/no-water-route/)

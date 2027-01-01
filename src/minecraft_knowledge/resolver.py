@@ -29,7 +29,7 @@ METHOD_CEILINGS = {"budget": 10, "legs": 12, "excavation_legs": 12, "minimum_leg
 FLUIDS = {"water", "lava"}
 REQUIRED_HAZARDS = {"lava", "fire", "soul_fire", "magma_block", "powder_snow"}
 SAFE_GROUPS = ("open", "gravity", "excavation_stable", "exposed_neighbor", "side_cut_neighbor",
-               "loose_neighbor", "stump_soil", "station_floor", "station_wall")
+               "loose_neighbor", "stump_soil", "station_floor", "station_wall", "water_plant", "field_soil", "patch_soil")
 
 
 def require(condition, reason):
@@ -72,6 +72,7 @@ def check_mechanics(value):
     for names in tools.values():
         require(set(names) <= set(recipes), "a tool has no recipe")
     require(REQUIRED_HAZARDS <= set(blocks["hazard"]), "a required hazard is missing")
+    require(set(blocks["water_plant"]) <= set(blocks["impassable"]), "water_plant contains something one can walk on")
     for group in SAFE_GROUPS:
         require(not set(blocks[group]) & (set(blocks["hazard"]) | FLUIDS), f"{group} contains a hazard or fluid")
 
@@ -131,6 +132,7 @@ def check_policy(value, mechanics):
     require(digging["pickaxe"] in mechanics["tools"]["hard_pickaxe"], "the pickaxe for the mine cannot break iron ore")
     require(digging["care"]["spare_above"] < digging["care"]["mend_above"] > digging["care"]["mend_at"], "tools would be put aside too early")
     require(digging["better"] in mechanics["recipes"] and digging["better"].endswith("_pickaxe"), "the better pickaxe for the mine has no recipe")
+    require(all(n in mechanics["recipes"] and n.endswith("_pickaxe") for n in digging["swift"]), "a fast pickaxe for the mine has no recipe")
     require(digging["actions"] <= MINE_ACTIONS and digging["health"] > value["danger"]["leave_below"], "a trip to the mine would go too far")
     raws = {i["item"] for rule in mechanics["recipes"].values() if rule.get("smelt") for i in rule["inputs"]}
     require(set(value["smelting"]["metals"]) <= raws, "a metal to smelt has no recipe")

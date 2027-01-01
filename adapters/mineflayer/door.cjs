@@ -50,8 +50,10 @@ async function pass(bot, plan, signal) {
         if (bot.health < health) throw Error('health-dropped')
         const {x,z} = bot.entity.position
         await bot.look(Math.atan2(x-middle.x,z-middle.z),0,true)
-        bot.setControlState('sneak',off() < .5)
-        bot.setControlState('forward',true)
+        // He slides on for about 2.2 times what he covers in a tick, so he lets go in time instead of ducking. Only a small correction is made at a creep.
+        const gone = Math.hypot(bot.entity.velocity.x,bot.entity.velocity.z), rest = off()
+        bot.setControlState('sneak',rest < .3 && gone < .03)
+        bot.setControlState('forward',rest > gone*2.2 || gone < .03)
         await bot.waitForTicks(1)
       }
     }

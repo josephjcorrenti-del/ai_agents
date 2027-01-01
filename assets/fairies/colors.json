@@ -1,6 +1,34 @@
 {
-  "amber": "#F5B544",
-  "mint": "#58D6A4",
-  "azure": "#55B9F2",
-  "violet": "#B28AF5"
+  "Magellan": {
+    "color": "azure",
+    "hex": "#55B9F2"
+  },
+  "Columbus": {
+    "color": "amber",
+    "hex": "#F5B544"
+  },
+  "Cortes": {
+    "color": "coral",
+    "hex": "#FF5365"
+  },
+  "Buzz": {
+    "color": "lime",
+    "hex": "#D2F442"
+  },
+  "Bell": {
+    "color": "mint",
+    "hex": "#58D6A4"
+  },
+  "Baret": {
+    "color": "violet",
+    "hex": "#B28AF5"
+  },
+  "Coleman": {
+    "color": "fuchsia",
+    "hex": "#FF48D6"
+  },
+  "Ride": {
+    "color": "pearl",
+    "hex": "#F4F7FF"
+  }
 }

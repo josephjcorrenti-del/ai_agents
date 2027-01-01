@@ -847,6 +847,9 @@
     "stump_soil": ["sand", "red_sand", "dirt", "grass_block", "rooted_dirt", "podzol", "moss_block"],
     "station_floor": ["sand", "red_sand", "stone", "grass_block", "dirt", "terracotta", "sandstone"],
     "station_wall": ["stone", "granite", "andesite", "diorite", "dirt", "sandstone"],
+    "water_plant": ["seagrass", "tall_seagrass", "kelp", "kelp_plant"],
+    "field_soil": ["grass_block", "dirt"],
+    "patch_soil": ["dirt", "grass_block", "farmland", "coarse_dirt", "podzol"],
     "surveyed_plant": ["dead_bush"],
     "rock": [
       "stone", "deepslate", "granite", "diorite", "andesite", "tuff", "calcite", "dirt", "clay", "sandstone", "red_sandstone",

@@ -164,7 +164,8 @@ observed inventory delta separately from recovery status. Recovery is bounded
 and uses freshly checked ascending steps to open terrain; it does not teleport
 or remove supporting blocks. Visible adjacent head-height stone may be mined
 before ascent when the surrounding blocks and exit remain safe. No speculative
-escape digging is authorized yet.
+escape digging is authorized yet. Since then 262, 273, 312 and 336 allow
+a few bounded ways out.
 
 ### 158 · Local production before recovery
 Stone acquisition may use a verified stationary adjacent foot/head-height cut, never the player's supporting block. Recheck reach, visibility, neighboring materials and inventory before harvesting. Prefer local production over ascent when safe; a table may occupy a known dead-end alcove only if another walkable exit remains. Escape construction remains a separate capability.
@@ -336,7 +337,7 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 298 | Shared files are replaced as a whole, and changed under a lock. Two views of the same land are joined: the later one counts, and things seen by either stay unless one found them gone. |
 | 299 | One agent at a time works in the mine or on one kind of crop. Whoever comes second leaves it alone. The system frees such a claim when a session ends. |
 | 300 | One agent leads (`council.leads`) and answers for Caesar and Hermione. Every agent answers to their own name and those of their own explorers. |
-| 301 | What an agent does by themselves is the list `initiative.priority` in their agent file. Eve explores, tidies up, helps on the farm and makes tools. |
+| 301 | What an agent does by themselves is the list `initiative.priority` in their agent file. Eve tidies up, smelts, presses, sorts, explores, helps on the farm and makes tools. |
 | 302 | Agents jump into water from any height and from any surface, treetops included. Not into a gully: down there must be a bank with a way on, or at least 400 blocks of open water. They step down at most three blocks at a time to get to an edge, may pass through vines, and leave out water with a current, magma or anything solid in the way. |
 | 303 | Up to `mine.crew` agents (2) work in the mine at once, which refines 299. Each claims a height, with a tunnel's distance above and below it, and by themselves an ore. One at a time uses or builds the mining room. The others wait there for a minute at most. An order from the owner may send both for the same ore. |
 | 304 | Agents in the mine join their maps every few seconds. What either added or removed holds. What is too hard is each agent's own judgement, because it depends on the pickaxe they carry. |
@@ -383,14 +384,14 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 345 | Before he cuts trees he takes an axe from the chest, or makes a stone one when everything for it is there. He never cuts a tree to get the axe, and without one he cuts by hand as before. |
 | 346 | When there is no place for a shelter where he stands, such as in the middle of a field, he walks to the nearest level open ground on the map, up to 32 blocks away and three times at most, before he says that he found none. On 2026-12-29 Eve stood in the pumpkin patch through a storm and fought phantoms instead. |
 | 347 | For coal he digs at height 52, not 44, because there is most of it from 48 to 63 and water stops the tunnels at 44. Side tunnels may be 48 blocks long instead of 24, and finished ones grow. On 2026-12-29 no tunnel was left for coal on the real map. With this there are 35, up to 840 blocks. |
-| 348 | For diamonds and redstone he digs the stairs deeper, down to height -52, a step at a time from the end of the main way down. Every block is checked for water, lava and caves before it goes. Where that stops him he goes on from another step, eight times in all. He goes for them by himself only with an iron pickaxe, or enough iron for three. |
+| 348 | For diamonds and redstone he digs the stairs deeper, down to height -52 (now -58, see 409), a step at a time from the end of the main way down. Every block is checked for water, lava and caves before it goes. Where that stops him he goes on from another step, eight times in all. He goes for them by himself only with an iron pickaxe, or enough iron for three. |
 | 349 | "Go spelunking" sends him to the caverns. He goes to the nearest part nobody has seen, lights it, and takes the ore in sight. When all is seen he breaks through where a tunnel had ended at a cave. He stays 16 blocks away from spawners. Until it has been seen live, Caesar does not propose it. |
 | 350 | For the caverns he needs a sword, and puts on the armour there is. He makes iron armour only when there is iron for three of a piece. |
 | 351 | What would fall into a cave when dug stays, until he can take it from the other side. For rare ore that holds for open space beside it as well. |
 | 352 | Spawners are noticed from 32 blocks, because they wake at 16. Hermione says where one is, and nobody goes within 16 blocks of it in the mine. |
 | 353 | A cave spider poisons, so he fights one only when it is alone and he has at least 18 health. In the mine he waits until the poison has passed before he goes on. |
 | 354 | Running from a monster does not end a trip to the caverns. Once it is quiet and he is well enough he goes on, up to three times, and on that trip stays 8 blocks away from where the monster was. |
-| 355 | In the mine he charges a lone skeleton when he wears at least three pieces of iron armour or better and has at least 16 health. He breaks off below 10. Creepers he still runs from. |
+| 355 | In the mine he charges a lone skeleton when he wears at least three pieces of iron armour or better and has at least 18 health (16 until 2026-12-30). He breaks off below 10. Creepers he still runs from. |
 | 356 | Ordinary mining trips stay out of natural caves, and leave the ore in them and the tunnels beyond them alone. Only a trip to the caverns goes in. His own stairs and tunnels do not count as caves. |
 | 357 | The mine map keeps the steps that cannot be climbed, for example under a low ceiling, and forgets places whose floor or room has gone. Both come from every look around and stay between trips. |
 | 358 | Caves are taken the owner's way. He looks from the mouth of the tunnel and stays out when there is a creeper or more than one other monster. One monster he fights, an archer only from close by. Then he backs into the narrow way, waits until he is well, and lights before he mines. Only caves down to 32 blocks below the entrance count (`mine.caves`), so the large one at (-140, 5, -640) is left alone. Driven out on two trips, he marks the cave as dangerous and says so. |
@@ -424,7 +425,7 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 386 | Diamond and netherite armor takes the place of lesser armor an agent wears. Otherwise he keeps what he has on, and enchanted armor always stays on. |
 | 387 | For himself an agent makes a piece of diamond gear only when it costs at most a quarter of our diamonds, as with what we share (277). The owner asked for this on 2026-12-31. For iron it stays enough for three. |
 | 388 | Tools go before armor. An agent saves diamonds for the first tool that is missing, and makes nothing else of them for himself until he has it (owner, 2026-12-31). |
-| 389 | Work an agent chose himself goes on until he is told to stop (owner, 2026-12-31). Danger, night, hunger and the 300 actions for each piece of work limit it as before. Orders he takes up again by himself stay limited to five for each heard message. When those are used up, his own work goes on. Refines 179. |
+| 389 | Work an agent chose himself goes on until he is told to stop (owner, 2026-12-31). Danger, night, hunger and the 300 actions for each piece of work limit it as before. Orders he takes up again by himself stay limited to five for each heard message. When those are used up, his own work goes on. Refines 179 and 216. |
 | 390 | In a mine the way out is on the map of the mine. When a monster is knocked back and the way up is free, he stops fighting and runs, unless he is sure to win. A blow while he lines up on a step does not stop him. |
 | 391 | A lost chest counts as replaced when another one is put up. One that was moved within an hour is not a new one, and empty ones that were tidied away are not missed. |
 | 392 | A goal that nothing more can be done about is put aside at once, not after three tries. |
@@ -438,8 +439,41 @@ IDs 155–159 were assigned later to decisions that were already recorded here. 
 | 400 | Changes go into JSON where possible, so that nobody has to restart the agents (owner, 2026-12-31). A running agent takes over changed files between two pieces of work and says so. Files that do not pass the checks are refused as a whole. |
 | 401 | The steps for exploring, tunnels and caves have limits in the code too: 1200, 160 and 110 blocks. JSON cannot raise them. Refines 154 and 396. |
 | 402 | Agents go through a door only at the closet. They close it behind them, and do not stay inside when their work there is done. Everywhere else a door counts as a wall. |
-| 403 | A complete closet takes the place of the other chests within `home.radius`: their signs count no more, except private ones and those nobody understands. No chest is added while there is a closet; what fits nowhere stays outside. |
+| 403 | A complete closet takes the place of the other chests within `home.radius`: their signs count no more, except private ones and those nobody understands. No chest is added outside while there is a closet (see 407); what fits nowhere stays there. |
 | 404 | Work that takes more actions than one order allows is done in stages, each with a new allowance. Setting up the closet ended the session before that (2026-12-31). |
+| 405 | A furnace with hoppers is known by the signs at its three chests, never by coordinates. It goes before furnaces filled by hand. What was put in counts as ours until it is fetched. Nothing else is put into these chests or tidied out of them, and they are not picked up. |
+| 406 | Once the closet stands, no empty chest is kept elsewhere for loose things, and chests that are gone are not replaced: the closet took their place. |
+| 407 | The closet grows by the rules that held before it: a chest that is full gets another one with the same sign, and what fills `chests.own` stacks gets one of its own (owner, 2026-12-31). New ones go on top of others, on those for the same things first, up to `closet.high`. |
+| 408 | Minerals, soil and mob drops are kinds of their own on signs (owner, 2026-12-31). In the closet each gets a chest once its things fill `closet.least` slots among the unsorted ones. |
+| 409 | Refine 348. For diamonds and redstone he now goes down to height -58, because most of them lie between -55 and -63. On a copy of the world there are almost twice as many diamonds around there as at -52 (95 to 51), and hardly any lava: the nearest to the stairs is 44 blocks to the north. Bedrock begins at -60. |
+| 410 | An agent comes when the owner calls from up to 64 blocks away, and no longer only from 48. That is as far as the limits in the code allow (238). |
+| 411 | "Follow me" means the same as "come here" for now: he walks over and does not go on following. |
+| 412 | For food an agent goes first to the chests that had some when last opened, also through the door of the closet, and that even when very hungry. Before, he tried only the three nearest chests: on the night of 2026-12-31 Eve found nothing to eat two blocks from the closet. Refines 168 and 402. |
+| 413 | Nobody goes on exploring hungry and with nothing to eat. He goes home first, as long as he can still walk there. |
+| 414 | Getting ready for the mine and the way down are one stage of the work, and the digging is the next with an allowance of its own, once `mine.fresh` actions are used up. Refines 282 and 404. |
+| 415 | While the other agent is at the chests, an agent who was ordered to do something there waits, up to `chests.patience` seconds. For work he chose himself he does not wait. |
+| 416 | Of several pieces of land across the water the one goes first that he reaches soonest, walk and swim together, and not the one with the shortest swim. |
+| 417 | What an agent would keep on him, such as a sword, he puts away only when the owner names it: "deposit iron sword". |
+| 418 | On the way home over water an agent makes for a bank he can climb, before the foot of a cliff, and tries no place again where he could not get out. After six tries instead of four he gives up. Refines 209 and 210. |
+| 419 | "Plant spruce" plants only that kind of tree. Dark oak he does not plant, because it takes four saplings in a square. |
+| 420 | For the swim home 8 hunger and 10 health are enough, the limits of the adapter. The higher ones of `chart` hold for swimming out. On the night of 2026-12-31 Eve sat hungry on an island at (-747, 63, -1079), because they held for both. Refines 195 and 413. |
+| 421 | Whoever finds a chest gone says where it stood and what was in it when last opened. |
+| 422 | In the mine an agent reserves the ore he is going for, with everything in the same block of 8 by 8 by 8. Others look for something else meanwhile. |
+| 423 | When danger cuts short something he makes by himself, he tries again after `initiative.every_minutes`, and each time twice as long after that. `rest_minutes` is for work that failed by itself. |
+| 424 | Everything an agent says stands in JSON, with the reasons he gives: `requests.reasons`, and `requests.ends` for why digging stopped. The code goes by the key, never by the words. A test finds reasons written in the code. Single nouns filled into a sentence, such as "tree farm", are still in the code. |
+| 425 | Numbers that are a matter of taste or tuning stand in `policy.json`, each with limits in the schema: how he walks and looks around in the mine, the closet, the furnaces, the banks he climbs, how alike misspelled words must be. Blocks that are facts of the game stand in the mechanics JSON. What stays in code: the ceilings of 177 and 401, directions and sizes of the game, and how far the adapter sees. Refines 400. |
+| 426 | Water beside the way does not slow an agent: he stays on his own blocks, and can swim if something pushes him in. Lava, other hazards and drops that would hurt him still do. A hazard under solid ground counts for nothing. Refines 219. |
+| 427 | Where an agent would stop three times or more on ten blocks, as on a winding way along water, he walks it in one go. The ground ahead is still checked at every tick. Over open ground he cuts corners as before. Running from danger stays as it was. Refines 272. |
+| 428 | He goes through a door without ducking. That was only to hit the middle of it. |
+| 429 | Whoever is in the closet and has to be elsewhere goes out through the door first, whatever the work is. |
+| 430 | A pickaxe named in `mine.swift` (the diamond one) goes along on every trip to the mine and digs everything, rock as well, for speed and because it lasts (owner, 2027-01-01). Only an agent who has it among the gear he wants for himself takes it, which is Adam. With 100 uses left it is put aside for mending and the stone ones go on. Refines 269. |
+| 431 | "Cook your food" cooks the raw food he carries, and when he carries none, what lies in the chests. One kind at a time, the one there is most of. |
+| 432 | After eating he puts the rest of the food out of his hand. |
+| 433 | When an agent stays out of a cave he says where it is (owner, 2027-01-01). |
+| 434 | An order from the owner is always done to the end, however little somebody cares for the work. Only work they choose themselves gets a time by interest (owner, 2027-01-01). |
+| 435 | For farming Adam has a medium interest and Eve a low one (owner, 2027-01-01). Interests use the scale from 0 to 1 of the files in `knowledge/personalities`. |
+| 436 | What the owner makes an agent do counts later in how that agent feels about the owner (owner, 2027-01-01). It never changes whether an order is followed. |
+| 437 | Each of the eight explorers has a fairy of its own colour: Magellan azure, Columbus amber, Cortes coral, Buzz lime, Bell mint, Baret violet, Coleman fuchsia, Ride pearl (`assets/fairies/colors.json`). |
 
 ## Earlier IDs
 

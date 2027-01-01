@@ -238,7 +238,10 @@
         "rock",
         "falls",
         "rubble",
-        "undergrowth"
+        "undergrowth",
+        "water_plant",
+        "field_soil",
+        "patch_soil"
       ],
       "properties": {
         "log": {
@@ -442,6 +445,30 @@
           "uniqueItems": true
         },
         "undergrowth": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "water_plant": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "field_soil": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "patch_soil": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/name"

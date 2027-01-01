@@ -74,6 +74,19 @@ class ChartTests(unittest.TestCase):
         self.assertEqual((point_of(coast)[0], point_of(landing)[0]), (60, 20))
         self.assertIsNone(chart.homeward(homeland, homeland))
 
+    def test_home_over_a_bank_he_can_climb(self):
+        # Eve sat below a cliff and swam to the foot of it four times, with a beach further along (2026-12-31).
+        chart, homeland = chart_of(Land((-20, 20, -40, 40), (32, 40, -36, -28)))
+        ground = chart.ground((36, 64, -32))
+        chart.heights.update({c: 63 for c, kind in chart.cells.items() if kind == "water"})
+        chart.heights.update({c: 90 for c in homeland if point_of(c)[1] < 20})
+        landing = chart.homeward(ground, homeland)[1]
+        self.assertGreaterEqual(point_of(landing)[1], 20)
+        again = chart.homeward(ground, homeland, [landing])[1]
+        self.assertGreater(max(abs(again[0]-landing[0]), abs(again[1]-landing[1])), 3)
+        chart.heights.update({c: 90 for c in homeland})
+        self.assertIsNotNone(chart.homeward(ground, homeland))  # A cliff is better than nothing.
+
     def test_the_quickest_swim_counts_the_walk(self):
         chart, ground = chart_of(Land((-60, 20, -8, 8), (-60, -40, 16, 40), (44, 70, -8, 8)))
         self.assertEqual(point_of(chart.across(ground, (0, 64, 0))[1])[1], 16)

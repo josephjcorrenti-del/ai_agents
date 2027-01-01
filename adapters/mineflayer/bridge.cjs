@@ -132,7 +132,7 @@ function session(request, createBot, send, exit, nextScout, mode=false) {
       const moving = ['navigate','up','down','swim'].includes(action)
       if ((mode === true || (live && !talk.includes(action) && action !== 'eat' && action !== 'tread' && !own())) && // Whoever is hurt in a mine still has to get out.
           // Hunger does not stop a walk to food. Low health still does.
-          (bot.health < 10 || (bot.food < 8 && !(live && request.plan?.forFood === true && [...light,'take'].includes(action))))) return await refuse('survival-stop')
+          (bot.health < 10 || (bot.food < 8 && !(live && request.plan?.forFood === true && [...light,'take','pass'].includes(action))))) return await refuse('survival-stop')
       send({event: 'ready', dimension: bot.game?.dimension, state: snapshot(bot), routes: routeReport(bot)})
       // Eating uses only what the player carries, so it needs no order.
       if (live && !talk.includes(action) && action !== 'eat') {

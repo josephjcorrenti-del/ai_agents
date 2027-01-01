@@ -13,7 +13,7 @@ function setup({chest={}, stock={}, wall=false, lid=false, food=10, room=20}={})
   const list = o => Object.entries(o).filter(([,n]) => n).map(([n,count]) => ({name:n,count,type:registry.itemsByName[n].id}))
   const bot = {registry,food,opened:0,closed:0,blockAt,currentWindow:null,_syncWindow:async () => {},
     entity:{position:new Vec3(.5,64,.5),eyeHeight:1.62,onGround:true},
-    inventory:{items:() => list(held),selectedItem:null,emptySlotCount:() => room},
+    QUICK_BAR_START:36,setQuickBarSlot:() => { bot.heldItem = null },inventory:{slots:Array(45).fill(null),items:() => list(held),selectedItem:null,emptySlotCount:() => room},
     lookAt:async () => {}, waitForTicks:async () => {}, equip:async i => { bot.heldItem = i },
     consume:async () => { held[bot.heldItem.name]--; bot.food += 3 },
     world:{raycast(eye,way,range) {
@@ -61,6 +61,7 @@ test('eating is confirmed by hunger and inventory', async () => {
   const {bot,held} = setup({stock:{beef:2}})
   assert.equal(await eat(bot,{item:'beef'},signal),'beef')
   assert.deepEqual([held.beef,bot.food],[1,13])
+  assert.equal(bot.heldItem,null) // He does not walk about with the rest in his hand.
   bot.consume = async () => {}
   await assert.rejects(eat(bot,{item:'beef'},signal),/eat-blocked/)
   await assert.rejects(eat(bot,{item:'dirt'},signal),/invalid-command/)

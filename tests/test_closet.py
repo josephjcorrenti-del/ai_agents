@@ -1,6 +1,6 @@
 import unittest
 
-from minecraft_agent_core.closet import berths, needs, plan
+from minecraft_agent_core.closet import berths, grow, needs, plan
 from minecraft_agent_core.places import purpose
 from minecraft_knowledge.vanilla import DEFAULT
 
@@ -48,6 +48,16 @@ class ClosetTests(unittest.TestCase):
     def test_each_thing_counts_for_one_sign(self):
         found = needs(dict(stone=65, wheat=64, dirt=1, egg=0), [("a", {"stone", "wheat"}), ("b", {"wheat"}), ("c", None)], lambda name, n: -(-n//64))
         self.assertEqual(found, [("a", 3), ("b", 0), ("c", 1)])
+
+    def test_one_more_goes_on_top(self):
+        def chest(words, x, y):
+            return dict(words=words, facing="south", blocks=[[x, y, 0], [x+1, y, 0]], stands=[[x, 63, 1], [x+1, 63, 1]])
+        plans = [chest(["stones"], 0, 63), chest(["stones"], 0, 64), chest(["seeds"], 3, 63), chest(["tools"], 6, 63), chest(["tools"], 6, 64), chest(["tools"], 6, 65)]
+        more = grow(plans, ("stones",))
+        self.assertEqual((more["words"], more["blocks"], more["stands"]), (["stones"], [[0, 65, 0], [1, 65, 0]], [[0, 63, 1], [1, 63, 1]]))
+        self.assertEqual(grow(plans, ("tools",))["blocks"], [[3, 64, 0], [4, 64, 0]])  # Its own pile is as high as it may be.
+        self.assertEqual(grow(plans, ("dirt",))["words"], ["dirt"])
+        self.assertIsNone(grow(plans[:2], ("stones",), high=2))
 
     def test_the_sign_names_the_room(self):
         rules, crops = DEFAULT.policy["satellites"], DEFAULT.policy["requests"]["items"]["crops"]

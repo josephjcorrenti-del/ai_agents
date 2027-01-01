@@ -44,6 +44,26 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(order("Adam mine coal"), ("mining", "coal", 1))
         self.assertEqual(order("Adam, mine 10 coal"), ("get", "coal", 10))
 
+    def test_slips_and_short_ways_to_say_it(self):
+        known = knowledge()
+        def order(text):
+            return intent(text, knowledge(agent="adam").policy["requests"], known.recipes, known.gather, (), known.mechanics["crops"], known.mechanics["found"])
+        for text, expected in {"get beat seeds": ("farm", "beetroot", 1), "harvest the weat": ("farm", "wheat", 1), "harvest the pumkins": ("farm", "pumpkin", 1),
+                               "make tourches": ("make", "torch", 1), "get cole": ("get", "coal", 1), "get wheat seeds": "seeds", "follow me": "come",
+                               "drop off your stuff": "tidy", "deposit your stuff": "tidy", "sort the unsorted chest": "sort"}.items():
+            self.assertEqual(order("Adam, "+text), expected, text)
+        for text, expected in {"plant spruce": ("trees", "spruce_sapling", 1), "cook your food": "cook_food", "cook the mutton": ("cook", "cooked_mutton", 1), "plant a dark oak tree": ("trees", "dark_oak_sapling", 1), "plant wheat": ("farm", "wheat", 1),
+                               "plant trees": "trees", "mine": "mining", "deposit iron sword": ("deposit", "iron_sword", 1), "put the cobblestone away": ("deposit", "cobblestone", 1),
+                               "put your stuff away": "tidy", "how many beet seeds do we have": ("held", "beetroot_seeds", 1),
+                               "how many beat seeds do we have": ("held", "beetroot_seeds", 1), "how many beets do we have": ("held", "beetroot", 1)}.items():
+            things = [name for names in known.mechanics["kinds"].values() for name in names]
+            found = intent("Adam, "+text, knowledge(agent="adam").policy["requests"], known.recipes, known.gather, (), known.mechanics["crops"], known.mechanics["found"], things)
+            self.assertEqual(found, expected, text)
+        # The first word for a crop is the one agents say themselves, so slips come after it.
+        words = known.policy["requests"]["items"]["crops"]
+        first = {next(word for word, crop in words.items() if crop == named) for named in words.values()}
+        self.assertFalse({"beat seeds", "beet seeds", "weat", "pumkin", "pumkins"} & first, first)
+
     def test_a_long_message_becomes_several_lines(self):
         text = ("I put 39 andesite, 25 coal, 38 cobblestone, 32 copper ingot, 31 diorite, 66 granite, 3 iron ingot, "
                 "8 stone pickaxes, 14 torch in the chest.")

@@ -437,6 +437,20 @@ function createBot(options) {
     }
     return bot.currentWindow
   }
+  // Hoppers feed a furnace from two chests and empty it into a third. Ten times as fast as a real one.
+  if (spec.smelter) {
+    const {ore,fuel,smelted} = spec.smelter, became = {raw_iron:'iron_ingot',raw_copper:'copper_ingot',raw_gold:'gold_ingot'}
+    let ticks = 0
+    bot.on('physicsTick',() => {
+      if (++ticks%20) return
+      const from = spec.containers[ore], coal = spec.containers[fuel], raw = Object.keys(from).find(n => became[n]), lump = Object.keys(coal).find(n => ['coal','charcoal'].includes(n))
+      if (!raw || !(spec.smelter.heat > 0) && !lump) return
+      if (!(spec.smelter.heat > 0)) { spec.smelter.heat = 8; if (!--coal[lump]) delete coal[lump] }
+      spec.smelter.heat--
+      if (!--from[raw]) delete from[raw]
+      spec.containers[smelted][became[raw]] = (spec.containers[smelted][became[raw]] ?? 0)+1
+    })
+  }
   const ovens = new Map(), burns = Object.fromEntries(Object.entries(current().fuels).map(([k,n]) => [k,n*200])) // What is left in a furnace keeps burning.
   bot.openFurnace = async block => {
     const at = key(block.position.x,block.position.y,block.position.z)
@@ -690,6 +704,7 @@ function createBot(options) {
       if (next.storm !== undefined) Object.assign(bot,{isRaining:next.storm,thunderState:next.storm ? 1 : 0})
       if (next.storm === false) for (const e of Object.values(bot.entities)) if (e.name === 'phantom') delete bot.entities[e.id] // Daylight burns them.
       if (next.mob) conjure(next.mob)
+      if (next.food) bot.food = next.food
       if (next.vanish) for (const e of Object.values(bot.entities)) if (e.name === next.vanish) delete bot.entities[e.id]
       if (next.night) bot.time.isDay = false
       if (next.time !== undefined) Object.assign(bot.time,{timeOfDay:next.time,isDay:next.time < 13000})

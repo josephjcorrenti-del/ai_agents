@@ -30,12 +30,21 @@ function harmless(bot, middle) {
   return floor.name === 'air' && classify(below,'floor') === 'clear' && classify(feet,'feet') !== 'blocked' && classify(head,'head') !== 'blocked'
 }
 
+// Water beside the way does no harm either: he stays on his own blocks, and out of it he can swim.
+function wet(bot, middle) {
+  const [floor,feet,head] = [-1,0,1].map(y => bot.blockAt(middle.offset(0,y,0), false))
+  return floor?.name === 'water' && classify(feet,'feet') !== 'blocked' && classify(head,'head') !== 'blocked'
+}
+
 // How many of the next steps form a straight run over level ground. The lanes on both sides and
 // one block past the end must be harmless, so drift and braking stay on checked blocks.
 // In danger a single lane has to do. The swept body is still checked on every tick.
 function run(bot, from, goals, hurry) {
   const dx = goals[0].x-Math.floor(from.x)-.5, dz = goals[0].z-Math.floor(from.z)-.5
-  const open = (base,ahead) => (hurry ? [0] : [-1,0,1]).every(side => harmless(bot, base.offset(dx*ahead+dz*side,0,dz*ahead+dx*side)))
+  const open = (base,ahead) => (hurry ? [0] : [-1,0,1]).every(side => {
+    const place = base.offset(dx*ahead+dz*side,0,dz*ahead+dx*side)
+    return harmless(bot, place) || side !== 0 && wet(bot, place)
+  })
   let length = 1
   if (!open(goals[0],-1) || !open(goals[0],0) || !open(goals[0],1)) return 1
   while (length < goals.length && goals[length].x-goals[length-1].x === dx && goals[length].z-goals[length-1].z === dz &&
@@ -58,6 +67,18 @@ function slant(bot, from, goals) {
     if (sound && !blocked(bot, from, goal)) return count
   }
   return 1
+}
+
+// In how many pieces he would walk this, with a stop after each.
+const winding = 3
+function stretches(bot, from, goals) {
+  let pieces = 0
+  for (let done=0;done<goals.length;pieces++) {
+    const ahead = goals.slice(done)
+    done += Math.max(run(bot, from, ahead), slant(bot, from, ahead))
+    from = goals[done-1]
+  }
+  return pieces
 }
 
 // Creep to the middle of the current block. Never leaves that block.
@@ -140,6 +161,18 @@ async function navigate(bot, plan, signal, halted = () => false) {
     from = goal
   }
   if (creep && !halted()) await settle(bot, middle, signal)
+  // Where he would stop again and again, as on a winding way along the water, he goes on without stopping.
+  if (!plan.hurry && !halted() && stretches(bot, bot.entity.position, goals) >= winding) {
+    const {glide,lane} = require('./glide.cjs'), way = path.map(([a,b]) => start.clone().set(a,y,b))
+    if (lane(bot, way) === way.length) {
+      const watch = ahead => {
+        if (signal.aborted) throw Error('cancelled')
+        if (ahead.some(p => !footing(bot, p.offset(.5,0,.5)))) throw Error('route-changed')
+      }
+      const done = await glide(bot, {path:way.map(p => [p.x,p.y,p.z])}, signal, halted, watch)
+      return {steps:done.steps, error:done.error, plants:[...plants], ...(done.halted ? {halted:true} : {})}
+    }
+  }
   let steps = 0, error
   while (steps < goals.length) {
     signal.throwIfAborted()

@@ -98,6 +98,9 @@ async function eat(bot, {item}, signal) {
     signal.throwIfAborted()
   }
   if (bot.food <= hunger || count(bot,item) !== before-1) throw Error('eat-blocked')
+  // What is left goes out of his hand, when there is an empty place beside it.
+  const free = bot.inventory.slots.slice(bot.QUICK_BAR_START,bot.QUICK_BAR_START+9).findIndex(i => i == null)
+  if (free >= 0) bot.setQuickBarSlot(free)
   return item
 }
 // Put exact amounts into a container. The rest stays when it is full.

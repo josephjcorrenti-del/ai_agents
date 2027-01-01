@@ -40,8 +40,9 @@ is optional.
 - Before each count, Caesar has Adam put the wool and planks he carries into a chest at home,
   and his logs too when he has fewer planks than a bed needs.
 - “Hermione, what do we have?” checks the chests at home and lists what is there and what Adam carries.
+- “Adam, deposit iron sword” puts one thing he carries into a chest, also what he would otherwise keep on him.
 - “Adam, this is the mine”, said while you stand at the top of its stairs, tells him where your mine is. “Adam, go mining” sends him on a trip, and “go coal mining” or “go mining for iron” says what for:
-  he takes stone pickaxes, the most worn first and as many as the trip needs, torches and food from the chests, walks down, takes the ore in sight, then digs a straight tunnel to one side and brings
+  he takes his diamond pickaxe if he has one, or else stone ones, the most worn first and as many as the trip needs, torches and food from the chests, walks down, takes the ore in sight, then digs a straight tunnel to one side and brings
   everything home. He looks for what the chests hold least of: iron, coal, copper, and with an iron pickaxe diamonds and redstone. He leaves the stairs whole, stays 16 blocks away from a spawner, and turns
   back for lava, water, open caves, creepers, hunger, low health, or when his pickaxes are nearly used up or the torches run out. Cobblestone is dropped only when the bag is
   full. The next trip goes on where the last one ended. When it is dark outside he waits in the mine. “Come here” also works down there.
@@ -416,6 +417,12 @@ Build a room with walls all around, a wooden door and at least three blocks of h
 Each group gets places of its own, up to three high, with a free place between them. Once all of them have their signs, the signs on the other chests at home count no more: the agent carries everything over,
 takes those signs down and picks up the empty chests. Private chests stay as they are. This takes many trips. He goes on until it is done or somebody says stop.
 “Fill the closet” goes on with it later.
+
+### A furnace that runs by itself
+
+Build furnaces that hoppers fill and empty, no more than `home.near` from home, and put a sign on each of the three chests: `Unsmelted`, `Fuel` and `Smelted`.
+Agents then bring raw metal and fuel there when they smelt, and fetch what is done later. They fill no other furnaces while all three signs are there, and never tidy these chests.
+The words are in `signs.smelter` in the policy.
 
 ### Change settings while they play
 

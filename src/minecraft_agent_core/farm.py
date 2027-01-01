@@ -25,7 +25,8 @@ class Farming:
 
 class Planting:
     """An order to look after the tree farm: cut what is grown and plant. Or to cut only, for the wood. Keeps count across danger and nights."""
-    def __init__(self, fell=False, most=None):
+    def __init__(self, fell=False, most=None, kind=None):
+        self.kind = kind  # The only sapling to plant, or None for any.
         self.fell, self.felled = fell, 0  # Asked for the harvest, so he goes around all of it, home included.
         self.most = most  # So many trees are wanted for their wood, as a part of another order.
         self.full = False  # No more trees fit in.

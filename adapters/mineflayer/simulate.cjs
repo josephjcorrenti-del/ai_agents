@@ -9,29 +9,40 @@ const request = streaming ? {action:'navigate'} : JSON.parse(fs.readFileSync(0,'
 const saved = require('node:path').join(process.argv[2], 'simulated-position.json')
 function createBot(options) {
   const bot = new EventEmitter()
-  let held = false
+  let held = false, ticking = false
+  const run = () => {
+    if (ticking) return
+    ticking = true
+    let still = 0
+    const tick = () => {
+      // As in the game: a push for every tick the key is held, and friction.
+      const {position,velocity,yaw} = bot.entity
+      if (held) { velocity.x -= Math.sin(yaw)*.098; velocity.z -= Math.cos(yaw)*.098 }
+      if (Math.hypot(velocity.x,velocity.z) < .003) velocity.set(0,0,0)
+      position.x += velocity.x; position.z += velocity.z
+      velocity.x *= .546; velocity.z *= .546
+      bot.emit('physicsTick')
+      still = held || velocity.x || velocity.z ? 0 : still+1
+      if (still > 40) ticking = false
+      else setImmediate(tick)
+    }
+    setImmediate(tick)
+  }
   Object.assign(bot, {
     game: {dimension:'overworld'}, username: options.username, health: 20, food: 19,
-    entity: {position: new Vec3(0.5, 64, 0.5), onGround: true, yaw:0},
+    entity: {position: new Vec3(0.5, 64, 0.5), velocity: new Vec3(0,0,0), onGround: true, yaw:0},
     inventory: {items: () => []},
-    waitForTicks: async () => {}, waitForChunksToLoad: async () => {},
+    waitForTicks: n => ticking ? new Promise(done => { const on = () => { if (!--n) { bot.off('physicsTick',on); done() } }; bot.on('physicsTick',on) }) : Promise.resolve(), waitForChunksToLoad: async () => {},
     quit: () => bot.emit('end'), clearControlStates: () => { held = false },
     blockAt: p => p.y < 64 || (request.obstacle && p.x === 0 && p.z === -1 && p.y === 64) ? {
       name: 'stone', material: 'mineable/pickaxe', transparent: false,
       shapes: [[0,0,0,1,1,1]], boundingBox: 'block', getProperties: () => ({})
     } : {name: 'air'},
     look: async yaw => { bot.entity.yaw = yaw },
-    setControlState() {
-      // Walk while the key is held, slide one tick further, then stand still long enough to settle.
-      held = true
-      for (let i = 0, rest = 0; rest < 12 && i < 80; i++) {
-        if (!held) rest++
-        if (rest < 2) {
-          bot.entity.position.x -= Math.sin(bot.entity.yaw) * 0.2
-          bot.entity.position.z -= Math.cos(bot.entity.yaw) * 0.2
-        }
-        bot.emit('physicsTick')
-      }
+    // The keys only count. A clock of its own does the walking.
+    setControlState(key, on) {
+      if (key === 'forward') held = on
+      if (on) run()
     }
   })
   if (streaming) bot.time = {isDay:true}

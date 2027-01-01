@@ -18,6 +18,7 @@ function field(floor = 'stone', plant = 'air') {
   bot.entity = {position: new Vec3(18.320426936553694, 63, 3.4777379303001243), velocity: new Vec3(0,-0.0784,0),
     onGround: true, yaw: 0, pitch: 0, effects: {}, attributes: {}}
   bot.inventory = {slots: [], items: () => [{name: 'wheat', count: 2, nbt: 'ignored'}]}
+  bot.waitForTicks = n => new Promise(done => { const on = () => { if (!--n) { bot.off('physicsTick',on); done() } }; bot.on('physicsTick',on) })
   bot.blockAt = p => {
     const cell = p.floored()
     const vegetation = cell.x === 17 && cell.y === 63 && cell.z === 3
@@ -304,7 +305,7 @@ function beachBot() {
 test('beach physics reaches 22 -6 and releases controls', async () => {
   const bot = beachBot()
   const promise = navigate(bot, beachPlan, new AbortController().signal)
-  for (let i=0; i<240; i++) { await Promise.resolve(); bot.tick() }
+  for (let i=0; i<240; i++) { for (let n=0; n<8; n++) await Promise.resolve(); bot.tick() }
   const result = await promise
   assert.equal(result.steps, 8)
   assert.ok(bot.entity.position.distanceTo(new Vec3(22.5,63,-5.5)) <= 0.25)
@@ -321,6 +322,7 @@ for (const failure of ['start-mismatch','route-changed','cancelled','health-drop
     if (failure === 'cancelled') control.abort()
     if (failure === 'health-dropped') { bot.health--; bot.emit('health') }
     if (failure === 'server-correction') bot.emit('forcedMove')
+    bot.emit('physicsTick')
     await assert.rejects(promise, new RegExp(failure))
     assert.equal(bot.moving(), false)
   })
@@ -500,11 +502,11 @@ async function crossing(bot, path, halted) {
   assert.equal(lowest,63)
   return {used,result:await travel}
 }
-test('a staircase over open ground is cut short, but not over a hole or water in between', async () => {
+test('a staircase over open ground is cut short, but not over a hole or lava in between', async () => {
   const open = await crossing(patch({}),stairs)
   assert.equal(open.result.steps,8)
   assert.ok(open.used < 50,String(open.used))
-  for (const change of [50,'water','lava']) {
+  for (const change of [50,'lava']) {
     // Beside the staircase, inside the corners he would cut.
     const bot = patch({'12,-3':change,'11,-4':change,'10,-5':change,'9,-6':change}), kept = await crossing(bot,stairs)
     assert.equal(kept.result.steps,8)
@@ -522,12 +524,52 @@ test('a slanting run ends at a waypoint when interrupted at any moment', async (
     assert.ok(halted === true || steps === 8)
   }
 })
-test('walls, steps and low leaves beside the way do not slow a run, drops and fluids do', async () => {
+test('walls, steps and low leaves beside the way do not slow a run, deep drops and lava do', async () => {
   const lane = change => patch(Object.fromEntries(straight(12,7).map(([x]) => [x+',-3',change])))
   const plain = (await crossing(patch({}),straight(12,7))).used
   for (const change of [64,62,'oak_leaves','oak_log']) assert.equal((await crossing(lane(change),straight(12,7))).used,plain,String(change))
-  for (const change of [61,50,'water','lava','cactus','magma_block']) {
+  for (const change of [50,'lava','cactus','magma_block']) {
     assert.ok((await crossing(lane(change),straight(12,7))).used > plain*1.5,String(change))
+  }
+})
+test('water beside the way does not slow a run, and he does not fall in', async () => {
+  const plain = (await crossing(patch({}),straight(12,7))).used
+  for (const rows of [[-3],[-1],[-3,-1]]) {
+    const bot = patch({}), read = bot.blockAt
+    bot.blockAt = p => {
+      const c = p.floored()
+      if (c.y !== 62 || !rows.includes(c.z)) return read(p)
+      const b = defaultBlock('water')
+      b.position = c
+      return b
+    }
+    const wet = await crossing(bot,straight(12,7))
+    assert.equal(wet.used,plain,rows.join())
+    assert.equal(wet.result.steps,5)
+  }
+})
+test('a winding way along the water is walked without a stop at every corner', async () => {
+  const shore = () => {
+    const bot = patch({}), read = bot.blockAt
+    // Water on both sides, and only the way itself is firm.
+    bot.blockAt = p => {
+      const c = p.floored()
+      if (c.y !== 62 || stairs.some(([x,z]) => x === c.x && z === c.z)) return read(p)
+      const b = defaultBlock('water')
+      b.position = c
+      return b
+    }
+    return bot
+  }
+  const open = await crossing(patch({}),stairs), wet = await crossing(shore(),stairs)
+  assert.equal(wet.result.steps,8)
+  assert.ok(wet.used < open.used*1.6,`${wet.used} ${open.used}`)
+  for (let at=1; at<40; at+=3) {
+    const bot = shore()
+    let now = 0
+    bot.on('physicsTick',() => { now++ })
+    const {result:{steps}} = await crossing(bot,stairs,() => now >= at), [x,z] = stairs[steps]
+    assert.ok(bot.entity.position.distanceTo(new Vec3(x+.5,63,z+.5)) <= .25,`${at}: ${bot.entity.position} after ${steps}`)
   }
 })
 test('stepping down works from every place he may start on', async () => {

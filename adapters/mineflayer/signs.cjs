@@ -51,6 +51,8 @@ function meaning(bot, text) {
   // To leave a chest alone by mistake does less harm than to open it.
   if (said.some(w => signs.private.includes(w))) return {kind:'private'}
   if (said.some(w => signs.unsorted.includes(w))) return {kind:'unsorted'}
+  // The chests of a furnace that hoppers fill and empty.
+  for (const [kind,names] of Object.entries(signs.smelter)) if (said.some(w => names.includes(w))) return {kind}
   const words = said.filter(w => !signs.ignore.includes(w)), of = new Set()
   // The longest name first, so that "wheat seeds" are not wheat. Whoever writes "wheat and hay" means both.
   for (let at=0;at<words.length;) {

@@ -32,9 +32,8 @@ const room = (bot, rule, p) => sides.some(([dx,dz]) => {
 // Fruit whose stem is gone, in a patch of its kind: on natural ground, and no more than a few steps over fruit like it from a stem.
 // Any other one was put there by somebody.
 const near = 3, hops = 3
-const natural = ['dirt','grass_block','farmland','coarse_dirt','podzol']
 function orphan(bot, rule, p) {
-  const name = q => bot.blockAt(q,false)?.name, lies = q => natural.includes(name(q.offset(0,-1,0)))
+  const name = q => bot.blockAt(q,false)?.name, lies = q => is('patch_soil',bot.blockAt(q.offset(0,-1,0),false))
   if (!lies(p)) return false
   let edge = [p]
   const seen = new Set([p.toString()])

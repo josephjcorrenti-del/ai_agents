@@ -7,7 +7,7 @@ const NOTES = new Set(['$schema','$defs','title','description'])
 const FLUIDS = ['water','lava']
 const REQUIRED_HAZARDS = ['lava','fire','soul_fire','magma_block','powder_snow']
 const SAFE_GROUPS = ['open','gravity','excavation_stable','exposed_neighbor','side_cut_neighbor',
-  'loose_neighbor','stump_soil','station_floor','station_wall']
+  'loose_neighbor','stump_soil','station_floor','station_wall','water_plant','field_soil','patch_soil']
 
 const plain = v => v !== null && typeof v === 'object' && !Array.isArray(v)
 const types = {
@@ -108,6 +108,7 @@ function checkMechanics({fuels,trees,wood,recipes,gather,tools,blocks,families,c
   }
   for (const names of Object.values(tools)) need(within(names,products),'a tool has no recipe')
   need(within(REQUIRED_HAZARDS,blocks.hazard),'a required hazard is missing')
+  need(blocks.water_plant.every(b => blocks.impassable.includes(b)),'water_plant contains something one can walk on')
   for (const group of SAFE_GROUPS) {
     need(!blocks[group].some(b => blocks.hazard.includes(b) || FLUIDS.includes(b)),`${group} contains a hazard or fluid`)
   }

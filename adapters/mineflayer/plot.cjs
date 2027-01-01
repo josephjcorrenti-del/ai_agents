@@ -7,7 +7,6 @@ const {visible, eye} = require('./crops.cjs')
 const half = 2 // Blocks from the water to the edge. Water reaches four.
 const reach = 12
 const arm = 4.4
-const soil = ['grass_block','dirt']
 const read = (bot,p) => bot.blockAt(p,false)
 const cube = b => b?.boundingBox === 'block' && !is('gravity',b)
 const free = b => is('open',b) || classify(b,'feet') === 'trial' && !b.name.endsWith('_sapling')
@@ -19,7 +18,7 @@ function level(bot, p) {
   if (!cube(read(bot,p.offset(0,-2,0)))) return false
   for (let y=1;y<5;y++) if (!is('open',read(bot,p.offset(0,y,0)))) return false
   for (let x=-half-1;x<=half+1;x++) for (let z=-half-1;z<=half+1;z++) {
-    if (!soil.includes(read(bot,p.offset(x,-1,z))?.name) || !free(read(bot,p.offset(x,0,z))) || !free(read(bot,p.offset(x,1,z)))) return false
+    if (!is('field_soil',read(bot,p.offset(x,-1,z))) || !free(read(bot,p.offset(x,0,z))) || !free(read(bot,p.offset(x,1,z)))) return false
   }
   return true
 }
@@ -69,7 +68,7 @@ async function pour(bot, p, signal) {
   const rim = [[1,0],[-1,0],[0,1],[0,-1]].every(([x,z]) => cube(read(bot,ground.offset(x,0,z))) || read(bot,ground.offset(x,0,z))?.name === 'farmland')
   if (!rim || !cube(read(bot,ground.offset(0,-1,0))) || bot.entity.position.floored().equals(p) || !await clear(bot,p)) throw Error('unsafe-target')
   if (!is('open',read(bot,ground))) {
-    if (!soil.includes(read(bot,ground)?.name)) throw Error('unsafe-target')
+    if (!is('field_soil',read(bot,ground))) throw Error('unsafe-target')
     await bot.lookAt(ground.offset(.5,1,.5),true)
     await bot.dig(read(bot,ground),true)
   }
@@ -90,7 +89,7 @@ async function till(bot, places, signal, halted) {
     if (halted()) break
     const ground = p.offset(0,-1,0)
     if (read(bot,ground)?.name === 'farmland') { done++; continue }
-    if (!soil.includes(read(bot,ground)?.name) || p.distanceTo(eye(bot)) > arm+1 || !await clear(bot,p)) continue
+    if (!is('field_soil',read(bot,ground)) || p.distanceTo(eye(bot)) > arm+1 || !await clear(bot,p)) continue
     if (!bot.heldItem?.name.endsWith('_hoe')) await bot.equip(held(bot,n => n.endsWith('_hoe')) ?? hoe,'hand')
     await bot.activateBlock(read(bot,ground),new Vec3(0,1,0))
     if (await until(bot,() => read(bot,ground)?.name === 'farmland',12)) done++

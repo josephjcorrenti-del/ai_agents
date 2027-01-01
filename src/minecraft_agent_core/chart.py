@@ -9,9 +9,7 @@ from ai_agent_core import state
 from .routes import DIRECTIONS
 
 GRID = 4  # Blocks between the columns looked at, as in the coarse view of the atlas.
-STEEP = 6  # A greater difference in height between two of these columns is a cliff.
 BESIDE = 3  # Close enough to someone in the water.
-SMALL = 3  # Land of fewer columns is a rock, not a place to swim to.
 
 
 def cell_of(position):
@@ -79,7 +77,7 @@ class Chart:
         """The land cell he stands on or next to. One at his own height goes first: beside a gully the nearest may be at the bottom of it."""
         x, z = cell_of(position)
         near = [(x+i, z+j) for i in range(-reach, reach+1) for j in range(-reach, reach+1) if self.cells.get((x+i, z+j)) in ("land", "ice")]
-        level = [c for c in near if len(position) == 3 and position[1] is not None and abs(self.heights[c]-position[1]) <= STEEP//2]
+        level = [c for c in near if len(position) == 3 and position[1] is not None and abs(self.heights[c]-position[1]) <= self.rules["cliff"]//2]
         return min(level or near, key=lambda c: (hypot(c[0]-x, c[1]-z), c), default=None)
 
     def spread(self, starts, kind):
@@ -90,7 +88,7 @@ class Chart:
             cell = queue.popleft()
             for side in around(cell):
                 if (side not in came and self.cells.get(side) in kinds and side not in self.shut
-                        and (kind != "land" or abs(self.heights[side]-self.heights[cell]) <= STEEP)):
+                        and (kind != "land" or abs(self.heights[side]-self.heights[cell]) <= self.rules["cliff"])):
                     came[side] = cell
                     queue.append(side)
         return came
@@ -106,7 +104,7 @@ class Chart:
         for cell in starts:
             for side in around(cell):
                 if (side not in starts and max(abs(side[0]-start[0]), abs(side[1]-start[1])) <= 2 and side not in self.shut
-                        and self.cells.get(side) in ("land", "ice") and self.heights[side]-self.heights[cell] <= STEEP):
+                        and self.cells.get(side) in ("land", "ice") and self.heights[side]-self.heights[cell] <= self.rules["cliff"]):
                     starts.append(side)
         return self.spread(starts, "land")
 
@@ -148,7 +146,7 @@ class Chart:
         whole = self.spread([cell], "land")
         seen.update(whole)
         found = [c for c in whole if self.cells[c] == "land"]
-        return len(found) >= SMALL and not any(c in ground or (c[0]//4, c[1]//4) in self.visited for c in found)
+        return len(found) >= self.rules["least"] and not any(c in ground or (c[0]//4, c[1]//4) in self.visited for c in found)
 
     def across(self, ground, origin, heading=None):
         """The nearest untried land over known water, as (coast cell, landing cell, blocks), or None."""
@@ -200,15 +198,20 @@ class Chart:
                         return coast, side, (far+1)*GRID
         return None
 
-    def homeward(self, ground, homeland):
-        """The shortest known crossing to the land where home is, as (coast cell, landing cell), or None."""
+    def homeward(self, ground, homeland, missed=()):
+        """The shortest known crossing to the land where home is, as (coast cell, landing cell), or None.
+        A bank he can climb goes before the foot of a cliff. Landings near `missed` ones are left out."""
         coast = [c for c in ground if any(self.cells.get(s) == "water" for s in around(c))]
-        came = self.spread(coast, "water")
+        came, steep = self.spread(coast, "water"), None
         for cell in came:
             for side in around(cell):
-                if side in homeland and side not in ground:
-                    return self.way(came, cell)[0], side
-        return None
+                if side not in homeland or side in ground or any(max(abs(side[0]-m[0]), abs(side[1]-m[1])) <= self.rules["missed"] for m in missed):
+                    continue
+                route = self.way(came, cell)[0], side
+                if self.cells[cell] == "water" and self.heights[side]-self.heights[cell] <= self.rules["bank"]:
+                    return route
+                steep = steep or route
+        return steep
 
     def swim_to(self, ground, here, goal, wet, reach=64):
         """The shortest known swim to someone on other land or out on the water, as (coast cell, target cell), or None."""

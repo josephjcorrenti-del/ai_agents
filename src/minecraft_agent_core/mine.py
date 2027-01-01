@@ -9,17 +9,11 @@ from pathlib import Path
 from ai_agent_core import state
 from .bases import WAYS, MiningRoom, family
 
-SEEN = 24  # Beyond this many steps in one go he looks around again.
 GLOW = 14  # How far the adapter notices torches, in blocks.
 PORCH = 8  # Steps under the open sky that still belong to the mine.
 ENOUGH = "it is long enough"
 CAVERNS = "caverns"  # What a trip is for that looks for caves instead of ore of one kind.
 ASIDE = 3  # So far from his own ways he has seen everything.
-NOOK = 5  # So far apart places belong to the same part of a cavern.
-BESIDE = 4  # So far from a cave ore still belongs to it.
-CLOSE = 8  # So far from a cave something still belongs to it.
-WARY = 8  # How far he stays from where he ran away from a monster.
-TURNS = 12  # From how many of the last steps the stairs may go on another way.
 AGAIN = {"no way there", "hidden", "refused", "unknown", "floor"}  # Reasons that another trip may find gone.
 WIDE = 12  # So many open places around one, counting its own, make it part of a cave. A tunnel has 5, a crossing 9.
 HOLLOW = 30  # So many of them together are a cave. Fewer are a hole he dug himself.
@@ -33,7 +27,7 @@ class Mining:
     def __init__(self, goal=None, quota=None):
         self.quota, self.found = quota, {}  # How much of the goal was ordered, or None for a full trip. What he brought home.
         self.goal = goal                # What we are short of, or None until the planner has looked.
-        self.fitted = self.told = self.started = False
+        self.fitted = self.told = self.started = self.renewed = False
         self.phase = "down"             # down, up or home.
         self.why = ""
         self.fights = 0                 # Won so far.
@@ -48,6 +42,11 @@ class Mining:
         self.spared = None              # On a trip to the caverns: ore beside caves that he may take now.
         self.smelting = {}              # Ore of this trip that is still in the furnace down there.
         self.aim = None                 # The part of a cavern he is on his way to.
+
+
+def vein(at):
+    """The part of the mine an ore lies in, as a name. Two at work do not go for ore in the same one."""
+    return "_".join(str(n//8) for n in at)
 
 
 class Mine:
@@ -335,22 +334,22 @@ class Mine:
         cost, parent = self.costs(start)
         return self.trace(parent, max(cost, key=lambda p: (start[1]-p[1] - .2*cost[p], p)))
 
-    def quiet(self, place, keep_off):
-        return all(dist(place, s) > keep_off for s in self.spawners-self.lit) and all(dist(place, w) > WARY for w in self.wary)
+    def quiet(self, place, rules, more=0):
+        return all(dist(place, s) > rules["keep_off"]+more for s in self.spawners-self.lit) and all(dist(place, w) > rules["wary"] for w in self.wary)
 
     def floors(self, at):
         """Whether this ore is part of a floor he walks on."""
         return (at[0], at[1]+1, at[2]) in self.places
 
-    def ore(self, here, rules, filler=False, goal=None, spared=()):
+    def ore(self, here, rules, filler=False, goal=None, spared=(), others=()):
         """The next ore to dig: (ore, place to stand, cells to dig on the way there, path), or None.
         Ore in a floor is dug from beside it, or from the step below, and only with `filler` to close the hole.
-        What he came for, the `goal`, is worth a longer way, and so is what was `spared`.
+        What he came for, the `goal`, is worth a longer way, and so is what was `spared`. Where `others` are going he does not go.
         Caves are only for trips to the caverns: there are monsters, and he has to be ready for them."""
         cost, parent = self.costs(here, *((self.shunned(rules), 0) if goal == CAVERNS else (self.caves(),)))
         found = []
         for at, name in self.ores.items():
-            if at in self.refused or not self.quiet(at, rules["keep_off"]) or goal == CAVERNS and not self.shallow(at, rules):
+            if vein(at) in others or at in self.refused or not self.quiet(at, rules) or goal == CAVERNS and not self.shallow(at, rules):
                 continue
             x, y, z = at
             top = x, y+1, z
@@ -389,7 +388,7 @@ class Mine:
             # Other common ore only when it is not far. Rare ore is worth the stairs.
             caves = self.caves()-self.closed(rules) if goal == CAVERNS else ()
             common = tuple(name.removeprefix("raw_")+"_ore" for name in rules["wants"] if name not in rules["precious"])
-            found = [f for f in found if f[1] in spared or self.ores[f[1]].endswith(wanted) or f[0] <= rules["aside"] or any(dist(f[1], p) <= BESIDE for p in caves) or not self.ores[f[1]].endswith(common)]
+            found = [f for f in found if f[1] in spared or self.ores[f[1]].endswith(wanted) or f[0] <= rules["aside"] or any(dist(f[1], p) <= rules["beside"] for p in caves) or not self.ores[f[1]].endswith(common)]
             if not found:
                 return None
         _, at, stand, cells = min(found, key=lambda f: (f[0] + rules["farther"]*(not self.ores[f[1]].endswith(wanted)), len(f[3]), f[1], f[2]))
@@ -427,7 +426,7 @@ class Mine:
                 return stairs
         if sum(s["why"] not in ("", ENOUGH) for s in self.stairs) >= rules["stairs"]:
             return None
-        for i in range(len(spine)-1, max(0, len(spine)-TURNS), -1):
+        for i in range(len(spine)-1, max(0, len(spine)-rules["turns"]), -1):
             place, before = spine[i], spine[i-1]
             ahead = place[0]-before[0], place[2]-before[2]
             for direction in sorted(WAYS, key=lambda way: WAYS[way] != ahead):
@@ -446,7 +445,7 @@ class Mine:
         used = self.places | ({at for _, at in self.room.placed} if self.room else set())
         for i in range(1, most+1):
             a, b, c = x+dx*i, y-i, z+dz*i
-            if not self.quiet((a, b, c), rules["keep_off"]):
+            if not self.quiet((a, b, c), rules):
                 return i-1
             if any((a-dz*side, b+up, c+dx*side) in used for side in (-1, 0, 1) for up in range(-2, 4)):
                 return max(0, i-2)
@@ -454,7 +453,7 @@ class Mine:
 
     def shunned(self, rules):
         """Open places near a spawner. The main way down leads past, but nobody has to go there."""
-        return ({p for p in self.places if not self.quiet(p, rules["keep_off"])} | self.closed(rules))-set(self.spine())
+        return ({p for p in self.places if not self.quiet(p, rules)} | self.closed(rules))-set(self.spine())
 
     def caves(self):
         """The open places of natural caves. His stairs and tunnels do not count, also where they lead through one."""
@@ -484,7 +483,7 @@ class Mine:
     def drive(self, at, rules):
         """Monsters drove him out of the cave here. Return whether he has had enough of it for good now."""
         near = min(self.driven, key=lambda p: dist(p, at), default=None)
-        near = near if near and dist(near, at) <= 2*CLOSE else at
+        near = near if near and dist(near, at) <= 2*rules["caves"]["near"] else at
         self.driven[near] = self.driven.get(near, 0)+1
         return self.driven[near] == rules["caves"]["driven"]
 
@@ -500,7 +499,7 @@ class Mine:
         """The caves he keeps out of: too deep, or with too many monsters."""
         found, bad = {p for p in self.caves() if not self.shallow(p, rules)}, self.dreaded(rules)
         for part in self.hollow[2]:
-            if any(dist(p, q) <= CLOSE for q in bad for p in part):
+            if any(dist(p, q) <= rules["caves"]["near"] for q in bad for p in part):
                 found |= part
         return found
 
@@ -510,7 +509,7 @@ class Mine:
         left = {p for p in self.unseen-self.walked()-self.sky if p in cost and p[1] <= self.entrance[1]-rules["cover"]}
         for place in sorted(left, key=lambda p: (cost[p], p)):
             # A few places behind a pillar are not worth the way.
-            if self.quiet(place, rules["keep_off"]) and sum(dist(p, place) <= NOOK for p in left) >= rules["glimpse"]:
+            if self.quiet(place, rules) and sum(dist(p, place) <= rules["caves"]["nook"] for p in left) >= rules["glimpse"]:
                 return place, self.trace(parent, place)
         return None
 
@@ -530,8 +529,8 @@ class Mine:
     def breach(self, here, rules):
         """The nearest tunnel that ended at a cave nobody has opened yet, and the way there, or None."""
         cost, parent = self.costs(here, self.shunned(rules), 0)
-        found = [(cost[head], t["start"], t["direction"], t) for t in self.tunnels if t["why"] == "cave" and (head := self.head(t)) in cost and self.beyond(t) not in self.sealed and self.quiet(head, rules["keep_off"]+rules["detour"])
-                 and self.shallow(head, rules) and all(dist(head, p) > 2*CLOSE for p in self.dreaded(rules))]
+        found = [(cost[head], t["start"], t["direction"], t) for t in self.tunnels if t["why"] == "cave" and (head := self.head(t)) in cost and self.beyond(t) not in self.sealed and self.quiet(head, rules, rules["detour"])
+                 and self.shallow(head, rules) and all(dist(head, p) > 2*rules["caves"]["near"] for p in self.dreaded(rules))]
         if not found:
             return None
         tunnel = min(found, key=lambda f: f[:3])[3]
@@ -565,7 +564,7 @@ class Mine:
         most = min((abs(p[1]-depth) for p in spine), default=0)+reach if reach is not None else float("inf")
         for i, place in enumerate(spine):
             # There has to be some ground overhead, and room beside the steps.
-            if place[1] > self.entrance[1]-rules["cover"] or not self.quiet(place, rules["keep_off"]):
+            if place[1] > self.entrance[1]-rules["cover"] or not self.quiet(place, rules):
                 continue
             if {place, (place[0], place[1]+1, place[2])} & self.lights:
                 continue  # Digging here would take the wall away behind the torch.
@@ -636,7 +635,7 @@ class Mine:
         (x, y, z), (dx, dz) = start, WAYS[direction]
         used = self.places | ({at for _, at in self.room.placed} if self.room else set())
         for i in range(1, most+1):
-            if not self.quiet((x+dx*i, y, z+dz*i), rules["keep_off"]):
+            if not self.quiet((x+dx*i, y, z+dz*i), rules):
                 return i-1
             if any((x+dx*i-dz*side, y+up, z+dz*i+dx*side) in used for side in (-1, 0, 1) for up in range(-2, 3)):
                 return max(0, i-2)
@@ -650,7 +649,7 @@ class Mine:
         """Choose where the room goes: beside the main way down, near the wanted height, with nothing open around it."""
         spine, found = self.spine(), []
         for i, place in enumerate(spine):
-            if place[1] > self.entrance[1]-rules["cover"] or not self.quiet(place, rules["keep_off"]) or {place, (place[0], place[1]+1, place[2])} & self.lights:
+            if place[1] > self.entrance[1]-rules["cover"] or not self.quiet(place, rules) or {place, (place[0], place[1]+1, place[2])} & self.lights:
                 continue
             along = [q for q in spine[max(0, i-1):i+2] if q != place]
             for n, (direction, (dx, dz)) in enumerate(WAYS.items()):

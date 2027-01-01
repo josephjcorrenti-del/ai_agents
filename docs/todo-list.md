@@ -191,7 +191,10 @@ The order of work. Each line stands for open items further down. New wishes are 
 - [x] Cook raw meat from the chest without being asked. Shown in simulation (2026-12-26).
 - [x] Verify live: ten bread, two glass with sand he fetched, and one tree when asked (2026-12-26, `experiment_003`).
 - [x] Verify live: another chest when the others are full, and meat cooked without being asked (2026-12-26, `experiment_003`).
-- [ ] Bring home what he made on request, or hand it over. He keeps it on him: two glass, live on 2026-12-26.
+- [x] Bring home what he made on request: “deposit glass”, and “drop off your stuff” takes it along too. Shown in simulation with an iron sword.
+- [ ] Hand over what he made. He keeps it on him: two glass, live on 2026-12-26.
+- [x] Look for what should be JSON in the code: 71 reasons, 26 numbers and three lists of blocks (decisions 424 and 425). Shown in simulation.
+- [ ] More of it: how the order of work on the fields is chosen (`farm.py`), what counts as a cave (`mine.py`), and the nouns in sentences.
 - [ ] Settle in at home: a fixed place for the bed, a permanent table and furnace, shelter there when it is close, light around it, and no dropped items lying about.
 
 ## Asked for by the owner
@@ -201,20 +204,23 @@ Asked for by the owner on 2026-12-31: that they do things on their own and not o
 - [x] Goals of their own: iron armor and a sword, chests in place of those lost, land not seen yet (decisions 377 and 378). Shown in simulation (2026-12-31).
 - [x] Diamond gear to suit what each of them does (decisions 385 and 386). Shown in simulation.
 - [x] Verify live: Eve makes a diamond sword. She chose it by herself, took 2 of 35 diamonds and had it 16 seconds later (2026-12-31, `experiment_003`).
-- [ ] Verify live: Adam makes a diamond pickaxe and then the rest. He chose it and had everything for it, but was across the water. With 33 diamonds at home the quarter allows all but the chestplate.
+- [x] Verify live: Adam makes a diamond pickaxe and then the rest. Pickaxe, sword, leggings, helmet and boots between 10:18 and 10:30 (2026-12-31, `experiment_003`). The chestplate waits until a quarter of our diamonds is enough.
+- [x] Take the diamond pickaxe to the mine and use it for everything (decision 430, asked for on 2027-01-01). Shown in simulation.
+- [ ] Verify live: Adam mines with the diamond pickaxe.
+- [ ] Mend the diamond pickaxe once it is down to 100 uses, or make another. So far it only stays at home then.
 - [x] Keep a diamond sword and fight with it. It was missing among the known weapons, so Eve put hers in the chest after a trip to the mine (2026-12-31, `experiment_003`).
 - [ ] Verify live: Eve takes her diamond sword out again and fights with it.
-- [ ] Verify live: diamond armor takes the place of iron.
+- [x] Verify live: diamond armor takes the place of iron. Adam put his iron boots and helmet in the chest 15 minutes after he had made the diamond ones (2026-12-31, `experiment_003`).
 - [x] Keep working on their own until told to stop (decision 389), count replaced chests rightly (391), drop a goal without prospects at once (392). Shown in simulation (2026-12-31).
 - [ ] Verify live: the four fixes of 2026-12-31 (decisions 389 to 392). On the version before them Adam went idle after 6 minutes, and Eve put up two more chests that were not counted.
 - [x] Know the land he stands on beside a gully. On 2026-12-31 Adam stood on a slope at (-121, 103, -1039) and took the nearest point of the map, at the bottom of a gully, for his place. So he believed he was on an island of 4 by 4 blocks and could not come home. Now a point at his own height goes first. On a copy of his map he is joined with home again.
 - [ ] Verify live: Adam walks home from there.
 - [ ] The closet (owner, 2026-12-31, decision 393). The room stands on the water north of home, 11 by 11 inside (x -74 to -64, z -750 to -740) and 4 high, floor at 62. The door is in the south wall at (-69, 63, -739), the sign `closet` above it at (-69, 65, -738). It lies about 39 blocks from the home spot, beyond the 16 blocks that count as home, so it has to be a second place for chests. In steps:
-  - [ ] Know the room: a sign `Closet`, or "this is the closet".
-  - [ ] Hermione measures the walls and plans which chest goes where, from what lies in the chests outside, and tells the owner before anything is moved.
-  - [ ] Put up the chests with their signs, group by group. Settle the order with the owner. Proposed from the door: tools and weapons, ores and ingots, stones, wood, food and crops, seeds and plants, everything else.
-  - [ ] Move the things in, one group at a time, and pick up the empty chests outside. Private chests stay as they are.
-  - [ ] Later chests go beside their own group in the closet, not anywhere at home.
+  - [x] Know the room: a sign `Closet`, or "this is the closet".
+  - [x] Hermione measures the walls and plans which chest goes where, from what lies in the chests outside, and tells the owner before anything is moved.
+  - [x] Put up the chests with their signs, group by group. Done live (2026-12-31). Settle the order with the owner. Proposed from the door: tools and weapons, ores and ingots, stones, wood, food and crops, seeds and plants, everything else.
+  - [x] Move the things in, one group at a time, and pick up the empty chests outside. Private chests stay as they are. Done live (2026-12-31).
+  - [x] Later chests go on top of their own group in the closet, not anywhere at home (decision 407). Shown in simulation, not live yet.
 - [x] Name the work they chose themselves when asked what they are doing (decision 380). Adam said there was nothing left to do while he was at the tree farm (2026-12-31, `experiment_003`). Shown in simulation.
 - [x] Say where they are when they sign out badly hurt (decision 381). Shown in simulation (2026-12-31).
 - [x] Verify live: each chooses a goal, works on it between other jobs, and says when it is reached. Eve reached the first one (2026-12-31, `experiment_003`).
@@ -240,8 +246,11 @@ Asked for by the owner on 2026-12-31: that they do things on their own and not o
 - [x] Let Hermione remember places the owner names, tell where they are and forget them. Shown in simulation (2026-12-25).
 - [x] Verify the place notes live (2026-12-26, `experiment_003`).
 - [ ] Walk to a named place on request, and keep away from marked dangers. The first one is the spider spawner at -73 36 -650.
-- [ ] Understand small misspellings of items, such as “beat seeds”.
-- [ ] Understand “plant spruce”: plant one kind of tree.
+- [x] Understand small misspellings of items, such as “beat seeds”. They are words in `policy.json` (2026-12-31). Of 146 different lines the owner has said in the game, 8 are still not understood.
+- [x] Count beetroot seeds when asked “how many beet seeds do we have”. The answer names beetroot, because words for seeds other than wheat cannot be set in JSON yet. Done the night of 2026-12-31.
+- [x] Understand “deposit iron sword” (decision 417) and “mine” alone.
+- [ ] Answer questions about animals that give us nothing, such as “have you seen a fox?”. The map does not keep those yet.
+- [x] Understand “plant spruce”: plant one kind of tree (decision 419). Shown in simulation.
 - [x] Go to sleep when told. Shown in simulation (2026-12-25).
 
 - [x] Make sure the farm round takes care of the beets. On his own rounds he cut 24 and later 74, and planted them again (2026-12-26, `experiment_003`). The round makes the field bigger only with four spare seeds, an order with one.
@@ -283,9 +292,9 @@ Asked for by the owner on 2026-12-28, to be done right after mining. In this ord
 - [x] Clear wheat out of the beet field (owner, 2026-12-31). About 14 wheat stood along the south edge of the beets, and Eve cut and planted it again each round (decision 384). Shown in simulation.
 - [ ] Verify live: beets stand there after the wheat is ripe and cut once more.
 - [ ] Find out why he left the lapis at (-55, 20, -637), which he stood next to (2026-12-30, `experiment_003`).
-- [ ] A long walk home and getting ready use up the actions of a cave trip, so that hardly any are left for the cave itself.
+- [x] A long walk home and getting ready use up the actions of a cave trip, so that hardly any are left for the cave itself. The digging now has actions of its own (decision 414). Adam made such a trip to the mine in 30 seconds on 2026-12-31, for nothing. Shown in simulation.
 - [ ] Do not lead a creeper past the chests. On 2026-12-30 it chased Eve through them, and the iron and copper chest and four others blew up.
-- [ ] Tell the owner when a chest at home is gone, and what was in it.
+- [x] Tell the owner when a chest at home is gone, and what was in it. Said by whoever goes there and finds it gone (decision 421). Shown in simulation.
 - [x] Verify live: smelting at home. Eve filled a furnace with 23 raw copper by herself and came back for the ingots 25 minutes later (2026-12-30, `experiment_003`).
 - [ ] Verify live: they make more furnaces near the chests, and one stays free for cooking.
 - [x] Put ore, ingots and diamonds away before a trip to the mine (decision 373), say what he left smelting below, and say "I don't know this part of the mine" when he is lost down there. The first shown in simulation (2026-12-30).
@@ -388,13 +397,16 @@ The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 
 - [x] Verify live: they pass each other on the stairs. Adam going up and Eve going down, one block apart at y 41, without getting stuck (2026-12-28, `experiment_003`).
 - [x] Make room for more tunnels. On 2026-12-28 every tunnel between y 8 and y 52 was finished or blocked, and trips came home with nothing. Tunnels off the stairs may now be 96 blocks long instead of 48, and ores are looked for up to 20 blocks from their height instead of 12 (decision 309).
 - [x] Verify live: trips bring ore again, from beyond the old ends at heights 16 and 52. Together 16 iron ingots and 8 coal by Adam, 2 iron ingots and 3 coal by Eve (2026-12-28, `experiment_003`).
-- [ ] Two in the mine should not go for the same ore. Both walked to the coal at (−17, 15, −654) and stood in the same place for a while (2026-12-28).
+- [x] Two in the mine should not go for the same ore. Both walked to the coal at (−17, 15, −654) and stood in the same place for a while (2026-12-28). Each reserves the ore he is going for (decision 422). Shown in a unit test.
+- [x] Verify live with two in the mine. Adam at height -58 and Eve at 16, each after an ore of their own, both home unhurt (2027-01-01, `experiment_003`).
 - [x] Find more places for coal: height 52 and longer side tunnels (decision 347). There is almost no coal at the surface.
-- [ ] Verify live: a coal trip brings more than the 4 pieces of 2026-12-29.
+- [x] Verify live: a coal trip brings more than the 4 pieces of 2026-12-29. Three trips for coal brought 0, 17 and 17, with 65 raw copper (2027-01-01, `experiment_003`).
+- [ ] Do not dig north at height 52 again and again. Five tunnels ended at water there on two trips (2027-01-01).
 - [x] Dig the stairs deeper, for diamonds and redstone (decision 348). On a copy of the world he dug all 42 steps down to height -52 in one trip.
 - [x] Verify live: "dig the stairs deeper". Adam dug all 42 steps, down to height -52, in one trip (2026-12-29, `experiment_003`).
-- [ ] Verify live: a trip for diamonds from the new stairs.
-- [ ] Dig a second level near height -58. The one at -52 is used up where he has dug: two trips on 2026-12-30 brought 2 flint and nothing. A comparison with a copy of the world showed that he left no ore he could see. Most diamonds and redstone are between -55 and -63. Small pools of lava lie between -54 and -57.
+- [x] Verify live: a trip for diamonds from the new stairs. Four trips to height -58 brought 16, 3, 6 and 4 diamonds and 93 redstone (2027-01-01, `experiment_003`).
+- [x] Dig a second level near height -58 (decision 409). On a copy of the world he dug down to it and 56 blocks east on one trip, unhurt, without finding a diamond yet (2026-12-31). The one at -52 is used up where he has dug: two trips on 2026-12-30 brought 2 flint and nothing. A comparison with a copy of the world showed that he left no ore he could see. Most diamonds and redstone are between -55 and -63. Small pools of lava lie between -54 and -57.
+- [x] Verify live: a trip for diamonds to height -58. Adam dug there and brought home 1 diamond and 9 redstone (2026-12-31, 23:51).
 - [ ] A second mining room near the bottom, when the way up and down takes too long.
 - [x] Go spelunking, first part: explore, light, break through and take the ore (decisions 349 to 351). On a copy of the world he mapped 300 new places on one trip.
 - [x] Verify live: "go spelunking" opens caverns. Eve broke through to the abandoned mine from four tunnels at height 44 (2026-12-29, `experiment_003`).
@@ -409,21 +421,25 @@ The owner called phase 1 done on 2026-12-26 after two live trips with 56 and 48 
 - [x] Turn back on the way out when a spawner turns out to be lit (decision 365). On 2026-12-30 he went home without seeing the cave. Shown in simulation. Verify live.
 - [x] Keep ordinary mining out of natural caves (decision 356). Both went into the large cave at (-140, 5, -640) for ore on 2026-12-29 and 2026-12-30 and signed out badly hurt.
 - [x] Stop getting stuck on steps that cannot be climbed and floors that are gone (decision 357). It explains all 67 such stops of 2026-12-29 and 2026-12-30.
-- [ ] Verify live: a full mining trip without going into a cave or getting stuck.
+- [x] Verify live: a full mining trip without going into a cave or getting stuck. Seven in one night, all brought home (2027-01-01, `experiment_003`).
 - [x] Caves the owner's way (decisions 358 to 360): look first, stay out of a crowd, fight from the tunnel, close it, heal, light, then mine. Shown in simulation.
 - [x] Verify live: "go spelunking" stays out of a cave with a creeper in it and closes the tunnel (2026-12-30, `experiment_003`).
 - [x] Keep a tunnel closed for the whole trip, take cobbled deepslate when cobblestone is short, and do not plan a way to ore over a hole in the floor. All three went wrong on that trip.
 - [ ] Verify live: a fight in a shallow cave, and closing the main stairs.
 - [ ] Three cave spiders waiting right behind a corner. In simulation he had to sign out, badly hurt, in 3 of 20 such trips.
 - [x] Verify live: he finds his way out after he was signed out in the middle of a dig (decision 367). Home from height -52 in 98 seconds (2026-12-30, `experiment_003`).
-- [ ] Understand "follow me" (the owner asked Adam on 2026-12-30).
+- [x] Understand "follow me" as "come here" (decision 411, asked on 2026-12-30).
+- [x] Do not slow down beside water, at the farm and at corners, and do not duck in doors (decisions 426 to 428, asked for on 2027-01-01). On a copy of the land at home the way along the shore takes 2.6 seconds instead of 5.8.
+- [ ] Verify live: walking along the water and through the door of the closet.
+- [ ] Verify live: "follow me".
+- [ ] Really follow the owner about until told to stop.
 - [x] Verify live: the lower part of the big cave, from about (-49, 25, -676), with the limit of 40 blocks (decision 366). Two trips without a fight, 6 raw iron (2026-12-30, `experiment_003`).
 - [ ] Note cave openings on the surface while exploring, and begin with those.
 - [ ] Close small gaps in a tunnel floor, such as the one at (-94, 3, -631). About 20 tunnels lie beyond it.
 - [x] Say "I'm out" and not "I couldn't get out of the mine" when he did get out (2026-12-30).
 - [x] Understand "sort", "farm wood" and "make iron armor" (decision 361).
 - [ ] Verify live: "make iron armor".
-- [ ] The report after a mining trip names wheat and seeds that did not come from the mine.
+- [x] The report after a mining trip names wheat and seeds that did not come from the mine. They are left out now, shown in simulation.
 - [ ] Go spelunking, what is left:
   - Remember drops, water and lava in each cavern, and which ways lead in and out.
   - Bridge or close small drops, and leave deep ones and lava alone.
@@ -447,7 +463,7 @@ Phase 2, a small room in the mine, so that he can stay down longer. Built on 202
 - [x] New ground for the mine: tunnels up to 48 blocks long, then branches off them. Done live on 2026-12-26; most of the coal came from the branches.
 - [x] Verify live: iron ore at (−70, −3, −623), left behind earlier because he did not aim at its underside (2026-12-26, `experiment_003`).
 - [x] Do not sign out while smelting four things or more. The session waited 40 seconds for an answer, and four pieces take a little longer. It ended Adam's session on 2026-12-28. Now the adapter's own limits always run out first.
-- [ ] Verify live: smelting four things or more in one go.
+- [x] Verify live: smelting four things or more in one go. 27, 30 and 8 raw copper, and all the ingots fetched later (2027-01-01, `experiment_003`).
 - [ ] Verify live: charcoal at home. In the mining room he made 16 from 16 logs and burned some of it (2026-12-26).
 
 - [x] Get out of a pit without help, by digging steps. Shown on a private vanilla server (2026-12-26).
@@ -476,16 +492,35 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
 - [x] Caesar widens how far agents explore, tunnel and go into caves, step by step (decision 396). Exploring is shown in simulation, tunnels and caves are not yet.
 - [x] Take over changed JSON files without a restart (decision 400). Seen live with both agents (2026-12-31).
 - [x] Services that keep Adam and Eve in the world without a terminal (decision 399). Tested without a server, not live yet.
-- [ ] Move more rules from code to JSON: the order of chores, what counts as a goal, the groups of the closet.
+- [ ] Move more rules from code to JSON: what counts as a goal, and the words for seeds and other things that have no recipe. The order of chores, the order of goals and the groups of the closet are there already.
 - [x] Measure the closet from its sign: door, floor and height (2026-12-31). It fits the real room.
 - [x] “Set up the closet”: Hermione tells her plan, and the agent puts up the chests with their signs (decisions 393, 398, 402). Seen live: all 20 stand (2026-12-31).
-- [x] Move the things into the closet, take down the signs outside and pick up the empty chests there. Private ones stay. Seen live: Adam moved about 740 stacks in a little over an hour (2026-12-31). Every load he took arrived. 256 cobblestone were gone from a chest before he opened it; ask the owner whether they took them.
+- [x] Move the things into the closet, take down the signs outside and pick up the empty chests there. Private ones stay. Seen live: Adam moved about 740 stacks in a little over an hour (2026-12-31). Every load he took arrived. 256 cobblestone were gone from a chest before he opened it: they had become stone in the owner's furnace.
 - [ ] Danger and night while somebody is in the closet.
 - [ ] Use the owner's auto-furnace near home, at (-84, 65, -720) (asked for on 2026-12-31). Two furnaces run by hoppers, with three double chests and a sign on each: "Unsmelted" on top at y 67, "Fuel" at the side at y 66, "Smelted" at the bottom at y 63.
-  - [ ] Understand the three signs. Agents say now that they can't tell what they mean, and leave the chests alone. That must stay so for sorting and for the closet: nothing is tidied out of them, and they are never picked up.
-  - [ ] Put raw metal into "Unsmelted" and fuel into "Fuel", and later bring what lies in "Smelted" to the closet. No waiting beside it. The top chest is four blocks above the ground: see whether they reach it.
-  - [ ] Use it before the single furnaces, which stay for when it is full or gone. Count what is in it as ours, like what is in the furnaces now.
-  - [ ] Find it by its signs, not by fixed coordinates, so that a second one works too.
+  - [x] Understand the three signs, and leave the chests alone when sorting and when filling the closet (decision 405). Shown in simulation (2026-12-31), not live yet.
+  - [x] Put raw metal into "Unsmelted" and fuel into "Fuel", and later bring what lies in "Smelted" to the closet. No waiting beside it. Seen live on 2026-12-31: fuel goes in and what is done is fetched. The top chest was hidden behind the one for fuel, so no metal went in. They now walk around to another side: Eve filled it that way at 20:36, seen live.
+  - [x] Use it before the single furnaces, which are used again when a sign is gone. Count what is in it as ours, like what is in the furnaces now.
+  - [x] Find it by its signs, not by fixed coordinates.
+  - [ ] Use a second one as well, notice when it is full, and cook raw food in it.
+- [x] Get out of water with seagrass or kelp in it. Adam stood in seagrass at 120 62 -813, beside the beach, and did not take it for water, so every attempt to swim ashore was refused (2026-12-31). Shown in a test, not live yet.
+- [x] Do not cross the whole land for one short swim after the other (decision 416). On the night of 2026-12-31 Eve walked up to 1000 blocks between coasts for swims of four blocks, and nothing new came of it.
+- [x] Get food out of the closet, and do not explore hungry with nothing to eat (decisions 412 and 413). Eve did both that night. Shown in simulation.
+- [x] Find out why Eve could not get back over the water at (-829, 63, -400). She sat on a ledge and swam to the foot of the same cliff every time (2026-12-31). Now low banks go first, and no spot is tried twice (decision 418). On a copy of her map the second try is a beach.
+- [ ] Verify live: the way back from there, and the swim home when hungry (decision 420). Eve swam home from islets several times on the night of 2027-01-01, but not hungry.
+- [x] Verify live: Eve fetches food from the closet when she is hungry. Five bread within 20 seconds, then she ate and went exploring (2027-01-01, `experiment_003`).
+- [ ] Come back after signing out badly hurt. Eve left at 02:41 because of a creeper, at (-683, 76, -429), and was gone until the owner started her again at 06:23 (2027-01-01). The services do not come back by themselves after that either, on purpose (decision 399), so the owner has to settle when it is safe to.
+- [ ] Find out why Adam looks for a way to the top chests in the closet and finds none: 40 times at (-67, 65, -750), (-70, 65, -750) and (-74, 65, -744) on the night of 2027-01-01.
+- [ ] Learn from being stuck, instead of trying the same thing again (asked for on 2026-12-31, after Adam stood in seagrass for 20 minutes).
+  - [ ] Notice it: the same step refused several times at the same spot, for the same reason.
+  - [ ] Then try something else that is safe, such as another direction, walking instead of swimming, or standing on another side.
+  - [ ] Remember what worked, by the block or the kind of place, in the same file as the plants they can walk through, and say so once ("I learned something").
+  - [ ] Share it, so that the other one does not get stuck there too. What they learn is now kept by each alone.
+  - [ ] Dangers are not learned by trying: lava, deep falls, fire and the like stay forbidden.
+- [x] Being teleported while swimming ends the session: the goal is suddenly too far away ("invalid-command", 2026-12-31). He should look around and go on. Shown in a test.
+- [x] Let the closet grow when a chest in it is full, and give minerals, soil and mob drops chests of their own (decisions 407 and 408, asked for on 2026-12-31). Seen live: all three were put up, and seeds and plants got another chest each (2027-01-01, `experiment_003`).
+  - [ ] New piles along the wall, when every pile is three high.
+- [x] Wait when the other one is busy with the chests, and then do what the owner ordered, instead of dropping it ("eve sort" on 2026-12-31). Shown in simulation (decision 415).
 - [ ] Call the other agent home for a large job, such as filling the closet (asked for on 2026-12-31).
   - [ ] Caesar judges the size of a job, such as the number of loads, and calls when it is above a limit in `policy.json`. He says so in the chat.
   - [ ] Whoever is called ends the trip safely and walks home. An order from the owner, danger, night and hunger go first. Too far away, it is not worth the walk.
@@ -500,11 +535,17 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
   - [ ] Add the owner's corridor to the mine map, which does not know it yet, so that nobody tunnels into it by accident.
 - [x] Take up exploring again as soon as Caesar can widen the limit, instead of resting for up to a day (2026-12-31).
 - [ ] Simulate a wider step for tunnels and for caves, and see all three live.
+- [ ] Time for a piece of work by interest (asked for on 2027-01-01). Somebody who cares little for farming may leave the field half done. Bartram, a farmer who may join later, goes on until it is done and may make it larger.
+  - [ ] Each agent has an interest in every kind of work, in their own JSON file. Caesar sets the time for each kind in `policy.json`, and the interest makes it shorter or longer.
+  - [ ] When the time is up he finishes the piece in hand, puts the harvest away and says so. The rest stays open, and whoever likes it more goes first.
+  - [ ] Who likes it very much goes on to the end, and may enlarge the field when Caesar allows it.
+  - [x] Settle with the owner: his orders are always done to the end, Adam has a medium interest in farming and Eve a low one (decisions 434 and 435).
+- [ ] Feelings about the owner, later: note which work was ordered and how much the agent cares for it, and let that shape how they feel about the owner (decision 436).
 - [ ] Hermione decides when the team moves from wood to stone, iron and diamond, and Caesar plans the work for it (decision 397).
-- [ ] More variety for the house elves: hair, hats, larger ears. Colors for all eight explorers.
+- [x] More variety for the house elves, and colors for all eight explorers (owner with ChatGPT, 2027-01-01, decision 437). Nothing shows them in the game yet.
 - [ ] Fairies for Magellan, Columbus, Cortes and Buzz, each in a colour of its own. They hover beside whoever they guide and show who speaks. They look like the fairies of Ocarina of Time, but we draw them ourselves.
 - [ ] A house elf for Hermione: a player body of about half the size with a skin of its own, who sorts the chests as an agent. Try first whether the adapter walks, reaches and opens chests rightly at that size.
-- [ ] Personality models for SJ, SP, NT, NF and the neutral control (057, 058). Nothing of them is built. They come before the bodies of the people.
+- [ ] Personality models for SJ, SP, NT, NF and the neutral control (057, 058). Their files are in `knowledge/personalities`, but nothing uses them yet. They come before the bodies of the people.
 - [ ] People for the personality tests: one agent with a body and a skin for each of the five.
 - [ ] Measure how many agents the PC carries at once. One takes about 400 MB.
 - [ ] Decide with the owner when the real world moves over. What was built in the copy stays there.
@@ -534,7 +575,7 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
 - [x] Find a spot for the table at home. Without room beside the chest he goes back to the home spot and tries once more. Shown in simulation (2026-12-28).
 - [ ] Verify live: the same at the chests in `experiment_003`.
 - [x] Caesar no longer sends anyone exploring when all is charted. He leaves it for 4 hours, then longer each time, up to a day. He asked every 20 minutes before (2026-12-28).
-- [ ] An iron sword for Eve that a creeper or the way home interrupted: try again sooner than after 90 minutes.
+- [x] An iron sword for Eve that a creeper or the way home interrupted: try again sooner than after 90 minutes. After a creeper now after 20 minutes (decision 423). Shown in simulation. When the way home fails it still takes longer.
 - [x] Stay online when something walks into the place where he wants to put a table or a chest. The session ended there before. He looks again, twice at most (2026-12-28).
 - [x] Give an order that had to wait as many actions as any other. Eve's second trip to the mine ended at once (2026-12-28).
 - [ ] Let two agents share one large field. Now each takes a crop of their own.
@@ -579,11 +620,14 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
 - [ ] Verify fighting when cornered live.
 - [x] Always answer “get food”, also when he already carries his limit or a chest holds nothing he can eat.
 - [ ] Look for a chest that is hidden from where he stands, such as behind a furnace or crafting table. Walk around nearby obstacles, or look again from the owner's position.
-- [ ] Come from further away. He refuses beyond 48 blocks or when the server does not show him the owner. Consider going to the last place he saw the owner.
+- [x] Come from up to 64 blocks away, no longer 48 (decision 410).
+- [ ] Come when the server does not show him the owner, or from beyond 64 blocks. Consider going to the last place he saw the owner.
 - [ ] Fetch food from a chest and heal during a long order, not only before it.
 - [x] Find or craft better food: hunt, bake bread and cook raw meat. Bread live, cooking shown in simulation (2026-12-26).
 - [x] Refill the shelter hole in the morning. Comes with pillaring up; where he still has to cut steps they stay.
-- [ ] Find room for trees: name a tree farm and see live that Adam plants there. The best open ground is around (-48, -688), about 40 blocks from home (2026-12-29).
+- [ ] Find room for trees: name a tree farm and see live that Adam plants there. The best open ground is around (-48, -688), about 40 blocks from home (2026-12-29). The farm now has a sign at (-57, 64, -723).
+- [x] Get to the tree farm after taking saplings from the closet (decision 429). On 2027-01-01 Adam and Eve both stayed inside, looked for trees from there and said there was no room. Shown in simulation.
+- [ ] Verify live: "plant spruce" cuts the grown trees at the tree farm first and then plants.
 - [x] Caesar takes note of what the owner orders, and of what the other agent is doing or has just done (owner, 2026-12-29). Shown in simulation (2026-12-29). Verify live.
 - [ ] Avoid a place where a creeper waits, instead of giving up after three attempts.
 - [ ] Rank competing needs by urgency. Assess health, hunger and environmental needs, rank urgency, generate corrective tasks and resume interrupted objectives.

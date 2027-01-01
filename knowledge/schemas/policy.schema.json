@@ -698,7 +698,10 @@
         "replies",
         "come",
         "items",
-        "located"
+        "located",
+        "reasons",
+        "ends",
+        "alike"
       ],
       "properties": {
         "name": {
@@ -768,7 +771,10 @@
             "goal",
             "aspire",
             "unaspire",
-            "closet"
+            "closet",
+            "deposit",
+            "plant_kind",
+            "cook_food"
           ],
           "properties": {
             "come": {
@@ -1274,6 +1280,33 @@
                 "type": "string",
                 "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
               }
+            },
+            "deposit": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^([a-z0-9]+ )*\\{item\\}( [a-z0-9]+)*$"
+              }
+            },
+            "plant_kind": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^([a-z0-9]+ )*\\{item\\}( [a-z0-9]+)*$"
+              }
+            },
+            "cook_food": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
             }
           }
         },
@@ -1514,7 +1547,13 @@
             "closet_short",
             "closet_done",
             "closet_filled",
-            "closet_left"
+            "closet_left",
+            "awaiting",
+            "handless",
+            "famished",
+            "ungrowable",
+            "learned_loss",
+            "nothing_raw"
           ],
           "properties": {
             "coming": {
@@ -2452,6 +2491,30 @@
             "closet_left": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "awaiting": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "handless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "famished": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "ungrowable": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "learned_loss": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "nothing_raw": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
           }
         },
@@ -2506,7 +2569,8 @@
             "links",
             "refusals",
             "handful",
-            "suits"
+            "suits",
+            "alike"
           ],
           "properties": {
             "ignore": {
@@ -2601,6 +2665,11 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 4
+            },
+            "alike": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1
             }
           }
         },
@@ -2610,6 +2679,443 @@
           "items": {
             "type": "string",
             "pattern": "^[a-z_]+$"
+          }
+        },
+        "reasons": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dark",
+            "mine_exit",
+            "mine_trapped",
+            "mine_left",
+            "pickless",
+            "swordless",
+            "mine_taken",
+            "emptied",
+            "mine_unreached",
+            "trip_over",
+            "hungry",
+            "hurt",
+            "mine_unknown",
+            "monsters",
+            "many_monsters",
+            "got_it",
+            "bag_full",
+            "worn_out",
+            "torchless",
+            "way_blocked",
+            "dug_out",
+            "start_lost",
+            "chest_unreached",
+            "bag_is_full",
+            "tableless",
+            "chests_full",
+            "chest_woodless",
+            "chest_placeless",
+            "signless",
+            "sign_failed",
+            "closet_chest",
+            "closet_full",
+            "closet_unreached",
+            "chest_unplaced",
+            "hoppers",
+            "furnace_home",
+            "furnace_used",
+            "farm_needed",
+            "trees_young",
+            "attempts",
+            "swim_unfit",
+            "too_late",
+            "in_water",
+            "water_unknown",
+            "water_back",
+            "explore_hungry",
+            "landless",
+            "unfinished",
+            "no_land_left",
+            "woodless",
+            "chest_nowhere",
+            "diamondless",
+            "ironless",
+            "unseeing",
+            "fieldless",
+            "field_unreached",
+            "untilled",
+            "dangerous",
+            "explored",
+            "monster",
+            "uncaught",
+            "uncrafted",
+            "unmade",
+            "placeless",
+            "unplaced",
+            "unripe",
+            "not_yet",
+            "not_found",
+            "lost_sight",
+            "too_long",
+            "unreached"
+          ],
+          "properties": {
+            "dark": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "mine_exit": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "mine_trapped": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "mine_left": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "pickless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "swordless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "mine_taken": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "emptied": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "mine_unreached": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "trip_over": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "hungry": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "hurt": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "mine_unknown": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "monsters": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "many_monsters": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "got_it": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "bag_full": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "worn_out": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "torchless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "way_blocked": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "dug_out": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "start_lost": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "chest_unreached": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "bag_is_full": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "tableless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "chests_full": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "chest_woodless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "chest_placeless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "signless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "sign_failed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "closet_chest": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "closet_full": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "closet_unreached": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "chest_unplaced": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "hoppers": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "furnace_home": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "furnace_used": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "farm_needed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "trees_young": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "attempts": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "swim_unfit": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "too_late": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "in_water": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "water_unknown": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "water_back": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "explore_hungry": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "landless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unfinished": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "no_land_left": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "woodless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "chest_nowhere": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "diamondless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "ironless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unseeing": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "fieldless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "field_unreached": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "untilled": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "dangerous": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "explored": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "monster": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "uncaught": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "uncrafted": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unmade": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "placeless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unplaced": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unripe": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "not_yet": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "not_found": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "lost_sight": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "too_long": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unreached": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            }
+          }
+        },
+        "ends": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cave",
+            "falls",
+            "floor",
+            "strange",
+            "hidden",
+            "unknown",
+            "hard",
+            "refused"
+          ],
+          "properties": {
+            "cave": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "falls": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "floor": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "strange": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "hidden": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unknown": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "hard": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "refused": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            }
+          }
+        },
+        "alike": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "phrase",
+            "name",
+            "guess"
+          ],
+          "properties": {
+            "phrase": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1
+            },
+            "name": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1
+            },
+            "guess": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1
+            }
           }
         }
       }
@@ -3266,7 +3772,8 @@
         "apart",
         "clear",
         "settled",
-        "reserve"
+        "reserve",
+        "patience"
       ],
       "properties": {
         "press": {
@@ -3332,6 +3839,11 @@
             "minimum": 0,
             "maximum": 1024
           }
+        },
+        "patience": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3600
         }
       }
     },
@@ -3344,7 +3856,8 @@
         "ignore",
         "links",
         "names",
-        "groups"
+        "groups",
+        "smelter"
       ],
       "properties": {
         "private": {
@@ -3405,6 +3918,44 @@
             "items": {
               "type": "string",
               "pattern": "^(#(block|food|thing)|[a-z*]+(_[a-z*]+)*)$"
+            }
+          }
+        },
+        "smelter": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ore",
+            "fuel",
+            "smelted"
+          ],
+          "properties": {
+            "ore": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z]+$"
+              },
+              "minItems": 1
+            },
+            "fuel": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z]+$"
+              },
+              "minItems": 1
+            },
+            "smelted": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z]+$"
+              },
+              "minItems": 1
             }
           }
         }
@@ -3685,7 +4236,11 @@
         "daylight",
         "short_swim",
         "float_seconds",
-        "ledge"
+        "ledge",
+        "cliff",
+        "bank",
+        "missed",
+        "least"
       ],
       "properties": {
         "reach": {
@@ -3752,6 +4307,26 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 200
+        },
+        "cliff": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "bank": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "missed": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "least": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
         }
       }
     },
@@ -3965,7 +4540,19 @@
         "stairs",
         "glimpse",
         "caves",
-        "armor"
+        "armor",
+        "fresh",
+        "stretch",
+        "sight",
+        "wait",
+        "door",
+        "sync",
+        "lost",
+        "paces",
+        "wary",
+        "beside",
+        "turns",
+        "swift"
       ],
       "properties": {
         "precious": {
@@ -3991,7 +4578,11 @@
             "steps",
             "light",
             "lit",
-            "driven"
+            "driven",
+            "charge",
+            "breach",
+            "near",
+            "nook"
           ],
           "properties": {
             "deepest": {
@@ -4033,6 +4624,26 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 9
+            },
+            "charge": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            },
+            "breach": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+            },
+            "near": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "nook": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
             }
           }
         },
@@ -4310,6 +4921,69 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 500
+        },
+        "fresh": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "stretch": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 24
+        },
+        "sight": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "wait": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "door": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "sync": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "lost": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 48
+        },
+        "paces": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24
+        },
+        "wary": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "beside": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "turns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 48
+        },
+        "swift": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^([a-z0-9_.-]+:)?[a-z0-9_]+$"
+          }
         }
       }
     },
@@ -4449,7 +5123,8 @@
         "furnaces",
         "reserve",
         "least",
-        "seconds"
+        "seconds",
+        "share"
       ],
       "properties": {
         "metals": {
@@ -4480,6 +5155,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 60
+        },
+        "share": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
         }
       }
     },
@@ -4750,7 +5430,12 @@
       "required": [
         "high",
         "batch",
-        "order"
+        "order",
+        "more",
+        "least",
+        "pause",
+        "across",
+        "roomy"
       ],
       "properties": {
         "high": {
@@ -4776,6 +5461,39 @@
               "pattern": "^[a-z]+( [a-z]+)*$"
             }
           }
+        },
+        "more": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*$"
+            }
+          }
+        },
+        "least": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 54
+        },
+        "pause": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "across": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 160
+        },
+        "roomy": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 32
         }
       }
     }

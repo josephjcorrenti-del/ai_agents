@@ -82,3 +82,13 @@ test('he writes only what a sign can say about items, and only on a chest withou
     await assert.rejects(post(bot,{position:[2,64,0],text},signal),reason)
   }
 })
+
+test('the chests of a furnace that runs by itself are told apart', () => {
+  const said = text => meaning({registry},text).kind
+  assert.deepEqual(['Unsmelted','Fuel','Smelted','Private fuel','Unsorted'].map(said),['ore','fuel','smelted','private','unsorted'])
+})
+
+test('minerals, soil and mob drops are kinds of things', () => {
+  const said = text => meaning({registry},text).of
+  assert.deepEqual(['Minerals','Soil','Mob drops','drops','soil and sand'].map(said),[['minerals'],['soil'],['mob drops'],['mob drops'],['sand','soil']])
+})

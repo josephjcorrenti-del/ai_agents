@@ -52,6 +52,19 @@ def plan(needs, places, high=3):
     return sorted(given, key=lambda entry: entry[2]), [sign for sign, count in wanted if count > high*share.get(sign, 0)]
 
 
+def grow(plans, words, high=3):
+    """Where one more double chest for these things goes: on top of one for the same, or else on the lowest pile. `plans` are the chests so far.
+    None when every pile is as high as it may be."""
+    piles = {}
+    for entry in plans:
+        piles.setdefault(frozenset((x, z) for x, _, z in entry["blocks"]), []).append(entry)
+    free = [pile for pile in piles.values() if len(pile) < high]
+    if not free:
+        return None
+    top = max(min(free, key=lambda pile: (all(entry["words"] != list(words) for entry in pile), len(pile))), key=lambda entry: entry["blocks"][0][1])
+    return dict(top, words=list(words), blocks=[[x, y+1, z] for x, y, z in top["blocks"]], extra=True)
+
+
 def needs(items, kept, slots):
     """How many slots the things for each sign fill. `kept` gives for each sign, in order, what goes in, and None for all the rest.
     What two signs would take goes to the first one."""

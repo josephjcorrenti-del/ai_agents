@@ -10,17 +10,14 @@ def words(text):
 
 
 VERBS = ("get", "make", "find", "need", "cook", "recipe", "held")
-TEMPLATES = ("mine_here", "stored", "toward", "field", "plot", "dig_for", "smelt_all", "suit", "sort_of", "mark", "mark_at", "unmark")  # Openings, and phrases with a gap to fill.
-CLOSE = .88  # How much alike two phrases must be to count as the same, and two names of things.
-NAME = .8  # How much alike a misspelled name must be, when a line begins with it.
-GUESS = .6  # How much alike a phrase must be to be offered as a guess.
+TEMPLATES = ("mine_here", "stored", "toward", "field", "plot", "dig_for", "smelt_all", "suit", "sort_of", "plant_kind", "deposit", "mark", "mark_at", "unmark")  # Openings, and phrases with a gap to fill.
 
 
 def addressed(text, requests):
     """The words of an order without the agent's name, or None when it is for someone else."""
     said, name = words(text), requests["name"].lower()
     # "Adam's" is talk about him.
-    first = said[:1] == [name] or name not in said[-1:] and not (said and said[0].startswith(name)) and bool(get_close_matches(name, said[:1], 1, NAME))
+    first = said[:1] == [name] or name not in said[-1:] and not (said and said[0].startswith(name)) and bool(get_close_matches(name, said[:1], 1, requests["alike"]["name"]))
     if not first and name not in said[-1:]:
         return None
     return [word for word in (said[1:] if first else said[:-1]) if word != "please"]
@@ -64,7 +61,7 @@ def meaning(rest, requests, recipes=(), materials=(), directions=(), crops=(), f
         if understood(found):
             return found
         best = found if best == "unknown" else best
-    phrase = closest(" ".join(short if rest else rest), requests, CLOSE) if rest else None
+    phrase = closest(" ".join(short if rest else rest), requests, requests["alike"]["phrase"]) if rest else None
     if phrase:
         return exact(phrase.split(), *known)
     near = exact(short, *known, loose=True) if rest else best
@@ -137,6 +134,17 @@ def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), fou
             kind = item(named, rules, [*things, *materials], rules["aliases"] | rules["crops"] | rules["materials"], loose)[0]
             if kind and kind != "chest":  # "Sort the chest" is about all that is in there.
                 return "sort", kind, 1
+    for text in requests["phrases"]["plant_kind"]:
+        lead, end = text.split("{item}")
+        if phrase.startswith(lead) and phrase.endswith(end) and len(phrase) > len(text)-len("{item}"):
+            if kind := item([*phrase[len(lead):len(phrase)-len(end)].split(), "sapling"], rules, [n for n in things if n.endswith("_sapling")], {}, loose)[0]:
+                return "trees", kind, 1
+    for text in requests["phrases"]["deposit"]:
+        lead, end = text.split("{item}")
+        if phrase.startswith(lead) and phrase.endswith(end) and len(phrase) > len(text)-len("{item}"):
+            named = phrase[len(lead):len(phrase)-len(end)].split()
+            if kind := item(named, rules, [*things, *materials, *recipes], rules["aliases"], loose)[0]:
+                return "deposit", kind, 1
     # "There is raw iron in the chest" is worth a look, whatever comes in between.
     if {"chest", "chests"} & set(rest) and key_of(phrase, requests["phrases"]["stored"]) and not key_of(phrase, requests["phrases"]["recipe"]):
         lead = key_of(phrase, requests["phrases"]["stored"])
@@ -149,6 +157,8 @@ def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), fou
     if key is None:
         return "unknown"
     rest = rest[len(verb):]
+    if verb == ["mine"] and not rest:
+        return "mining"
     if rest[:1] == ["and"]:
         rest = rest[1:]  # "Make and iron sword" is a slip for "an".
 
@@ -162,7 +172,9 @@ def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), fou
         # "How much wheat is there in the chest" is about the wheat.
         ends = [i for i, word in enumerate(rest) if word in ("in", "do", "did", "left", "at", "there")]
         rest = rest[:ends[0]] if ends else rest
-        return key, look([*materials, *recipes, *found], rules["aliases"] | rules["crops"] | rules["materials"])[0], 1
+        seeds = {f"{word} {end}": crops[crop]["seed"] for word, crop in rules["crops"].items() for end in ("seed", "seeds")
+                 if not word.endswith(("seed", "seeds")) and isinstance(crops, dict) and crops.get(crop, {}).get("seed")}
+        return key, look([*materials, *recipes, *found], rules["aliases"] | rules["crops"] | rules["materials"] | seeds)[0], 1
     if key == "recipe":
         made = look([*recipes, *materials], rules["aliases"])[0]
         return key, made if made and (made.startswith("$") or made in recipes or made in materials) else None, 1
@@ -208,7 +220,7 @@ def item(rest, rules, known, aliases, loose=False):
     wanted = " ".join(rest)
     found = names.get(wanted) or names.get(wanted.removesuffix("s"))
     if not found and loose and len(wanted) >= 5:
-        near = get_close_matches(wanted.removesuffix("s"), names, 1, CLOSE-.04)
+        near = get_close_matches(wanted.removesuffix("s"), names, 1, rules["alike"])
         found = names[near[0]] if near else None
     return found, 1 if count is None else count
 

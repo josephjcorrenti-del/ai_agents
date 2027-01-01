@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const {Vec3} = require('vec3')
-const {barriers,buried,unbury,light,firm,niche,brackets,soft,spade,objection,around,open,tread,delve,shed} = require('./mine.cjs')
+const {barriers,buried,unbury,light,firm,niche,brackets,soft,spade,objection,around,open,tread,delve,shed,choose} = require('./mine.cjs')
 const empty = n => ['air','water','lava','wall_torch'].includes(n)
 // A tunnel two blocks high from x 0 to 4 in solid stone.
 function world(changed={}) {
@@ -59,6 +59,14 @@ test('a torch goes on the side wall, never first on the rock that is dug next', 
   assert.deepEqual(new Set(faces.slice(0,2)),new Set(['0,0,1','0,0,-1']))
   assert.deepEqual(faces.slice(2),['0,1,0','-1,0,0'])
   assert(!brackets(world({'4,11,1':'iron_ore'}),new Vec3(4,10,0)).some(([,f]) => f.toArray().join() === '0,0,-1'))
+})
+test('the diamond pickaxe digs everything until it is due for mending, then the stone one goes on', () => {
+  const pick = (name,maxDurability,left) => ({name,count:1,maxDurability,durabilityUsed:maxDurability-left})
+  const stone = pick('stone_pickaxe',131,90), iron = pick('iron_pickaxe',250,250)
+  assert.equal(choose([stone,iron,pick('diamond_pickaxe',1561,900)]).name,'diamond_pickaxe')
+  assert.equal(choose([stone,iron,pick('diamond_pickaxe',1561,100)]).name,'stone_pickaxe')
+  assert.equal(choose([iron]).name,'iron_pickaxe')
+  assert.equal(choose([]),undefined)
 })
 test('soft ground is dug with a shovel or by hand, never with a pickaxe', async () => {
   const bag = (...names) => names.map(([name,maxDurability],slot) => ({name,maxDurability,durabilityUsed:0,slot}))

@@ -29,10 +29,13 @@ const wet = b => ['water','bubble_column'].includes(b.name) || String(b.getPrope
 const stands = (bot,p) => classify(read(bot,p.offset(0,-1,0)),'floor') === 'clear' && free(read(bot,p)) && free(read(bot,p.offset(0,1,0)))
 const pickaxes = bot => bot.inventory.items().filter(i => i.name.endsWith('_pickaxe') && !i.enchants?.length)
 const left = i => (i.maxDurability ?? 0)-(i.durabilityUsed ?? 0)
-const fine = i => i.maxDurability > care().spare_above // Iron and better. Kept for ore that nothing cheaper in his bag can break.
+const swift = i => current().policy.mine.swift.includes(i.name) // Used for everything, because it digs fast and lasts long.
+const fine = i => i.maxDurability > care().spare_above && !swift(i) // Iron and better. Kept for ore that nothing cheaper in his bag can break.
 const care = () => current().policy.mine.care // From how many uses on a tool is spared, and when it is put aside to be mended.
-const usable = i => left(i) > (i.maxDurability > care().mend_above ? care().mend_at : 0) // Everything cheaper is used until it breaks.
-const cheap = (a,b) => a.maxDurability-b.maxDurability || left(a)-left(b)
+const kept = i => i.maxDurability > care().mend_above ? care().mend_at : 0 // Everything cheaper is used until it breaks.
+const usable = i => left(i) > kept(i)
+const cheap = (a,b) => swift(b)-swift(a) || a.maxDurability-b.maxDurability || left(a)-left(b)
+const choose = picks => picks.filter(usable).sort(cheap)[0]
 
 // A place for a station in a room he dug: next to him on the same level, on solid rock, below ground.
 function niche(bot, p) {
@@ -149,7 +152,7 @@ function prospect(bot) {
   // What his pickaxes can break, also for ore that he remembers and does not see from here.
   const breaks = Object.values(bot.registry?.blocksByName ?? {}).filter(b => ore(b) && picks.some(i => !b.harvestTools || b.harvestTools[i.type])).map(b => b.name)
   return {light:light(bot,here),places:places.map(at),barred:barriers(bot,places),whole:places.length < most,unseen,sky:places.filter(p => sky(bot,p)).map(at),ores:ores.slice(0,64),near,breaks,lights,spawners,lit,judge,room:bot.inventory.emptySlotCount(),
-    tools:pickaxes(bot).flatMap(i => Array(i.count).fill({name:i.name,remaining:left(i),...(fine(i) ? {fine:true} : {})}))}
+    tools:pickaxes(bot).flatMap(i => Array(i.count).fill({name:i.name,remaining:swift(i) ? Math.max(0,left(i)-kept(i)) : left(i),...(fine(i) ? {fine:true} : {})}))}
 }
 
 const ready = bot => bot.game.dimension === 'overworld' && bot.game.gameMode === 'survival' && bot.entity.onGround && !bot.currentWindow
@@ -375,7 +378,7 @@ async function cut(bot, p, own, signal, clearing=false, patch=false, breach=fals
   if (free(b)) return 'dug'
   if (soft(b)) await spade(bot)
   else {
-    const picks = pickaxes(bot).filter(usable), tool = picks.filter(i => b.canHarvest(i.type)).sort(cheap)[0]
+    const picks = pickaxes(bot).filter(usable), tool = choose(picks.filter(i => b.canHarvest(i.type)))
     if (!picks.length) return 'worn'
     if (!tool) return 'hard'
     if (fine(tool) && !ore(b)) return 'worn'
@@ -621,4 +624,4 @@ async function shed(bot, {items}, signal) {
   }
   return gone
 }
-module.exports = {tame, barriers, plug, corner, buried, unbury, light, firm, niche, below, brackets, soft, spade, prospect, open, flight, objection, around, tread, delve, torch, shed}
+module.exports = {tame, barriers, plug, corner, buried, unbury, light, firm, niche, below, brackets, soft, spade, prospect, open, flight, objection, around, tread, delve, torch, shed,choose}

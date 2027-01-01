@@ -6,7 +6,8 @@ const {is} = require('./knowledge.cjs')
 const axes = {west:[-1,0],east:[1,0],north:[0,-1],south:[0,1]}
 const most = 16
 const longest = 32 // One leg over open water. Everything on the way is loaded and checked first.
-const water = b => b?.name === 'water' && !Number(b.getProperties?.()?.level ?? 0)
+// Water plants grow in still water only, and he swims through them.
+const water = b => is('water_plant',b) || b?.name === 'water' && !Number(b.getProperties?.()?.level ?? 0)
 
 // No current and no edge nearby. The sea may spill into a ravine, and the current near such a fall is stronger than he is.
 function calm(at, x, y, z, reach) {
@@ -252,7 +253,8 @@ async function leap(bot, to, signal) {
 async function cross(bot, {to}, signal) {
   if (!Array.isArray(to) || to.length !== 2 || !to.every(Number.isSafeInteger)) throw Error('invalid-command')
   let here = bot.entity.position.floored(), y = surface(bot), jumped = false
-  if (Math.max(Math.abs(to[0]-here.x),Math.abs(to[1]-here.z)) > longest) throw Error('invalid-command')
+  // Planned from somewhere else: he was moved in the meantime, such as by a teleport. He has to look around again.
+  if (Math.max(Math.abs(to[0]-here.x),Math.abs(to[1]-here.z)) > longest) throw Error('start-mismatch')
   if (y === null) {
     await leap(bot,to,signal)
     jumped = true
