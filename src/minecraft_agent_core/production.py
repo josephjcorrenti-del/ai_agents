@@ -25,6 +25,13 @@ class Step:
         return dict(+after)
 
 
+class Lacking(ValueError):
+    """Nothing the agents do brings these things."""
+    def __init__(self, items):
+        super().__init__("No way to get " + ", ".join(f"{n} {name.replace('_', ' ')}" for name, n in items.items()))
+        self.items = dict(items)
+
+
 class RecipeCycle(ValueError):
     """A product would be needed to make itself."""
 
@@ -123,7 +130,7 @@ def production(stock, product, target, table=False, knowledge=None, *, worn=(),
                 else:
                     lacking.append(Counter(name for name in wanted if name not in gather or gather[name]["rule"] not in sources))
     if not options and (least := min(lacking, key=lambda short: (len(short), sum(short.values())), default=None)):
-        raise ValueError("No way to get " + ", ".join(f"{n} {name.replace('_', ' ')}" for name, n in least.items()))
+        raise Lacking(least)
     if not options:
         raise ValueError("No supported source for this order")
     return min(options, key=lambda opt: opt[0])[1]

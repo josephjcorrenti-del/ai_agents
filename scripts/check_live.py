@@ -74,6 +74,9 @@ def farmhand(*orders):
     return dict(FARMER, script=[dict(say="Agent, this is home"), *(dict(say=f"Agent, {text}", replies=n) for text, n in orders)])
 
 
+PATIENT = dict(ALERT, initiative=dict(idle_seconds=9999))
+WORKSHOP = dict(redstone=10, stick=10, stone=5, cobblestone=40, coal=8, oak_log=10, oak_planks=20, bread=20)
+
 CANE = pool(range(4, 9), range(8, 12)) | {f"{x},{64+n},7": "sugar_cane" for x, height in ((4, 1), (5, 3), (7, 2)) for n in range(height)}
 
 # A house of 7 by 7 inside with a door in the south, too far from home to be seen from there, and a table outside.
@@ -106,6 +109,7 @@ OWN = dict(width=3, cells=[["cobblestone"]]*3 + [["stick"], [], ["stick"]], make
 
 # Stairs to the east, one block down at every step, with ore in the wall and rock all around.
 STAIRS = {f"{7+n},{64-n+h},0": "air" for n in range(20) for h in (-1, 0, 1, 2)} | {"20,52,1": "iron_ore", "20,51,1": "iron_ore", "20,52,2": "iron_ore"}
+RUBBLE = [f"15,{y},0" for y in range(55, 59)]  # What closes the stairs halfway up.
 MINER = dict(blocks=STAIRS, seconds=110, stock=dict(iron_sword=1), containers={"-3,64,-3": dict(cobblestone=8, torch=20, stone_pickaxe=1, bread=5)})
 SHORT = dict(ALERT, mine=dict(trip=8), initiative=dict(idle_seconds=9999))
 
@@ -114,6 +118,21 @@ def miner(*script):
     return dict(FARMER, script=[dict(say="Agent, this is home"), dict(replies=1, to=[6.5, 64, .5], say="Agent, this is the mine"),
                                 dict(replies=2, say="Agent, go mining"), *script])
 
+
+def lake(x, z, size=8):
+    """Still lava in the ground, two deep in the middle."""
+    return pool(range(x, x+size), range(z, z+size), "lava") | pool(range(x+3, x+size-2), range(z+3, z+size-2), "lava", 62)
+
+
+# A comparator without quartz: everything is there but what lies in the Nether, and the obsidian for the way there.
+QUEST = dict(orders=3, fluids=True, policy=dict(ALERT, goals=dict(chores=0)), blocks=pool(range(4, 9), range(8, 12)) | {"-3,64,3": "crafting_table"},
+             containers={"-3,64,-3": dict(WORKSHOP, diamond_pickaxe=1, bucket=1, flint=3, iron_ingot=9, gold_ingot=9)}, stock=dict(stone_pickaxe=1, iron_sword=1),
+             player=farmhand(("make a comparator", 1)))
+# The other world: a cave with the portal at its edge, and quartz in the wall at the other side. With a portal at home that is lit already.
+VEIN = {f"{x},{y},14": "nether_quartz_ore" for x in range(3, 8) for y in (70, 71, 72)}
+NETHER = dict(gate=[0, 70, 0], rooms=[[-6, 70, 1, 12, 75, 13]], blocks=VEIN)
+READY = {"-3,64,-3": QUEST["containers"]["-3,64,-3"] | dict(obsidian=12)}
+TRIP = dict(QUEST, containers=READY, nether=NETHER, visits=1, seconds=80)
 
 OUTSET = ["settled", "Hermione noted", "Hermione counting", "Caesar idea_mine", "withdrew", "descending"]
 # Expected replies, then whether he must end up beside the player.
@@ -174,7 +193,7 @@ SCENARIOS = {
     "unknown item": (dict(player=dict(at=[2.5, 64, 2.5], script=[
         dict(say="Agent, build a castle")])), ["cannot"], None),
     "nothing to make it from": (dict(player=dict(at=[2.5, 64, 2.5], script=[
-        dict(say="Agent, make a diamond sword")])), ["stuck"], None),
+        dict(say="Agent, make a diamond sword")])), ["Caesar needs", "Hermione origin", "wish_kept"], None),
     "nearly a known order": (dict(player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, take the stocks"), dict(say="Agent, where are you", replies=1)])), ["guess", "whereabouts"], None),
     "no wood anywhere": (dict(policy=NEARBY, player=dict(at=[2.5, 64, 2.5], script=[
         dict(say="Agent, make a crafting table")])), ["Caesar needs", "searching*", "nowhere"], None),
@@ -197,6 +216,16 @@ SCENARIOS = {
         dict(COME, replies=1)])), ["ate", "coming", "arrived"], True),
     "hungry with raw pork only": (dict(food=9, stock=dict(porkchop=2), player=dict(at=[14.5, 64, 2.5], script=[
         dict(COME, replies=1)])), ["hungry", "coming", "arrived"], True),
+    "questions about things he does not know": (dict(orders=5, seconds=40, player=farmhand(("are there cows on this island?", 1), ("where are the cows?", 2), ("how do I make a cow?", 3), ("where do cows come from?", 4)),
+        says="I don't keep track of cows on this island yet"), None, None),
+    "gets himself something to eat": (dict(orders=2, seconds=60, food=8, heals=True, policy=dict(ALERT, initiative=dict(idle_seconds=2, priority=["tidy"])),
+        containers={"-3,64,-3": dict(bread=6)}, player=farmhand(), says="I ate some bread"), None, None),
+    "bakes when he is hungry and there is no bread": (dict(orders=2, seconds=90, food=8, heals=True, policy=dict(ALERT, initiative=dict(idle_seconds=2, priority=["tidy"])), blocks={"3,64,3": "crafting_table"},
+        containers={"-3,64,-3": dict(wheat=30)}, player=farmhand(), says="I ate some bread"), None, None),
+    "works on the farm when there is nothing to eat": (dict(orders=3, seconds=90, food=8, policy=dict(ALERT, initiative=dict(idle_seconds=2, priority=["mine", "farm"])), blocks=plot(lambda x, z: "wheat:7"),
+        containers={"-3,64,-3": dict(oak_log=4)}, player=farmhand(), says="I ate some bread"), None, None),
+    "comes up by himself after signing in down in the mine": (dict(MINER, orders=3, seconds=110, then=60, cut=True, policy=dict(ALERT, mine=dict(trip=8), initiative=dict(idle_seconds=2, check_minutes=.005, priority=["mine"])), player=miner(),
+        strayed=dict(at=[17.5, 53, .5], blocks={}), later=[dict(wait=999999, say="Agent, stop")], unsaid="safe way home"), "back_home", None),
     "fetches food before work": (dict(MEADOW, food=6, containers={"-3,64,-2": dict(cooked_beef=2)},
         player=dict(at=[2.5, 64, 2.5], script=[dict(say="Agent, make a stick")])), ["fetching", "fed", "ate", "Caesar needs", "made"], None),
     "stop on the way to food": (dict(containers={"-14,64,0": dict(bread=2)}, player=dict(at=[2.5, 64, 2.5], script=[
@@ -598,6 +627,38 @@ SCENARIOS = {
     "digs although getting ready took long": (dict(MINER, orders=3, policy=dict(SHORT, expedition=dict(actions=24), mine=dict(trip=8, fresh=6)), items=[["wheat_seeds", [9.5, 62, .5]]],
         player=miner(), says="Back from the mine with", treasure=dict(cobblestone=12), shuns=["iron, 1 wheat seeds"]), None, None),
     "a trip to the mine": (dict(MINER, orders=3, policy=SHORT, player=miner()), [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned"], None),
+    "asked for a comparator without quartz": (dict(orders=2, seconds=60, policy=PATIENT, blocks={"-3,64,3": "crafting_table"}, containers={"-3,64,-3": WORKSHOP}, stock=dict(stone_pickaxe=1, iron_sword=1),
+        says="We can get quartz from the Nether", unsaid="I couldn't finish", player=farmhand(("make a comparator", 1))), ["settled", "Hermione counting", "Caesar needs", "Hermione origin", "Caesar wish_way", "wish_kept"], None),
+    "opens a portal for a comparator": (dict(QUEST, opened=True, says="That made obsidian of 40 blocks", blocks=QUEST["blocks"] | lake(26, -4)), None, None),
+    "first lava is only a fall": (dict(QUEST, opened=True, says="I'll look for another way", blocks=QUEST["blocks"] | lake(36, -4) | {f"{x},64,{z}": "lava:3" for x in range(-16, -12) for z in range(0, 4)}), None, None),
+    "takes the obsidian that is there": (dict(QUEST, opened=True, unsaid="water on the lava", blocks=QUEST["blocks"] | lake(26, -4) | {f"{x},{y},-14": "obsidian" for x in range(-14, -2) for y in (64, 65)}), None, None),
+    "has the obsidian in the chest": (dict(QUEST, opened=True, unsaid="water on the lava", blocks=QUEST["blocks"] | lake(26, -4), containers={"-3,64,-3": QUEST["containers"]["-3,64,-3"] | dict(obsidian=12)}), None, None),
+    "makes the pickaxe for it first": (dict(QUEST, opened=True, says="Done. I have the diamond pickaxe", blocks=QUEST["blocks"] | lake(26, -4), containers={"-3,64,-3": QUEST["containers"]["-3,64,-3"] | dict(diamond_pickaxe=0, diamond=5)}), None, None),
+    "goes the same way for something else": (dict(QUEST, opened=True, says="I see a way to the daylight detector", blocks=QUEST["blocks"] | lake(26, -4), containers={"-3,64,-3": QUEST["containers"]["-3,64,-3"] | dict(glass=6, oak_slab=6)}, player=farmhand(("make a daylight detector", 1))), None, None),
+    "fetches quartz from the Nether": (dict(QUEST, nether=NETHER, visits=1, seconds=80, says="Here is the comparator you asked for", blocks=QUEST["blocks"] | lake(26, -4)), None, None),
+    "quartz deep in the rock": (dict(TRIP, says="Here is the comparator you asked for", nether=dict(gate=[0, 70, 0], blocks={f"{x},{y},14": "nether_quartz_ore" for x in range(0, 3) for y in (70, 71)}, rooms=[[-3, 70, 1, 3, 73, 3], [0, 71, 4, 0, 71, 13]])), None, None),
+    "lava beside the quartz": (dict(TRIP, says="Here is the comparator you asked for", nether=dict(NETHER, blocks=VEIN | {f"{x},{y},{z}": "lava" for x in range(5, 9) for y in (69, 72) for z in (14, 15)} | {f"{x},69,{z}": "lava" for x in range(-2, 9) for z in (6, 7, 8)})), None, None),
+    "no quartz in the Nether": (dict(TRIP, policy=dict(QUEST["policy"], means=dict(beyond=dict(turns=5))), says="without any quartz", unsaid="Here is the comparator", nether=dict(NETHER, blocks={})), None, None),
+    "zombies in the Nether": (dict(TRIP, heals=True, says="Here is the comparator you asked for", nether=dict(NETHER, mobs=[dict(name="wither_skeleton", at=[9.5, 70, 9.5]), dict(name="zombified_piglin", at=[-4.5, 70, 9.5], speed=0)])), None, None),
+    "a hoglin in the Nether": (dict(TRIP, heals=True, says="Here is the comparator you asked for", nether=dict(NETHER, mobs=[dict(name="hoglin", at=[9.5, 70, 9.5], health=40, hurts=5)])), None, None),
+    "piglins in the Nether": (dict(TRIP, says="Here is the comparator you asked for", unsaid="There's a piglin", nether=dict(NETHER, mobs=[dict(name="piglin", at=[x + .5, 70, 9.5], hurts=6) for x in (-3, 9)])), None, None),
+    "a ghast in the Nether": (dict(TRIP, heals=True, orders=4, says="I'll try again later", unsaid="signing out", nether=dict(NETHER, mobs=[dict(name="ghast", at=[6.5, 73, 5.5], hurts=4)])), None, None),
+    "called back from the Nether": (dict(TRIP, orders=5, says="you called me", player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(say="Agent, make a comparator", replies=1), dict(say="Agent, come here", told=["I see quartz here", 1], wait=20)])), None, None),
+    "cut off in the Nether": (dict(TRIP, orders=6, fault="nether_quartz_ore", says="I have the comparator"), None, None),
+    "signs in again in the Nether": (dict(start=[5.5, 70, 8.5], away=True, left=[30.5, 64, .5], nether=NETHER, visits=0, heals=True, blocks=pool((), ()), stock=dict(diamond_pickaxe=1, cobblestone=20), says="I'm still in the Nether",
+                                     player=dict(at=[20.5, 64, .5], script=[dict(COME, replies=1)])), None, True),
+    "too late in the day for the lava": (dict(QUEST, time=10800, opened=False, seconds=40, says="too late in the day to go that far", unsaid="pouring water", blocks=QUEST["blocks"] | lake(40, -4)), None, None),
+    "a zombie at the lava": (dict(QUEST, orders=6, opened=True, blocks=QUEST["blocks"] | lake(26, -4), mobs=[dict(name="zombie", at=[22.5, 64, 8.5], sighted=True)], stock=dict(stone_pickaxe=1, iron_sword=1, bread=5), heals=True, seconds=80), None, None),
+    "a zombie on the way to the lava": (dict(QUEST, orders=4, opened=True, unsaid="You carry more than you need", policy=dict(ALERT, goals=dict(chores=0), home=dict(range=14)), blocks=QUEST["blocks"] | lake(36, -4), mobs=[dict(name="zombie", at=[30.5, 64, 9.5], sighted=True)], stock=dict(stone_pickaxe=1, iron_sword=1, bread=5), heals=True, seconds=80), None, None),
+    "called away while he digs obsidian": (dict(QUEST, orders=6, opened=True, blocks=QUEST["blocks"] | lake(26, -4), player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(say="Agent, make a comparator", replies=1), dict(say="Agent, come here", told=["digging obsidian", 1], wait=60)])), None, None),
+    "makes the comparator when quartz turns up": (dict(orders=3, seconds=80, holds="comparator", policy=PATIENT, blocks={"-3,64,3": "crafting_table"}, containers={"-3,64,-3": WORKSHOP}, stock=dict(stone_pickaxe=1, iron_sword=1),
+        player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(say="Agent, make a comparator", replies=1), dict(say="Agent, there is quartz in the chest", told=["in mind", 1], wait=20, put=dict(quartz=1))])), None, None),
+    "gets ready for the Nether by himself": (dict(orders=4, seconds=80, holds="flint_and_steel", policy=dict(ALERT, initiative=dict(idle_seconds=3)), blocks={"-3,64,3": "crafting_table"}, containers={"-3,64,-3": dict(WORKSHOP, flint=2, iron_ingot=3)},
+        stock=dict(stone_pickaxe=1, iron_sword=1), says="As far as I can, I've done it for: comparator", player=farmhand(("make a comparator", 1))), None, None),
+    "asked where things come from": (dict(orders=4, seconds=30, policy=PATIENT, player=farmhand(("where do we get quartz", 1), ("where does wheat come from", 2), ("how do we get foo", 3))),
+        ["settled", "Hermione origin", "Hermione origin", "Hermione origin_unknown"], None),
+    "a smoker takes any logs": (dict(orders=2, seconds=60, holds="smoker", policy=PATIENT, blocks={"-3,64,3": "crafting_table"}, containers={"-3,64,-3": dict(WORKSHOP, furnace=1)}, stock=dict(stone_pickaxe=1, iron_sword=1),
+        player=farmhand(("make a smoker", 1))), ["settled", "Hermione counting", "Caesar supplied", "withdrew", "made"], None),
     "goes back to the mine by himself": (dict(MINER, advised=True, orders=4, policy=dict(ALERT, mine=dict(trip=8), initiative=dict(idle_seconds=5, priority=["tidy", "press", "sort", "farm", "make", "tool", "mine"])), containers={"-3,64,-3": dict(cobblestone=70, torch=40, stone_pickaxe=3, bread=9, coal=10, wheat_seeds=9, iron_sword=1, crafting_table=1)},
         player=miner(dict(replies=15, say="Agent, stop"))),
         [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned", "Caesar idea_mine", "withdrew", "Caesar room_short", "descending", "Cortes tunnel", "stopped"], None),
@@ -630,6 +691,10 @@ SCENARIOS = {
     "digs through gravel": (dict(MINER, orders=3, policy=SHORT, blocks=STAIRS | {f"26,{y},-2": "gravel" for y in range(45, 51)}
         | {"26,44,-3": "gravel", "26,45,-3": "gravel", "26,43,-4": "gravel"}, player=miner()),
         [*OUTSET, "Magellan tunnel", "ascending", "mined", "returned"], None),
+    "digs for the redstone an order needs": (dict(MINER, orders=3, seconds=150, holds="redstone_torch", policy=dict(SHORT, mine=dict(trip=24, depths=dict(diamond=52, redstone=52)), initiative=dict(idle_seconds=9999)), says="Done. I have the redstone torch",
+        blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"20,52,1": "redstone_ore", "-3,64,3": "crafting_table"},
+        containers={"-3,64,-3": dict(cobblestone=70, torch=40, stone_pickaxe=3, iron_pickaxe=1, bread=9, coal=10, stick=10, oak_planks=10)},
+        player=dict(FARMER, script=[dict(say="Agent, this is home"), dict(replies=1, to=[6.5, 64, .5], say="Agent, this is the mine"), dict(replies=2, say="Agent, make a redstone torch")])), None, None),
     "takes the iron pickaxe for ore that was too hard": (dict(MINER, orders=5, seconds=150, policy=SHORT, brews="redstone",
         blocks={k: v for k, v in STAIRS.items() if not v.endswith("ore")} | {"20,52,1": "redstone_ore"},
         containers={"-3,64,-3": dict(cobblestone=8, torch=40, stone_pickaxe=3, bread=9, stick=4)}, stock=dict(iron_sword=1, crafting_table=1),
@@ -778,10 +843,10 @@ SCENARIOS = {
         containers={"-3,64,-3": dict(cobblestone=90, torch=60, stone_pickaxe=5, bread=9, oak_log=80, coal=60, charcoal=12)},
         player=miner(dict(told=["Back from the mine", 1], wait=300, say="Agent, go mining"), dict(told=["Back from the mine", 2], wait=100, say="Agent, go spelunking"),
             dict(told=["There is a cave behind this. I'm breaking through,", 1], wait=60, lay={k: "torch" for k in ("20,51,28", "24,51,28", "22,51,25", "22,51,31")}))), None, None),
-    "finds a way out of trouble by himself": (dict(MINER, orders=3, seconds=110, then=40, cut=True, policy=dict(ALERT, mine=dict(trip=8), initiative=dict(idle_seconds=1, check_minutes=.005, priority=["mine"])), player=miner(), strayed=dict(at=[24.5, 47, .5], blocks={}),
-        says="I learned something: when I'm stuck like that, it helps to climb out of the mine", later=[dict(wait=999999, say="Agent, stop")]), None, None),
-    "does what the other one has found out": (dict(MINER, orders=3, seconds=110, then=40, cut=True, policy=dict(ALERT, mine=dict(trip=8), initiative=dict(idle_seconds=1, check_minutes=.005, priority=["mine"])), player=miner(), strayed=dict(at=[24.5, 47, .5], blocks={}), taught={"lost": {"climb_out": dict(worked=["Eve"], failed=[])}},
-        says="Good to know from Eve, this helps here: climb out of the mine", unsaid="This leads nowhere", later=[dict(wait=999999, say="Agent, stop")]), None, None),
+    "finds a way out of trouble by himself": (dict(MINER, orders=3, seconds=110, then=40, cut=True, policy=dict(ALERT, mine=dict(trip=8), initiative=dict(idle_seconds=1, check_minutes=.005, priority=["mine"])), player=miner(), strayed=dict(at=[24.5, 47, .5], blocks=dict.fromkeys(RUBBLE, "stone")),
+        says="I learned something: when I'm stuck like that, it helps to climb out of the mine", later=[dict(told=["I couldn't get out of the mine", 3], lay=dict.fromkeys(RUBBLE, "air")), dict(wait=999999, say="Agent, stop")]), None, None),
+    "does what the other one has found out": (dict(MINER, orders=3, seconds=110, then=40, cut=True, policy=dict(ALERT, mine=dict(trip=8), initiative=dict(idle_seconds=1, check_minutes=.005, priority=["mine"])), player=miner(), strayed=dict(at=[24.5, 47, .5], blocks=dict.fromkeys(RUBBLE, "stone")), taught={"mine_trapped": {"climb_out": dict(worked=["Eve"], failed=[])}},
+        says="Good to know from Eve, this helps here: climb out of the mine", unsaid="This leads nowhere", later=[dict(told=["I couldn't get out of the mine", 1], lay=dict.fromkeys(RUBBLE, "air")), dict(wait=999999, say="Agent, stop")]), None, None),
     "signed out in the middle of a dig": (dict(MINER, orders=3, seconds=110, policy=SHORT, player=miner(), strayed=dict(at=[26.5, 44, -15.5], blocks={f"26,{y},{-z}": "air" for y in (44, 45) for z in range(1, 17)}),
         says="I'm home", shuns=["over the water"], later=[dict(say="Agent, go home", wait=20)]), None, None),
     "breaks through to a cavern": (dict(MINER, orders=4, seconds=190, policy=dict(SHORT, mine=dict(trip=24)), treasure=dict(raw_iron=1), unhurt=True,
@@ -1364,6 +1429,8 @@ def run(name):
     talk = talk and not (spec.get("clean") and end.get("items"))
     talk = talk and end.get("logins", 1) <= spec.get("most_logins", 99)  # He may not sign out and in again over this.
     talk = talk and not any(spec["unsaid"] in line for line in end.get("said") or ()) if "unsaid" in spec else talk
+    talk = talk and (end.get("trips", 0) == spec["visits"] and not end.get("away")) if "visits" in spec else talk
+    talk = talk and bool(end.get("portal")) == spec["opened"] if "opened" in spec else talk
     talk = talk and any(spec["says"] in line for line in end.get("said") or ()) if "says" in spec else talk
     if "there" in spec:
         kind, a, b, far = spec["there"]

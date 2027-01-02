@@ -1,4 +1,6 @@
 import ast
+import builtins
+import symtable
 import unittest
 from pathlib import Path
 
@@ -30,7 +32,25 @@ def clashes(tree):
                 yield f"{scope.name}: {name}"
 
 
+def unknown(text):
+    """Names that are used and defined nowhere. Python notices only when it gets there."""
+    top = symtable.symtable(text, "x", "exec")
+    there = {s.get_name() for s in top.get_symbols() if s.is_assigned() or s.is_imported() or s.is_namespace()} | {*dir(builtins), "__file__", "__name__"}
+    todo = [top]
+    while todo:
+        table = todo.pop()
+        todo.extend(table.get_children())
+        for symbol in table.get_symbols():
+            if symbol.is_referenced() and symbol.is_global() and symbol.get_name() not in there:
+                yield f"{table.get_name()}: {symbol.get_name()}"
+
+
 class NameTests(unittest.TestCase):
+    def test_every_name_that_is_used_exists(self):
+        found = [f"{path.name} {name}" for path in sorted(ROOT.rglob("*.py")) for name in unknown(path.read_text(encoding="utf-8"))]
+        self.assertEqual(found, [])
+        self.assertEqual(list(unknown("import a\ndef b():\n def c(): return len(d)\n return a")), ["c: d"])
+
     def test_no_function_loses_its_name_to_something_else(self):
         found = [f"{path.name} {clash}" for path in sorted(ROOT.rglob("*.py")) for clash in clashes(ast.parse(path.read_text(encoding="utf-8")))]
         self.assertEqual(found, [])

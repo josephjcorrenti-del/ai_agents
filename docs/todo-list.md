@@ -56,20 +56,25 @@ Done when an agent weighs what is possible by need, character, experience, risk 
 - [ ] Have something small to do when everything rests. Eve did nothing from 12:46 to 13:01 on 2027-01-01, until the first rest was over. An agent also looks into the chests only when there is an idea already.
 - [ ] The goals of their own still take turns with the daily work. Weigh them too.
 - [ ] Choose where to dig by what the heights and directions have brought.
-- [x] Compare with the fixed order in a model of the days (`scripts/compare_deciding.py`), 160 days that were not used for tuning. In Adam's stores 38% was missing with turns, 30% with the new rest times and 25% with weighing, and where diamonds and copper had run out 60%, 59% and 41%. For Eve nothing changes in the stores, as she does not mine by herself. Chances and amounts in it are only close to what the log shows.
+- [x] Compare with the fixed order in a model of the days (`scripts/compare_deciding.py`), 180 days that were not used for tuning. In Adam's stores 36% was missing with turns, 30% with the new rest times, 32% when choosing by chance and 21% with weighing, and where diamonds and copper had run out 58%, 56%, 45% and 37%. For Eve nothing changes in the stores, as she does not mine by herself. Chances and amounts in it are only close to what the log shows.
 - [ ] Compare live: what the stores gain in a day, and how many trips are for nothing.
 
 ### 3. Discovering
 
 Done when an agent makes a goal out of something they saw or were asked for, without an entry of its own in the settings.
 
-- [ ] Work backwards from a thing to what it takes: recipe, station, material, and where that comes from.
-- [ ] Say what is missing and where it would come from, instead of “I know: come here, stop, …”. First test: the **comparator**. It takes 3 stone, 3 redstone torches and 1 quartz. All but the quartz can be had at home.
+- [x] Work backwards from a thing to what it takes: recipe, station, material, and where that comes from (decisions 450-452). Shown in simulation.
+- [x] Say what is missing and where it comes from, keep it as a wish, and do what can be done for it. First test: the **comparator**. It takes 3 stone, 3 redstone torches and 1 quartz. Shown in simulation.
+- [x] Link single skills to a way of one's own instead of a script (decisions 455-460). Shown in simulation, also on a copy of the real land: bucket, water, lava, 10 obsidian, portal built and lit near home.
+  - [ ] Verify live: “make a comparator” ends with an open portal near home, without another word from the owner.
 - [ ] Get **quartz**. It comes from the Nether only, so it is a goal with goals of its own. The agents do all of it, and the owner goes along to the Nether (decision 449):
   - [ ] Look in all chests and ask the owner first.
-  - [ ] Get ready: 10 obsidian (diamond pickaxe, by the lava deep in the mine), flint and steel, food, armor with one golden piece so that piglins leave them alone, and blocks to wall themselves in.
-  - [ ] Know the Nether as a world of its own: maps, home and safety rules only know the overworld today. Lava, ghasts and falls need rules before the first trip, for dangers are not learned by trying.
-  - [ ] Build the portal where the owner says, go through, mark the way back, take the nearest quartz ore and come back.
+  - [x] 10 obsidian from a lava lake, flint and steel, and a portal at a place he chooses. Lava in the mine is not used yet.
+  - [x] Get ready for the other side: food, one golden piece of armor so that piglins leave them alone, and blocks (decision 463).
+  - [x] Know the Nether as a world of its own, with rules for lava, magma and falls (decisions 461, 462).
+  - [x] Ghasts, hoglins and piglins: checked in simulation (decisions 463, 465).
+  - [x] Go through, take the nearest quartz ore and come back (decisions 464, 465). Shown in simulation.
+  - [ ] Verify live: quartz from the Nether, and the comparator made from it. The owner goes along.
 - [ ] Find out what a **kitchen** needs from what its things do (cook, keep food, a table), and furnish a room the owner has built and named. Building rooms comes after that.
 - [ ] More than one closet. Only the one nearest to home is used today.
 
@@ -78,7 +83,9 @@ Done when an agent makes a goal out of something they saw or were asked for, wit
 Done when a model's decisions are compared with the rules by what really came of them, in simulation.
 
 - [ ] Where it stands: `qwen2.5:3b` chose the same as the rules in 48 of 210 cases, and by chance it would be about 63 (2027-01-01). That shows only that they differ, not who is right.
-- [ ] Play the same days twice, once with each, and compare the stores, the time and the injuries.
+- [x] Play the same days with each, and compare the stores (`scripts/compare_deciding.py --model`). Twenty short days with `qwen2.5:3b` show no difference from weighing (decision 454).
+- [ ] More days and other local models, at night when nobody plays. One short day takes about two minutes.
+- [ ] Compare injuries too. The model days know no danger.
 
 ## Phase 0 execution order
 
@@ -563,6 +570,11 @@ Asked for by the owner on 2026-12-28 (decisions 313-315). It comes after the ded
 - [x] Find out why Eve could not get back over the water at (-829, 63, -400). She sat on a ledge and swam to the foot of the same cliff every time (2026-12-31). Now low banks go first, and no spot is tried twice (decision 418). On a copy of her map the second try is a beach.
 - [ ] Verify live: the way back from there, and the swim home when hungry (decision 420). Eve swam home from islets several times on the night of 2027-01-01, but not hungry.
 - [x] Verify live: Eve fetches food from the closet when she is hungry. Five bread within 20 seconds, then she ate and went exploring (2027-01-01, `experiment_003`).
+- [ ] Verify live: an agent left alone without food fetches or bakes some (decision 469), and comes up by itself after a restart in the mine (decision 470). Shown in simulation.
+- [x] "Are there cows on this island?" signed both agents out on 2027-01-02. They now say that they do not keep track of cows, and a question that goes wrong no longer ends the session.
+- [ ] Notice cows, pigs and chickens as well as sheep, answer "are there cows on this island", and think of better food than bread: meat to cook, baked potatoes, golden carrots.
+- [ ] Both agents often choose the same chore at the same moment; one finds the chests busy and gives up (seen 2027-01-02 with the smelting). The second one should choose something else.
+- [ ] Now and then a hunt for wool ends one sheep short with "found no wool" although a sheep is left (simulation `hunt 4`, about 1 in 20 tries, older than decision 469).
 - [x] Come back after signing out badly hurt, ten minutes later, and get well first (decision 444). Shown in simulation. Eve left at 02:41 because of a creeper, at (-683, 76, -429), and was gone until the owner started her again at 06:23 (2027-01-01).
   - [ ] Verify live.
 - [ ] Find out why Adam looks for a way to the top chests in the closet and finds none: 40 times at (-67, 65, -750), (-70, 65, -750) and (-74, 65, -744) on the night of 2027-01-01.

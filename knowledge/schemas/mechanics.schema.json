@@ -26,7 +26,9 @@
     "packs",
     "fuels",
     "kinds",
-    "stacks"
+    "stacks",
+    "origins",
+    "skills"
   ],
   "properties": {
     "schema_version": {
@@ -510,7 +512,8 @@
           "calm": {
             "enum": [
               "day",
-              "always"
+              "always",
+              "gold"
             ]
           },
           "explodes": {
@@ -740,6 +743,47 @@
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/name"
+          }
+        }
+      }
+    },
+    "origins": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-z]+$"
+      }
+    },
+    "skills": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z]+$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "needs",
+          "gives"
+        ],
+        "properties": {
+          "needs": {
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^(item|tool|known|in):[a-z_]+$"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            }
+          },
+          "gives": {
+            "type": "string",
+            "pattern": "^(item|known|in):[a-z_]+$"
           }
         }
       }

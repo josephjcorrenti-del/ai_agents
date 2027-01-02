@@ -6,6 +6,9 @@ const page = 600 // Recipes in one report, so that a line stays short enough to 
 // The packet library still counts a kind of recipe the game dropped long ago, so every later one has the wrong number
 // and the whole list is unreadable. Has to run before the connection is made. Does nothing once the library is right.
 function mend(version) {
+  // Ore and obsidian that need a better pickaxe lack the speed of pickaxes there. Obsidian would take 75 seconds instead of 9.4.
+  const materials = require('minecraft-data')(version)?.materials ?? {}
+  for (const name of Object.keys(materials)) if (/^incorrect_for_/.test(name)) materials[name] = materials['mineable/pickaxe']
   const kind = require('minecraft-data')(version)?.protocol?.play?.toClient?.types?.packet_declare_recipes?.[1]?.[0]?.type?.[1]?.type?.[1]
     ?.find(field => field.name === 'type')?.type?.[1]
   const names = Object.values(kind?.mappings ?? {})

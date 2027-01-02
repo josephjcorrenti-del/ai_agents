@@ -162,6 +162,27 @@ def verify(request, events, knowledge=None):
         return all(type(rest.get(key)) is bool for key in ("slept", "packed")) and (rest["packed"] or "at" in rest)
     if request["action"] == "lay":
         return type(result.get("laid")) is int and result["laid"] >= 0 and result["state"]["health"] >= events[1]["state"]["health"]
+    if request["action"] == "quench":
+        done = result.get("quenched", {})
+        return type(done.get("made")) is int and done["made"] >= 0 and type(done.get("water")) is bool and result["state"]["health"] >= events[1]["state"]["health"]
+    if request["action"] == "spy":
+        return isinstance(result.get("spied", {}).get("gate", 0), (list, type(None)))
+    if request["action"] == "bore":
+        # He stands on the place the count says, unless something has pushed him off his way.
+        done = result.get("bored", {})
+        return type(done.get("steps")) is int and (done.get("off") is True or
+                                                   [math.floor(n+.07) if i == 1 else math.floor(n) for i, n in enumerate(result["state"]["position"])] == list(request["plan"]["path"][done["steps"]]))
+    if request["action"] == "pluck":
+        return type(result.get("plucked", {}).get("got")) is int
+    if request["action"] == "through":
+        done = result.get("passed", {})
+        return done.get("through") is True and isinstance(done.get("world"), str)
+    if request["action"] == "frame":
+        return type(result.get("framed", {}).get("missing")) is int
+    if request["action"] == "light":
+        return result.get("lighted", {}).get("lit") is True
+    if request["action"] == "chip":
+        return count(result["state"], "obsidian")-count(events[1]["state"], "obsidian") == result.get("chipped", {}).get("got")
     if request["action"] == "fell":
         return type(result.get("felled")) is int and result["felled"] >= 0 and result["state"]["health"] >= events[1]["state"]["health"]
     if request["action"] == "tread":

@@ -21,7 +21,10 @@ from ai_agent_core.timing import walk_through
 from ai_agent_core.wits import Wits
 from ai_agent_core.goals import Goals
 from ai_agent_core.ranges import Ranges
-from minecraft_agent_core import advice
+from ai_agent_core.wishes import Wishes
+from minecraft_agent_core import advice, discovery
+from minecraft_agent_core.means import Deed, Means, clusters, pack
+from minecraft_agent_core.production import Lacking
 from minecraft_agent_core.initiative import fed, ideas, surplus
 from minecraft_agent_core.initiative import pressing as pressing_job
 from minecraft_agent_core.motives import ranked, rest_for
@@ -40,7 +43,7 @@ from minecraft_knowledge.names import label as spoken
 
 
 JOBS = ("food", "come", "home", "settle", "stock", "chart", "sea", "farm", "tidy", "smelt", "press", "sort", "mining", "spelunk", "deepen", "haul", "unplace", "closet", "seeds", "trees", "fell", "cook_food")
-QUESTIONS = ("find", "recipe", "held", "mark", "unmark")  # Answered at once, also during an order.
+QUESTIONS = ("find", "recipe", "origin", "held", "mark", "unmark")  # Answered at once, also during an order.
 STRIDE = 17  # Places of a path the adapter walks in one go.
 SMELTER = ("ore", "fuel", "smelted")  # What the signs at a furnace that runs by itself say.
 FACING = {(0, -1): "north", (0, 1): "south", (-1, 0): "west", (1, 0): "east"}
@@ -77,6 +80,7 @@ class Campaign:
         self.goal, self.quantity = goal, quantity
         self.start = tuple(floor(n) for n in start)  # Where to craft when there is no home.
         self.counted = self.homed = False
+        self.kept = False  # It cannot be made yet and has become a wish.
         self.told = None
         self.trees = 0  # Searches for a tree so far.
         self.trip, self.barren = None, set()  # The trip to the mine he is on, and ore it did not give.
@@ -260,6 +264,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     granted, resting, shelved, idle_since = False, False, False, monotonic()
     diary = Diary(folder / "initiative" / (own_key + ".json"))
     goals = Goals(folder / "goals" / (own_key + ".json"))
+    hopes = Wishes(folder / "wishes" / (own_key + ".json"))
     doing, striving = None, False  # What he has chosen to do, in words, and whether that is for his goal.
     resumed = False  # Is at work on an old order that he took up again by himself.
     free, own, eager = True, False, False  # May find work for himself, is doing such work, and need not wait to begin.
@@ -393,11 +398,17 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         """Danger or nightfall, which end an order for now."""
         if link.threats:
             return "danger"
+        if abroad():
+            return None
         return "night" if dark() and not exposed and not underground() else None
+
+    def abroad():
+        """In the Nether. Day and night, the map and all the places he knows do not count there."""
+        return body.get("world") == "the_nether"
 
     def underground():
         """Down in the mine it is the same by day and by night, and the map of the land does not apply."""
-        return bool(body) and mine.inside(tuple(floor(n) for n in body["position"]))
+        return bool(body) and not abroad() and mine.inside(tuple(floor(n) for n in body["position"]))
 
     def note(kind, **entry):
         """What he was told and what he said, so that a misunderstanding can be looked up. Only lines addressed to the team."""
@@ -426,6 +437,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     async def ask(action, plan):
         """Talking and listening are not world actions, so they are not logged."""
         events = await link.exchange(dict(v=1, config=config, action=action, direction="auto", blocks=5, plan=plan))
+        if len(events) > 1 and events[1].get("dimension"):
+            body["world"] = events[1]["dimension"]
         if failure := events[-1]["result"].get("failure"):
             if failure == "last-resort":
                 beaten()
@@ -573,6 +586,37 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         await say("recipe_"+place, by=keeper, item=plural(name, made) if made > 1 else spoken(name),
                   items=listed(inputs))
 
+    async def whence(item):
+        """Where something comes from: made, gathered, or from a place that is known only by name."""
+        if item in knowledge.recipes:
+            return await explain(item)
+        _, words = discovery.origin(knowledge.members(item)[0], knowledge) if item else (None, None)
+        name = spoken(item) if item else object_of(unclear.split(), requests).removesuffix(" come from").removesuffix(" from")
+        await (say("origin", by=keeper, item=name, place=words) if words else say("origin_unknown", by=keeper, item=name))
+
+    async def long_for(goal, quantity):
+        """He was asked for something and cannot make it yet. He tells what is missing and where that is, and keeps it in mind. Return whether that was the trouble."""
+        lacks = discovery.missing(goal, quantity, totals(body["inventory"]), at_hand(), advisor)
+        if not lacks:
+            return False
+        await recall_land()
+        if scheme := chain(goal, quantity):
+            # He sees a way, so he goes and does it instead of telling what is missing.
+            await say("wish_plan", by=planner, item=spoken(goal), items=", ".join(map(in_words, scheme.deeds)))
+            hopes.want(goal, quantity, lacks)
+            goals.forget("wish")
+            goals.chores = None
+            return True
+        await say("needs", by=planner, item=spoken(goal), items=listed(lacks))
+        for item in list(lacks)[:3]:
+            await whence(item)
+        if first := discovery.way(lacks, wealth(), knowledge):
+            await say("wish_way", by=planner, items=listed(first))
+        hopes.want(goal, quantity, lacks)
+        goals.forget("wish")
+        await say("wish_kept", item=spoken(goal))
+        return True
+
     async def puzzled():
         """Say what he did not understand, with the nearest thing he knows."""
         phrase = closest(unclear, requests, requests["alike"]["guess"])
@@ -620,8 +664,12 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         spent += 1
         result = events[-1]["result"]
         body.update(result.get("state") or events[1].get("state") or {} if len(events) > 1 else {})
+        if len(events) > 1 and (world := (result.get("passed") or {}).get("world") or events[1].get("dimension")):
+            body["world"] = world
         if result.get("failure") == "last-resort":
             beaten()
+        if abroad():
+            return code == 0, events  # Nothing he sees over there belongs on the map of this world.
         # Refused before it began, or cut short by a mob: neither says anything about the ground.
         if begun := len(events) > 1 and events[1].get("state"):
             if code == 0 or not disturbed():
@@ -690,7 +738,15 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 experience.record(blocker, False)
 
     async def answer(wanted):
-        """Questions that can be answered at any time. Return whether this was one."""
+        """Questions that can be answered at any time. Return whether this was one. A question that goes wrong does not sign him out."""
+        try:
+            return await respond(wanted)
+        except (AttributeError, LookupError, TypeError):
+            note("trouble", text=traceback.format_exc()[-2000:])
+            await puzzled()
+            return True
+
+    async def respond(wanted):
         nonlocal free, eager, exposed, rested
         if wanted == "sleep":
             if dark():
@@ -713,6 +769,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 await say("nothing", by=planner)
             if goals.now:
                 await say("aim", item=knowledge.policy["goals"]["names"][goals.now["kind"]])
+            if hopes.items:
+                await say("wishing", items=", ".join(spoken(i["goal"]) for i in hopes.items[-3:]))
         elif wanted == "goal":
             await (say("aim", item=knowledge.policy["goals"]["names"][goals.now["kind"]]) if goals.now else say("aimless"))
         elif wanted == "aspire":
@@ -743,6 +801,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             await study(asked=True)
         elif isinstance(wanted, tuple) and wanted[0] == "recipe":
             await explain(wanted[1])
+        elif isinstance(wanted, tuple) and wanted[0] == "origin":
+            await whence(wanted[1])
+        elif isinstance(wanted, tuple) and wanted[0] == "held" and wanted[1] is None:
+            await say("untracked", by=keeper, item=object_of(unclear.split(), requests))
         elif isinstance(wanted, tuple) and wanted[0] == "held":
             # As the chests were when someone last looked, and what he carries.
             owned = Counter(totals(body["inventory"])) + Counter(at_hand())
@@ -809,6 +871,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             elif wanted == "forget":
                 pressing.clear()
                 assignments.drop()
+                hopes.drop()
                 await say("forgotten")
                 ending = "stop"
             elif isinstance(wanted, tuple) and wanted[0] == "hint":
@@ -1887,6 +1950,12 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         """Whether the mine is where he looks for this first."""
         return bool(knowledge.ore(item)) and shaft() is not None and item in knowledge.policy["mine"]["depths"] and item not in job.barren
 
+    def digs_for(item):
+        """Whether he can go and dig for this in the mine, though no recipe plans with it."""
+        rules = knowledge.policy["mine"]
+        return not own and not striving and item in rules["depths"] and shaft() is not None and any(
+            stock.get(rules["better"]) for stock in (totals(body["inventory"]), at_hand()))
+
     async def dig_for(job, item, quantity):
         """Fetch ore for an order from the mine. May be repeated after an interruption. Return what ended it early and how much he brought home."""
         trip = job.trip = job.trip or Mining(item, quantity)
@@ -2582,7 +2651,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         """Open the chests at home that nobody has looked into lately. Return what ended it early."""
         goal = knowledge.policy["campaign"]["return_for"] if goal == "" else goal
         site, rules = sites.home(config), knowledge.policy["home"]
-        if site is None or gap(site["position"], body["position"]) > rules["range"]:
+        if site is None or gap(site["position"], body["position"]) > rules["range"] or underground() and dark():
             return None
         home = tuple(site["position"])
 
@@ -3760,7 +3829,18 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 furnace = next(iter(atlas.find({"furnace"}, base, radius)), None)
                 table |= {"furnace"} if furnace else set()
                 seen = Counter(a["item"] for a in animals.values())
-                plan = decide(job.goal, job.quantity, carried, at_hand(), seen, advisor, table)
+                try:
+                    plan = decide(job.goal, job.quantity, carried, at_hand(), seen, advisor, table)
+                except Lacking as exc:
+                    # Some of it lies in the mine, and he knows how to dig for that.
+                    ore = next((n for n in exc.items if digs_for(n) and n not in job.barren), None)
+                    if ore is None:
+                        raise
+                    await say("needs", by=planner, item=spoken(job.goal), items=listed({ore: exc.items[ore]}))
+                    if ending := (await dig_for(job, ore, exc.items[ore]))[0]:
+                        return ending
+                    job.homed = False
+                    continue
                 name = spoken(plan.product)
                 if carried.get(plan.product, 0) >= job.quantity:
                     job.finished = True
@@ -3865,6 +3945,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             await say("nowhere", item=exc.args[0], size=exc.size)
         except Interrupted as stop:
             return await stopped(stop.following)
+        except Lacking as exc:
+            job.trouble = str(exc)
+            if own or striving or not await long_for(job.goal, job.quantity):
+                return await say("stuck", why=str(exc))
+            job.kept = True
         except (TaskBlocked, ValueError) as exc:
             job.trouble = str(exc)
             await say("stuck", why=str(exc))
@@ -3875,6 +3960,14 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         if site is None:
             await say("homeless")
             return False, None
+        if underground():
+            # The map of the land does not show him the way up.
+            try:
+                if ending := await climb_out():
+                    return False, ending
+            except TaskBlocked as exc:
+                await say("stuck", why=str(exc))
+                return False, None
         if chart.away or gap(tuple(site["position"]), body["position"]) > knowledge.policy["travel"]["hop"]:
             # There may be water between him and home.
             try:
@@ -4050,6 +4143,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         site, rules, side = sites.home(config), chart.rules, job.heading
         origin = tuple(site["position"]) if site else job.start
         misses = Counter()
+        chart.shut.clear()  # Where he got no further on an earlier walk, he may have started from somewhere else.
         if site:
             begin_work()
 
@@ -4172,6 +4266,9 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     plan = decide(entry["goal"], entry["quantity"], totals(body["inventory"]), at_hand(), {}, advisor, {"furnace", "crafting_table"})
                     if not plan.missing:
                         return None, entry
+        for hope in hopes.items:
+            if discovery.missing(hope["goal"], hope["quantity"], totals(body["inventory"]), at_hand(), advisor) == {}:
+                return None, assignments.open("make", hope["goal"], hope["quantity"])
         return None, None
 
     async def return_home():
@@ -4557,7 +4654,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         done = seen_to()
         farms = any(atlas.find(grown, at, reach) for at, reach in ((home, knowledge.policy["farm"]["range"]), *((at, knowledge.policy["satellites"]["radius"]) for at, _ in satellites("farm"))))
         return weighed([idea for idea in ideas(carried, stock, farms, knowledge, diary, craft, ore, mine.held(),
-                                       (to_press() or (None,))[0], (to_sort() or (None,))[0], bool(satellites("trees") and trunks()), to_smelt(least=knowledge.policy["smelting"]["least"])) if idea.kind not in done and not (idea.kind == "explore" and diary.rests("outing"))])
+                                       (to_press() or (None,))[0], (to_sort() or (None,))[0], bool(satellites("trees") and trunks()), to_smelt(least=knowledge.policy["smelting"]["least"])) if idea.kind not in done and (idea.kind == "farm" or not starving()) and not (idea.kind == "explore" and diary.rests("outing"))])
 
     async def ask_first(names):
         """Tools he could make, but not without using up what there is. He asks once a day, and an order is the answer."""
@@ -4616,7 +4713,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         """See to it that he always has enough blocks on him to close himself in at night. Return what ended it early."""
         site, stock = sites.home(config), at_hand()
         lack = knowledge.policy["shelter"]["blocks"]-sum(fillers(totals(body["inventory"]), knowledge).values())
-        if site is None or lack <= 0 or gap(site["position"], body["position"]) > knowledge.policy["home"]["near"]:
+        if site is None or lack <= 0 or underground() or gap(site["position"], body["position"]) > knowledge.policy["home"]["near"]:
             return None
         for name in ("dirt", "cobblestone"):
             if stock.get(name, 0) >= lack:
@@ -4631,10 +4728,434 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             diary.forget("explore")
             goals.forget("discover")
 
+    def aims():
+        """The kinds of goals he may have, the dearest first. What he was asked for and could not make goes before his own."""
+        return [*(["wish"] if hopes.items else []), *knowledge.policy["goals"]["order"]]
+
+    hardened = {}  # Where he has made obsidian since he signed in, and how much. The map of the land learns of it later.
+
+    def banks(x, z, reach=48):
+        """Where he can stand beside water, as the map of the land has it."""
+        found = []
+        for dx in range(-reach, reach+1):
+            for dz in range(-reach, reach+1):
+                if (atlas.at((x+dx, z+dz)) or (0, ""))[1] == "~":
+                    found += [(x+dx+a, ground[0], z+dz+b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                              if (ground := atlas.at((x+dx+a, z+dz+b))) and ground[1] == "."]
+        return sorted(set(found), key=lambda p: (gap(p, body["position"]), p))
+
+    def sources():
+        """Where he knows lava, obsidian and water, each with about how much there is, the nearest first."""
+        rules, home = knowledge.policy["means"], tuple(sites.home(config)["position"])
+        known = {name: clusters(atlas.amounts(name, home, rules["range"])) for name in ("lava", "obsidian")}
+        known["lava"] = [(at, n) for at, n in known["lava"] if n >= rules["least"]]
+        known["obsidian"] = [*hardened.items(), *(e for e in known["obsidian"] if all(gap(e[0], at) > 24 for at in hardened))]
+        shore = banks(home[0], home[2])
+        gates = sites.kept(config, "portals")
+        known["obsidian"] = [e for e in known["obsidian"] if all(gap(e[0], p["base"]) > 8 for p in gates)]  # His own frames stay.
+        return known | dict(water=[(shore[0], 99)] if shore else [], portal_frame=[(tuple(p["base"]), 1) for p in gates if p["state"] == "built"],
+                            nether_portal=[(tuple(p["base"]), 1) for p in gates if p["state"] == "lit"])
+
+    async def recall_land():
+        """Read all he knows of the land, in portions, so that the connection does not wait for him too long."""
+        began = monotonic()
+        for key in atlas.unread():
+            atlas.load(key)
+            if monotonic()-began > 1:
+                await execute(None, "survey", None)
+                began = monotonic()
+
+    def chain(goal, quantity):
+        """The way he would get to something nobody has a recipe for, or None."""
+        if not sites.home(config):
+            return None
+        places, barred = sources(), {(skill, None) for skill, at in hopes.barred() if at is None}
+        barred |= {(skill, at) for skill, where in hopes.barred() if where for known in [*places.values(), [(tuple(sites.home(config)["position"]), 1)]] for at, _ in known if gap(at, where) <= 24}
+        everything = Counter(totals(body["inventory"]))+Counter(at_hand())+Counter(body.get("worn") or ())
+        # What is in a frame he has begun counts as well. He goes on with that one.
+        everything["obsidian"] += sum(10-p["missing"] for p in sites.kept(config, "portals") if p["state"] == "begun")
+        return Means(advisor, tuple(sites.home(config)["position"]), barred, digs_for).plan(goal, quantity+everything[goal], everything, body["position"], places)
+
+    def in_words(deed):
+        return knowledge.policy["means"]["words"][deed.skill].replace("{item}", plural(deed.what, deed.n) if deed.n > 1 else spoken(deed.what))
+
+    def toward_wishes():
+        """What he can do next for the things he was asked for. What comes after something he cannot do yet is left out."""
+        able, found = knowledge.policy["means"]["able"], []
+        for hope in hopes.items:
+            # Without a way to all of it he does what he can, and waits for the rest.
+            loose = [Deed("make", item, n) for item, n in discovery.steps(hope, totals(body["inventory"]), at_hand(), advisor)]
+            deeds = scheme.deeds if (scheme := chain(hope["goal"], hope["quantity"])) else loose
+            for deed, after in zip(deeds, (*deeds[1:], None)):
+                # He goes to the other world only for what he knows how to find there. That is one trip, so the finding is no deed of its own.
+                if deed.skill not in able or deed.skill == "enter" and not (after and after.skill == "fetch" and after.what in knowledge.policy["means"]["beyond"]["ores"]):
+                    break
+                if deed.skill == "fetch":
+                    continue
+                found.append((deed, hope, scheme))
+        return found
+
+    def too_late(deed):
+        """Whether it would be night before he is there and done."""
+        rules = knowledge.policy["means"]
+        far = gap(deed.at, body["position"]) if deed.at else 0
+        if deed.skill == "enter":
+            return link.time + rules["beyond"]["minutes"]*1200 > knowledge.policy["shelter"]["dusk"]
+        return deed.skill not in ("make", "dig") and far > 32 and link.time + rules["pace"]*far + rules["work"] > knowledge.policy["shelter"]["dusk"]
+
+    def tomorrow():
+        """Minutes until the morning."""
+        return ceil((24000-link.time)/1200)+1
+
+    async def journey(place, near):
+        """Walk over known land to a place far off, or close to it. Raises when he cannot get there."""
+        if hypot(place[0]-body["position"][0], place[2]-body["position"][2]) <= near:
+            return
+        await attend("own")  # The way is long, so it gets actions of its own.
+        _, ground = await look_far()
+        options = sorted(((hypot(x-place[0], z-place[2]), cell) for cell in ground for x, z in [point_of(cell)]), key=lambda o: o[0])
+        if not options or options[0][0] > near+16:
+            raise blocked("unreached")
+        arrived, ending = await travel(options[0][1], ground)
+        if ending:
+            raise Interrupted(ending)
+        if not arrived and hypot(place[0]-body["position"][0], place[2]-body["position"][2]) > near+16:
+            raise blocked("unreached")
+
+    async def look_at_lava():
+        passed, events = await execute(None, "survey", dict(lava=True))
+        if not passed:
+            raise Interrupted(disturbed() or "stop")
+        return events[-1]["result"]["lava"]
+
+    async def work_at(place, wanted):
+        """Look at a place from several sides, until what he came for can be done. Return what he sees then."""
+        tried = []
+        await journey(place, 12)
+        while True:
+            if ending := disturbed() or (typed or link.waiting) and await attend():
+                raise Interrupted(ending)
+            view = await look_at_lava()
+            if view[wanted]:
+                return view
+            tried.append(tuple(body["position"]))
+            # Flowing lava that comes from nowhere near needs no second look.
+            if len(tried) >= knowledge.policy["means"]["tries"] or not (view["still"] or view["obsidian"]):
+                raise blocked("useless_place", item="lava" if wanted == "pours" else "obsidian")
+            _, ground = await look_far()
+            sides = [(gap(at, tried[-1]), at) for cell in ground for x, z in [point_of(cell)] for at in [(x, body["position"][1], z)]
+                     if hypot(x-place[0], z-place[2]) <= 24 and all(hypot(x-t[0], z-t[2]) >= 9 for t in tried)]
+            if not sides:
+                raise blocked("useless_place", item="lava" if wanted == "pours" else "obsidian")
+            (x, _, z) = min(sides)[1]
+            _, _, ending = await walk((x, None, z), near=4, within=64, legs=40)
+            if ending:
+                raise Interrupted(ending)
+
+    async def gear_up(scheme):
+        """Take out of the chests what the way needs, and something to eat."""
+        rules, stock = knowledge.policy["means"], at_hand()
+        carried = Counter(totals(body["inventory"]))+Counter(body.get("worn") or ())
+        wanted = pack(scheme, rules["able"], stock, carried)
+        meal = food.choice(stock, diet)
+        if meal and sum(n for name, n in carried.items() if name in knowledge.mechanics["foods"]) < rules["food"]:
+            wanted[meal] = min(rules["food"], stock[meal])
+        if wanted and (ending := await withdraw(wanted)):
+            raise Interrupted(ending)
+
+    def keep_portal(gate, **change):
+        sites.change(config, "portals", lambda known: [*(p for p in known if p["base"] != gate["base"]), {**gate, **change}])
+
+    async def stand_before(gate):
+        """Go to the place before a portal from which he works on it."""
+        arrived, ending = await go(tuple(gate["stand"]), near=.4)
+        if ending:
+            raise Interrupted(ending)
+        if not arrived:
+            raise blocked("unreached")
+
+    async def frame_portal(home):
+        """Choose a place for a portal near home, by himself, and put up the frame there."""
+        rules, farms = knowledge.policy["means"]["portal"], [at for kind in ("farm", "trees", "closet") for at, _ in satellites(kind)]
+        gate = next((p for p in sites.kept(config, "portals") if p["state"] == "begun"), None)
+
+        def good(spot):
+            """Not in front of the door, in a field or at the mine, and close enough to carry things there."""
+            at = spot["base"]
+            return (rules["near"] <= gap(at, home) <= rules["far"] and all(gap(at, f) >= knowledge.policy["satellites"]["radius"]+rules["farms"] for f in farms)
+                    and not (shaft() and gap(at, shaft()) < rules["near"]) and not any(gap(at, c) < rules["farms"] for c in nearby_memory(config, known_containers)))
+        tours = circuit(home, rules["near"]+8, body["position"])
+        while gate is None:
+            passed, events = await execute(None, "survey", dict(portals=True))
+            options = [s for s in events[-1]["result"].get("portals", ()) if good(s)] if passed else []
+            if options:
+                spot = min(options, key=lambda s: (gap(s["base"], home), s["base"]))
+                gate = dict(base=spot["base"], way=spot["way"], stand=spot["stand"], missing=10, state="begun")
+            elif not tours:
+                raise blocked("portal_placeless")
+            else:
+                x, z = tours.pop(0)
+                _, _, ending = await walk((x, None, z), near=5, within=rules["far"]*2, legs=60)
+                if ending:
+                    raise Interrupted(ending)
+        await say("framing", **dict(zip("xyz", gate["base"])))
+        await stand_before(gate)
+        passed, events = await execute(None, "frame", dict(base=gate["base"], way=gate["way"]))
+        left = events[-1]["result"]["framed"]["missing"] if passed else gate["missing"]
+        if left < 10:
+            keep_portal(gate, missing=left, state="begun" if left else "built")
+        if left:
+            raise Interrupted(disturbed()) if disturbed() else blocked("unframed")
+        await say("framed")
+
+    async def settle_down():
+        """Over there: fight what comes close and can be beaten, and eat. Return whether there is peace."""
+        rules = knowledge.policy["means"]["beyond"]
+        for _ in range(rules["tries"]):
+            near = [t for t in link.threats if t["distance"] <= rules["strike"]]
+            foes = sorted({t["name"] for t in near} & set(knowledge.policy["danger"]["fight"]))
+            if not foes or body["health"] < rules["bold"]:
+                break
+            await execute(None, "fight", dict(foes=foes, weapon=weapon(totals(body["inventory"]), knowledge.mechanics["weapons"]), retreat=rules["bold"]-3, patience=40, danger=True))
+        if not link.threats and body["hunger"] < food.HEALS:
+            await eat()
+        return not link.threats
+
+    async def homeward_bound():
+        """From the Nether back through the portal, whatever it takes. Return whether he is home."""
+        rules, gates = knowledge.policy["means"]["beyond"], sites.kept(config, "portals")
+        doors = sorted((tuple(p["beyond"]) for p in gates if p.get("beyond")), key=lambda p: gap(p, body["position"]))
+        lame = 0  # Attempts that got him nowhere.
+        while abroad() and lame < rules["tries"]:
+            await settle_down()
+            goal = doors[0] if doors else None
+            passed, events = await execute(None, "spy", dict(ore="nether_quartz_ore", back=list(goal or standing())))
+            seen = events[-1]["result"].get("spied") or {}
+            if goal is None or seen.get("gate") and gap(seen["gate"], body["position"]) < gap(goal, body["position"]):
+                if seen.get("gate") and list(goal or ()) != seen["gate"]:
+                    doors.insert(0, tuple(seen["gate"]))  # Any portal close by takes him home.
+                    lame += 1
+                    continue
+            if not passed or not (way := seen.get("way") or seen.get("near")):
+                lame += 1
+                continue
+            before = standing()
+            if len(way) > 1:
+                await execute(None, "bore", dict(path=way, press=True))
+            if seen.get("way") and standing() == tuple(way[-1]):
+                await execute(None, "through", dict(gate=list(goal)))
+            lame = lame+1 if abroad() and standing() == before else 0
+        if abroad():
+            await say("beyond_lost")
+            return False
+        await execute(None, "wear", None)  # Gold is for over there.
+        return True
+
+    async def get_well(wanted):
+        """Eat and wait beside the portal until he is fit for the trip. Return whether he is."""
+        if body["health"] < wanted:
+            await say("beyond_heal")
+        for _ in range(60):
+            if body["health"] >= wanted:
+                return True
+            if ending := disturbed() or (typed or link.waiting) and await attend():
+                raise Interrupted(ending)
+            if body["hunger"] < food.HEALS and not await eat():
+                return False  # Without food he does not get well.
+            await execute(None, "listen", dict(seconds=2))
+        return body["health"] >= wanted
+
+    async def beyond(gate, item, n):
+        """One trip to the Nether and back: for this many of an item, and some more while he is at it."""
+        rules = knowledge.policy["means"]["beyond"]
+        ore, wanted = rules["ores"][item], max(n, rules["least"])
+        count = lambda: totals(body["inventory"]).get(item, 0)
+        await stand_before(gate)
+        if not await get_well(rules["well"]):
+            hopes.bar("enter", None, rules["rest"]/60)
+            return
+        await execute(None, "wear", dict(gold=True))
+        await say("through_going")
+        before = count()
+        passed, events = await execute(None, "through", dict(gate=gate["base"]))
+        if not passed:
+            if disturbed():
+                raise Interrupted(disturbed())
+            if (events[-1]["result"].get("passed") or {}).get("why") == "dark":
+                keep_portal(gate, state="built")  # It went out. He lights it again.
+                return
+            hopes.bar("enter", None)  # Another portal would not help.
+            raise blocked("portal_shut")
+        if door := events[-1]["result"]["passed"]["gate"]:
+            keep_portal(gate, beyond=door)
+        await say("beyond_in", item=spoken(item))
+        known, been, misses, told, began, why, ending = {}, [], 0, False, monotonic(), None, None
+        for _ in range(rules["turns"]):
+            if link.threats and not await settle_down():
+                why = because("beset")
+            elif body["health"] < rules["health"]:
+                why = because("wounded")
+            elif (typed or link.waiting) and (ending := await attend()):
+                why = because("called")  # A monster nudges him as well, and then nobody has said anything.
+            elif monotonic()-began > rules["minutes"]*60:
+                why = because("overdue")
+            elif count()-before >= wanted:
+                why = because("enough")
+            elif misses >= rules["tries"]:
+                why = because("ore_gone")
+            if why:
+                break
+            if body["hunger"] < food.HEALS:
+                await eat()
+            passed, events = await execute(None, "spy", dict(ore=ore, known=[list(p) for p in known], been=been))
+            seen = events[-1]["result"].get("spied") or {}
+            known.update({tuple(p): True for p in seen.get("ores", ())})
+            if known and not told:
+                told = True
+                await say("beyond_found", item=spoken(item))
+            if not seen.get("way") and count()-before >= n:
+                why = because("enough")  # The rest was only while he is at it.
+                break
+            way = seen.get("way") or seen.get("near")
+            if not passed or not way:
+                misses += 1
+                continue
+            if not seen.get("way"):
+                been.append(list(standing()))
+            if len(way) > 1:
+                passed, events = await execute(None, "bore", dict(path=way))
+                if standing() != tuple(way[-1]):
+                    misses += standing() == tuple(way[0]) and not link.threats
+                    continue
+            if seen.get("way"):
+                had = count()
+                await execute(None, "pluck", dict(target=seen["take"]))
+                known.pop(tuple(seen["take"]), None)
+                misses = 0 if count() > had else misses+1
+        why = why or because("overdue")
+        await say("beyond_back", why=why)
+        if not await homeward_bound():
+            raise Interrupted("danger" if link.threats else None)
+        ending = await attend("own") or ending  # The way home was long, and may have begun in a new session.
+        if why in (because("beset"), because("wounded")):
+            hopes.bar("enter", None, rules["rest"]/60)  # Whatever it was may still be there.
+            if count()-before < n:
+                await say("beyond_later")
+        if not (got := count()-before):
+            await say("beyond_empty", item=spoken(item))
+            if why in (because("ore_gone"), because("overdue")):
+                hopes.bar("enter", None)  # Otherwise that says nothing about the place, and he goes again.
+                raise blocked("fruitless")
+        else:
+            await say("beyond_home", items=listed({item: got}))
+        if ending:
+            raise Interrupted(ending)
+
+    async def do_deed(deed, scheme):
+        """One thing on the way to a wish. Raises when it does not work here."""
+        count = lambda name: totals(body["inventory"]).get(name, 0)
+        home = tuple(sites.home(config)["position"])
+        if gap(home, body["position"]) <= knowledge.policy["home"]["range"]:
+            await gear_up(scheme)
+        if deed.skill == "fill":
+            for shore in banks(floor(body["position"][0]), floor(body["position"][2]))[:knowledge.policy["means"]["tries"]]:
+                arrived, ending = await go(shore, near=.7)
+                if ending:
+                    raise Interrupted(ending)
+                if arrived and (await execute(None, "lay", dict(step="scoop")))[0] and count("water_bucket"):
+                    return
+            raise blocked("waterless")
+        if deed.skill == "seek":
+            async def showing():
+                await execute(None, "survey", None)
+                return bool(atlas.find({deed.what}, body["position"], 48))
+            if ending := await explore(deed.what, spoken(deed.what), showing, {deed.what}):
+                raise Interrupted(ending)
+            return
+        if deed.skill in ("frame", "light", "enter"):
+            await take_back()
+        if deed.skill == "enter":
+            fetch = next(d for d in scheme.deeds if d.skill == "fetch")
+            return await beyond(next(p for p in sites.kept(config, "portals") if tuple(p["base"]) == deed.at), fetch.what, fetch.n)
+        if deed.skill == "frame":
+            return await frame_portal(home)
+        if deed.skill == "light":
+            gate = next(p for p in sites.kept(config, "portals") if tuple(p["base"]) == deed.at)
+            await stand_before(gate)
+            if not (await execute(None, "light", dict(base=gate["base"], way=gate["way"])))[0]:
+                keep_portal(gate, state="begun")  # Something is wrong with the frame. The next time he looks it over.
+                raise blocked("unlit")
+            keep_portal(gate, state="lit")
+            return await say("portal_lit", **dict(zip("xyz", gate["base"])))
+        view = await work_at(deed.at, "pours" if deed.skill == "quench" else "digs")
+        if deed.skill == "quench":
+            spot = view["pours"][0]
+            await say("quenching", **dict(zip("xyz", spot["pour"])))
+            if len(spot["path"]) > 1 and not await tread([tuple(p) for p in spot["path"]]):
+                raise Interrupted(disturbed()) if disturbed() else blocked("unreached")
+            passed, events = await execute(None, "quench", dict(pour=spot["pour"]))
+            made = events[-1]["result"]["quenched"]["made"] if passed else 0
+            if not made:
+                raise Interrupted(disturbed()) if disturbed() else blocked("unquenched")
+            hardened[deed.at] = hardened.get(deed.at, 0)+made
+            await say("quenched", n=made)
+            return
+        got, misses, goal = 0, 0, deed.n
+        await say("chipping", item=spoken(deed.what))
+        while got < goal and misses < knowledge.policy["means"]["tries"]:
+            if ending := disturbed() or (typed or link.waiting) and await attend():
+                raise Interrupted(ending)
+            if not view["digs"]:
+                break
+            spot, before = view["digs"][min(misses, len(view["digs"])-1)], count(deed.what)
+            if len(spot["path"]) < 2 or await tread([tuple(p) for p in spot["path"]]):
+                await execute(None, "chip", dict(target=spot["at"]))
+            gained = count(deed.what)-before
+            got, misses = got+gained, 0 if gained else misses+1
+            view = await look_at_lava()
+        if deed.at in hardened and got < goal:
+            del hardened[deed.at]
+        if not got:
+            raise blocked("useless_place", item="obsidian")
+        await say("chipped", items=listed({deed.what: got}))
+
+    async def take_back():
+        """Home again with what he got for a wish."""
+        site = sites.home(config)
+        if not site or gap(site["position"], body["position"]) <= knowledge.policy["home"]["range"]:
+            return
+        await attend("own")
+        _, ending = await go_home()
+        if ending:
+            raise Interrupted(ending)
+
+    async def further(left):
+        """Do the next thing for a wish. When it does not work, that place is out, and he looks for another way."""
+        deed, hope, scheme = left[0]
+        if deed.skill in ("make", "dig"):
+            await take_back()
+            job = Mining(deed.what, deed.n) if deed.skill == "dig" else Campaign(deed.what, deed.n+totals(body["inventory"]).get(deed.what, 0), body["position"])
+            await obey(job)
+            if deed.what == hope["goal"] and job.finished and hopes.got(hope["goal"]):
+                await say("wish_done", item=spoken(hope["goal"]))
+            return job.trouble
+        try:
+            await do_deed(deed, scheme)
+        except Weary:
+            raise
+        except TaskBlocked as exc:
+            if dark() or body["health"] < knowledge.policy["mine"]["health"]:
+                raise  # That says nothing about the place.
+            hopes.bar(deed.skill, deed.at)
+            await say("wish_other", why=str(exc))
+        if not toward_wishes():
+            await take_back()
+        return None
+
     def aspires():
         """Whether there is a goal of his own to work on or to choose."""
         rules = knowledge.policy["goals"]
-        return sites.home(config) is not None and any(kind != "discover" or not diary.rests("outing") for kind in ([goals.now["kind"]] if goals.now else goals.open(rules["order"])))
+        return sites.home(config) is not None and any(kind != "discover" or not diary.rests("outing") for kind in ([goals.now["kind"]] if goals.now else goals.open(aims())))
 
     async def dressed():
         """Put on what armour he carries. Return what he wears."""
@@ -4644,6 +5165,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     async def lacks(kind):
         """What is left to do for a goal of this kind: a list, empty when there is nothing."""
+        if kind == "wish":
+            return toward_wishes()
         if kind == "armor":
             on = await dressed()
             missing = [name for name in knowledge.policy["mine"]["armor"] if not any(piece.endswith(name[name.index("_"):]) for piece in on)]
@@ -4664,6 +5187,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         """Whether he may make this for himself. Diamonds are rare, so he leaves most of them for others."""
         return makes(name, knowledge.policy["goals"]["plenty"] if kind == "diamond" else 1)
 
+    def on_errand():
+        """Whether he is out for something he was asked for, and fit to go on with it."""
+        return bool(goals.now and goals.now["kind"] == "wish" and body["health"] >= knowledge.policy["mine"]["health"] and not underground()
+                    and (left := toward_wishes()) and left[0][0].skill not in ("make", "dig") and not too_late(left[0][0]))
+
     def turn(left):
         """What he may make next. Tools go before armor, one after the other, so he saves for the first one that is missing."""
         tools = [name for name in left if name.endswith(("_pickaxe", "_sword"))]
@@ -4671,6 +5199,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
 
     def feasible(kind, left):
         """Whether he can do something about it now."""
+        if kind == "wish":
+            return not too_late(left[0][0])
         if kind == "armor":
             return any(at_hand().get(name) or makes(name, 1) for name in left) or can_dig()
         if kind == "diamond":
@@ -4684,7 +5214,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
     async def aspire():
         """Choose a goal, the one dearest to him first, and tell why. Return whether there is one."""
         rules = knowledge.policy["goals"]
-        for kind in goals.open(rules["order"]):
+        for kind in goals.open(aims()):
             if kind == "discover" and diary.rests("outing"):
                 continue  # He has just been out.
             # Two of them do not build the same chests.
@@ -4693,10 +5223,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             if (left := await lacks(kind)) and feasible(kind, left):
                 land, kinds = atlas.extent() if kind == "discover" else (0, ())
                 goals.take(kind, dict(land=land, kinds=sorted(kinds)) if kind == "discover" else {})
-                await say("aim_"+kind, n=len(left), items=", ".join(spoken(name) for name in left))
+                await say("aim_"+kind, n=len(left), items=", ".join(in_words(name[0]) if kind == "wish" else spoken(name) for name in left))
                 return True
             claims.free("goal-"+kind)
-            goals.rest(kind, rules["wait_minutes"])
+            goals.rest(kind, tomorrow() if kind == "wish" and left else rules["wait_minutes"])
         return False
 
     async def step(kind, left):
@@ -4705,6 +5235,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             await obey(job)
             return job.trouble
 
+        if kind == "wish":
+            return await further(left)
         if kind == "discover":
             # What can be reached on foot comes first. When all of that is charted, he looks beyond the water.
             job = Mapping(body["position"], sea=bool(diary.misses.get("explore")))
@@ -4737,6 +5269,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         """Work on the goal for a while. Return whether he did anything."""
         nonlocal doing, striving
         rules, trouble, progress, hopeless = knowledge.policy["goals"], "", False, False
+        if hopes.items:
+            await recall_land()
+        if goals.now and goals.now["kind"] != "wish" and hopes.items and not goals.rests("wish") and toward_wishes():
+            claims.free("goal-"+goals.now["kind"])
+            goals.now = None  # What he was asked for goes before what he wants for himself. That he can choose again later.
         if fresh := goals.now is None:
             if not await aspire():
                 return False
@@ -4747,10 +5284,17 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         doing = rules["names"][kind]
         try:
             left = await lacks(kind)
+            if left and kind == "wish" and too_late(left[0][0]):
+                goals.drop(tomorrow())
+                return False
             if left and not fresh:
                 await say("aim_on", item=doing)
             land = atlas.extent()[0] if kind == "discover" else 0
             while left:
+                if kind == "wish" and too_late(left[0][0]):
+                    await say("wish_tomorrow")
+                    goals.drop(tomorrow())
+                    return True
                 before = len(left)
                 try:
                     trouble = await step(kind, left) or ""
@@ -4763,7 +5307,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 if goals.now is None or postponed or pressing or not free or link.threats or disturbed():
                     return True  # Cut short, which says nothing about the goal.
                 left = await lacks(kind)
-                better = atlas.extent()[0] > land if kind == "discover" else len(left) < before
+                better = atlas.extent()[0] > land if kind == "discover" else not trouble if kind == "wish" else len(left) < before
                 progress = progress or better
                 if trouble or not better or kind == "discover":
                     break
@@ -4773,26 +5317,32 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     now, kinds = atlas.extent()
                     new = sorted(spoken(k) for k in kinds - set(start.get("kinds", ())))
                     await say("aimed_discover" if new else "aimed_land", n=now-start.get("land", 0), items=", ".join(new[:5]))
-                else:
+                elif kind != "wish":
                     await say("aimed", item=doing)
-                goals.done(rules["again_minutes"])
+                elif hopes.items and ("enter", None) not in hopes.barred():  # Then he has just said that he tries again.
+                    await say("wish_closer", items=", ".join(spoken(i["goal"]) for i in hopes.items[-3:]))
+                goals.done(rules["again_minutes"] if kind != "wish" else rules["wait_minutes"])
                 goals.chores = 0
                 goals.save()
                 claims.free("goal-"+kind)
             elif goals.worked(progress) >= rules["tries"] or hopeless:
-                await say("aim_aside", item=doing, why=trouble or "it isn't getting anywhere")
+                if trouble == because("unfinished"):
+                    await say("aim_enough", item=doing)  # Nothing went wrong. It is only a lot of work.
+                else:
+                    await say("aim_aside", item=doing, why=trouble or "it isn't getting anywhere")
                 goals.drop(rules["aside_minutes"])
                 claims.free("goal-"+kind)
             return True
         finally:
             striving, doing = False, None
 
+    retried = {}  # Where he last went on with an errand that something had come in between.
     strayed = {}  # Where he last set out for home from a trip that had ended too early.
 
     async def puzzle_out():
         """What he does leads nowhere. He tries something else that he can do, and the next time shows whether it helped."""
         nonlocal puzzling_out
-        rules, work = knowledge.policy["stuck"], wits.open["work"]
+        rules, work, been = knowledge.policy["stuck"], wits.open["work"], []
 
         def column():
             return (atlas.at((floor(body["position"][0]), floor(body["position"][2]))) or (0, ""))[1]
@@ -4804,8 +5354,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             return True
 
         async def other_ground():
-            spots.append(standing())
-            return await reach_open_ground(spots)
+            been.append(standing())
+            return await reach_open_ground(been)
 
         site = sites.home(config)
         # Everything here is something he does every day, with its own rules for danger. Nothing is broken or dug for it.
@@ -4845,6 +5395,19 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         if tricky == before and (option := wits.went_well(work)):
             await say("lesson", what=knowledge.policy["stuck"]["names"][option])
 
+    def starving():
+        """Hungry, and nothing to eat on him."""
+        return food.hungry(body, diet) and not food.choice(totals(body["inventory"]), diet)
+
+    async def find_food():
+        """Nobody has to tell him to eat: he looks in the chests, and bakes when there is no bread. Return whether he has something now."""
+        await obey("food")
+        if starving() and not (disturbed() or pressing) and makes("bread", knowledge.policy["food"]["carry"]):
+            await obey(Campaign("bread", knowledge.policy["food"]["carry"], body["position"]))
+            if food.hungry(body, diet):
+                await eat()
+        return not starving()
+
     async def pursue():
         """Look at what there is, choose something useful and do it. Return whether he did anything."""
         nonlocal chore
@@ -4859,6 +5422,11 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         rules, own = knowledge.policy["initiative"], True
         try:
             site = sites.home(config)
+            if site and gap(site["position"], body["position"]) > knowledge.policy["home"]["range"] and gap(body["position"], retried.get("at", site["position"])) > 16 and on_errand():
+                # Something came in between on the way. The chores at home wait until he is back. Where it happens again he leaves it at that.
+                retried["at"] = tuple(body["position"])
+                if await strive():
+                    return True
             if site and diary.rests("outing") and gap(site["position"], body["position"]) > knowledge.policy["home"]["range"] and gap(body["position"], strayed.get("at", site["position"])) > 16:
                 # Something came in between on the way home from a trip. Where he gets no further he leaves it at that.
                 strayed["at"] = tuple(body["position"])
@@ -4880,7 +5448,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             everything = owned(bases(), totals(body["inventory"]))
             urgent = options and pressing_job(options[0], fed(everything, knowledge), knowledge)
             # His own goal takes turns with the daily work.
-            if not urgent and aspires() and (not options or goals.turn(knowledge.policy["goals"]["chores"])) and await strive():
+            if not urgent and not starving() and aspires() and (not options or goals.turn(knowledge.policy["goals"]["chores"])) and await strive():
                 return True
             if not options:
                 return False
@@ -5439,13 +6007,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         x, y, z = plot["center"]
         if thirsty and carried(lambda n: n == "bucket") and not carried(lambda n: n == "water_bucket"):
             # Water from the nearest bank on the map.
-            banks, tried = [], []
-            for dx in range(-48, 49):
-                for dz in range(-48, 49):
-                    if (atlas.at((x+dx, z+dz)) or (0, ""))[1] == "~":
-                        banks += [(x+dx+a, ground[0], z+dz+b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))
-                                  if (ground := atlas.at((x+dx+a, z+dz+b))) and ground[1] == "."]
-            for bank in sorted(set(banks), key=lambda p: (gap(p, body["position"]), p)):
+            tried = []
+            for bank in banks(x, z):
                 if len(tried) >= 4 or any(gap(bank, t) < 6 for t in tried):
                     continue
                 tried.append(bank)
@@ -5650,8 +6213,10 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
         entry, rules = job.entry, knowledge.policy["campaign"]
         if entry not in assignments.items:
             return
-        if job.finished:
+        if job.finished or getattr(job, "kept", False):
             assignments.done(entry)
+            if job.finished:
+                hopes.got(entry["goal"])
         elif following == "stop" and pressing:
             pass  # It waits until the new order is done.
         elif following == "stop":
@@ -5923,10 +6488,21 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
             config.returning, mending = False, monotonic()+knowledge.policy["comeback"]["heal_minutes"]*60
             await say("back_again")
         typed_back = []  # Orders that arrived while an old one was about to be handed out.
-        complained = False
+        complained, lost, fasting = False, 0, 0
         while not (enter and enter.is_set()):
             wishes = [*typed_back, *await hear(0 if typed_back else 1)]
             typed_back.clear()
+            if abroad():
+                # He signed out over there, or something kept him. Everything else waits until he is home.
+                typed_back.extend(wishes)
+                if (lost := lost-1) <= 0:
+                    await say("beyond_wait")
+                    await settle_down()
+                    if not link.threats and body["health"] < knowledge.policy["means"]["beyond"]["well"] and body["hunger"] >= food.HEALS:
+                        lost = 5  # He gets well first, as long as he is left alone.
+                    elif not await homeward_bound():
+                        lost = 30
+                continue
             if not wishes:
                 await refresh()
             if room and in_closet(body["position"]) and not (link.sealed or dug_in or link.threats):
@@ -6003,7 +6579,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                 elif wanted == "forget":
                     queue.clear()
                     kiln, moving = None, False
-                    await say("forgotten" if assignments.drop() else "nothing", by=planner)
+                    await say("forgotten" if assignments.drop() + hopes.drop() else "nothing", by=planner)
                 elif wanted == "stop" and (assignments.change(("open",), "paused") or free and consider()):
                     free, kiln, moving = False, None, False
                     await say("paused", by=planner)
@@ -6050,6 +6626,21 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     resting = True
                     await say("resting")
                 idle_since = monotonic()
+            elif ((free or moving or kiln is not None) and starving() and monotonic() >= fasting and not (link.sealed or dug_in or postponed or resting) and not disturbed()
+                  and monotonic()-idle_since >= knowledge.policy["initiative"]["idle_seconds"]):
+                if link_wishes := await hear(0, resume="own"):
+                    typed_back.extend(link_wishes)
+                elif granted:
+                    if await find_food():
+                        finished += 1
+                    else:
+                        fasting = monotonic()+knowledge.policy["initiative"]["check_minutes"]*60  # Until then he works on the farm, which is where food comes from.
+                    typed_back.extend(pressing)
+                    pressing.clear()
+                else:
+                    resting = True
+                    await say("resting")
+                idle_since = monotonic()
             elif (moving and not (link.sealed or dug_in or postponed or resting) and not disturbed() and not food.hungry(body, diet)
                   and monotonic()-idle_since >= knowledge.policy["closet"]["pause"]):
                 if link_wishes := await hear(0, resume="own"):
@@ -6074,7 +6665,7 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                     resting = True
                     await say("resting")
                 idle_since = monotonic()
-            elif (free and not (link.sealed or dug_in or postponed or resting) and not disturbed() and not food.hungry(body, diet)
+            elif (free and not (link.sealed or dug_in or postponed or resting) and not disturbed() and (not food.hungry(body, diet) or starving() and monotonic() < fasting)
                   and (eager or monotonic()-idle_since >= knowledge.policy["initiative"]["idle_seconds"])):
                 eager = False
                 look_up()
@@ -6084,6 +6675,8 @@ async def live_session(config, cache, *, orders=None, enter=None, typed=None):
                         typed_back.extend(link_wishes)
                     elif granted:
                         finished += await pursue()
+                        if starving() and makes("bread", knowledge.policy["food"]["carry"]):
+                            fasting = 0  # He has brought in enough wheat.
                         typed_back.extend(pressing)
                         pressing.clear()
                     else:

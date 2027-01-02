@@ -43,6 +43,12 @@ test('long lists come in pages, and a silent server gives an empty book',() => {
   assert.strictEqual(told().report().total,0)
   assert.throws(() => book.report(-1),/invalid-command/)
 })
+test('a pickaxe digs ore and obsidian at its own speed',() => {
+  mend('1.21.1')
+  const Block = require('prismarine-block')(require('prismarine-registry')('1.21.1'))
+  const time = (block,tool) => new Block(registry.blocksByName[block].id,0,0).digTime(registry.itemsByName[tool]?.id ?? null,false,false,false)
+  assert.deepStrictEqual([time('obsidian','diamond_pickaxe'),time('diamond_ore','iron_pickaxe'),time('stone','iron_pickaxe')],[9400,750,400])
+})
 test('the bytes of a real server are understood',() => {
   mend('1.21.1')
   mend('1.21.1') // Harmless a second time.

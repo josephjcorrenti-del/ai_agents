@@ -9,7 +9,7 @@ def words(text):
     return re.sub(r"[^a-z0-9' ]+", " ", text.lower().replace("\u2019", "'")).split()
 
 
-VERBS = ("get", "make", "find", "need", "cook", "recipe", "held")
+VERBS = ("get", "make", "find", "need", "cook", "recipe", "held", "origin")
 TEMPLATES = ("mine_here", "stored", "toward", "field", "plot", "dig_for", "smelt_all", "suit", "sort_of", "plant_kind", "deposit", "mark", "mark_at", "unmark")  # Openings, and phrases with a gap to fill.
 
 
@@ -175,6 +175,9 @@ def exact(rest, requests, recipes=(), materials=(), directions=(), crops=(), fou
         seeds = {f"{word} {end}": crops[crop]["seed"] for word, crop in rules["crops"].items() for end in ("seed", "seeds")
                  if not word.endswith(("seed", "seeds")) and isinstance(crops, dict) and crops.get(crop, {}).get("seed")}
         return key, look([*materials, *recipes, *found], rules["aliases"] | rules["crops"] | rules["materials"] | seeds)[0], 1
+    if key == "origin":
+        rest = rest[:-2] if rest[-2:] == ["come", "from"] else rest[:-1] if rest[-1:] == ["from"] else rest
+        return key, look([*materials, *recipes, *found, *things], rules["aliases"] | rules["crops"] | rules["materials"])[0], 1
     if key == "recipe":
         made = look([*recipes, *materials], rules["aliases"])[0]
         return key, made if made and (made.startswith("$") or made in recipes or made in materials) else None, 1

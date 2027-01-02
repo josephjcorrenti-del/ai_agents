@@ -56,7 +56,9 @@
     "closet",
     "comeback",
     "stuck",
-    "deciding"
+    "deciding",
+    "discovery",
+    "means"
   ],
   "properties": {
     "schema_version": {
@@ -778,7 +780,8 @@
             "closet",
             "deposit",
             "plant_kind",
-            "cook_food"
+            "cook_food",
+            "origin"
           ],
           "properties": {
             "come": {
@@ -1311,6 +1314,15 @@
                 "type": "string",
                 "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
               }
+            },
+            "origin": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+( [a-z0-9]+)*$"
+              }
             }
           }
         },
@@ -1569,7 +1581,36 @@
             "lesson",
             "at_wits_end",
             "chosen_why",
-            "idea_mine_try"
+            "idea_mine_try",
+            "origin",
+            "origin_unknown",
+            "wish_way",
+            "wish_kept",
+            "wish_done",
+            "wishing",
+            "aim_wish",
+            "wish_closer",
+            "wish_plan",
+            "wish_other",
+            "quenching",
+            "quenched",
+            "chipping",
+            "chipped",
+            "framing",
+            "framed",
+            "portal_lit",
+            "wish_tomorrow",
+            "through_going",
+            "beyond_in",
+            "beyond_found",
+            "beyond_back",
+            "beyond_home",
+            "beyond_empty",
+            "beyond_lost",
+            "beyond_wait",
+            "beyond_later",
+            "beyond_heal",
+            "aim_enough"
           ],
           "properties": {
             "coming": {
@@ -2579,6 +2620,122 @@
             "idea_mine_try": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "origin": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "origin_unknown": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "wish_way": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "wish_kept": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "wish_done": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "wishing": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aim_wish": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "wish_closer": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "wish_plan": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "wish_other": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "quenching": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "quenched": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "chipping": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "chipped": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "framing": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "framed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "portal_lit": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "wish_tomorrow": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "through_going": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "beyond_in": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "beyond_found": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "beyond_back": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "beyond_home": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "beyond_empty": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "beyond_lost": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "beyond_wait": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "beyond_later": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "beyond_heal": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "aim_enough": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
           }
         },
@@ -2820,7 +2977,21 @@
             "lost_sight",
             "too_long",
             "unreached",
-            "time_up"
+            "time_up",
+            "useless_place",
+            "waterless",
+            "unquenched",
+            "portal_placeless",
+            "unframed",
+            "unlit",
+            "enough",
+            "beset",
+            "wounded",
+            "called",
+            "overdue",
+            "ore_gone",
+            "portal_shut",
+            "fruitless"
           ],
           "properties": {
             "dark": {
@@ -3108,6 +3279,62 @@
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             },
             "time_up": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "useless_place": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "waterless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unquenched": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "portal_placeless": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unframed": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "unlit": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "enough": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "beset": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "wounded": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "called": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "overdue": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "ore_gone": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "portal_shut": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
+            },
+            "fruitless": {
               "type": "string",
               "pattern": "^[A-Za-z0-9\"'][ -~]{0,99}$"
             }
@@ -5317,7 +5544,8 @@
             "armor",
             "diamond",
             "chests",
-            "discover"
+            "discover",
+            "wish"
           ],
           "properties": {
             "armor": {
@@ -5333,6 +5561,10 @@
               "pattern": "^[a-z]+( [a-z]+)*$"
             },
             "diamond": {
+              "type": "string",
+              "pattern": "^[a-z]+( [a-z]+)*$"
+            },
+            "wish": {
               "type": "string",
               "pattern": "^[a-z]+( [a-z]+)*$"
             }
@@ -6237,6 +6469,294 @@
               "type": "number",
               "minimum": 0,
               "maximum": 1
+            }
+          }
+        }
+      }
+    },
+    "discovery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "places",
+        "ways"
+      ],
+      "properties": {
+        "places": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "words"
+            ],
+            "properties": {
+              "words": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z', ]{1,59}$"
+              },
+              "needs": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 64
+                }
+              }
+            }
+          }
+        },
+        "ways": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "farm",
+            "forage",
+            "mine",
+            "hunt",
+            "raised",
+            "adjacent_trunk"
+          ],
+          "properties": {
+            "farm": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z', ]{1,59}$"
+            },
+            "forage": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z', ]{1,59}$"
+            },
+            "mine": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z', ]{1,59}$"
+            },
+            "hunt": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z', ]{1,59}$"
+            },
+            "raised": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z', ]{1,59}$"
+            },
+            "adjacent_trunk": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z', ]{1,59}$"
+            }
+          }
+        }
+      }
+    },
+    "means": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "able",
+        "effort",
+        "risk",
+        "words",
+        "seek",
+        "choices",
+        "guess",
+        "least",
+        "range",
+        "near",
+        "tries",
+        "pace",
+        "work",
+        "food",
+        "portal",
+        "beyond"
+      ],
+      "properties": {
+        "able": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          }
+        },
+        "effort": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z]+$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "risk": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z]+$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "words": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z]+$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[A-Za-z{}' ]{1,40}$"
+          }
+        },
+        "seek": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z_]+$"
+          }
+        },
+        "choices": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "guess": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "least": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "range": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 3000
+        },
+        "near": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 20
+        },
+        "tries": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "pace": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40
+        },
+        "work": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12000
+        },
+        "food": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "portal": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "near",
+            "far",
+            "farms"
+          ],
+          "properties": {
+            "near": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 64
+            },
+            "far": {
+              "type": "integer",
+              "minimum": 8,
+              "maximum": 128
+            },
+            "farms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 64
+            }
+          }
+        },
+        "beyond": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ores",
+            "least",
+            "minutes",
+            "health",
+            "well",
+            "tries",
+            "turns",
+            "strike",
+            "bold",
+            "rest"
+          ],
+          "properties": {
+            "ores": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^[a-z_]+$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[a-z_]+_ore$"
+              }
+            },
+            "least": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 15
+            },
+            "health": {
+              "type": "integer",
+              "minimum": 8,
+              "maximum": 19
+            },
+            "well": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 20
+            },
+            "tries": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "turns": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 200
+            },
+            "strike": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 12
+            },
+            "bold": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 19
+            },
+            "rest": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440
             }
           }
         }

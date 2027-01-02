@@ -128,6 +128,11 @@ def check_policy(value, mechanics):
     require(set(initiative["stocks"]) <= {"$log", *mechanics["gather"], *families(mechanics, "gather")}, "a stock to keep cannot be gathered")
     require(value["grove"]["near"] < value["grove"]["range"] and value["grove"]["range"] <= GROVE_RANGE, "the tree farm has no room")
     digging = value["mine"]
+    places = value["discovery"]["places"]
+    require(set(mechanics["origins"].values()) <= set(places), "something comes from a place without words")
+    require({n for place in places.values() for n in place.get("needs", ())} <= {*mechanics["recipes"], *mechanics["gather"], *mechanics["found"]}, "a place needs something unknown")
+    means, skills = value["means"], {*mechanics["skills"], "make", "dig", "fetch", "seek"}
+    require(set(means["effort"]) == set(means["words"]) == skills and {*means["able"], *means["risk"]} <= skills, "a skill is unknown, or has no effort or words")
     require(set(digging["wants"]) == set(digging["depths"]) and set(digging["wants"]) <= {*mechanics["gather"], *mechanics["found"]}, "something to mine for is unknown")
     require({digging["pickaxe"], digging["shovel"], value["farm"]["hoe"]} <= set(mechanics["recipes"]), "a tool for the mine or the farm has no recipe")
     require(digging["pickaxe"] in mechanics["tools"]["hard_pickaxe"], "the pickaxe for the mine cannot break iron ore")

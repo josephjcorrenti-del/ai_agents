@@ -17,9 +17,10 @@ def choices(ideas, ores, wealth):
 def motives(idea, knowledge, diary, wealth, food, health=20, daylight=None, now=None):
     """How much there is of each motive for this, from 0 to 1. `food` is how much there is to eat, `daylight` how many minutes are left of it."""
     policy, now = knowledge.policy, now or datetime.now(timezone.utc)
-    rules, kind = policy["deciding"], idea.kind
+    rules, kind, use = policy["deciding"], idea.kind, 1
     if kind == "mine":
-        need = 1-plenty(idea.goal, wealth, policy["mine"])
+        have = plenty(idea.goal, wealth, policy["mine"])
+        need, use = 1-have, 1/max(1, have)
     elif kind == "stock":
         need = 1-idea.have/policy["initiative"]["stocks"][idea.goal]
     elif kind == "farm":
@@ -35,7 +36,8 @@ def motives(idea, knowledge, diary, wealth, food, health=20, daylight=None, now=
     chance = promise(past, diary.misses.get(idea.key, 0), (now-tried).total_seconds()/3600 if tried else 0, rules["fade_hours"])
     if kind in rules["counts"]:
         need *= chance  # What we need speaks for the work only as far as the work brings it.
-    return dict(need=need, interest=liking(kind, policy), experience=chance,
+    return dict(need=need, interest=liking(kind, policy), experience=chance*use,  # Ore we have heaps of is no great success.
+               
                 curiosity=policy["interests"]["exploring"]/(1+len(past)) if kind in rules["counts"] or kind == "explore" else 0,
                 turn=1 if last is None else (now-last).total_seconds()/60/rules["turn_minutes"], risk=danger, effort=rules["effort"].get(kind, 0))
 

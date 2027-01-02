@@ -44,7 +44,7 @@ function watch(bot, wary, alarm, dying) {
       if (e === bot.entity || !e.position || !own(wary,e.name)) continue
       const distance = e.position.distanceTo(here), {calm} = mobs[e.name]
       if (distance > (far || wary[e.name]+margin)) continue
-      if ((calm === 'always' || calm === 'day' && bot.time?.isDay === true && !storm(bot) && !roofed(bot,e.position)) && !injured()) continue
+      if ((calm === 'always' || calm === 'gold' && (bot.inventory?.slots ?? []).slice(5,9).some(i => /^golden_/.test(i?.name ?? '')) || calm === 'day' && bot.time?.isDay === true && !storm(bot) && !roofed(bot,e.position)) && !injured()) continue
       if (!sees(bot,e)) continue
       found.push({name:e.name,position:[e.position.x,e.position.y,e.position.z].map(n => Math.round(n*10)/10),
         distance:Math.round(distance*10)/10})

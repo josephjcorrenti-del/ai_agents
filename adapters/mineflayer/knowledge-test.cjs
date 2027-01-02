@@ -61,7 +61,7 @@ test('every recipe is one the game has', () => {
   const id = name => data.itemsByName[name].id
   for (const [name,rule] of Object.entries(m.recipes)) {
     if (rule.smelt) { assert.equal(rule.inputs.length,2,name); continue }
-    const wanted = Object.fromEntries(rule.inputs.map(({item,count}) => [id(item === '$planks' ? planks[0] : item),count]))
+    const wanted = Object.fromEntries(rule.inputs.map(({item,count}) => [id(item === '$planks' ? planks[0] : item === '$log' ? Object.keys(m.wood)[0] : item),count]))
     assert.ok(data.recipes[id(name)]?.some(r => {
       const cells = (r.inShape ? r.inShape.flat() : r.ingredients).filter(c => c !== null && c !== -1), had = {}
       for (const c of cells) had[c.id ?? c] = (had[c.id ?? c] ?? 0)+1

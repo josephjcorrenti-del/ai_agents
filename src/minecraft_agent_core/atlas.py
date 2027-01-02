@@ -1,4 +1,5 @@
 """What agents have seen of a world, by chunk, kept between sessions. Heights are where the feet would be."""
+import contextlib
 import json
 from datetime import datetime, timezone
 from math import dist
@@ -144,6 +145,16 @@ class Atlas:
         i = cell[1] % 16 // 4 * 4 + cell[0] % 16 // 4
         return None if record["kinds"][i] == "?" else (record["heights"][i], record["kinds"][i])
 
+    def unread(self):
+        """The chunks on file that were not read yet."""
+        found = []
+        for path in self.folder.glob("*.json") if self.folder and self.folder.is_dir() else ():
+            with contextlib.suppress(ValueError):
+                x, z = path.stem.split(".")
+                if (key := (int(x), int(z))) not in self.chunks:
+                    found.append(key)
+        return found
+
     def every(self):
         if self.folder and self.folder.is_dir():
             for path in self.folder.glob("*.json"):
@@ -162,6 +173,11 @@ class Atlas:
             places += [at for name in names for at in record["sights"].get(name, ())]
             places += [animal["at"] for animal in record["animals"] if animal["item"] in names]
         return sorted({tuple(int(n // 1) for n in p) for p in places if dist(p, here) <= reach}, key=lambda p: (dist(p, here), p))
+
+    def amounts(self, name, here, reach):
+        """Where a kind of block lies on the land and about how many columns of it, the nearest first."""
+        found = [(tuple(r["blocks"][name]["at"]), r["blocks"][name]["count"]*r["step"]**2) for r in self.every() if name in r["blocks"]]
+        return sorted((e for e in found if dist(e[0], here) <= reach), key=lambda e: (dist(e[0], here), e[0]))
 
     def extent(self):
         """How many pieces of land are known, and the kinds of things and animals seen on them."""

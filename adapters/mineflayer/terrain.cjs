@@ -28,4 +28,6 @@ function classify(block, layer) {
 // Farmland and paths are a sixteenth lower than a full block. Feet on them belong to the block above.
 const sunken = block => is('sunken',block) && block.boundingBox === 'block'
 const stand = bot => bot.entity.position.offset(0,.07,0).floored()
-module.exports = {classify, sunken, stand}
+// The worlds he knows how to walk in.
+const known = bot => ['overworld','the_nether'].includes(bot.game?.dimension)
+module.exports = {known, classify, sunken, stand}

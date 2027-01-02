@@ -2,7 +2,7 @@
 // Work underground: look around, walk stairs, dig a way or ore, put up torches and drop rubble. Where to go and
 // what to dig is decided by the planner. Every block is checked here, before it is touched.
 const {Vec3} = require('vec3')
-const {classify} = require('./terrain.cjs')
+const {classify, known} = require('./terrain.cjs')
 const {is, current} = require('./knowledge.cjs')
 const {elevation, clear} = require('./elevation.cjs')
 const {navigate, center, settle} = require('./navigate.cjs')
@@ -155,7 +155,7 @@ function prospect(bot) {
     tools:pickaxes(bot).flatMap(i => Array(i.count).fill({name:i.name,remaining:swift(i) ? Math.max(0,left(i)-kept(i)) : left(i),...(fine(i) ? {fine:true} : {})}))}
 }
 
-const ready = bot => bot.game.dimension === 'overworld' && bot.game.gameMode === 'survival' && bot.entity.onGround && !bot.currentWindow
+const ready = bot => known(bot) && bot.game.gameMode === 'survival' && bot.entity.onGround && !bot.currentWindow
 
 // Run along a straight way, level or up, without stopping on every step, with something behind him. Ends settled on one of its places.
 async function flee(bot, steps, signal, ahead) {
@@ -373,7 +373,8 @@ function look(bot, p, refused=[]) {
   return aim
 }
 async function cut(bot, p, own, signal, clearing=false, patch=false, breach=false) {
-  const why = objection(bot,p,own,clearing,patch,breach), b = read(bot,p)
+  // In the Nether other rules hold, and whoever asks has judged by them.
+  const why = breach === 'judged' ? null : objection(bot,p,own,clearing,patch,breach), b = read(bot,p)
   if (why) return why
   if (free(b)) return 'dug'
   if (soft(b)) await spade(bot)
@@ -624,4 +625,4 @@ async function shed(bot, {items}, signal) {
   }
   return gone
 }
-module.exports = {tame, barriers, plug, corner, buried, unbury, light, firm, niche, below, brackets, soft, spade, prospect, open, flight, objection, around, tread, delve, torch, shed,choose}
+module.exports = {tame, barriers, plug, corner, buried, unbury, light, firm, niche, below, brackets, soft, spade, prospect, open, flight, objection, around, tread, delve, torch, shed,choose,look,cut}

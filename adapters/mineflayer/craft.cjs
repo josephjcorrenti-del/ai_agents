@@ -36,7 +36,7 @@ async function once(bot, plan, signal) {
   const {wood,recipes,packs} = current()
   const input = bot.registry.itemsByName[ingredient]?.id
   const output = bot.registry.itemsByName[product]?.id
-  const plank = Object.hasOwn(wood,ingredient) ? wood[ingredient] : null
+  const plank = Object.hasOwn(wood,ingredient) && (wood[ingredient].product === product || !Object.hasOwn(recipes,product)) ? wood[ingredient] : null
   // A block gives back the nine it was made of.
   const rule = Object.hasOwn(packs ?? {},product) && packs[product] === ingredient ? {made:9,inputs:[{item:ingredient,count:1}]} :
     Object.hasOwn(recipes,product) ? recipes[product] : null
@@ -45,8 +45,9 @@ async function once(bot, plan, signal) {
   const swapped = item => { const other = rule?.or?.[item]; return other && (before[other] || 0) > (after[other] || 0) ? other : item }
   // The exact inventory change names the wood used for any later plank input.
   const spent = planks.find(name => (before[name] || 0) > (after[name] || 0))
+  const log = Object.keys(wood).find(name => (before[name] || 0) > (after[name] || 0))
   const parts = plank ? [[ingredient,1]] : (rule?.inputs ?? []).map(({item,count},i) =>
-    [item !== '$planks' ? swapped(item) : i ? spent : planks.includes(ingredient) ? ingredient : null, count])
+    [item === '$log' ? log : item !== '$planks' ? swapped(item) : i ? spent : planks.includes(ingredient) ? ingredient : null, count])
   if (!input || !output) throw Error('invalid-command')
   if (plank && plank.product !== product) throw Error('recipe-unavailable')
   const known = parts.length && parts[0][0] === ingredient && used === parts[0][1] && made === (plank ?? rule).made &&

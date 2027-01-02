@@ -16,7 +16,7 @@ const {tame} = require('./mine.cjs')
 
 const file = path.join(process.argv[2],'world.json')
 const spec = JSON.parse(fs.readFileSync(file))
-const drops = {stone:'cobblestone',grass_block:'dirt',iron_ore:'raw_iron',coal_ore:'coal',copper_ore:'raw_copper',gold_ore:'raw_gold',deepslate:'cobbled_deepslate',deepslate_iron_ore:'raw_iron',deepslate_coal_ore:'coal',deepslate_copper_ore:'raw_copper',lapis_ore:'lapis_lazuli',redstone_ore:'redstone',diamond_ore:'diamond',deepslate_gold_ore:'raw_gold',melon:'melon_slice'}
+const drops = {stone:'cobblestone',grass_block:'dirt',iron_ore:'raw_iron',coal_ore:'coal',copper_ore:'raw_copper',gold_ore:'raw_gold',deepslate:'cobbled_deepslate',deepslate_iron_ore:'raw_iron',deepslate_coal_ore:'coal',deepslate_copper_ore:'raw_copper',lapis_ore:'lapis_lazuli',redstone_ore:'redstone',diamond_ore:'diamond',deepslate_gold_ore:'raw_gold',nether_quartz_ore:'quartz',melon:'melon_slice'}
 const key = (x,y,z) => x+','+y+','+z
 
 // Ground is grass over dirt over stone. Terraces raise it from a given X or Z onward.
@@ -51,12 +51,13 @@ function terrain() {
 }
 
 function createBot(options) {
-  const world = terrain(), real = spec.region && savedWorld(spec.region), cache = new Map(), bot = new EventEmitter()
+  let world = terrain()
+  const real = spec.region && savedWorld(spec.region), cache = new Map(), bot = new EventEmitter()
   bot.setMaxListeners(0)
   const read = p => {
     const {x,y,z} = p.floored(), at = key(x,y,z)
     let block = cache.get(at)
-    if (!block && real && !world.changed.has(at)) {
+    if (!block && real && !away && !world.changed.has(at)) {
       // As on a server, only chunks within the view distance are there.
       const here = bot.entity.position
       if (Math.max(Math.abs((x >> 4)-(here.x >> 4)),Math.abs((z >> 4)-(here.z >> 4))) > 10) return null
@@ -74,6 +75,38 @@ function createBot(options) {
       cache.set(at,block)
     }
     return block
+  }
+  // The other world: rock with lava at the bottom, and the rooms and blocks a check asks for. It begins at its portal.
+  let away = false, held_up = false, inside = 0
+  const home = world
+  const beyond = spec.nether && (() => {
+    const {gate,rooms=[],blocks={}} = spec.nether, changed = new Map()
+    for (const [x1,y1,z1,x2,y2,z2] of rooms) for (let x=x1;x<=x2;x++) for (let y=y1;y<=y2;y++) for (let z=z1;z<=z2;z++) changed.set(key(x,y,z),'air')
+    for (let n=-1;n<=2;n++) for (let h=-1;h<=3;h++) changed.set(key(gate[0]+n,gate[1]+h,gate[2]),n < 0 || n > 1 || h < 0 || h > 2 ? 'obsidian' : 'nether_portal')
+    for (const [at,name] of Object.entries(blocks)) changed.set(at,name)
+    return {changed,name:(x,y,z) => changed.get(key(x,y,z)) ?? (y < 32 ? 'lava' : 'netherrack')}
+  })()
+  function cross(to) {
+    away = to === beyond
+    const from = bot.entity.position.clone()
+    world = to
+    cache.clear()
+    for (const id of Object.keys(bot.entities)) delete bot.entities[id]
+    if (away) { spec.left = from.toArray(); bot.entity.position.update(new Vec3(...spec.nether.gate).offset(.5,0,.5)); spec.trips = (spec.trips ?? 0)+1 }
+    else bot.entity.position.update(new Vec3(...spec.left))
+    bot.entity.velocity.set(0,0,0)
+    bot.game.dimension = away ? 'the_nether' : 'overworld'
+    held_up = true
+    highest = bot.entity.position.y
+    if (away) for (const mob of spec.nether.mobs ?? []) conjure(mob)
+    bot.emit('respawn')
+  }
+  // Four seconds in a portal take him across. Who has just come out of one has to leave it first.
+  const ferry = () => {
+    const near = read(bot.entity.position.offset(0,.1,0))?.name === 'nether_portal'
+    if (!near) held_up = false
+    inside = near && !held_up ? inside+1 : 0
+    if (inside >= 80 && beyond) { inside = 0; cross(away ? home : beyond) }
   }
   const put = (p,name) => { world.changed.set(key(p.x,p.y,p.z),name); cache.delete(key(p.x,p.y,p.z)) }
   const controls = {forward:false,back:false,left:false,right:false,sprint:false,sneak:false,jump:false}
@@ -143,8 +176,9 @@ function createBot(options) {
   bot.equip = async (item,place) => {
     if (stray) throw Error('Simulated window is open')
     if (armor[place]) {
+      const off = slots[armor[place]]
       slots[armor[place]] = {...item,count:1,slot:armor[place]}
-      if (!--item.count) slots[item.slot] = null
+      if (!--item.count) slots[item.slot] = off ? {...off,slot:item.slot} : null
       return
     }
     held = item.slot
@@ -263,6 +297,7 @@ function createBot(options) {
       if (other) { delete spec.halves[own]; delete spec.halves[other]; spec.containers[other] = {}; lay(new Vec3(...other.split(',').map(Number)),facing,'single') }
     }
     put(block.position,'air'); loosen(block.position)
+    seep(block.position)
     for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       const beside = block.position.offset(dx,0,dz), stem = read(beside).name
       if (['pumpkin','melon'].includes(block.name) && stem === `attached_${block.name}_stem`) put(beside,block.name+'_stem:7')
@@ -357,6 +392,18 @@ function createBot(options) {
       }
       return
     }
+    if (bot.heldItem?.name === 'flint_and_steel' && block.name === 'obsidian') {
+      // Fire in a whole frame of obsidian, two wide and three high, opens the portal.
+      const on = (x,z,n,h) => block.position.offset(x*n,h,z*n), dark = p => read(p).name === 'obsidian', empty = p => read(p).name === 'air'
+      for (const [x,z] of [[1,0],[0,1]]) for (const from of [0,-1]) {
+        const at = (n,h) => on(x,z,n+from,h), hole = [0,1].flatMap(n => [1,2,3].map(h => at(n,h)))
+        if (![[0,0],[1,0],[0,4],[1,4],...[1,2,3].flatMap(h => [[-1,h],[2,h]])].every(([n,h]) => dark(at(n,h))) || !hole.every(empty)) continue
+        for (const p of hole) put(p,'nether_portal:'+(z ? 1 : 0))
+        spec.portal = true
+        return
+      }
+      return
+    }
     if (!bot.heldItem?.name.endsWith('_hoe') || !['dirt','grass_block'].includes(block.name) || read(block.position.offset(0,1,0)).name !== 'air') return
     await bot.waitForTicks(1)
     put(block.position,'farmland')
@@ -368,12 +415,48 @@ function createBot(options) {
     const swap = name => { slots[held] = {...slots[held],name,count:1,type:data.itemsByName[name].id} }
     for (let far=0;far<4.5;far+=.05) {
       const at = from.plus(way.scaled(far)).floored(), block = read(at)
-      if (bot.heldItem.name === 'bucket' && block.name === 'water') return swap('water_bucket')
+      if (bot.heldItem.name === 'bucket' && block.name === 'water' && Number(block.getProperties().level) === 0) { if (spec.fluids) { put(at,'air'); springs.delete(key(at.x,at.y,at.z)); ebb = 10 }; return swap('water_bucket') }
       if (block.boundingBox !== 'block') continue
-      if (bot.heldItem.name === 'water_bucket') { put(at.offset(0,1,0),'water'); swap('bucket') }
+      if (bot.heldItem.name === 'water_bucket') { const w = at.offset(0,1,0); put(w,'water'); if (spec.fluids) springs.set(key(w.x,w.y,w.z),{at:w,age:0}); swap('bucket') }
       return
     }
   }
+
+  // Water he pours out runs seven blocks over level ground and down where there is none, and makes stone of lava. When he takes it back it runs off.
+  // Lava runs into holes beside it, burns what falls into it, and hurts.
+  const springs = new Map(), streams = new Map()
+  let ebb = 0, tide = 0
+  const still = b => b.name === 'lava' && Number(b.getProperties().level) === 0
+  const six = [[0,1,0],[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]]
+  const harden = p => { for (const d of six) { const q = p.offset(...d), b = read(q); if (b.name === 'lava') { put(q,still(b) ? 'obsidian' : 'cobblestone'); if (still(b)) spec.hardened = (spec.hardened ?? 0)+1 } } }
+  const airy = p => ['air','cave_air'].includes(read(p).name)
+  const flood = () => {
+    if (!spec.fluids) return
+    tide++
+    if (ebb && !--ebb) { for (const p of streams.values()) put(p,'air'); streams.clear(); for (const s of springs.values()) s.age = 0 }
+    if (!ebb) for (const s of springs.values()) if (s.age++ % 5 === 0) {
+      harden(s.at)
+      const seen = new Set([key(s.at.x,s.at.y,s.at.z)])
+      let ring = [[s.at,0]]
+      while (ring.length) {
+        const next = []
+        for (const [p,far] of ring) {
+          const under = p.offset(0,-1,0), falls = airy(under) || streams.has(key(under.x,under.y,under.z))
+          for (const q of falls ? [under] : far < 7 && far < s.age/5 ? [[1,0],[-1,0],[0,1],[0,-1]].map(([x,z]) => p.offset(x,0,z)) : []) {
+            const at = key(q.x,q.y,q.z)
+            if (seen.has(at) || !(airy(q) || streams.has(at))) continue
+            seen.add(at); next.push([q,falls ? 0 : far+1])
+            if (!streams.has(at)) { streams.set(at,q); put(q,'water:'+(falls ? 8 : far+1)); harden(q) }
+          }
+        }
+        ring = next
+      }
+    }
+    const me = bot.entity.position
+    if (tide%10 === 0 && [0,1].some(h => [-.29,.29].some(a => [-.29,.29].some(b => read(new Vec3(me.x+a,me.y+h+.01,me.z+b)).name === 'lava')))) { spec.burnt = (spec.burnt ?? 0)+1; hurt(4) }
+    for (const e of Object.values(bot.entities)) if (e.name === 'item' && read(e.position)?.name === 'lava') { delete bot.entities[e.id]; spec.lost = (spec.lost ?? 0)+1 }
+  }
+  const seep = p => { if (spec.fluids && six.some(d => d[1] >= 0 && still(read(p.offset(...d))))) void bot.waitForTicks(30).then(() => { if (read(p).name === 'air') { put(p,'lava:2'); spec.seeped = (spec.seeped ?? 0)+1 } }) }
 
   // Everybody asleep ends the night and the storm. With someone awake he only lies there.
   bot.sleep = async bed => {
@@ -536,7 +619,8 @@ function createBot(options) {
   }
   // As in the game: poison hurts every 25 ticks and never kills. A spawner wakes when he is within 16 blocks.
   const poison = data.effectsByName.Poison.id, lairs = Object.entries(spec.blocks ?? {}).filter(([,name]) => name === 'spawner').map(([at]) => new Vec3(...at.split(',').map(Number)))
-  bot.findBlocks = ({matching,maxDistance}) => lairs.filter(p => p.distanceTo(bot.entity.position) <= maxDistance && matching(read(p)))
+  bot.findBlocks = ({matching,maxDistance}) => typeof matching === 'number' ? [...world.changed].filter(([,n]) => data.blocksByName[n.split(':')[0]].id === matching).map(([at]) => new Vec3(...at.split(',').map(Number)))
+    .filter(p => p.distanceTo(bot.entity.position) <= maxDistance) : lairs.filter(p => p.distanceTo(bot.entity.position) <= maxDistance && matching(read(p)))
   let brood = 0
   let calm = 0
   const haunt = () => {
@@ -568,6 +652,16 @@ function createBot(options) {
         const from = p.offset(0,(mob.height ?? 1.8)*.85,0), line = me.offset(0,1.2,0).minus(from)
         if (line.norm() > 16 || bot.world.raycast(from,line.clone().normalize(),line.norm())) continue
         mob.sighted = false
+      }
+      if (mob.name === 'piglin' && slots.slice(5,9).some(i => /^golden_/.test(i?.name ?? ''))) continue // It respects gold.
+      if (mob.name === 'ghast') {
+        // It hovers and spits fire every three seconds at whom it sees.
+        const from = p.offset(0,1,0), line = me.offset(0,1.2,0).minus(from)
+        if (mob.wait > 0 || line.norm() > 40 || bot.world.raycast(from,line.clone().normalize(),line.norm())) continue
+        mob.wait = 60; spec.spat = (spec.spat ?? 0)+1
+        bot.health = Math.max(0,bot.health-mob.hurts); bot.emit('health')
+        if (!bot.health) { spec.died = true; bot.emit('death') }
+        continue
       }
       if (mob.name === 'phantom') {
         // Out of the sky, a bite, and up again. Too fast to run from.
@@ -641,6 +735,8 @@ function createBot(options) {
     prowl()
     haunt()
     graze()
+    if (!away) flood()
+    ferry()
     bot.emit('physicsTick')
     for (const cell of hearths) cell.left()
     // With mobs about, thinking time costs game time: one tick per 10 ms, five times the real pace.
@@ -654,7 +750,8 @@ function createBot(options) {
     spec.start = bot.entity.position.toArray()
     spec.stock = Object.fromEntries(items().map(i => [i.name,i.count]))
     spec.armor = Object.fromEntries(Object.entries(armor).filter(([,at]) => slots[at]).map(([place,at]) => [place,slots[at].name]))
-    spec.blocks = Object.fromEntries(world.changed)
+    spec.blocks = Object.fromEntries(home.changed)
+    spec.away = away
     Object.assign(spec,{seed,food:bot.food,health:bot.health})
     spec.animals = Object.values(bot.entities).filter(e => e.name === 'sheep').map(e => ({at:e.position.toArray(),color:e.color}))
     spec.items = Object.values(bot.entities).filter(e => e.name === 'item').map(e => [e.item.name,e.position.toArray()])
@@ -716,14 +813,18 @@ function createBot(options) {
   const announced = (spec.recipes ?? []).map(({name='pack:own',width,cells,makes,made=1}) => ({name,type:'minecraft:crafting_'+(width ? 'shaped' : 'shapeless'),
     data:{gridWidth:width,ingredients:width ? [cells.map(c => c.map(slot))] : cells.map(c => c.map(slot)),result:{...slot(makes),itemCount:made}}}))
   spec.logins = (spec.logins ?? 0)+1
+  if (spec.away && beyond) { const at = bot.entity.position.clone(), left = spec.left; cross(beyond); spec.left = left; spec.trips--; bot.entity.position.update(at); held_up = false }
   setImmediate(() => { if (spec.recipes) bot._client.emit('declare_recipes',{recipes:announced}); bot.emit('login'); if (!spec.dead) bot.emit('spawn'); else { bot.health = 0; bot.emit('death') }; tick() })
   // As in the game, whoever signs in dead has to get up first, and has nothing left.
   bot.respawn = () => { spec.dead = false; bot.health = 20; setImmediate(() => bot.emit('spawn')) }
   return bot
 }
 
-// The same way out as the real bridge.
-const {report, quiet} = require('./report.cjs')
-quiet()
-scoutStream(createBot,report,() => process.exit(0),process.argv[3] === '--live' ? 'live' : true)
-  .catch(() => process.exit(2))
+// The same way out as the real bridge. A test may also take the world by itself.
+if (require.main !== module) module.exports = {createBot,spec}
+else {
+  const {report, quiet} = require('./report.cjs')
+  quiet()
+  scoutStream(createBot,report,() => process.exit(0),process.argv[3] === '--live' ? 'live' : true)
+    .catch(() => process.exit(2))
+}

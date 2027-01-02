@@ -88,7 +88,8 @@
     "spider": {"calm": "day"},
     "cave_spider": {"calm": "day"},
     "enderman": {"calm": "always"},
-    "zombified_piglin": {"calm": "always"}
+    "zombified_piglin": {"calm": "always"}, "piglin": {"calm": "gold"}, "piglin_brute": {}, "hoglin": {}, "zoglin": {},
+    "magma_cube": {}, "blaze": {"flies": true}, "wither_skeleton": {}, "ghast": {"flies": true}
   },
   "weapons": {
     "wooden_sword": {"damage": 4, "cooldown": 13},
@@ -312,6 +313,33 @@
   "sights": ["iron_ore", "coal_ore", "copper_ore", "gold_ore", "lapis_ore", "redstone_ore", "diamond_ore", "emerald_ore", "chest", "barrel", "furnace", "crafting_table"],
   "pens": ["_fence", "_fence_gate", "_wall"],
   "leftovers": ["milk_bucket", "water_bucket", "lava_bucket", "honey_bottle", "dragon_breath"],
+  "skills": {
+    "fill": {"needs": {"item:bucket": 1, "known:water": 1}, "gives": "item:water_bucket"},
+    "quench": {"needs": {"tool:water_bucket": 1, "known:lava": 1}, "gives": "known:obsidian"},
+    "chip": {"needs": {"tool:diamond_pickaxe": 1, "known:obsidian": 1}, "gives": "item:obsidian"},
+    "frame": {"needs": {"item:obsidian": 10, "item:cobblestone": 1}, "gives": "known:portal_frame"},
+    "light": {"needs": {"tool:flint_and_steel": 1, "known:portal_frame": 1}, "gives": "known:nether_portal"},
+    "enter": {"needs": {"known:nether_portal": 1, "tool:golden_boots": 1, "tool:flint_and_steel": 1, "tool:diamond_pickaxe": 1, "tool:cobblestone": 32}, "gives": "in:nether"}
+  },
+  "origins": {
+    "amethyst_shard": "deep", "andesite": "deep", "apple": "plants", "armadillo_scute": "animals", "bamboo": "plants", "basalt": "nether", "beef": "animals",
+    "beetroot_seeds": "plants", "blackstone": "nether", "blaze_rod": "nether", "bolt_armor_trim_smithing_template": "trials", "bone": "monsters", "breeze_rod": "trials",
+    "brown_mushroom": "plants", "chicken": "animals", "clay_ball": "ground", "cobbled_deepslate": "deep", "cocoa_beans": "plants", "cod": "sea", "cornflower": "plants",
+    "creeper_head": "monsters", "crimson_stem": "nether", "crying_obsidian": "nether", "dandelion": "plants", "diamond": "deep", "diorite": "deep", "dirt": "ground",
+    "disc_fragment_5": "cities", "dried_kelp": "sea", "echo_shard": "cities", "egg": "animals", "emerald": "deep", "enchanted_golden_apple": "cities", "end_stone": "end",
+    "ender_pearl": "monsters", "feather": "animals", "flint": "ground", "flow_armor_trim_smithing_template": "trials", "ghast_tear": "nether", "glow_ink_sac": "sea",
+    "glowstone_dust": "nether", "granite": "deep", "gravel": "ground", "gunpowder": "monsters", "heart_of_the_sea": "sea", "heavy_core": "trials",
+    "honey_block": "animals", "honeycomb": "animals", "ice": "ground", "ink_sac": "sea", "lapis_lazuli": "deep", "leather": "animals", "magma_cream": "nether",
+    "mangrove_roots": "plants", "moss_block": "plants", "mud": "ground", "mutton": "animals", "nautilus_shell": "sea", "nether_brick": "nether", "nether_star": "wither",
+    "nether_wart": "nether", "netherite_scrap": "nether", "netherite_upgrade_smithing_template": "nether", "netherrack": "nether", "obsidian": "lava",
+    "oxeye_daisy": "plants", "pointed_dripstone": "deep", "popped_chorus_fruit": "end", "porkchop": "animals", "prismarine_crystals": "sea", "prismarine_shard": "sea",
+    "quartz": "nether", "rabbit": "animals", "raw_copper": "deep", "raw_gold": "deep", "red_mushroom": "plants", "redstone": "deep",
+    "rib_armor_trim_smithing_template": "nether", "salmon": "sea", "sandstone": "ground", "sculk_sensor": "cities", "shulker_shell": "end",
+    "silence_armor_trim_smithing_template": "cities", "slime_ball": "monsters", "smooth_quartz": "nether", "snout_armor_trim_smithing_template": "nether",
+    "snowball": "ground", "soul_sand": "nether", "spider_eye": "monsters", "spire_armor_trim_smithing_template": "end", "string": "monsters", "terracotta": "ground",
+    "tuff": "deep", "turtle_scute": "animals", "vine": "plants", "ward_armor_trim_smithing_template": "cities", "warped_fungus": "nether", "warped_stem": "nether",
+    "wither_skeleton_skull": "nether"
+  },
   "found": ["amethyst_shard", "andesite", "apple", "bamboo", "beef", "beetroot_seeds", "bone", "brown_mushroom", "chicken", "clay_ball", "cobbled_deepslate", "cocoa_beans", "cod", "cornflower", "dandelion", "diamond", "diorite", "dirt", "egg", "emerald", "feather", "flint", "granite", "gravel", "gunpowder", "honeycomb", "ink_sac", "lapis_lazuli", "leather", "moss_block", "mutton", "obsidian", "porkchop", "quartz", "rabbit", "raw_copper", "raw_gold", "red_mushroom", "redstone", "salmon", "sandstone", "slime_ball", "snowball", "string", "vine"],
   "recipes": {
     "cooked_beef": {"made": 1, "inputs": [{"item": "beef", "count": 1}, {"item": "$planks", "count": 1}], "station": "furnace", "smelt": true},
@@ -401,7 +429,7 @@
     "brown_stained_glass_pane": {"made": 16, "inputs": [{"item": "brown_stained_glass", "count": 6}], "station": "crafting_table"},
     "brush": {"made": 1, "inputs": [{"item": "feather", "count": 1}, {"item": "copper_ingot", "count": 1}, {"item": "stick", "count": 1}], "station": "crafting_table"},
     "bucket": {"made": 1, "inputs": [{"item": "iron_ingot", "count": 3}], "station": "crafting_table"},
-    "campfire": {"made": 1, "inputs": [{"item": "stick", "count": 3}, {"item": "coal", "count": 1}, {"item": "warped_stem", "count": 3}], "station": "crafting_table"},
+    "campfire": {"made": 1, "inputs": [{"item": "stick", "count": 3}, {"item": "coal", "count": 1}, {"item": "$log", "count": 3}], "station": "crafting_table"},
     "candle": {"made": 1, "inputs": [{"item": "string", "count": 1}, {"item": "honeycomb", "count": 1}]},
     "carrot_on_a_stick": {"made": 1, "inputs": [{"item": "fishing_rod", "count": 1}, {"item": "carrot", "count": 1}]},
     "cartography_table": {"made": 1, "inputs": [{"item": "paper", "count": 2}, {"item": "$planks", "count": 4}], "station": "crafting_table"},
@@ -714,7 +742,7 @@
     "shield": {"made": 1, "inputs": [{"item": "$planks", "count": 6}, {"item": "iron_ingot", "count": 1}], "station": "crafting_table"},
     "slime_block": {"made": 1, "inputs": [{"item": "slime_ball", "count": 9}], "station": "crafting_table"},
     "smithing_table": {"made": 1, "inputs": [{"item": "iron_ingot", "count": 2}, {"item": "$planks", "count": 4}], "station": "crafting_table"},
-    "smoker": {"made": 1, "inputs": [{"item": "warped_stem", "count": 4}, {"item": "furnace", "count": 1}], "station": "crafting_table"},
+    "smoker": {"made": 1, "inputs": [{"item": "$log", "count": 4}, {"item": "furnace", "count": 1}], "station": "crafting_table"},
     "smooth_stone_slab": {"made": 6, "inputs": [{"item": "smooth_stone", "count": 3}], "station": "crafting_table"},
     "snow": {"made": 6, "inputs": [{"item": "snow_block", "count": 3}], "station": "crafting_table"},
     "snow_block": {"made": 1, "inputs": [{"item": "snowball", "count": 4}]},
@@ -852,11 +880,12 @@
     "patch_soil": ["dirt", "grass_block", "farmland", "coarse_dirt", "podzol"],
     "surveyed_plant": ["dead_bush"],
     "rock": [
+      "netherrack", "basalt", "blackstone", "crimson_nylium", "warped_nylium", "soul_soil", "nether_wart_block", "warped_wart_block",
       "stone", "deepslate", "granite", "diorite", "andesite", "tuff", "calcite", "dirt", "clay", "sandstone", "red_sandstone",
       "cobblestone", "cobbled_deepslate", "smooth_basalt", "dripstone_block"
     ],
     "falls": ["sand", "red_sand", "gravel"],
     "undergrowth": ["short_grass", "tall_grass", "fern", "large_fern", "dead_bush", "snow"],
-    "rubble": ["cobblestone", "cobbled_deepslate", "granite", "diorite", "andesite", "tuff", "calcite", "dirt", "gravel"]
+    "rubble": ["cobblestone", "cobbled_deepslate", "granite", "diorite", "andesite", "tuff", "calcite", "dirt", "gravel", "netherrack", "basalt", "blackstone"]
   }
 }

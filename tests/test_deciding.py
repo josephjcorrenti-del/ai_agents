@@ -57,6 +57,11 @@ class DecidingTests(unittest.TestCase):
         notes = diary()
         self.assertEqual(first([Idea("stock", "coal", 8, 0), Idea("make", "charcoal", 8, 0)], notes=notes).kind, "make")
 
+    def test_with_full_stores_he_goes_for_what_we_have_least_of(self):
+        full, ores = FULL | dict(coal=FULL["coal"]*8, diamond=FULL["diamond"]*2), ["coal", "diamond"]
+        luck = {"mine diamond": [5, 0, 3, 0], "mine coal": [25, 12, 20, 8]}
+        self.assertEqual(first([Idea("mine", "coal")], ores=ores, wealth=full, notes=diary(luck, last=dict(mine=NOW))).goal, "diamond")
+
     def test_danger_and_dusk_speak_against_it(self):
         def risk(kind, **facts):
             return motives(Idea(kind), ADAM, diary(), FULL, 32, now=NOW, **facts)["risk"]

@@ -72,6 +72,23 @@ class AtlasTests(unittest.TestCase):
                 self.assertIsNone(Atlas(folder).at((0, 0)))
 
 
+class AmountTests(unittest.TestCase):
+    def test_reads_in_portions_and_tells_how_much_there_is(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first, size = Atlas(folder), 16
+            for x, step, count in ((0, 4, 3), (2, 1, 9)):
+                cells = (16//step)**2
+                first.take(dict(chunks=[dict(chunk=[x, 0], ring=0, step=step, heights=[64]*cells, kinds="."*cells, blocks=dict(lava=dict(count=count, at=[x*size, 63, 0])))]))
+            first.flush()
+            again = Atlas(folder)
+            self.assertEqual(sorted(again.unread()), [(0, 0), (2, 0)])
+            again.load((0, 0))
+            self.assertEqual(again.unread(), [(2, 0)])
+            self.assertEqual(again.amounts("lava", (40, 64, 0), 100), [((32, 63, 0), 9), ((0, 63, 0), 48)])
+            self.assertEqual(again.amounts("lava", (40, 64, 0), 20), [((32, 63, 0), 9)])
+            self.assertEqual(Atlas().unread(), [])
+
+
 class GroundTests(unittest.TestCase):
     def go(self, land, far=(12.5, 64, 8.5)):
         path, _ = land.path((2, 64, 8), far, 1, 40)

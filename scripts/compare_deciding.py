@@ -1,11 +1,14 @@
 """Play the same days taking turns as before, the same with rest by interest, and weighing, and compare what came of it. A model of the work with made-up luck, no Minecraft."""
 import argparse
+import json
 import random
 import statistics
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from minecraft_agent_core.initiative import fed, ideas
+from ai_agent_core.inference_core import connect
+from minecraft_agent_core import advice
+from minecraft_agent_core.initiative import fed, ideas, pressing
 from minecraft_agent_core.mine import shortage
 from minecraft_agent_core.motives import liking, ranked, rest_for
 from minecraft_knowledge.names import label
@@ -26,8 +29,23 @@ class Notes:
         return key in self.due and self.clock[0] < self.due[key]
 
 
-def play(knowledge, way, seed, hours, luck):
+def asked(model, knowledge, options, stock, notes):
+    """What the model picks, or None when it gives no usable answer."""
+    jobs = advice.choices(options, knowledge)
+    if len(jobs) < 2:
+        return options[0]
+    text = advice.question(jobs, knowledge, stock, {}, notes.results, notes.misses, "day", 20)
+    rules = knowledge.policy["advice"]
+    try:
+        reply = model.ask(rules["system"].replace("{name}", knowledge.policy["requests"]["name"]), text, list(jobs))
+        return jobs[reply["choice"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def play(knowledge, way, seed, hours, luck, model=None):
     weighing, eager = way == "weighing", way != "turns"
+    failed, pick = 0, random.Random(seed+10**6)
     rng, clock = random.Random(seed), [datetime(2027, 1, 1, tzinfo=timezone.utc)]
     notes, wants = Notes(clock), knowledge.policy["mine"]["wants"]
     stock = Counter({ore: int(most*rng.uniform(.2, 1.2)) for ore, most in wants.items()} | {"bread": rng.randint(0, 30), "$log": 40, "oak_log": 40, "wheat_seeds": 20})
@@ -38,6 +56,14 @@ def play(knowledge, way, seed, hours, luck):
         if weighing and found:
             hurry, others = ranked(found, [*wants], knowledge, notes, stock, stock["bread"], fed(stock, knowledge), now=clock[0])
             found = [*hurry, *(w.option for w in others)]
+        if way in ("model", "by chance") and found and not pressing(found[0], fed(stock, knowledge), knowledge):
+            # Nobody asks a model whether to eat. The same holds for the live agents.
+            if way == "by chance":
+                found = [pick.choice(list(advice.choices(found, knowledge).values()))]
+            elif choice := asked(model, knowledge, found, stock, notes):
+                found = [choice]
+            else:
+                failed += 1
         idea, minutes = (found[0], MINUTES[found[0].kind]) if found else (None, 5)
         if idea:
             notes.last[idea.kind] = clock[0]
@@ -63,7 +89,7 @@ def play(knowledge, way, seed, hours, luck):
         short += minutes*sum(max(0, 1-stock[ore]/most) for ore, most in wants.items())/len(wants)
         hungry += minutes*(not stock["bread"])
     joy = sum(n*liking(kind, knowledge.policy) for kind, n in spent.items())/max(1, sum(spent.values()))
-    return dict(short=short/steps, empty=empty/max(1, trips), trips=trips, hungry=hungry/steps, liked=joy), spent
+    return dict(short=short/steps, empty=empty/max(1, trips), trips=trips, hungry=hungry/steps, liked=joy, failed=failed), spent
 
 
 def main():
@@ -71,21 +97,30 @@ def main():
     parser.add_argument("--days", type=int, default=60)
     parser.add_argument("--from-day", type=int, default=0, help="other days, to check what was tuned on the first ones")
     parser.add_argument("--hours", type=int, default=12)
+    parser.add_argument("--model", type=json.loads, help='the settings of a model that plays too, such as {"provider": "ollama", "url": "http://localhost:11434", "model": "qwen2.5:3b"}')
+    parser.add_argument("--agent", choices=("adam", "eve"), help="only this one")
     args = parser.parse_args()
-    for who in ("adam", "eve"):
+    model = connect(args.model)
+    ways = ("turns", "turns, rest by interest", "by chance", *(["model"] if model else []), "weighing")
+    for who in [args.agent] if args.agent else ("adam", "eve"):
         knowledge = resolve(agent=who)
         for title, luck in (("usual luck", {}), ("no diamonds and no copper left", {"diamond": (.05, 3), "raw_copper": (.05, 5)})):
             print(f"{who}, {title}")
-            better = []
-            for way in ("turns", "turns, rest by interest", "weighing"):
-                days = [play(knowledge, way, seed, args.hours, luck) for seed in range(args.from_day, args.from_day+args.days)]
+            better = {}
+            for way in ways:
+                days = []
+                for seed in range(args.from_day, args.from_day+args.days):
+                    days.append(play(knowledge, way, seed, args.hours, luck, model))
+                    if way == "model":  # Slow, so that one can look in on it.
+                        print(f"  day {seed} with the model: missing in store {days[-1][0]['short']:.0%}", flush=True)
                 sums = {key: statistics.mean(day[0][key] for day in days) for key in days[0][0]}
                 time = sum((day[1] for day in days), Counter())
-                better.append([day[0]["short"] for day in days])
-                print(f"  {way:23}  missing in store {sums['short']:.0%}, mining trips {sums['trips']:.1f} a day, {sums['empty']:.0%} of them for nothing, nothing to eat {sums['hungry']:.0%}, liking {sums['liked']:.2f} |",
-                      ", ".join(f"{kind} {n/sum(time.values()):.0%}" for kind, n in time.most_common(6)))
-            gains = [a-b for a, b in zip(*better[1:])]
-            print(f"  with the same rest, weighing left less missing {sum(g > 0 for g in gains)} times and more {sum(g < 0 for g in gains)} times, on average {statistics.mean(gains):+.1%} ± {2*statistics.stdev(gains)/len(gains)**.5:.1%}")
+                better[way] = [day[0]["short"] for day in days]
+                print(f"  {way:23}  missing in store {sums['short']:.0%}, mining trips {sums['trips']:.1f} a day, {sums['empty']:.0%} of them for nothing, nothing to eat {sums['hungry']:.0%}, liking {sums['liked']:.2f}{', no answer %.0f times' % sum(day[0]['failed'] for day in days) if way == 'model' else ''} |",
+                      ", ".join(f"{kind} {n/sum(time.values()):.0%}" for kind, n in time.most_common(6)), flush=True)
+            for other in [way for way in ways[1:] if way != "weighing"]:
+                gains = [a-b for a, b in zip(better[other], better["weighing"])]
+                print(f"  weighing against {other}: less missing {sum(g > 0 for g in gains)} times and more {sum(g < 0 for g in gains)} times, on average {statistics.mean(gains):+.1%} ± {2*statistics.stdev(gains)/len(gains)**.5:.1%}")
 
 
 if __name__ == "__main__":

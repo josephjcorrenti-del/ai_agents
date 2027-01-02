@@ -1,6 +1,6 @@
 'use strict'
 const {move, firstBlocker} = require('./walk.cjs')
-const {classify} = require('./terrain.cjs')
+const {classify, known} = require('./terrain.cjs')
 const {is} = require('./knowledge.cjs')
 const near = 0.1 // Close enough to the middle to keep the body inside its own block.
 
@@ -128,7 +128,7 @@ async function navigate(bot, plan, signal, halted = () => false) {
     throw Error('invalid-command')
   }
   const [x, z] = path[0]
-  if (bot.game?.dimension !== 'overworld' || !bot.entity.onGround || health <= 0 ||
+  if (!known(bot) || !bot.entity.onGround || health <= 0 ||
       !Number.isInteger(y) || start.y !== y || Math.floor(start.x) !== x || Math.floor(start.z) !== z) {
     throw Error('start-mismatch')
   }
